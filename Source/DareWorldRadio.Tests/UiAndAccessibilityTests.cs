@@ -62,13 +62,15 @@ public sealed class UiAndAccessibilityTests
                 var db = new DatabaseService(paths, log);
                 using var api = new RadioBrowserApiService(log);
                 using var player = new RadioPlayerService(log, db, settings);
+                using var recorder = new RecordingService(paths, settings, log);
+                using var updater = new UpdateService(paths, log);
                 using var tray = new TrayIconService(log);
-                using var vm = new MainViewModel(db, api, player, settings, loc, a11y, theme, log);
+                using var vm = new MainViewModel(db, api, player, recorder, updater, settings, loc, a11y, theme, log);
 
-                // Verify all 15 main navigation sections exist (including License)
-                Assert.Equal(15, vm.NavigationItems.Count);
+                // Verify all 17 main navigation sections exist (including Recordings, Support, License)
+                Assert.Equal(17, vm.NavigationItems.Count);
 
-                // Instantiate MainWindow and audit UIA tree
+                // Instantiate MainWindow and audit UIA tree (Home + Recordings views)
                 var mainWin = new MainWindow(vm, tray, startMinimized: false);
                 mainWin.Measure(new System.Windows.Size(1280, 820));
                 mainWin.Arrange(new Rect(0, 0, 1280, 820));
@@ -86,19 +88,38 @@ public sealed class UiAndAccessibilityTests
 
                 AuditInteractiveControls(mainWin, "MainWindow");
 
-                // Audit SettingsWindow (all 6 categories)
+                // Switch to Recordings view and audit again
+                vm.NavigateToSection(NavigationSection.Recordings);
+                mainWin.UpdateLayout();
+                AuditInteractiveControls(mainWin, "MainWindow(Recordings)");
+
+                // Audit SettingsWindow (all 8 categories including Recording & Updates)
                 var settingsWin = new SettingsWindow(vm);
                 settingsWin.Measure(new System.Windows.Size(780, 640));
                 settingsWin.Arrange(new Rect(0, 0, 780, 640));
                 settingsWin.UpdateLayout();
                 AuditInteractiveControls(settingsWin, "SettingsWindow");
 
-                // Audit AboutWindow & LicenseWindow in both Serbian Latin and Serbian Cyrillic
+                // Audit AboutWindow, LicenseWindow, DonationWindow, and UpdateWindow in Serbian Latin and Cyrillic
+                var sampleRelease = new UpdateReleaseInfo
+                {
+                    TagName = "v2.2.0",
+                    Version = "2.2.0",
+                    ReleaseName = "Dare World Radio 2.2.0",
+                    ReleaseNotes = "Test release notes for accessibility audit.",
+                    HtmlUrl = UpdateService.OfficialRepoUrl + "/releases/tag/v2.2.0",
+                    PackageFileName = "Dare.World.Radio.Portable.zip",
+                    PackageDownloadUrl = UpdateService.OfficialRepoUrl + "/releases/download/v2.2.0/Dare.World.Radio.Portable.zip",
+                    PackageSizeBytes = 115_000_000,
+                    ExpectedSha256 = new string('A', 64),
+                    IsPortablePackage = true
+                };
+
                 foreach (var langCode in new[] { "sr-Latn", "sr-Cyrl" })
                 {
                     loc.SetLanguage(langCode);
 
-                    var aboutWin = new AboutWindow(loc, log);
+                    var aboutWin = new AboutWindow(loc, log, a11y);
                     aboutWin.Measure(new System.Windows.Size(720, 660));
                     aboutWin.Arrange(new Rect(0, 0, 720, 660));
                     aboutWin.UpdateLayout();
@@ -114,7 +135,32 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(licenseBox.IsReadOnlyCaretVisible);
                     Assert.True(licenseBox.Focusable);
                     Assert.Contains("dare.tadija@gmail.com", licenseBox.Text);
+                    Assert.Contains("2.1.0", licenseBox.Text);
                     AuditInteractiveControls(licenseWin, $"LicenseWindow({langCode})");
+
+                    var donationWin = new DonationWindow(loc, a11y, log);
+                    donationWin.Measure(new System.Windows.Size(700, 620));
+                    donationWin.Arrange(new Rect(0, 0, 700, 620));
+                    donationWin.UpdateLayout();
+                    var supportBox = (System.Windows.Controls.TextBox?)donationWin.FindName("SupportMessageTextBox");
+                    var paypalBox = (System.Windows.Controls.TextBox?)donationWin.FindName("PayPalEmailBox");
+                    Assert.NotNull(supportBox);
+                    Assert.NotNull(paypalBox);
+                    Assert.True(supportBox!.IsReadOnly);
+                    Assert.True(supportBox.Focusable);
+                    Assert.Equal("dare.tadija@gmail.com", paypalBox!.Text);
+                    AuditInteractiveControls(donationWin, $"DonationWindow({langCode})");
+
+                    var updateWin = new UpdateWindow(updater, sampleRelease, loc, a11y, log);
+                    updateWin.Measure(new System.Windows.Size(700, 600));
+                    updateWin.Arrange(new Rect(0, 0, 700, 600));
+                    updateWin.UpdateLayout();
+                    var notesBox = (System.Windows.Controls.TextBox?)updateWin.FindName("ReleaseNotesTextBox");
+                    Assert.NotNull(notesBox);
+                    Assert.True(notesBox!.IsReadOnly);
+                    Assert.True(notesBox.IsReadOnlyCaretVisible);
+                    Assert.True(notesBox.Focusable);
+                    AuditInteractiveControls(updateWin, $"UpdateWindow({langCode})");
                 }
             }
             catch (Exception ex)

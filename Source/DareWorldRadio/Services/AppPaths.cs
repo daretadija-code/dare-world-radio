@@ -9,6 +9,8 @@ public sealed class AppPaths
     public string DatabaseDirectory { get; }
     public string DatabaseFilePath { get; }
     public string LogsDirectory { get; }
+    public string DefaultRecordingsDirectory { get; }
+    public string UpdatesDirectory { get; }
     public string SettingsFilePath { get; }
     public string LocalizationDirectory { get; }
     public string? LibVlcDirectory { get; }
@@ -55,6 +57,8 @@ public sealed class AppPaths
 
         DatabaseDirectory = Path.Combine(DataDirectory, "Database");
         LogsDirectory = Path.Combine(DataDirectory, "Logs");
+        DefaultRecordingsDirectory = Path.Combine(DataDirectory, "Recordings");
+        UpdatesDirectory = Path.Combine(DataDirectory, "Updates");
         DatabaseFilePath = Path.Combine(DatabaseDirectory, "dare_world_radio.db");
         SettingsFilePath = Path.Combine(DataDirectory, "settings.json");
 
@@ -102,6 +106,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(DatabaseDirectory);
         Directory.CreateDirectory(LogsDirectory);
+        Directory.CreateDirectory(DefaultRecordingsDirectory);
     }
 
     private static string? TryFindProjectRoot(string startDir)

@@ -17,6 +17,8 @@ public partial class App : System.Windows.Application
     private DatabaseService? _db;
     private RadioBrowserApiService? _api;
     private RadioPlayerService? _player;
+    private RecordingService? _recorder;
+    private UpdateService? _updater;
     private TrayIconService? _tray;
     private MainViewModel? _mainViewModel;
 
@@ -33,7 +35,7 @@ public partial class App : System.Windows.Application
             AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
-            _log.Info($"Starting Dare World Radio 2.0.0 (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
+            _log.Info($"Starting Dare World Radio {LicenseContentProvider.AppVersion} (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
 
             _settings = new SettingsService(_paths, _log);
             _loc = new LocalizationService(_paths, _log);
@@ -46,11 +48,13 @@ public partial class App : System.Windows.Application
             _db = new DatabaseService(_paths, _log);
             _api = new RadioBrowserApiService(_log);
             _player = new RadioPlayerService(_log, _db, _settings, _paths.LibVlcDirectory);
+            _recorder = new RecordingService(_paths, _settings, _log);
+            _updater = new UpdateService(_paths, _log);
             _tray = new TrayIconService(_log);
             _tray.Initialize(_loc);
             _loc.LanguageChanged += (_, _) => _tray.UpdateLanguage(_loc);
 
-            _mainViewModel = new MainViewModel(_db, _api, _player, _settings, _loc, _a11y, _theme, _log);
+            _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _settings, _loc, _a11y, _theme, _log);
 
             var startMinimized = _settings.Current.StartMinimized ||
                                  e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
@@ -83,8 +87,11 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _log?.Info("Shutting down Dare World Radio...");
+        try { _recorder?.StopRecordingSafelyForShutdown(); } catch { }
         try { _mainViewModel?.Dispose(); } catch { }
+        try { _recorder?.Dispose(); } catch { }
         try { _player?.Dispose(); } catch { }
+        try { _updater?.Dispose(); } catch { }
         try { _api?.Dispose(); } catch { }
         try { _tray?.Dispose(); } catch { }
         base.OnExit(e);

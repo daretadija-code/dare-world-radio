@@ -1,8 +1,9 @@
-# Dare World Radio 2.0.0 — Tehnička dokumentacija i vodič za buduće nadogradnje
+# Dare World Radio 2.1.0 — Tehnička dokumentacija i vodič za buduće nadogradnje
 
 **Autor:** Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)  
-**Verzija:** 2.0.0 (Datum izdanja: 29.11.2026.)  
-**Tehnologije:** C#, .NET 8 LTS (`net8.0-windows`, `win-x64`), WPF, MVVM (`CommunityToolkit.Mvvm`), LibVLCSharp + VideoLAN.LibVLC.Windows, Microsoft.Data.Sqlite, Radio Browser API, Inno Setup 6.
+**Verzija:** 2.1.0 (Datum izdanja: 30.11.2026.)  
+**GitHub:** https://github.com/daretadija-code/dare-world-radio  
+**Tehnologije:** C#, .NET 8 LTS (`net8.0-windows`, `win-x64`), WPF, MVVM (`CommunityToolkit.Mvvm`), LibVLCSharp + VideoLAN.LibVLC.Windows, Microsoft.Data.Sqlite, Radio Browser API, GitHub Releases API, Inno Setup 6.
 
 ---
 
@@ -39,7 +40,9 @@ Dare World Radio/
 | `AppPaths` | Automatski prepoznaje da li aplikacija radi u **Portable** režimu (`portable.flag` ili naziv EXE-a sadrži `Portable`), razvojnom režimu ili instaliranom režimu (`%LOCALAPPDATA%\Dare World Radio`). |
 | `DatabaseService` | SQLite sloj (`WAL` režim, indeksirane kolone, paginacija, transakcioni bulk upsert za 40.000+ stanica, omiljene sa kategorijama i redosledom, moje stanice, istorija, pretraga alternativnih strimova). |
 | `RadioBrowserApiService` | Automatsko otkrivanje aktivnih servera preko `https://all.api.radio-browser.info/json/servers`, paginirano preuzimanje cele baze (`limit=5000`), failover na rezervne servere, registracija klika (`/json/url/{uuid}`), glasanje, prijava neispravnih stanica i testiranje strimova (uključujući M3U/PLS parsiranje). |
-| `RadioPlayerService` | Asinhroni LibVLCSharp motor sa `SemaphoreSlim` sinhronizacijom (nikad ne blokira UI nit), ICY metapodacima (`NowPlaying`/`Title`/`Artist`), tajmerom trajanja, automatskim ponovnim povezivanjem i automatskim prelaskom na alternativni strim iste stanice. |
+| `RadioPlayerService` | Asinhroni LibVLCSharp motor sa `SemaphoreSlim` sinhronizacijom (nikad ne blokira UI nit), ICY metapodacima (`NowPlaying`/`Title`/`Artist`), reprodukcijom lokalnih snimaka, tajmerom trajanja, automatskim ponovnim povezivanjem i automatskim prelaskom na alternativni strim iste stanice. |
+| `RecordingService` | Nezavisna LibVLC instanca (`--aout=dummy`, `--vout=dummy`) za MP3 snimanje (128 / 192 / 320 kbps), provera prisustva video zapisa pre AVI snimanja, zaštita od duplog snimanja iste stanice, očuvanje fajla pri prekidu strima i bezbedno zatvaranje pri izlasku iz programa. |
+| `UpdateService` | Automatska i ručna provera novih izdanja isključivo preko zvaničnog GitHub repozitorijuma (`daretadija-code/dare-world-radio`), obavezna SHA-256 verifikacija, podrška za Installer (EXE) i Portable (ZIP) režim sa očuvanjem korisničkih podataka i automatskim rollback-om. |
 | `AccessibilityService` | UI Automation `LiveRegionChanged` emiter (`Polite` i `Assertive`) za NVDA i JAWS, bez krađe tastaturnog fokusa. |
 | `LocalizationService` | Dinamička lokalizacija preko JSON fajlova u `Resources/Localization/`. Podržava promenu jezika u letu putem `INotifyPropertyChanged` indeksa. |
 | `ThemeService` | Dinamička zamena XAML `ResourceDictionary` tema i skaliranje veličine fonta u realnom vremenu. |

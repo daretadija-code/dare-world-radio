@@ -31,6 +31,23 @@ public partial class SettingsWindow : Window
                 MessageBoxImage.Warning);
             return res == MessageBoxResult.Yes;
         };
+
+        _vm.BrowseFolderRequested += currentPath =>
+        {
+            using var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = _vm.Loc["Rec_FolderDialogTitle"],
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true
+            };
+            if (!string.IsNullOrWhiteSpace(currentPath) && System.IO.Directory.Exists(currentPath))
+            {
+                dialog.SelectedPath = currentPath;
+            }
+            return dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK
+                ? dialog.SelectedPath
+                : null;
+        };
     }
 
     private void ShortcutBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)

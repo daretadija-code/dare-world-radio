@@ -12,6 +12,8 @@ public sealed class ShortcutActionNames
     public const string RefreshDatabase = "RefreshDatabase";
     public const string OpenHistory = "OpenHistory";
     public const string OpenFavorites = "OpenFavorites";
+    public const string ToggleRecording = "ToggleRecording";
+    public const string OpenRecordings = "OpenRecordings";
 }
 
 public sealed class AppSettings
@@ -57,6 +59,14 @@ public sealed class AppSettings
     // Privacy
     public bool SaveListeningHistory { get; set; } = true;
 
+    // Recording
+    public string RecordingDirectory { get; set; } = string.Empty;
+    public RecordingFormat RecordingFormat { get; set; } = RecordingFormat.Mp3;
+    public int RecordingBitrateKbps { get; set; } = 192;
+
+    // Updates
+    public bool CheckUpdatesOnStartup { get; set; } = true;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -68,7 +78,9 @@ public sealed class AppSettings
         [ShortcutActionNames.ToggleFavorite] = "Ctrl+D",
         [ShortcutActionNames.RefreshDatabase] = "Ctrl+R",
         [ShortcutActionNames.OpenHistory] = "Ctrl+H",
-        [ShortcutActionNames.OpenFavorites] = "Ctrl+O"
+        [ShortcutActionNames.OpenFavorites] = "Ctrl+O",
+        [ShortcutActionNames.ToggleRecording] = "Ctrl+Shift+R",
+        [ShortcutActionNames.OpenRecordings] = "Ctrl+E"
     };
 
     public AppSettings Clone()
@@ -103,7 +115,11 @@ public sealed class AppSettings
             AnnounceSongChanges = AnnounceSongChanges,
             AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,
             Shortcuts = new Dictionary<string, string>(Shortcuts, StringComparer.OrdinalIgnoreCase),
-            SaveListeningHistory = SaveListeningHistory
+            SaveListeningHistory = SaveListeningHistory,
+            RecordingDirectory = RecordingDirectory,
+            RecordingFormat = RecordingFormat,
+            RecordingBitrateKbps = RecordingBitrateKbps,
+            CheckUpdatesOnStartup = CheckUpdatesOnStartup
         };
     }
 
@@ -114,6 +130,8 @@ public sealed class AppSettings
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "sr-Latn";
+        if (RecordingBitrateKbps is not (128 or 192 or 320)) RecordingBitrateKbps = 192;
+        if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();
         foreach (var pair in CreateDefaultShortcuts())
         {

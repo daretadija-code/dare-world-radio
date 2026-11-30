@@ -1,8 +1,8 @@
-﻿; Dare World Radio 2.0.0 — Inno Setup 6 Script
+﻿; Dare World Radio 2.1.0 — Inno Setup 6 Script
 ; Author: Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.1.0"
 #define MyAppPublisher "Darko Tadić"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -40,7 +40,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 
 [Languages]
 Name: "serbian_latin"; MessagesFile: "Languages\SerbianLatin.isl"; LicenseFile: "Licenses\License_sr-Latn.txt"
@@ -83,6 +83,7 @@ Source: "Staging\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs creat
 Source: "Licenses\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 Source: "..\Documentation\Korisnicko_uputstvo.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 Source: "..\Documentation\Biblioteke_i_licence.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
+Source: "..\CHANGELOG.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"

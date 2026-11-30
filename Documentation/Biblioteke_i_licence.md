@@ -1,9 +1,9 @@
-# Korišćene biblioteke i licence — Dare World Radio 2.0.0
+# Korišćene biblioteke i licence — Dare World Radio 2.1.0
 
 **Autor programa:** Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)  
 **Autorska prava:** © 2026 Darko Tadić. Sva prava zadržana.
 
-Dare World Radio 2.0.0 koristi isključivo besplatne, otvorene i zvanično distribuirane biblioteke i javne API servise:
+Dare World Radio 2.1.0 koristi isključivo besplatne, otvorene i zvanično distribuirane biblioteke i javne API servise:
 
 | Biblioteka / Servis | Verzija | Autor / Organizacija | Licenca | Namena u programu |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ Dare World Radio 2.0.0 koristi isključivo besplatne, otvorene i zvanično distr
 ## Napomena o Radio Browser API servisu
 
 Dare World Radio poštuje pravila korišćenja servisa **Radio Browser** (`https://www.radio-browser.info/`):
-- Šalje prepoznatljiv `User-Agent: DareWorldRadio/1.0.0`.
+- Šalje prepoznatljiv `User-Agent: DareWorldRadio/2.1.0`.
 - Koristi dinamičko otkrivanje API servera i paginirano preuzimanje bez preopterećivanja servera.
 - Kešira bazu lokalno u SQLite kako bi izbegao suvišne mrežne zahteve.
 - Registruje pokretanje stanica putem `/json/url/{uuid}` i omogućava glasanje i prijavljivanje neispravnih stanica.

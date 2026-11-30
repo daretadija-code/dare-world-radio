@@ -29,10 +29,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<OptionItem<AppTheme>> ThemeOptions { get; } = new();
     public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
     public ObservableCollection<OptionItem<AutoRefreshInterval>> RefreshIntervalOptions { get; } = new();
+    public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
+    public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
 
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
+    public event Func<string, string?>? BrowseFolderRequested;
 
     // General
     [ObservableProperty] private bool _startWithWindows;
@@ -66,6 +69,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Privacy
     [ObservableProperty] private bool _saveListeningHistory;
 
+    // Recording
+    [ObservableProperty] private string _recordingDirectory = string.Empty;
+    [ObservableProperty] private OptionItem<RecordingFormat>? _selectedRecordingFormat;
+    [ObservableProperty] private OptionItem<int>? _selectedRecordingBitrate;
+
+    // Updates
+    [ObservableProperty] private bool _checkUpdatesOnStartup;
+    public string CurrentVersionDisplay => LicenseContentProvider.AppVersion;
+    public string InstallModeDisplay => _main.UpdateService.IsPortableMode ? _loc["Update_Mode_Portable"] : _loc["Update_Mode_Installer"];
+
     public SettingsViewModel(MainViewModel main)
     {
         _main = main;
@@ -98,6 +111,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Weekly, _loc["Set_IntervalWeekly"]));
         RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Every14Days, _loc["Set_Interval14Days"]));
         RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Monthly, _loc["Set_IntervalMonthly"]));
+
+        RecordingFormatOptions.Clear();
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Mp3, _loc["Rec_Format_Mp3"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
+
+        RecordingBitrateOptions.Clear();
+        RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
+        RecordingBitrateOptions.Add(new OptionItem<int>(192, "192 kbps"));
+        RecordingBitrateOptions.Add(new OptionItem<int>(320, _loc["Rec_Bitrate_320"]));
     }
 
     private void LoadFromSettings(AppSettings s)
@@ -130,6 +152,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         SaveListeningHistory = s.SaveListeningHistory;
 
+        RecordingDirectory = string.IsNullOrWhiteSpace(s.RecordingDirectory)
+            ? _main.RecordingService.GetEffectiveRecordingsDirectory()
+            : s.RecordingDirectory;
+        SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == s.RecordingFormat) ?? RecordingFormatOptions[0];
+        SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == s.RecordingBitrateKbps) ?? RecordingBitrateOptions[1];
+        CheckUpdatesOnStartup = s.CheckUpdatesOnStartup;
+
         ShortcutRows.Clear();
         (string Key, string LabelKey)[] actions =
         [
@@ -142,7 +171,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             (ShortcutActionNames.ToggleFavorite, "Shortcut_ToggleFavorite"),
             (ShortcutActionNames.RefreshDatabase, "Shortcut_RefreshDatabase"),
             (ShortcutActionNames.OpenHistory, "Shortcut_OpenHistory"),
-            (ShortcutActionNames.OpenFavorites, "Shortcut_OpenFavorites")
+            (ShortcutActionNames.OpenFavorites, "Shortcut_OpenFavorites"),
+            (ShortcutActionNames.ToggleRecording, "Shortcut_ToggleRecording"),
+            (ShortcutActionNames.OpenRecordings, "Shortcut_OpenRecordings")
         ];
 
         var defaults = AppSettings.CreateDefaultShortcuts();
@@ -189,6 +220,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         updated.AccessibleNotificationsEnabled = AccessibleNotificationsEnabled;
 
         updated.SaveListeningHistory = SaveListeningHistory;
+
+        updated.RecordingDirectory = RecordingDirectory?.Trim() ?? string.Empty;
+        updated.RecordingFormat = SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3;
+        updated.RecordingBitrateKbps = SelectedRecordingBitrate?.Value ?? 192;
+        updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
 
         updated.Shortcuts.Clear();
         foreach (var row in ShortcutRows)
@@ -270,5 +306,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         await _main.RefreshStatsAndHomeAsync();
         _main.ShowNotification(_loc["Msg_LocalDataCleared"], isError: false);
         _a11y.Announce(_loc["Msg_LocalDataCleared"]);
+    }
+
+    [RelayCommand]
+    private void BrowseRecordingFolder()
+    {
+        var chosen = BrowseFolderRequested?.Invoke(RecordingDirectory);
+        if (!string.IsNullOrWhiteSpace(chosen))
+        {
+            RecordingDirectory = chosen;
+            _a11y.Announce(_loc.Format("Rec_Msg_FolderChanged", chosen));
+        }
+    }
+
+    [RelayCommand]
+    private async Task CheckUpdatesNowAsync()
+    {
+        await _main.CheckForUpdatesManualAsync();
     }
 }

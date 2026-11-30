@@ -1,8 +1,8 @@
-﻿LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
+LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
-Verzija: 2.0.0
-Datum izdanja: 29.11.2026.
+Verzija: 2.1.0
+Datum izdanja: 30.11.2026.
 Autor i vlasnik programa: Darko Tadić
 Autorska prava: © 2026 Darko Tadić. Sva prava pridržana.
 

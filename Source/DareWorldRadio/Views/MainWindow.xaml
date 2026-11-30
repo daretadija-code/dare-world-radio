@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.0.0"
+        Title="Dare World Radio 2.1.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -270,8 +270,35 @@
                     </WrapPanel>
                 </Border>
 
-                <!-- SYNC PROGRESS & NOTIFICATION BANNER -->
+                <!-- SYNC PROGRESS, UPDATE & NOTIFICATION BANNER -->
                 <StackPanel Grid.Row="2" Margin="0,0,0,8">
+                    <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="6"
+                            Padding="12,8"
+                            Margin="0,0,0,6"
+                            Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{Binding Loc[Update_Btn_UpdateNow]}"
+                                        Command="{Binding OpenUpdateDialogCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Padding="12,4"
+                                        Margin="8,0,6,0"
+                                        AutomationProperties.Name="{Binding Loc[Update_Btn_UpdateNow]}"/>
+                                <Button Content="{Binding Loc[Update_Btn_Later]}"
+                                        Command="{Binding DismissUpdateBannerCommand}"
+                                        Padding="10,4"
+                                        AutomationProperties.Name="{Binding Loc[Update_Btn_Later]}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding UpdateAvailableBannerText}"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+
                     <Border Background="{DynamicResource CardAltBackgroundBrush}"
                             BorderBrush="{DynamicResource AccentBrush}"
                             BorderThickness="1"
@@ -758,7 +785,205 @@
                     </Border>
                 </Grid>
 
-                <!-- ==================== 4. LISTENING HISTORY VIEW ==================== -->
+                <!-- ==================== 4. RECORDINGS VIEW ==================== -->
+                <Grid Grid.Row="3" Visibility="{Binding IsRecordingsView, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Recording Controls & Configuration Card -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14"
+                            Margin="0,0,0,10">
+                        <StackPanel>
+                            <!-- Live Recording Status Header -->
+                            <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Loc[Rec_StatusLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                        BorderBrush="{DynamicResource AccentBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="8,2"
+                                        Margin="0,0,14,0">
+                                    <TextBlock Text="{Binding RecordingStatusText}" FontWeight="Bold"/>
+                                </Border>
+                                <TextBlock Text="{Binding Loc[Rec_DurationLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding RecordingDurationText}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <TextBlock Text="{Binding RecordingFileSizeText}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           VerticalAlignment="Center"
+                                           Visibility="{Binding RecordingFileSizeText, Converter={StaticResource StrToVis}}"/>
+                            </WrapPanel>
+
+                            <!-- Format, Bitrate, Optional Name -->
+                            <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                    <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=RecFormatCombo}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="RecFormatCombo"
+                                              Width="240"
+                                              ItemsSource="{Binding RecordingFormatOptions}"
+                                              SelectedItem="{Binding SelectedRecordingFormat}"
+                                              IsEnabled="{Binding IsRecording, Converter={StaticResource InvBool}}"
+                                              AutomationProperties.Name="{Binding Loc[Rec_FormatLabel]}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                    <Label Content="{Binding Loc[Rec_BitrateLabel]}" Target="{Binding ElementName=RecBitrateCombo}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="RecBitrateCombo"
+                                              Width="175"
+                                              ItemsSource="{Binding RecordingBitrateOptions}"
+                                              SelectedItem="{Binding SelectedRecordingBitrate}"
+                                              IsEnabled="{Binding IsMp3RecordingSelected}"
+                                              AutomationProperties.Name="{Binding Loc[Rec_BitrateLabel]}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                                    <Label Content="{Binding Loc[Rec_CustomNameLabel]}" Target="{Binding ElementName=RecCustomNameBox}" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="RecCustomNameBox"
+                                             Width="220"
+                                             Text="{Binding CustomRecordingName, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="{Binding Loc[Rec_CustomNameHint]}"
+                                             AutomationProperties.Name="{Binding Loc[Rec_CustomNameLabel]}"
+                                             AutomationProperties.HelpText="{Binding Loc[Rec_CustomNameHint]}"/>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <!-- Folder Path + Buttons -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Label Grid.Column="0" Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=RecFolderTextBox}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="RecFolderTextBox"
+                                         Grid.Column="1"
+                                         Text="{Binding RecordingDirectory}"
+                                         IsReadOnly="True"
+                                         IsReadOnlyCaretVisible="True"
+                                         Margin="0,0,8,0"
+                                         AutomationProperties.Name="{Binding Loc[Rec_FolderLabel]}"/>
+                                <Button Grid.Column="2"
+                                        Content="{Binding Loc[Rec_Btn_ChooseFolder]}"
+                                        Command="{Binding BrowseRecordingFolderCommand}"
+                                        Margin="0,0,8,0"
+                                        AutomationProperties.Name="{Binding Loc[Rec_Btn_ChooseFolder]}"/>
+                                <Button Grid.Column="3"
+                                        Content="{Binding Loc[Rec_Btn_OpenFolder]}"
+                                        Command="{Binding OpenRecordingsFolderCommand}"
+                                        AutomationProperties.Name="{Binding Loc[Rec_Btn_OpenFolder]}"/>
+                            </Grid>
+
+                            <!-- Start / Stop Recording Action Row -->
+                            <WrapPanel VerticalAlignment="Center">
+                                <Button x:Name="RecStartButton"
+                                        Content="{Binding Loc[Rec_Btn_Start]}"
+                                        Command="{Binding StartRecordingCommand}"
+                                        IsEnabled="{Binding IsRecording, Converter={StaticResource InvBool}}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Margin="0,0,10,4"
+                                        AutomationProperties.Name="{Binding Loc[Rec_Btn_Start]}"/>
+                                <Button x:Name="RecStopButton"
+                                        Content="{Binding Loc[Rec_Btn_Stop]}"
+                                        Command="{Binding StopRecordingCommand}"
+                                        IsEnabled="{Binding IsRecording}"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        Margin="0,0,14,4"
+                                        AutomationProperties.Name="{Binding Loc[Rec_Btn_Stop]}"/>
+                                <TextBlock Text="{Binding Loc[Rec_AviInfoNote]}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           FontSize="{DynamicResource AppSmallFontSize}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Saved Recordings Action Toolbar -->
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8" VerticalAlignment="Center">
+                        <Button Content="{Binding Loc[Rec_Btn_PlayRecording]}"
+                                Command="{Binding PlaySelectedRecordingCommand}"
+                                CommandParameter="{Binding SelectedRecording}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,0,8,4"
+                                AutomationProperties.Name="{Binding Loc[Rec_Btn_PlayRecording]}"/>
+                        <Button Content="{Binding Loc[Rec_Btn_Rename]}"
+                                Command="{Binding RenameSelectedRecordingCommand}"
+                                CommandParameter="{Binding SelectedRecording}"
+                                Margin="0,0,8,4"
+                                AutomationProperties.Name="{Binding Loc[Rec_Btn_Rename]}"/>
+                        <Button Content="{Binding Loc[Rec_Btn_Delete]}"
+                                Command="{Binding DeleteSelectedRecordingCommand}"
+                                CommandParameter="{Binding SelectedRecording}"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Margin="0,0,8,4"
+                                AutomationProperties.Name="{Binding Loc[Rec_Btn_Delete]}"/>
+                        <Button Content="{Binding Loc[Rec_Btn_RefreshList]}"
+                                Command="{Binding RefreshRecordingsCommand}"
+                                Margin="0,0,0,4"
+                                AutomationProperties.Name="{Binding Loc[Rec_Btn_RefreshList]}"/>
+                    </WrapPanel>
+
+                    <!-- Saved Recordings List -->
+                    <Border Grid.Row="2" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Height="34">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2.6*"/>
+                                    <ColumnDefinition Width="0.7*"/>
+                                    <ColumnDefinition Width="0.9*"/>
+                                    <ColumnDefinition Width="1.3*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Loc[Rec_Col_Name]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Loc[Col_Format]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Loc[Rec_Col_Size]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Loc[Col_DateTime]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                            </Grid>
+
+                            <ListBox x:Name="RecordingsListBox"
+                                     ItemsSource="{Binding Recordings}"
+                                     SelectedItem="{Binding SelectedRecording, Mode=TwoWay}"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     AutomationProperties.Name="{Binding Loc[Nav_Recordings]}"
+                                     MouseDoubleClick="RecordingsListBox_DoubleClick"
+                                     KeyDown="RecordingsListBox_KeyDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="6,9"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2.6*"/>
+                                                <ColumnDefinition Width="0.7*"/>
+                                                <ColumnDefinition Width="0.9*"/>
+                                                <ColumnDefinition Width="1.3*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontWeight="SemiBold" Margin="6,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Format}" Margin="6,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding FileSizeDisplay}" Margin="6,0"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding CreatedDisplay}" Margin="6,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ==================== 5. LISTENING HISTORY VIEW ==================== -->
                 <Grid Grid.Row="3" Visibility="{Binding IsHistoryView, Converter={StaticResource BoolToVis}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -869,23 +1094,42 @@
                                TextTrimming="CharacterEllipsis"
                                Margin="0,3,0,0"
                                Visibility="{Binding NowPlayingText, Converter={StaticResource StrToVis}}"/>
+
+                    <!-- Live Recording Indicator in Player Bar -->
+                    <WrapPanel Margin="0,3,0,0" Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="⏺ " Foreground="{DynamicResource DangerBrush}" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}"/>
+                        <TextBlock Text="{Binding RecordingStatusText}" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding RecordingDurationText}" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding RecordingFileSizeText}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                    </WrapPanel>
                 </StackPanel>
 
-                <!-- Center: Playback Transport Controls -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                <!-- Center: Playback & Recording Transport Controls -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                     <Button Content="{Binding Loc[Btn_Play]}"
                             Command="{Binding PlaySelectedCommand}"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Margin="0,0,8,0"
+                            Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                     <Button Content="{Binding Loc[Btn_Pause]}"
                             Command="{Binding PlayPauseCommand}"
-                            Margin="0,0,8,0"
+                            Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Pause]}"/>
                     <Button Content="{Binding Loc[Btn_Stop]}"
                             Command="{Binding StopPlaybackCommand}"
-                            Margin="0,0,8,0"
+                            Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Stop]}"/>
+                    <Button Content="{Binding Loc[Rec_Btn_Start]}"
+                            Command="{Binding StartRecordingCommand}"
+                            Visibility="{Binding IsRecording, Converter={StaticResource InvBoolToVis}}"
+                            Margin="0,0,6,0"
+                            AutomationProperties.Name="{Binding Loc[Rec_Btn_Start]}"/>
+                    <Button Content="{Binding Loc[Rec_Btn_Stop]}"
+                            Command="{Binding StopRecordingCommand}"
+                            Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource DangerButtonStyle}"
+                            Margin="0,0,6,0"
+                            AutomationProperties.Name="{Binding Loc[Rec_Btn_Stop]}"/>
                     <Button Command="{Binding ToggleCurrentFavoriteCommand}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

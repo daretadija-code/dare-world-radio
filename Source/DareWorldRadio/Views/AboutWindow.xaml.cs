@@ -7,12 +7,20 @@ public partial class AboutWindow : Window
 {
     private readonly LocalizationService _loc;
     private readonly LogService? _log;
+    private readonly AccessibilityService? _a11y;
+    private readonly Func<Task>? _checkUpdatesAction;
 
-    public AboutWindow(LocalizationService loc, LogService? log = null)
+    public AboutWindow(
+        LocalizationService loc,
+        LogService? log = null,
+        AccessibilityService? a11y = null,
+        Func<Task>? checkUpdatesAction = null)
     {
         InitializeComponent();
         _loc = loc;
         _log = log;
+        _a11y = a11y;
+        _checkUpdatesAction = checkUpdatesAction;
         DataContext = loc;
     }
 
@@ -20,6 +28,31 @@ public partial class AboutWindow : Window
     {
         var licenseWindow = new LicenseWindow(_loc, _log) { Owner = this };
         licenseWindow.ShowDialog();
+    }
+
+    private void SupportDevelopmentButton_Click(object sender, RoutedEventArgs e)
+    {
+        var donationWindow = new DonationWindow(_loc, _a11y, _log) { Owner = this };
+        donationWindow.ShowDialog();
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkUpdatesAction is null)
+        {
+            LicenseContentProvider.TryOpenExternalUri(UpdateService.OfficialRepoUrl + "/releases", _log);
+            return;
+        }
+
+        CheckUpdatesButton.IsEnabled = false;
+        try
+        {
+            await _checkUpdatesAction();
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
     }
 
     private void EmailButton_Click(object sender, RoutedEventArgs e)
@@ -30,6 +63,11 @@ public partial class AboutWindow : Window
     private void TelegramButton_Click(object sender, RoutedEventArgs e)
     {
         LicenseContentProvider.TryOpenExternalUri(LicenseContentProvider.AuthorTelegramUrl, _log);
+    }
+
+    private void GitHubButton_Click(object sender, RoutedEventArgs e)
+    {
+        LicenseContentProvider.TryOpenExternalUri(UpdateService.OfficialRepoUrl, _log);
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

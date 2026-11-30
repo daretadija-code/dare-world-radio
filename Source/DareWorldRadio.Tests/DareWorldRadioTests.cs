@@ -294,9 +294,159 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
+            Assert.Contains("2.1.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
         }
+    }
+
+    [Fact]
+    public void RecordingService_Naming_Sout_Rename_Delete_And_Settings_Work()
+    {
+        var settings = new SettingsService(_paths, _log);
+        using var rec = new RecordingService(_paths, settings, _log);
+
+        // 1. Auto-naming & sanitization (station + date + unique collision suffix)
+        var recDir = rec.GetEffectiveRecordingsDirectory();
+        var now = new DateTime(2026, 11, 30, 14, 25, 10);
+        var path1 = RecordingService.BuildUniqueFilePath(recDir, "Radio Beograd 1: Live/FM?", RecordingFormat.Mp3, now);
+        Assert.EndsWith(".mp3", path1);
+        Assert.Contains("Radio Beograd 1", Path.GetFileName(path1));
+        Assert.Contains("2026-11-30_14-25-10", Path.GetFileName(path1));
+        Assert.DoesNotContain(":", Path.GetFileName(path1));
+
+        File.WriteAllBytes(path1, new byte[4096]);
+        var path2 = RecordingService.BuildUniqueFilePath(recDir, "Radio Beograd 1: Live/FM?", RecordingFormat.Mp3, now);
+        Assert.NotEqual(path1, path2);
+        Assert.EndsWith("_2.mp3", path2);
+
+        // 2. Sout options for 128, 192, 320 kbps MP3 and AVI
+        Assert.Contains("acodec=mp3,ab=128", RecordingService.BuildSoutOption(path1, RecordingFormat.Mp3, 128));
+        Assert.Contains("acodec=mp3,ab=192", RecordingService.BuildSoutOption(path1, RecordingFormat.Mp3, 192));
+        Assert.Contains("acodec=mp3,ab=320", RecordingService.BuildSoutOption(path1, RecordingFormat.Mp3, 320));
+        Assert.Contains("mux=avi", RecordingService.BuildSoutOption(path1, RecordingFormat.Avi, 192));
+
+        // 3. List, Rename, Delete recordings
+        var list = rec.ListRecordings(recDir);
+        Assert.Single(list);
+        Assert.Equal("MP3", list[0].Format);
+
+        var (renamedOk, newPath, errKey) = rec.RenameRecording(path1, "Moja Emisija ČĆŽŠĐ");
+        Assert.True(renamedOk, $"Rename failed: {errKey}");
+        Assert.NotNull(newPath);
+        Assert.True(File.Exists(newPath!));
+        Assert.False(File.Exists(path1));
+        Assert.EndsWith(".mp3", newPath);
+
+        var (deletedOk, delErr) = rec.DeleteRecording(newPath);
+        Assert.True(deletedOk, $"Delete failed: {delErr}");
+        Assert.False(File.Exists(newPath));
+        Assert.Empty(rec.ListRecordings(recDir));
+
+        // 4. Genuine video track check rejects null/empty
+        Assert.False(RecordingService.ContainsGenuineVideoTrack(null));
+        Assert.False(RecordingService.ContainsGenuineVideoTrack([]));
+    }
+
+    [Fact]
+    public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
+    {
+        // 1. Version comparison
+        Assert.Equal("2.1.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.0.0", "2.1.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.1.0", "v2.2.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.1.0", "v2.1.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.1.0", "v2.0.0"));
+
+        // 2. Strict official GitHub repo URL validation
+        Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
+            "https://github.com/daretadija-code/dare-world-radio/releases/download/v2.1.0/Dare.World.Radio.Setup.exe"));
+        Assert.False(UpdateService.IsTrustedOfficialDownloadUrl(
+            "http://github.com/daretadija-code/dare-world-radio/releases/download/v2.1.0/Dare.World.Radio.Setup.exe"));
+        Assert.False(UpdateService.IsTrustedOfficialDownloadUrl(
+            "https://github.com/other-user/dare-world-radio/releases/download/v2.1.0/Dare.World.Radio.Setup.exe"));
+        Assert.False(UpdateService.IsTrustedOfficialDownloadUrl(
+            "https://evil.example.com/Dare.World.Radio.Setup.exe"));
+
+        // 3. Parse GitHub release JSON (both Installer and Portable modes) + SHA-256 extraction
+        var fakeShaSetup = "1111111111111111111111111111111111111111111111111111111111111111";
+        var fakeShaPortable = "2222222222222222222222222222222222222222222222222222222222222222";
+        var releaseJson = $$"""
+            {
+              "tag_name": "v2.2.0",
+              "name": "Dare World Radio 2.2.0",
+              "html_url": "https://github.com/daretadija-code/dare-world-radio/releases/tag/v2.2.0",
+              "body": "## SHA-256 Checksums\n| `Dare World Radio Setup.exe` | 100 MB | `{{fakeShaSetup}}` |\n| `Dare World Radio Portable.zip` | 105 MB | `{{fakeShaPortable}}` |",
+              "assets": [
+                {
+                  "name": "Dare.World.Radio.Setup.exe",
+                  "size": 100000000,
+                  "browser_download_url": "https://github.com/daretadija-code/dare-world-radio/releases/download/v2.2.0/Dare.World.Radio.Setup.exe"
+                },
+                {
+                  "name": "Dare.World.Radio.Portable.zip",
+                  "size": 105000000,
+                  "browser_download_url": "https://github.com/daretadija-code/dare-world-radio/releases/download/v2.2.0/Dare.World.Radio.Portable.zip"
+                }
+              ]
+            }
+            """;
+
+        using var updater = new UpdateService(_paths, _log);
+        var portableParsed = await updater.ParseReleaseJsonAsync(releaseJson, isPortableMode: true);
+        Assert.NotNull(portableParsed);
+        Assert.Equal("2.2.0", portableParsed!.Version);
+        Assert.Equal("Dare.World.Radio.Portable.zip", portableParsed.PackageFileName);
+        Assert.Equal(fakeShaPortable, portableParsed.ExpectedSha256);
+
+        var installerParsed = await updater.ParseReleaseJsonAsync(releaseJson, isPortableMode: false);
+        Assert.NotNull(installerParsed);
+        Assert.Equal("Dare.World.Radio.Setup.exe", installerParsed!.PackageFileName);
+        Assert.Equal(fakeShaSetup, installerParsed.ExpectedSha256);
+
+        // 4. SHA-256 computation check
+        var sampleFile = Path.Combine(_tempDir, "sample.bin");
+        await File.WriteAllTextAsync(sampleFile, "Dare World Radio 2.1.0");
+        var sha = await UpdateService.ComputeSha256Async(sampleFile);
+        Assert.Equal(64, sha.Length);
+
+        // 5. Portable update preserves user data AND rolls back cleanly on failure
+        var portableTarget = Path.Combine(_tempDir, "PortableTarget");
+        var stagingDir = Path.Combine(_tempDir, "StagingPayload");
+        var backupDir = Path.Combine(_tempDir, "Backup");
+
+        Directory.CreateDirectory(Path.Combine(portableTarget, "Data", "Database"));
+        Directory.CreateDirectory(Path.Combine(portableTarget, "Data", "Recordings"));
+        await File.WriteAllTextAsync(Path.Combine(portableTarget, "Dare World Radio Portable.exe"), "OLD_EXE_2.0.0");
+        await File.WriteAllTextAsync(Path.Combine(portableTarget, "portable.flag"), "portable");
+        await File.WriteAllTextAsync(Path.Combine(portableTarget, "Data", "settings.json"), "{\"Theme\":\"Dark\"}");
+        await File.WriteAllTextAsync(Path.Combine(portableTarget, "Data", "Database", "dare_world_radio.db"), "USER_DB");
+        await File.WriteAllTextAsync(Path.Combine(portableTarget, "Data", "Recordings", "emisija.mp3"), "USER_MP3");
+
+        Directory.CreateDirectory(stagingDir);
+        await File.WriteAllTextAsync(Path.Combine(stagingDir, "Dare World Radio Portable.exe"), "NEW_EXE_2.1.0");
+        await File.WriteAllTextAsync(Path.Combine(stagingDir, "new_feature.dll"), "NEW_DLL");
+
+        // 5a. Simulated failure triggers automatic rollback while keeping all user data intact!
+        var failRes = UpdateService.ApplyPortableUpdateWithRollback(portableTarget, stagingDir, backupDir, simulateFailureAfterCopy: true);
+        Assert.False(failRes.Success);
+        Assert.True(failRes.RolledBack);
+        Assert.Equal("OLD_EXE_2.0.0", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Dare World Radio Portable.exe")));
+        Assert.False(File.Exists(Path.Combine(portableTarget, "new_feature.dll")));
+        Assert.Equal("USER_DB", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "Database", "dare_world_radio.db")));
+        Assert.Equal("USER_MP3", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "Recordings", "emisija.mp3")));
+        Assert.True(File.Exists(Path.Combine(portableTarget, "portable.flag")));
+
+        // 5b. Successful portable update replaces program files and preserves ALL user data!
+        var okRes = UpdateService.ApplyPortableUpdateWithRollback(portableTarget, stagingDir, backupDir, simulateFailureAfterCopy: false);
+        Assert.True(okRes.Success, okRes.ErrorMessage);
+        Assert.False(okRes.RolledBack);
+        Assert.Equal("NEW_EXE_2.1.0", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Dare World Radio Portable.exe")));
+        Assert.True(File.Exists(Path.Combine(portableTarget, "new_feature.dll")));
+        Assert.Equal("USER_DB", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "Database", "dare_world_radio.db")));
+        Assert.Equal("USER_MP3", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "Recordings", "emisija.mp3")));
+        Assert.Equal("{\"Theme\":\"Dark\"}", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "settings.json")));
+        Assert.True(File.Exists(Path.Combine(portableTarget, "portable.flag")));
     }
 }

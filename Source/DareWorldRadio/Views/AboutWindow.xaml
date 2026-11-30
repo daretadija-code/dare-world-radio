@@ -82,13 +82,22 @@
                                     AutomationProperties.Name="{Binding [Contact_EmailButton]}"/>
                         </WrapPanel>
 
-                        <WrapPanel>
+                        <WrapPanel Margin="0,0,0,6">
                             <TextBlock Text="{Binding [Contact_TelegramLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button x:Name="TelegramLinkButton"
                                     Content="https://t.me/Dare988"
                                     Click="TelegramButton_Click"
                                     Padding="10,4"
                                     AutomationProperties.Name="{Binding [Contact_TelegramButton]}"/>
+                        </WrapPanel>
+
+                        <WrapPanel>
+                            <TextBlock Text="GitHub:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button x:Name="GitHubLinkButton"
+                                    Content="https://github.com/daretadija-code/dare-world-radio"
+                                    Click="GitHubButton_Click"
+                                    Padding="10,4"
+                                    AutomationProperties.Name="{Binding [About_GitHubButton]}"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
@@ -118,25 +127,39 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Footer: View License + Close -->
+        <!-- Footer: View License + Support Development + Check Updates + Close -->
         <Grid Grid.Row="2" Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Button x:Name="ViewLicenseButton"
-                    Grid.Column="0"
-                    Content="{Binding [Btn_ViewLicense]}"
-                    MinWidth="150"
-                    Click="ViewLicenseButton_Click"
-                    AutomationProperties.Name="{Binding [Btn_ViewLicense]}"/>
+            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                <Button x:Name="ViewLicenseButton"
+                        Content="{Binding [Btn_ViewLicense]}"
+                        MinWidth="130"
+                        Margin="0,0,8,4"
+                        Click="ViewLicenseButton_Click"
+                        AutomationProperties.Name="{Binding [Btn_ViewLicense]}"/>
+                <Button x:Name="SupportDevelopmentButton"
+                        Content="{Binding [Nav_Support]}"
+                        MinWidth="135"
+                        Margin="0,0,8,4"
+                        Click="SupportDevelopmentButton_Click"
+                        AutomationProperties.Name="{Binding [Nav_Support]}"/>
+                <Button x:Name="CheckUpdatesButton"
+                        Content="{Binding [Update_Btn_CheckNow]}"
+                        MinWidth="145"
+                        Margin="0,0,8,4"
+                        Click="CheckUpdatesButton_Click"
+                        AutomationProperties.Name="{Binding [Update_Btn_CheckNow]}"/>
+            </WrapPanel>
 
-            <Button Grid.Column="2"
+            <Button Grid.Column="1"
                     Content="{Binding [Btn_Close]}"
                     Style="{StaticResource PrimaryButtonStyle}"
-                    MinWidth="115"
+                    MinWidth="110"
+                    VerticalAlignment="Top"
                     IsDefault="True"
                     IsCancel="True"
                     Click="CloseButton_Click"

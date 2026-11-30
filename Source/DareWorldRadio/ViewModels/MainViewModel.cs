@@ -27,6 +27,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly DatabaseService _db;
     private readonly RadioBrowserApiService _api;
     private readonly RadioPlayerService _player;
+    private readonly RecordingService _recorder;
+    private readonly UpdateService _updater;
     private readonly SettingsService _settings;
     private readonly LocalizationService _loc;
     private readonly AccessibilityService _a11y;
@@ -44,6 +46,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public SettingsService SettingsService => _settings;
     public DatabaseService DatabaseService => _db;
     public RadioBrowserApiService ApiService => _api;
+    public RecordingService RecordingService => _recorder;
+    public UpdateService UpdateService => _updater;
     public AccessibilityService AccessibilityService => _a11y;
     public ThemeService ThemeService => _theme;
     public LogService LogService => _log;
@@ -53,7 +57,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenSettingsDialogRequested;
     public event EventHandler? OpenAboutDialogRequested;
     public event EventHandler? OpenLicenseDialogRequested;
+    public event EventHandler? OpenDonationDialogRequested;
+    public event Func<UpdateReleaseInfo, bool>? OpenUpdateDialogRequested;
+    public event EventHandler? ExitApplicationRequested;
     public event Func<string, string, string?>? TextPromptRequested;
+    public event Func<string, string, string, string?>? TextPromptWithDefaultRequested;
+    public event Func<string, string?>? BrowseFolderRequested;
     public event Func<string, bool>? ConfirmRequested;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
@@ -85,6 +94,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Custom stations
     public ObservableCollection<RadioStation> CustomStations { get; } = new();
 
+    // Recordings
+    public ObservableCollection<RecordingItem> Recordings { get; } = new();
+    public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
+    public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
+
     [ObservableProperty] private NavigationItem? _selectedNavItem;
     [ObservableProperty] private NavigationSection _activeSection = NavigationSection.Home;
     [ObservableProperty] private string _sectionHeaderTitle = string.Empty;
@@ -96,6 +110,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private FavoriteCategory? _targetAssignCategory;
     [ObservableProperty] private ListeningHistoryEntry? _selectedHistoryEntry;
     [ObservableProperty] private RadioStation? _selectedCustomStation;
+    [ObservableProperty] private RecordingItem? _selectedRecording;
 
     // Search & Filters
     [ObservableProperty] private string _searchText = string.Empty;
@@ -156,6 +171,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _streamTestStatus = string.Empty;
     [ObservableProperty] private bool _isTestingStream;
 
+    // Recording UI properties
+    [ObservableProperty] private bool _isRecording;
+    [ObservableProperty] private string _recordingStatusText = string.Empty;
+    [ObservableProperty] private string _recordingDurationText = "00:00:00";
+    [ObservableProperty] private string _recordingFileSizeText = string.Empty;
+    [ObservableProperty] private string _recordingStationName = string.Empty;
+    [ObservableProperty] private string _recordingDirectory = string.Empty;
+    [ObservableProperty] private string _customRecordingName = string.Empty;
+    [ObservableProperty] private OptionItem<RecordingFormat>? _selectedRecordingFormat;
+    [ObservableProperty] private OptionItem<int>? _selectedRecordingBitrate;
+    public bool IsMp3RecordingSelected => (SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3) == RecordingFormat.Mp3;
+
+    // Auto-Update UI properties
+    [ObservableProperty] private bool _isCheckingUpdates;
+    [ObservableProperty] private bool _hasUpdateAvailable;
+    [ObservableProperty] private string _updateAvailableBannerText = string.Empty;
+    private UpdateReleaseInfo? _availableUpdateRelease;
+
     // View layout visibility helpers
     public bool IsHomeView => ActiveSection == NavigationSection.Home;
     public bool IsStationBrowseView => ActiveSection is NavigationSection.AllStations
@@ -183,12 +216,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Languages
         or NavigationSection.Popular;
     public bool IsMyStationsView => ActiveSection == NavigationSection.MyStations;
+    public bool IsRecordingsView => ActiveSection == NavigationSection.Recordings;
     public bool IsHistoryView => ActiveSection == NavigationSection.History;
 
     public MainViewModel(
         DatabaseService db,
         RadioBrowserApiService api,
         RadioPlayerService player,
+        RecordingService recorder,
+        UpdateService updater,
         SettingsService settings,
         LocalizationService loc,
         AccessibilityService a11y,
@@ -198,6 +234,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _db = db;
         _api = api;
         _player = player;
+        _recorder = recorder;
+        _updater = updater;
         _settings = settings;
         _loc = loc;
         _a11y = a11y;
@@ -208,9 +246,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
         _currentStationName = _loc["Player_NoStation"];
         _playbackStatusText = _loc["Status_Stopped"];
+        _recordingStatusText = _loc["Rec_Status_Idle"];
+        _recordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
 
         BuildNavigationItems();
         RebuildSortOptions();
+        RebuildRecordingOptions();
         SelectedNavItem = NavigationItems[0];
 
         _player.StateChanged += OnPlayerStateChanged;
@@ -218,6 +259,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.ElapsedChanged += OnPlayerElapsedChanged;
         _player.VolumeChanged += OnPlayerVolumeChanged;
         _player.MuteChanged += OnPlayerMuteChanged;
+        _recorder.StateChanged += OnRecorderStateChanged;
+        _recorder.ProgressUpdated += OnRecorderProgressUpdated;
         _loc.LanguageChanged += OnLanguageChanged;
     }
 
@@ -250,6 +293,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             StartAutoRefreshTimer();
+            RefreshRecordings();
+
+            if (_settings.Current.CheckUpdatesOnStartup)
+            {
+                _ = CheckForUpdatesStartupAsync();
+            }
 
             if (_settings.Current.AutoConnectLastStation &&
                 !string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationUuid))
@@ -284,8 +333,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (NavigationSection.Favorites, "★", "Nav_Favorites"),
             (NavigationSection.RecentlyPlayed, "⏱", "Nav_RecentlyPlayed"),
             (NavigationSection.MyStations, "➕", "Nav_MyStations"),
+            (NavigationSection.Recordings, "⏺", "Nav_Recordings"),
             (NavigationSection.History, "📜", "Nav_History"),
             (NavigationSection.Settings, "⚙", "Nav_Settings"),
+            (NavigationSection.Support, "❤", "Nav_Support"),
             (NavigationSection.About, "ℹ", "Nav_About"),
             (NavigationSection.License, "⚖", "Nav_License")
         ];
@@ -316,6 +367,44 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _suppressFilterReload = false;
     }
 
+    private void RebuildRecordingOptions()
+    {
+        var currentFormat = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
+        var currentBitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
+
+        RecordingFormatOptions.Clear();
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Mp3, _loc["Rec_Format_Mp3"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
+
+        RecordingBitrateOptions.Clear();
+        RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
+        RecordingBitrateOptions.Add(new OptionItem<int>(192, "192 kbps"));
+        RecordingBitrateOptions.Add(new OptionItem<int>(320, _loc["Rec_Bitrate_320"]));
+
+        SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == currentFormat) ?? RecordingFormatOptions[0];
+        SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == currentBitrate) ?? RecordingBitrateOptions[1];
+        OnPropertyChanged(nameof(IsMp3RecordingSelected));
+    }
+
+    partial void OnSelectedRecordingFormatChanged(OptionItem<RecordingFormat>? value)
+    {
+        OnPropertyChanged(nameof(IsMp3RecordingSelected));
+        if (value is not null && !_isInitializing && _settings.Current.RecordingFormat != value.Value)
+        {
+            _settings.Current.RecordingFormat = value.Value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+    }
+
+    partial void OnSelectedRecordingBitrateChanged(OptionItem<int>? value)
+    {
+        if (value is not null && !_isInitializing && _settings.Current.RecordingBitrateKbps != value.Value)
+        {
+            _settings.Current.RecordingBitrateKbps = value.Value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         RunOnUi(() =>
@@ -327,6 +416,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (activeNav is not null) SectionHeaderTitle = activeNav.Title;
 
             RebuildSortOptions();
+            RebuildRecordingOptions();
+            if (!IsRecording)
+            {
+                RecordingStatusText = _loc["Rec_Status_Idle"];
+            }
+            if (_availableUpdateRelease is not null)
+            {
+                UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", _availableUpdateRelease.Version);
+            }
             if (CurrentStation is null)
             {
                 CurrentStationName = _loc["Player_NoStation"];
@@ -362,6 +460,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             OpenSettingsDialogRequested?.Invoke(this, EventArgs.Empty);
             // Restore selection to current active section so sidebar stays consistent
+            var restore = NavigationItems.FirstOrDefault(n => n.Section == ActiveSection);
+            if (restore is not null && restore != value)
+            {
+                RunOnUi(() => SelectedNavItem = restore);
+            }
+            return;
+        }
+
+        if (value.Section == NavigationSection.Support)
+        {
+            OpenDonationDialogRequested?.Invoke(this, EventArgs.Empty);
             var restore = NavigationItems.FirstOrDefault(n => n.Section == ActiveSection);
             if (restore is not null && restore != value)
             {
@@ -440,6 +549,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsFavoritesToolbarVisible));
         OnPropertyChanged(nameof(IsPaginationVisible));
         OnPropertyChanged(nameof(IsMyStationsView));
+        OnPropertyChanged(nameof(IsRecordingsView));
         OnPropertyChanged(nameof(IsHistoryView));
     }
 
@@ -493,6 +603,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 case NavigationSection.MyStations:
                     await LoadCustomStationsAsync();
+                    break;
+
+                case NavigationSection.Recordings:
+                    RefreshRecordings();
                     break;
 
                 case NavigationSection.History:
@@ -1713,11 +1827,371 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var s = _settings.Current;
         SaveListeningHistory = s.SaveListeningHistory;
+        RecordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
         _loc.SetLanguage(s.LanguageCode);
+        RebuildRecordingOptions();
         _theme.ApplyTheme(s.Theme, s.FontSize, s.HighContrastMode);
         StartAutoRefreshTimer();
+        RefreshRecordings();
         ShowNotification(_loc["Msg_SettingsSaved"], isError: false);
         _a11y.Announce(_loc["Msg_SettingsSaved"]);
+    }
+
+    // ==================== RADIO RECORDING ====================
+
+    [RelayCommand]
+    public async Task StartRecordingAsync()
+    {
+        var target = CurrentStation ?? (ActiveSection == NavigationSection.MyStations ? SelectedCustomStation : SelectedStation);
+        if (target is null || target.StationUuid.StartsWith("recording-", StringComparison.OrdinalIgnoreCase))
+        {
+            var err = _loc["Rec_Err_NoStationSelected"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
+        }
+
+        if (_recorder.IsRecordingStation(target))
+        {
+            var dupMsg = _loc.Format("Rec_Err_AlreadyRecordingSameStation", target.Name);
+            ShowNotification(dupMsg, isError: true);
+            _a11y.AnnounceError(dupMsg);
+            return;
+        }
+
+        var format = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
+        var bitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
+        var customName = string.IsNullOrWhiteSpace(CustomRecordingName) ? null : CustomRecordingName.Trim();
+
+        var result = await _recorder.StartRecordingAsync(target, format, bitrate, customName);
+        if (!result.Success)
+        {
+            var errText = ResolveRecordingMessage(result.ErrorKey, result.ErrorDetail);
+            ShowNotification(errText, isError: true);
+            _a11y.AnnounceError(errText);
+            return;
+        }
+
+        RunOnUi(() => CustomRecordingName = string.Empty);
+    }
+
+    [RelayCommand]
+    public async Task StopRecordingAsync()
+    {
+        if (!_recorder.IsRecording) return;
+        await _recorder.StopRecordingAsync();
+        RefreshRecordings();
+    }
+
+    [RelayCommand]
+    public async Task ToggleRecordingAsync()
+    {
+        if (_recorder.IsRecording)
+        {
+            await StopRecordingAsync();
+        }
+        else
+        {
+            await StartRecordingAsync();
+        }
+    }
+
+    public void StopRecordingSafelyForShutdown()
+    {
+        if (_recorder.IsRecording)
+        {
+            _recorder.StopRecordingSafelyForShutdown();
+        }
+    }
+
+    [RelayCommand]
+    public void RefreshRecordings()
+    {
+        var dir = _recorder.GetEffectiveRecordingsDirectory();
+        var list = _recorder.ListRecordings(dir);
+        RunOnUi(() =>
+        {
+            RecordingDirectory = dir;
+            Recordings.Clear();
+            foreach (var item in list) Recordings.Add(item);
+            if (SelectedRecording is null || !Recordings.Any(r => r.FilePath == SelectedRecording.FilePath))
+            {
+                SelectedRecording = Recordings.FirstOrDefault();
+            }
+        });
+    }
+
+    [RelayCommand]
+    private void BrowseRecordingFolder()
+    {
+        var chosen = BrowseFolderRequested?.Invoke(RecordingDirectory);
+        if (string.IsNullOrWhiteSpace(chosen)) return;
+
+        _settings.Current.RecordingDirectory = chosen;
+        try { _settings.Save(_settings.Current); } catch { }
+        RecordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
+        RefreshRecordings();
+
+        var msg = _loc.Format("Rec_Msg_FolderChanged", RecordingDirectory);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    private void OpenRecordingsFolder()
+    {
+        if (!_recorder.OpenRecordingsFolder(RecordingDirectory))
+        {
+            ShowNotification(_loc["Rec_Err_OpenFolderFailed"], isError: true);
+            _a11y.AnnounceError(_loc["Rec_Err_OpenFolderFailed"]);
+        }
+    }
+
+    [RelayCommand]
+    public async Task PlaySelectedRecordingAsync(RecordingItem? item)
+    {
+        var target = item ?? SelectedRecording;
+        if (target is null) return;
+        await _player.PlayLocalFileAsync(target.FilePath, target.DisplayName);
+    }
+
+    [RelayCommand]
+    private async Task RenameSelectedRecordingAsync(RecordingItem? item)
+    {
+        var target = item ?? SelectedRecording;
+        if (target is null) return;
+
+        var newName = TextPromptWithDefaultRequested?.Invoke(
+            _loc["Rec_Btn_Rename"],
+            _loc["Rec_RenamePrompt"],
+            target.DisplayName);
+        if (string.IsNullOrWhiteSpace(newName)) return;
+
+        // If this recording is currently playing in LibVLC, stop playback first to unlock file
+        if (string.Equals(_player.CurrentLocalFilePath, target.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            await _player.StopAsync();
+            await Task.Delay(150);
+        }
+
+        var (ok, newPath, errKey) = _recorder.RenameRecording(target.FilePath, newName);
+        if (!ok)
+        {
+            var err = !string.IsNullOrWhiteSpace(errKey) ? _loc[errKey] : _loc["Rec_Err_RenameFailed"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
+        }
+
+        RefreshRecordings();
+        var msg = _loc.Format("Rec_Msg_Renamed", System.IO.Path.GetFileName(newPath ?? newName));
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    private async Task DeleteSelectedRecordingAsync(RecordingItem? item)
+    {
+        var target = item ?? SelectedRecording;
+        if (target is null) return;
+
+        var confirmed = ConfirmRequested?.Invoke(_loc.Format("Rec_Confirm_Delete", target.FileName)) ?? true;
+        if (!confirmed) return;
+
+        if (string.Equals(_player.CurrentLocalFilePath, target.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            await _player.StopAsync();
+            await Task.Delay(150);
+        }
+
+        var (ok, errKey) = _recorder.DeleteRecording(target.FilePath);
+        if (!ok)
+        {
+            var err = !string.IsNullOrWhiteSpace(errKey) ? _loc[errKey] : _loc["Rec_Err_DeleteFailed"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
+        }
+
+        RefreshRecordings();
+        var msg = _loc.Format("Rec_Msg_Deleted", target.FileName);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    private void OnRecorderStateChanged(object? sender, RecordingStateChangedEventArgs e)
+    {
+        RunOnUi(() =>
+        {
+            IsRecording = e.Status is RecordingStatus.Probing or RecordingStatus.Recording;
+            RecordingStationName = IsRecording ? e.StationName : string.Empty;
+
+            if (e.Status == RecordingStatus.Probing)
+            {
+                RecordingStatusText = _loc["Rec_Status_ProbingVideo"];
+                _a11y.Announce(RecordingStatusText);
+            }
+            else if (e.Status == RecordingStatus.Recording)
+            {
+                var fmt = e.Format == RecordingFormat.Avi ? "AVI" : $"MP3 {e.BitrateKbps} kbps";
+                RecordingStatusText = _loc.Format("Rec_Status_RecordingActive", e.StationName, fmt);
+                RecordingDurationText = "00:00:00";
+                RecordingFileSizeText = "0 KB";
+                var msg = _loc.Format("Rec_Msg_Started", e.StationName, fmt);
+                ShowNotification(msg, isError: false);
+                _a11y.Announce(msg);
+            }
+            else if (e.Status == RecordingStatus.Completed)
+            {
+                RecordingStatusText = _loc["Rec_Status_Idle"];
+                RecordingDurationText = "00:00:00";
+                RecordingFileSizeText = string.Empty;
+                var msg = ResolveRecordingMessage(e.MessageKey, e.Detail);
+                ShowNotification(msg, isError: false);
+                _a11y.Announce(msg);
+                RefreshRecordings();
+            }
+            else if (e.Status == RecordingStatus.Interrupted)
+            {
+                RecordingStatusText = _loc["Rec_Status_Idle"];
+                RecordingDurationText = "00:00:00";
+                RecordingFileSizeText = string.Empty;
+                var msg = ResolveRecordingMessage(e.MessageKey, e.Detail);
+                ShowNotification(msg, isError: true);
+                _a11y.AnnounceError(msg);
+                RefreshRecordings();
+            }
+            else if (e.Status == RecordingStatus.Error)
+            {
+                RecordingStatusText = _loc["Rec_Status_Idle"];
+                RecordingDurationText = "00:00:00";
+                RecordingFileSizeText = string.Empty;
+                var msg = ResolveRecordingMessage(e.MessageKey, e.Detail);
+                ShowNotification(msg, isError: true);
+                _a11y.AnnounceError(msg);
+            }
+            else
+            {
+                RecordingStatusText = _loc["Rec_Status_Idle"];
+                RecordingDurationText = "00:00:00";
+                RecordingFileSizeText = string.Empty;
+            }
+        });
+    }
+
+    private void OnRecorderProgressUpdated(object? sender, (TimeSpan Elapsed, long FileSizeBytes) progress)
+    {
+        RunOnUi(() =>
+        {
+            RecordingDurationText = progress.Elapsed.ToString(@"hh\:mm\:ss");
+            RecordingFileSizeText = progress.FileSizeBytes < 1024 * 1024
+                ? $"{progress.FileSizeBytes / 1024.0:0.0} KB"
+                : $"{progress.FileSizeBytes / (1024.0 * 1024.0):0.00} MB";
+        });
+    }
+
+    private string ResolveRecordingMessage(string? key, string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return _loc["Rec_Err_Generic"];
+        var template = _loc[key];
+        if (!string.IsNullOrWhiteSpace(detail) && template.Contains("{0}", StringComparison.Ordinal))
+        {
+            return _loc.Format(key, detail);
+        }
+        return template;
+    }
+
+    // ==================== AUTO-UPDATE (GITHUB RELEASES) ====================
+
+    public async Task CheckForUpdatesStartupAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            var result = await _updater.CheckForUpdatesAsync();
+            if (result.Success && result.IsUpdateAvailable && result.LatestRelease is not null)
+            {
+                RunOnUi(() =>
+                {
+                    _availableUpdateRelease = result.LatestRelease;
+                    UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", result.LatestRelease.Version);
+                    HasUpdateAvailable = true;
+                    _a11y.Announce(_loc.Format("Update_A11y_Available", result.LatestRelease.Version));
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Startup update check skipped due to error.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public async Task CheckForUpdatesManualAsync()
+    {
+        if (IsCheckingUpdates) return;
+        IsCheckingUpdates = true;
+        try
+        {
+            var checkingMsg = _loc["Update_Status_Checking"];
+            ShowNotification(checkingMsg, isError: false);
+            _a11y.Announce(checkingMsg);
+
+            var result = await _updater.CheckForUpdatesAsync();
+            if (!result.Success)
+            {
+                var errKey = result.ErrorKey ?? "Update_Err_CheckFailed";
+                var errMsg = _loc[errKey];
+                ShowNotification(errMsg, isError: true);
+                _a11y.AnnounceError(errMsg);
+                return;
+            }
+
+            if (result.IsUpdateAvailable && result.LatestRelease is not null)
+            {
+                RunOnUi(() =>
+                {
+                    _availableUpdateRelease = result.LatestRelease;
+                    UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", result.LatestRelease.Version);
+                    HasUpdateAvailable = true;
+                    OpenUpdateDialog();
+                });
+            }
+            else
+            {
+                var upToDateMsg = _loc.Format("Update_Msg_UpToDate", _updater.CurrentVersion);
+                ShowNotification(upToDateMsg, isError: false);
+                _a11y.Announce(upToDateMsg);
+            }
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    public void OpenUpdateDialog()
+    {
+        if (_availableUpdateRelease is null) return;
+        var shouldExit = OpenUpdateDialogRequested?.Invoke(_availableUpdateRelease) ?? false;
+        if (shouldExit)
+        {
+            StopRecordingSafelyForShutdown();
+            ExitApplicationRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissUpdateBanner()
+    {
+        HasUpdateAvailable = false;
+    }
+
+    [RelayCommand]
+    public void OpenDonationDialog()
+    {
+        OpenDonationDialogRequested?.Invoke(this, EventArgs.Empty);
     }
 
     // ==================== PLAYER EVENT HANDLERS ====================
@@ -1892,6 +2366,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.ElapsedChanged -= OnPlayerElapsedChanged;
         _player.VolumeChanged -= OnPlayerVolumeChanged;
         _player.MuteChanged -= OnPlayerMuteChanged;
+        _recorder.StateChanged -= OnRecorderStateChanged;
+        _recorder.ProgressUpdated -= OnRecorderProgressUpdated;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 }

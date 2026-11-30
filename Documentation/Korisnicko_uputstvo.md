@@ -1,9 +1,9 @@
-# Dare World Radio 2.0.0 — Korisničko uputstvo
+# Dare World Radio 2.1.0 — Korisničko uputstvo
 
 **Naziv programa:** Dare World Radio  
-**Verzija:** 2.0.0 (Datum izdanja: 29.11.2026.)  
+**Verzija:** 2.1.0 (Datum izdanja: 30.11.2026.)  
 **Autor:** Darko Tadić  
-**Kontakt:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988  
+**Kontakt / PayPal:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988 | GitHub: https://github.com/daretadija-code/dare-world-radio  
 **Platforma:** Windows 10 i Windows 11 (64-bit)  
 **Licenca:** Potpuno besplatan program za ličnu i nekomercijalnu upotrebu, bez registracije i bez reklama. Kompletnu licencu možete pročitati tokom instalacije ili u programu (sekcija **Licenca** ili **O programu → Prikaži licencu**).
 
@@ -48,9 +48,11 @@ Dare World Radio dostupan je u dve verzije:
 9. **Omiljene stanice** — Organizovanje omiljenih stanica u sopstvene kategorije, promena redosleda (Pomeri gore / Pomeri dole) i brzo pokretanje.
 10. **Nedavno slušane** — Sažeta lista poslednjih stanica koje ste slušali.
 11. **Moje radio-stanice** — Ručno dodavanje, izmena, brisanje i testiranje sopstvenih internet radio-strimova nezavisno od Radio Browser baze.
-12. **Istorija slušanja** — Hronološka lista svih pokrenutih stanica sa datumom i vremenom, mogućnošću ponovnog pokretanja, brisanja pojedinačnih zapisa ili cele istorije, kao i isključivanja beleženja istorije.
-13. **Podešavanja** — Kompletna konfiguracija u 6 kategorija (Opšta podešavanja, Reprodukcija, Baza radio-stanica, Izgled, Pristupačnost, Privatnost).
-14. **O programu** — Informacije o programu, autoru, korišćenim bibliotekama i licencama.
+12. **Snimci** — Snimanje radio-programa u MP3 (128 / 192 / 320 kbps) ili AVI (samo kada strim zaista sadrži video), izbor foldera za snimke, automatsko imenovanje, promena naziva, reprodukcija, brisanje i otvaranje foldera sa snimcima.
+13. **Istorija slušanja** — Hronološka lista svih pokrenutih stanica sa datumom i vremenom, mogućnošću ponovnog pokretanja, brisanja pojedinačnih zapisa ili cele istorije, kao i isključivanja beleženja istorije.
+14. **Podešavanja** — Kompletna konfiguracija u 8 kategorija (Opšta podešavanja, Reprodukcija, Baza radio-stanica, Izgled, Pristupačnost, Privatnost, Snimanje, Ažuriranja).
+15. **Podrži razvoj** — Informacije o dobrovoljnoj podršci daljem razvoju programa putem PayPal-a (`dare.tadija@gmail.com`).
+16. **O programu** — Informacije o programu, autoru, proveri ažuriranja, podršci razvoju, korišćenim bibliotekama i licencama.
 
 ---
 
@@ -71,6 +73,8 @@ Dare World Radio je projektovan za potpunu upotrebu bez miša i u potpunosti pod
 | `Ctrl + F` | Fokus na polje za pretragu |
 | `Ctrl + P` | Reprodukcija ili pauziranje |
 | `Ctrl + S` | Zaustavljanje reprodukcije |
+| `Ctrl + Shift + R` | Započinjanje / zaustavljanje snimanja |
+| `Ctrl + E` | Otvaranje sekcije Snimci |
 | `Ctrl + Gore` | Pojačavanje zvuka (+5%) |
 | `Ctrl + Dole` | Smanjivanje zvuka (-5%) |
 | `Ctrl + M` | Isključivanje / uključivanje zvuka (Mute) |

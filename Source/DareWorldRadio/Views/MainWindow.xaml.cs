@@ -30,7 +30,12 @@ public partial class MainWindow : Window
         _vm.OpenSettingsDialogRequested += (_, _) => OpenSettingsWindow();
         _vm.OpenAboutDialogRequested += (_, _) => OpenAboutWindow();
         _vm.OpenLicenseDialogRequested += (_, _) => OpenLicenseWindow();
+        _vm.OpenDonationDialogRequested += (_, _) => OpenDonationWindow();
+        _vm.OpenUpdateDialogRequested += OpenUpdateWindow;
+        _vm.ExitApplicationRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
         _vm.TextPromptRequested += ShowTextPrompt;
+        _vm.TextPromptWithDefaultRequested += ShowTextPromptWithDefault;
+        _vm.BrowseFolderRequested += ShowBrowseFolderDialog;
         _vm.ConfirmRequested += ShowConfirmation;
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
@@ -64,6 +69,9 @@ public partial class MainWindow : Window
                 : "Dare World Radio");
             return;
         }
+
+        // Safely stop and finalize any active recording before closing the application
+        _vm.StopRecordingSafelyForShutdown();
     }
 
     private void RestoreFromTray()
@@ -213,6 +221,16 @@ public partial class MainWindow : Window
             _vm.NavigateToSection(NavigationSection.Favorites);
             e.Handled = true;
         }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.ToggleRecording)))
+        {
+            _ = _vm.ToggleRecordingAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.OpenRecordings)))
+        {
+            _vm.NavigateToSection(NavigationSection.Recordings);
+            e.Handled = true;
+        }
     }
 
     private void CycleMajorFocusPane()
@@ -223,9 +241,24 @@ public partial class MainWindow : Window
         }
         else if (SearchTextBox.IsKeyboardFocusWithin)
         {
-            FocusStationList();
+            if (_vm.IsRecordingsView)
+            {
+                RecordingsListBox.Focus();
+            }
+            else if (_vm.IsHistoryView)
+            {
+                HistoryListBox.Focus();
+            }
+            else if (_vm.IsMyStationsView)
+            {
+                CustomStationsListBox.Focus();
+            }
+            else
+            {
+                FocusStationList();
+            }
         }
-        else if (StationsListBox.IsKeyboardFocusWithin || HistoryListBox.IsKeyboardFocusWithin || CustomStationsListBox.IsKeyboardFocusWithin)
+        else if (StationsListBox.IsKeyboardFocusWithin || HistoryListBox.IsKeyboardFocusWithin || CustomStationsListBox.IsKeyboardFocusWithin || RecordingsListBox.IsKeyboardFocusWithin)
         {
             VolumeSlider.Focus();
         }
@@ -341,6 +374,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RecordingsListBox_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm.SelectedRecording is not null)
+        {
+            await _vm.PlaySelectedRecordingAsync(_vm.SelectedRecording);
+        }
+    }
+
+    private async void RecordingsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _vm.SelectedRecording is not null)
+        {
+            e.Handled = true;
+            await _vm.PlaySelectedRecordingAsync(_vm.SelectedRecording);
+        }
+    }
+
     private void VolumeSlider_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Left || e.Key == Key.Down)
@@ -388,7 +438,7 @@ public partial class MainWindow : Window
 
     private void OpenAboutWindow()
     {
-        var dialog = new AboutWindow(_vm.Loc, _vm.LogService) { Owner = this };
+        var dialog = new AboutWindow(_vm.Loc, _vm.LogService, _vm.AccessibilityService, () => _vm.CheckForUpdatesManualAsync()) { Owner = this };
         dialog.ShowDialog();
     }
 
@@ -398,10 +448,46 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
+    private void OpenDonationWindow()
+    {
+        var dialog = new DonationWindow(_vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = this };
+        dialog.ShowDialog();
+    }
+
+    private bool OpenUpdateWindow(UpdateReleaseInfo release)
+    {
+        var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = this };
+        dialog.ShowDialog();
+        return dialog.ExitApplicationForUpdate;
+    }
+
     private string? ShowTextPrompt(string title, string prompt)
     {
         var dialog = new InputDialogWindow(title, prompt, _vm.Loc) { Owner = this };
         return dialog.ShowDialog() == true ? dialog.InputText : null;
+    }
+
+    private string? ShowTextPromptWithDefault(string title, string prompt, string initialValue)
+    {
+        var dialog = new InputDialogWindow(title, prompt, _vm.Loc, initialValue) { Owner = this };
+        return dialog.ShowDialog() == true ? dialog.InputText : null;
+    }
+
+    private string? ShowBrowseFolderDialog(string currentPath)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = _vm.Loc["Rec_FolderDialogTitle"],
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true
+        };
+        if (!string.IsNullOrWhiteSpace(currentPath) && System.IO.Directory.Exists(currentPath))
+        {
+            dialog.SelectedPath = currentPath;
+        }
+        return dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK
+            ? dialog.SelectedPath
+            : null;
     }
 
     private bool ShowConfirmation(string message)

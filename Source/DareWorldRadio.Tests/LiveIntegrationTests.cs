@@ -134,4 +134,157 @@ public sealed class LiveIntegrationTests : IDisposable
 
         Assert.True(playedSuccessfully, "LibVLCSharp should successfully stream and play at least one top global radio station.");
     }
+
+    [Fact]
+    public async Task Live_Recording_Mp3_AviRejection_DuplicateBlock_StreamDrop_And_GitHubUpdateCheck_Work()
+    {
+        if (Environment.GetEnvironmentVariable("DWR_LIVE_TEST") != "1")
+        {
+            return;
+        }
+
+        // 1. Live GitHub Releases auto-update API check against official repo
+        using var updater = new UpdateService(_paths, _log);
+        var checkResult = await updater.CheckForUpdatesAsync();
+        Assert.True(checkResult.Success, $"GitHub update check failed: {checkResult.ErrorKey} {checkResult.ErrorDetail}");
+        Assert.NotNull(checkResult.LatestRelease);
+        Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(checkResult.LatestRelease!.PackageDownloadUrl));
+
+        // 2. Discover a working live radio station from Radio Browser
+        using var api = new RadioBrowserApiService(_log);
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+        var settings = new SettingsService(_paths, _log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+
+        var stations = await api.FetchStationsByCountryAsync("RS");
+        var candidates = stations
+            .Where(s => RadioBrowserApiService.IsValidStreamUrl(s.EffectiveStreamUrl) && !s.IsHls)
+            .OrderByDescending(s => s.Votes)
+            .Take(12)
+            .ToList();
+        Assert.NotEmpty(candidates);
+
+        RadioStation? workingStation = null;
+        string? recordedMp3Path = null;
+
+        foreach (var st in candidates)
+        {
+            // 3. Test AVI rejection on audio-only internet radio stream
+            var aviRes = await recorder.StartRecordingAsync(st, RecordingFormat.Avi, 192);
+            if (!aviRes.Success && aviRes.ErrorKey == "Rec_Err_AviNoVideo")
+            {
+                // Confirmed: AVI properly refused for audio-only radio stream!
+            }
+            else if (aviRes.Success)
+            {
+                await recorder.StopRecordingAsync();
+                continue;
+            }
+
+            // 4. Test real MP3 recording (192 kbps) independently of playback
+            var mp3Res = await recorder.StartRecordingAsync(st, RecordingFormat.Mp3, 192);
+            if (!mp3Res.Success) continue;
+
+            // 5. Verify duplicate concurrent recording of same station is blocked
+            var dupRes = await recorder.StartRecordingAsync(st, RecordingFormat.Mp3, 192);
+            Assert.False(dupRes.Success);
+            Assert.Equal("Rec_Err_AlreadyRecordingSameStation", dupRes.ErrorKey);
+
+            // Record for 5 seconds so encoder writes substantial MP3 frames
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            var stopRes = await recorder.StopRecordingAsync();
+            if (stopRes.FileSaved && stopRes.FileSizeBytes > 5000)
+            {
+                workingStation = st;
+                recordedMp3Path = stopRes.FilePath;
+                break;
+            }
+        }
+
+        Assert.NotNull(workingStation);
+        Assert.NotNull(recordedMp3Path);
+        Assert.True(File.Exists(recordedMp3Path!));
+        Assert.True(new FileInfo(recordedMp3Path!).Length > 5000);
+
+        // 6. Verify recorded MP3 appears in Recordings list and plays back locally
+        var listed = recorder.ListRecordings();
+        Assert.Contains(listed, r => r.FilePath.Equals(recordedMp3Path, StringComparison.OrdinalIgnoreCase));
+
+        player.SetVolume(0);
+        await player.PlayLocalFileAsync(recordedMp3Path!, "Recorded Test");
+        await Task.Delay(1200);
+        await player.StopAsync();
+
+        // 7. Test 320 kbps MP3 recording on the same working station
+        var res320 = await recorder.StartRecordingAsync(workingStation!, RecordingFormat.Mp3, 320, "Test320");
+        Assert.True(res320.Success, $"320 kbps recording failed: {res320.ErrorKey}");
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        var stop320 = await recorder.StopRecordingAsync();
+        Assert.True(stop320.FileSaved && stop320.FileSizeBytes > 5000, $"Expected saved 320kbps MP3, got {stop320.FileSizeBytes} bytes");
+
+        // 8. Test stream drop mid-recording using a local HTTP listener streaming the recorded MP3 then closing abruptly
+        var listener = new System.Net.HttpListener();
+        var port = 49152 + Random.Shared.Next(1000, 10000);
+        var url = $"http://127.0.0.1:{port}/drop.mp3";
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+
+        var mp3Bytes = await File.ReadAllBytesAsync(recordedMp3Path!);
+        var serverTask = Task.Run(async () =>
+        {
+            try
+            {
+                var ctx = await listener.GetContextAsync();
+                ctx.Response.ContentType = "audio/mpeg";
+                ctx.Response.SendChunked = true;
+                // Stream audio data in chunks then abruptly end broadcast & take server offline
+                for (var i = 0; i < 4; i++)
+                {
+                    await ctx.Response.OutputStream.WriteAsync(mp3Bytes);
+                    await ctx.Response.OutputStream.FlushAsync();
+                    await Task.Delay(350);
+                }
+                ctx.Response.OutputStream.Close();
+                ctx.Response.Close();
+                listener.Stop();
+            }
+            catch { }
+        });
+
+        var interruptedTcs = new TaskCompletionSource<RecordingStateChangedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRecState(object? s, RecordingStateChangedEventArgs args)
+        {
+            if (args.Status is RecordingStatus.Interrupted or RecordingStatus.Error or RecordingStatus.Completed)
+                interruptedTcs.TrySetResult(args);
+        }
+
+        recorder.StateChanged += OnRecState;
+        try
+        {
+            var dropStation = new RadioStation
+            {
+                StationUuid = "drop-test-1",
+                Name = "Drop Test Station",
+                Url = url,
+                UrlResolved = url
+            };
+            var dropStart = await recorder.StartRecordingAsync(dropStation, RecordingFormat.Mp3, 128, "DropTest");
+            Assert.True(dropStart.Success);
+
+            var done = await Task.WhenAny(interruptedTcs.Task, Task.Delay(TimeSpan.FromSeconds(12)));
+            Assert.Equal(interruptedTcs.Task, done);
+            var endArgs = await interruptedTcs.Task;
+            Assert.Equal(RecordingStatus.Interrupted, endArgs.Status);
+            Assert.True(File.Exists(endArgs.FilePath) && new FileInfo(endArgs.FilePath).Length > 1000,
+                "Recording should be safely preserved when the radio stream drops mid-broadcast.");
+        }
+        finally
+        {
+            recorder.StateChanged -= OnRecState;
+            try { listener.Stop(); listener.Close(); } catch { }
+            await serverTask;
+        }
+    }
 }

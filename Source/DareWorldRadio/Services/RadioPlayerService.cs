@@ -29,9 +29,11 @@ public sealed class RadioPlayerService : IDisposable
     private int _reconnectAttempt;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private bool _userStopped;
+    private bool _isLocalFile;
     private bool _disposed;
 
     public RadioStation? CurrentStation { get; private set; }
+    public string? CurrentLocalFilePath { get; private set; }
     public PlaybackStatus Status { get; private set; } = PlaybackStatus.Stopped;
     public string NowPlaying { get; private set; } = string.Empty;
     public int Volume { get; private set; } = 75;
@@ -127,6 +129,8 @@ public sealed class RadioPlayerService : IDisposable
         try
         {
             _userStopped = false;
+            _isLocalFile = false;
+            CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
             _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { station.EffectiveStreamUrl };
             CurrentStation = station;
@@ -142,6 +146,86 @@ public sealed class RadioPlayerService : IDisposable
         {
             _log.Error($"Error starting playback for station '{station.Name}'.", ex);
             RaiseState(PlaybackStatus.Error, station, "Err_StreamUnavailable");
+        }
+        finally
+        {
+            _opLock.Release();
+        }
+    }
+
+    public async Task PlayLocalFileAsync(string filePath, string displayTitle, CancellationToken ct = default)
+    {
+        if (_disposed) return;
+
+        if (string.IsNullOrWhiteSpace(filePath) || !System.IO.File.Exists(filePath))
+        {
+            RaiseState(PlaybackStatus.Error, null, "Rec_Err_FileNotFound", filePath);
+            return;
+        }
+
+        await InitializeAsync(ct);
+        CancelPendingReconnect();
+
+        await _opLock.WaitAsync(ct);
+        try
+        {
+            _userStopped = false;
+            _isLocalFile = true;
+            CurrentLocalFilePath = filePath;
+            _reconnectAttempt = 0;
+            _triedStreamUrls.Clear();
+
+            var ext = System.IO.Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
+            var localStation = new RadioStation
+            {
+                StationUuid = "recording-" + filePath,
+                Name = displayTitle,
+                Url = filePath,
+                UrlResolved = filePath,
+                Codec = string.IsNullOrWhiteSpace(ext) ? "MP3" : ext,
+                Country = string.Empty,
+                City = string.Empty
+            };
+
+            CurrentStation = localStation;
+            _accumulatedElapsed = TimeSpan.Zero;
+            Elapsed = TimeSpan.Zero;
+            ElapsedChanged?.Invoke(this, Elapsed);
+            SetNowPlaying(string.Empty);
+
+            RaiseState(PlaybackStatus.Connecting, localStation, "Status_Connecting");
+
+            await Task.Run(() =>
+            {
+                if (_libVlc is null || _mediaPlayer is null) return;
+                try
+                {
+                    if (_mediaPlayer.IsPlaying || _mediaPlayer.State == VLCState.Buffering || _mediaPlayer.State == VLCState.Opening)
+                    {
+                        _mediaPlayer.Stop();
+                    }
+                }
+                catch { }
+
+                DisposeCurrentMedia();
+
+                var media = new Media(_libVlc, filePath, FromType.FromPath);
+                media.MetaChanged += OnMediaMetaChanged;
+                _currentMedia = media;
+
+                _mediaPlayer.Volume = Volume;
+                _mediaPlayer.Mute = IsMuted;
+
+                if (!_mediaPlayer.Play(media))
+                {
+                    throw new InvalidOperationException($"LibVLC could not play local recording: {filePath}");
+                }
+            }, ct);
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Error playing local recording '{filePath}'.", ex);
+            RaiseState(PlaybackStatus.Error, CurrentStation, "Rec_Err_PlaybackFailed");
         }
         finally
         {
@@ -203,6 +287,8 @@ public sealed class RadioPlayerService : IDisposable
         try
         {
             _userStopped = true;
+            _isLocalFile = false;
+            CurrentLocalFilePath = null;
             _accumulatedElapsed = TimeSpan.Zero;
             Elapsed = TimeSpan.Zero;
             ElapsedChanged?.Invoke(this, Elapsed);
@@ -336,6 +422,14 @@ public sealed class RadioPlayerService : IDisposable
     private void OnMediaEndReached(object? sender, EventArgs e)
     {
         if (_userStopped || _disposed) return;
+        if (_isLocalFile)
+        {
+            _userStopped = true;
+            CurrentLocalFilePath = null;
+            _isLocalFile = false;
+            RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
+            return;
+        }
         _log.Warn($"Stream ended unexpectedly for '{CurrentStation?.Name}'.");
         _ = Task.Run(HandleStreamDropAsync);
     }
@@ -343,6 +437,14 @@ public sealed class RadioPlayerService : IDisposable
     private void OnMediaEncounteredError(object? sender, EventArgs e)
     {
         if (_userStopped || _disposed) return;
+        if (_isLocalFile)
+        {
+            _userStopped = true;
+            CurrentLocalFilePath = null;
+            _isLocalFile = false;
+            RaiseState(PlaybackStatus.Error, CurrentStation, "Rec_Err_PlaybackFailed");
+            return;
+        }
         _log.Warn($"LibVLC encountered playback error for '{CurrentStation?.Name}'.");
         _ = Task.Run(HandleStreamDropAsync);
     }

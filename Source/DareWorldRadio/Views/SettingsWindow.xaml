@@ -182,6 +182,84 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- 7. RECORDING -->
+            <TabItem Header="{Binding Loc[Settings_Cat_Recording]}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4">
+                        <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
+                        <Grid Margin="0,4,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SetRecordingDirBox"
+                                     Grid.Column="0"
+                                     Text="{Binding RecordingDirectory, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,0,8,0"
+                                     AutomationProperties.Name="{Binding Loc[Rec_FolderLabel]}"/>
+                            <Button Grid.Column="1"
+                                    Content="{Binding Loc[Rec_Btn_ChooseFolder]}"
+                                    Command="{Binding BrowseRecordingFolderCommand}"
+                                    AutomationProperties.Name="{Binding Loc[Rec_Btn_ChooseFolder]}"/>
+                        </Grid>
+
+                        <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=SetRecordingFormatCombo}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="SetRecordingFormatCombo"
+                                  Width="360"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding RecordingFormatOptions}"
+                                  SelectedItem="{Binding SelectedRecordingFormat}"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Rec_FormatLabel]}"/>
+
+                        <Label Content="{Binding Loc[Rec_BitrateLabel]}" Target="{Binding ElementName=SetRecordingBitrateCombo}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="SetRecordingBitrateCombo"
+                                  Width="260"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding RecordingBitrateOptions}"
+                                  SelectedItem="{Binding SelectedRecordingBitrate}"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Rec_BitrateLabel]}"/>
+
+                        <TextBlock Text="{Binding Loc[Rec_AviInfoNote]}"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 8. UPDATES -->
+            <TabItem Header="{Binding Loc[Settings_Cat_Updates]}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4">
+                        <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,14"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,4">
+                            <TextBlock Text="{Binding Loc[Update_CurrentVersionLabel]}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding CurrentVersionDisplay}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                            <TextBlock Text="{Binding Loc[Update_InstallModeLabel]}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding InstallModeDisplay}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding Loc[Update_OfficialSourceNote]}"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Margin="0,0,0,14"/>
+
+                        <Button Content="{Binding Loc[Update_Btn_CheckNow]}"
+                                Command="{Binding CheckUpdatesNowCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                MinWidth="210"
+                                AutomationProperties.Name="{Binding Loc[Update_Btn_CheckNow]}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <!-- Dialog Footer Buttons -->

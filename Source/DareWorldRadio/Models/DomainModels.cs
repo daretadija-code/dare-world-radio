@@ -13,10 +13,53 @@ public enum NavigationSection
     Favorites,
     RecentlyPlayed,
     MyStations,
+    Recordings,
     History,
     Settings,
+    Support,
     About,
     License
+}
+
+public enum RecordingFormat
+{
+    Mp3,
+    Avi
+}
+
+public enum RecordingStatus
+{
+    Idle,
+    Probing,
+    Recording,
+    Stopping,
+    Completed,
+    Interrupted,
+    Error
+}
+
+public sealed class RecordingItem
+{
+    public string FilePath { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Format { get; set; } = "MP3";
+    public long FileSizeBytes { get; set; }
+    public DateTime CreatedLocal { get; set; }
+
+    public string CreatedDisplay => CreatedLocal.ToString("dd.MM.yyyy. HH:mm");
+
+    public string FileSizeDisplay
+    {
+        get
+        {
+            if (FileSizeBytes < 1024) return $"{FileSizeBytes} B";
+            if (FileSizeBytes < 1024 * 1024) return $"{FileSizeBytes / 1024.0:0.0} KB";
+            return $"{FileSizeBytes / (1024.0 * 1024.0):0.00} MB";
+        }
+    }
+
+    public string AccessibleLabel => $"{DisplayName}, {Format}, {FileSizeDisplay}, {CreatedDisplay}";
 }
 
 public enum PopularSubMode

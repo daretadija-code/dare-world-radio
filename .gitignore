@@ -30,6 +30,8 @@ Installer/*.exe
 
 # Runtime logs, local user settings & local SQLite database files
 Logs/
+Recordings/
+Updates/
 *.log
 Data/
 settings.json
