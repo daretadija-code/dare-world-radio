@@ -13,6 +13,8 @@ public sealed class AppPaths
     public string UpdatesDirectory { get; }
     public string SettingsFilePath { get; }
     public string LocalizationDirectory { get; }
+    public string VoiceModelsDirectory { get; }
+    public string BundledVoiceModelsDirectory { get; }
     public string? LibVlcDirectory { get; }
     public bool IsPortableMode { get; }
 
@@ -59,8 +61,27 @@ public sealed class AppPaths
         LogsDirectory = Path.Combine(DataDirectory, "Logs");
         DefaultRecordingsDirectory = Path.Combine(DataDirectory, "Recordings");
         UpdatesDirectory = Path.Combine(DataDirectory, "Updates");
+        VoiceModelsDirectory = Path.Combine(DataDirectory, "VoiceModels");
         DatabaseFilePath = Path.Combine(DatabaseDirectory, "dare_world_radio.db");
         SettingsFilePath = Path.Combine(DataDirectory, "settings.json");
+
+        var localVoiceModels = Path.Combine(BaseDirectory, "Resources", "VoiceModels");
+        var appCtxVoiceModels = Path.Combine(AppContext.BaseDirectory, "Resources", "VoiceModels");
+        if (Directory.Exists(localVoiceModels))
+        {
+            BundledVoiceModelsDirectory = localVoiceModels;
+        }
+        else if (Directory.Exists(appCtxVoiceModels))
+        {
+            BundledVoiceModelsDirectory = appCtxVoiceModels;
+        }
+        else
+        {
+            var devRootVoice = TryFindProjectRoot(BaseDirectory) ?? TryFindProjectRoot(AppContext.BaseDirectory);
+            BundledVoiceModelsDirectory = devRootVoice is not null
+                ? Path.Combine(devRootVoice, "Resources", "VoiceModels")
+                : localVoiceModels;
+        }
 
         var localLoc = Path.Combine(BaseDirectory, "Resources", "Localization");
         var appCtxLoc = Path.Combine(AppContext.BaseDirectory, "Resources", "Localization");

@@ -64,11 +64,12 @@ public sealed class UiAndAccessibilityTests
                 using var player = new RadioPlayerService(log, db, settings);
                 using var recorder = new RecordingService(paths, settings, log);
                 using var updater = new UpdateService(paths, log);
+                using var voice = new VoiceCommandService(paths, log);
                 using var tray = new TrayIconService(log);
-                using var vm = new MainViewModel(db, api, player, recorder, updater, settings, loc, a11y, theme, log);
+                using var vm = new MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, log);
 
-                // Verify all 17 main navigation sections exist (including Recordings, Support, License)
-                Assert.Equal(17, vm.NavigationItems.Count);
+                // Verify all 18 main navigation sections exist (including Categories, Recordings, Support, License)
+                Assert.Equal(18, vm.NavigationItems.Count);
 
                 // Instantiate MainWindow and audit UIA tree (Home + Recordings views)
                 var mainWin = new MainWindow(vm, tray, startMinimized: false);
@@ -114,13 +115,26 @@ public sealed class UiAndAccessibilityTests
                 // Verify new main-window controls exist and have accessible names
                 foreach (var controlName in new[]
                 {
+                    "VoiceCommandsHeaderButton",
                     "RandomStationButton",
                     "CheckUpdatesHeaderButton",
+                    "ManualDownloadHeaderButton",
+                    "VoiceStartStopButton",
+                    "VoiceLanguageComboBox",
+                    "VoiceManualInputBox",
+                    "VoiceExecuteTextButton",
                     "SearchFieldComboBox",
+                    "CategoryFilterBox",
+                    "OnlyWorkingCheckBox",
                     "CopyUrlToolbarButton",
+                    "CheckStreamToolbarButton",
+                    "LoadNewStationsToolbarButton",
+                    "CleanupDbToolbarButton",
+                    "PrevStationBarButton",
                     "PlayBarButton",
                     "PauseBarButton",
-                    "StopBarButton"
+                    "StopBarButton",
+                    "NextStationBarButton"
                 })
                 {
                     var ctrl = mainWin.FindName(controlName) as DependencyObject;
@@ -159,12 +173,26 @@ public sealed class UiAndAccessibilityTests
                 mainWin.UpdateLayout();
                 AuditInteractiveControls(mainWin, "MainWindow(Recordings)");
 
-                // Audit SettingsWindow (all 8 categories including Recording & Updates)
+                // Audit SettingsWindow (all 9 categories including Voice Commands, Recording & Updates)
                 var settingsWin = new SettingsWindow(vm);
-                settingsWin.Measure(new System.Windows.Size(780, 640));
-                settingsWin.Arrange(new Rect(0, 0, 780, 640));
+                settingsWin.Measure(new System.Windows.Size(820, 660));
+                settingsWin.Arrange(new Rect(0, 0, 820, 660));
                 settingsWin.UpdateLayout();
                 AuditInteractiveControls(settingsWin, "SettingsWindow");
+                var saveBtn = settingsWin.FindName("SaveChangesButton") as System.Windows.Controls.Button;
+                Assert.NotNull(saveBtn);
+                Assert.True(HasAccessibleName(saveBtn!));
+                var manualDlBtn = settingsWin.FindName("SetManualDownloadButton") as System.Windows.Controls.Button;
+                Assert.NotNull(manualDlBtn);
+                Assert.True(HasAccessibleName(manualDlBtn!));
+
+                // Verify SettingsWindow closes automatically upon successful SaveChanges without extra close button
+                var settingsClosedEventFired = false;
+                settingsWin.Closed += (_, _) => settingsClosedEventFired = true;
+                settingsWin.ViewModel.DefaultVolume = 70;
+                settingsWin.ViewModel.SaveCommand.Execute(null);
+                Assert.True(settingsWin.ViewModel.SaveSucceeded);
+                Assert.True(settingsClosedEventFired);
 
                 // Audit AboutWindow, LicenseWindow, DonationWindow, and UpdateWindow in Serbian Latin and Cyrillic
                 var sampleRelease = new UpdateReleaseInfo

@@ -70,7 +70,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Safely stop and finalize any active recording before closing the application
+        // Safely stop voice recognition and finalize any active recording before closing the application
+        _vm.StopVoiceListening();
         _vm.StopRecordingSafelyForShutdown();
     }
 
@@ -119,16 +120,19 @@ public partial class MainWindow : Window
         try
         {
             var s = _vm.SettingsService.Current;
-            if (!s.RememberWindowBounds) return;
+            s.LastVolume = Math.Clamp(_vm.Volume, 0, 100);
 
-            s.WindowMaximized = WindowState == WindowState.Maximized;
-            var rect = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-            if (rect.Width >= MinWidth && rect.Height >= MinHeight)
+            if (s.RememberWindowBounds)
             {
-                s.WindowWidth = rect.Width;
-                s.WindowHeight = rect.Height;
-                s.WindowLeft = rect.Left;
-                s.WindowTop = rect.Top;
+                s.WindowMaximized = WindowState == WindowState.Maximized;
+                var rect = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+                if (rect.Width >= MinWidth && rect.Height >= MinHeight)
+                {
+                    s.WindowWidth = rect.Width;
+                    s.WindowHeight = rect.Height;
+                    s.WindowLeft = rect.Left;
+                    s.WindowTop = rect.Top;
+                }
             }
             _vm.SettingsService.Save(s);
         }
@@ -255,6 +259,21 @@ public partial class MainWindow : Window
         else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.CheckUpdates)))
         {
             _ = _vm.CheckForUpdatesManualAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.ToggleVoiceCommands)))
+        {
+            _vm.ToggleVoicePanel();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.NextStation)))
+        {
+            _ = _vm.PlayNextStationAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.PreviousStation)))
+        {
+            _ = _vm.PlayPreviousStationAsync();
             e.Handled = true;
         }
     }
@@ -406,6 +425,15 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             await _vm.ExecuteSearchAsync();
+        }
+    }
+
+    private async void VoiceManualInputBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await _vm.ExecuteManualVoiceCommandAsync();
         }
     }
 
@@ -564,6 +592,7 @@ public partial class MainWindow : Window
     {
         var dialog = new SettingsWindow(_vm) { Owner = this };
         dialog.ShowDialog();
+        Activate();
     }
 
     private void OpenAboutWindow()

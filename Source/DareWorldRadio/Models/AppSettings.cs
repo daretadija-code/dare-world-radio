@@ -17,6 +17,9 @@ public sealed class ShortcutActionNames
     public const string CopyStreamUrl = "CopyStreamUrl";
     public const string PlayRandomStation = "PlayRandomStation";
     public const string CheckUpdates = "CheckUpdates";
+    public const string ToggleVoiceCommands = "ToggleVoiceCommands";
+    public const string NextStation = "NextStation";
+    public const string PreviousStation = "PreviousStation";
 }
 
 public sealed class AppSettings
@@ -47,6 +50,10 @@ public sealed class AppSettings
     public bool AutoRefreshDatabase { get; set; } = true;
     public AutoRefreshInterval RefreshInterval { get; set; } = AutoRefreshInterval.Weekly;
     public DateTime? LastDatabaseRefreshUtc { get; set; }
+    public bool OnlyWorkingStations { get; set; } = true;
+
+    // Voice Commands
+    public string VoiceRecognitionLanguage { get; set; } = "sr-RS";
 
     // Appearance
     public AppTheme Theme { get; set; } = AppTheme.Dark;
@@ -86,7 +93,10 @@ public sealed class AppSettings
         [ShortcutActionNames.OpenRecordings] = "Ctrl+E",
         [ShortcutActionNames.CopyStreamUrl] = "Ctrl+Shift+C",
         [ShortcutActionNames.PlayRandomStation] = "Ctrl+L",
-        [ShortcutActionNames.CheckUpdates] = "Ctrl+U"
+        [ShortcutActionNames.CheckUpdates] = "Ctrl+U",
+        [ShortcutActionNames.ToggleVoiceCommands] = "Ctrl+Shift+V",
+        [ShortcutActionNames.NextStation] = "Ctrl+Right",
+        [ShortcutActionNames.PreviousStation] = "Ctrl+Left"
     };
 
     public AppSettings Clone()
@@ -114,6 +124,8 @@ public sealed class AppSettings
             AutoRefreshDatabase = AutoRefreshDatabase,
             RefreshInterval = RefreshInterval,
             LastDatabaseRefreshUtc = LastDatabaseRefreshUtc,
+            OnlyWorkingStations = OnlyWorkingStations,
+            VoiceRecognitionLanguage = VoiceRecognitionLanguage,
             Theme = Theme,
             FontSize = FontSize,
             HighContrastMode = HighContrastMode,
@@ -136,6 +148,7 @@ public sealed class AppSettings
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "sr-Latn";
+        if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
         if (RecordingBitrateKbps is not (128 or 192 or 320)) RecordingBitrateKbps = 192;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();

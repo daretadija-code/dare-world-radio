@@ -12,6 +12,12 @@ public static class CountryLocalizationService
 {
     public static readonly string[] ExYuCountryCodes = ["RS", "HR", "BA", "ME", "SI", "MK"];
 
+    public static readonly string[] PriorityWorldCountryCodes =
+    [
+        "RS", "BA", "HR", "ME", "MK", "SI",
+        "DE", "AT", "CH", "FR", "IT", "GB", "US", "CA", "AU"
+    ];
+
     private static readonly Dictionary<string, string> SerbianLatinCountries = new(StringComparer.OrdinalIgnoreCase)
     {
         // Former Yugoslavia (priority)
@@ -482,6 +488,86 @@ public static class CountryLocalizationService
         ("MK", "Kavadarci", ["kavadarci", "кавадарци"])
     ];
 
+    // Major cities for priority global countries (DE, AT, CH, FR, IT, GB, US, CA, AU)
+    private static readonly (string CountryCode, string CanonicalName, string[] Aliases)[] MajorWorldCities =
+    [
+        // Germany
+        ("DE", "Berlin", ["berlin"]),
+        ("DE", "München", ["munich", "munchen", "münchen"]),
+        ("DE", "Hamburg", ["hamburg"]),
+        ("DE", "Frankfurt", ["frankfurt"]),
+        ("DE", "Köln", ["cologne", "koln", "köln"]),
+        ("DE", "Stuttgart", ["stuttgart"]),
+        ("DE", "Düsseldorf", ["dusseldorf", "düsseldorf"]),
+        ("DE", "Leipzig", ["leipzig"]),
+        ("DE", "Dresden", ["dresden"]),
+        ("DE", "Nürnberg", ["nuremberg", "nurnberg", "nürnberg"]),
+        // Austria
+        ("AT", "Wien", ["vienna", "wien", "bec", "beč"]),
+        ("AT", "Graz", ["graz"]),
+        ("AT", "Linz", ["linz"]),
+        ("AT", "Salzburg", ["salzburg"]),
+        ("AT", "Innsbruck", ["innsbruck"]),
+        // Switzerland
+        ("CH", "Zürich", ["zurich", "zürich"]),
+        ("CH", "Genève", ["geneva", "geneve", "genève"]),
+        ("CH", "Basel", ["basel"]),
+        ("CH", "Bern", ["bern", "berne"]),
+        ("CH", "Lausanne", ["lausanne"]),
+        // France
+        ("FR", "Paris", ["paris", "pariz"]),
+        ("FR", "Lyon", ["lyon"]),
+        ("FR", "Marseille", ["marseille"]),
+        ("FR", "Toulouse", ["toulouse"]),
+        ("FR", "Nice", ["nice"]),
+        ("FR", "Bordeaux", ["bordeaux"]),
+        ("FR", "Strasbourg", ["strasbourg"]),
+        // Italy
+        ("IT", "Roma", ["rome", "roma", "rim"]),
+        ("IT", "Milano", ["milan", "milano"]),
+        ("IT", "Napoli", ["naples", "napoli"]),
+        ("IT", "Torino", ["turin", "torino"]),
+        ("IT", "Firenze", ["florence", "firenze"]),
+        ("IT", "Bologna", ["bologna"]),
+        ("IT", "Venezia", ["venice", "venezia"]),
+        // United Kingdom
+        ("GB", "London", ["london"]),
+        ("GB", "Manchester", ["manchester"]),
+        ("GB", "Birmingham", ["birmingham"]),
+        ("GB", "Liverpool", ["liverpool"]),
+        ("GB", "Glasgow", ["glasgow"]),
+        ("GB", "Edinburgh", ["edinburgh"]),
+        ("GB", "Belfast", ["belfast"]),
+        ("GB", "Cardiff", ["cardiff"]),
+        // United States
+        ("US", "New York", ["new york", "nyc", "manhattan", "brooklyn"]),
+        ("US", "Los Angeles", ["los angeles"]),
+        ("US", "Chicago", ["chicago"]),
+        ("US", "Miami", ["miami"]),
+        ("US", "Houston", ["houston"]),
+        ("US", "Dallas", ["dallas"]),
+        ("US", "San Francisco", ["san francisco"]),
+        ("US", "Boston", ["boston"]),
+        ("US", "Seattle", ["seattle"]),
+        ("US", "Washington", ["washington dc", "washington"]),
+        ("US", "Atlanta", ["atlanta"]),
+        ("US", "Las Vegas", ["las vegas"]),
+        // Canada
+        ("CA", "Toronto", ["toronto"]),
+        ("CA", "Montréal", ["montreal", "montréal"]),
+        ("CA", "Vancouver", ["vancouver"]),
+        ("CA", "Ottawa", ["ottawa"]),
+        ("CA", "Calgary", ["calgary"]),
+        ("CA", "Edmonton", ["edmonton"]),
+        // Australia
+        ("AU", "Sydney", ["sydney"]),
+        ("AU", "Melbourne", ["melbourne"]),
+        ("AU", "Brisbane", ["brisbane"]),
+        ("AU", "Perth", ["perth"]),
+        ("AU", "Adelaide", ["adelaide"]),
+        ("AU", "Canberra", ["canberra"])
+    ];
+
     public static string NormalizeCountryCode(string? countryCode, string? rawCountry = null)
     {
         if (!string.IsNullOrWhiteSpace(countryCode))
@@ -670,21 +756,38 @@ public static class CountryLocalizationService
             }
         }
 
-        // 2. If state was empty/generic, infer city for Ex-Yu stations from station name or tags
-        if (!string.IsNullOrEmpty(code) && ExYuCountryCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+        // 2. If state was empty/generic, infer city for Ex-Yu and major world countries from station name or tags
+        if (!string.IsNullOrEmpty(code))
         {
             var normName = NormalizeSearchText(stationName ?? string.Empty);
             var normTags = NormalizeSearchText(tags ?? string.Empty);
 
-            foreach (var entry in ExYuCities)
+            if (ExYuCountryCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
             {
-                if (!entry.CountryCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (var alias in entry.Aliases)
+                foreach (var entry in ExYuCities)
                 {
-                    var normAlias = NormalizeSearchText(alias);
-                    if (normAlias.Length < 3) continue;
-                    if (ContainsWholeWord(normName, normAlias) || ContainsWholeWord(normTags, normAlias))
-                        return entry.CanonicalName;
+                    if (!entry.CountryCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (var alias in entry.Aliases)
+                    {
+                        var normAlias = NormalizeSearchText(alias);
+                        if (normAlias.Length < 3) continue;
+                        if (ContainsWholeWord(normName, normAlias) || ContainsWholeWord(normTags, normAlias))
+                            return entry.CanonicalName;
+                    }
+                }
+            }
+            else
+            {
+                foreach (var entry in MajorWorldCities)
+                {
+                    if (!entry.CountryCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (var alias in entry.Aliases)
+                    {
+                        var normAlias = NormalizeSearchText(alias);
+                        if (normAlias.Length < 4) continue;
+                        if (ContainsWholeWord(normName, normAlias) || ContainsWholeWord(normTags, normAlias))
+                            return entry.CanonicalName;
+                    }
                 }
             }
         }

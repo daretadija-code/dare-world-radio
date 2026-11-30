@@ -58,6 +58,7 @@ public sealed class UpdateService : IDisposable
     public const string RepoOwner = "daretadija-code";
     public const string RepoName = "dare-world-radio";
     public const string OfficialRepoUrl = "https://github.com/daretadija-code/dare-world-radio";
+    public const string OfficialLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest";
     public const string OfficialLatestReleaseApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases/latest";
 
     private static readonly Regex Sha256HexRegex = new(@"\b[0-9a-fA-F]{64}\b", RegexOptions.Compiled);
@@ -488,7 +489,7 @@ public sealed class UpdateService : IDisposable
                     };
                 }
 
-                // For Portable ZIP packages, verify archive integrity before replacing files
+                // For Portable ZIP packages, verify archive integrity; for EXE installers, verify valid Windows PE header
                 if (release.IsPortablePackage)
                 {
                     try
@@ -502,6 +503,15 @@ public sealed class UpdateService : IDisposable
                         _log.Error("Downloaded portable ZIP package is corrupted.", zipEx);
                         try { File.Delete(tempPath); } catch { }
                         return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_InvalidPackage", ErrorDetail = zipEx.Message };
+                    }
+                }
+                else
+                {
+                    if (!IsValidWindowsExecutableHeader(tempPath))
+                    {
+                        _log.Error("Downloaded installer EXE failed PE header integrity check.");
+                        try { File.Delete(tempPath); } catch { }
+                        return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_InvalidPackage", ErrorDetail = "Invalid PE header" };
                     }
                 }
 
@@ -547,6 +557,33 @@ public sealed class UpdateService : IDisposable
         await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
         var hash = await sha.ComputeHashAsync(stream, ct);
         return Convert.ToHexString(hash);
+    }
+
+    public static bool IsValidWindowsExecutableHeader(string filePath)
+    {
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (fs.Length < 64) return false;
+            var header = new byte[2];
+            var read = fs.Read(header, 0, 2);
+            return read == 2 && header[0] == (byte)'M' && header[1] == (byte)'Z';
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool OpenManualDownloadPage(Action<string>? openUrlOverride = null)
+    {
+        if (openUrlOverride is not null)
+        {
+            openUrlOverride(OfficialLatestReleasePageUrl);
+            return true;
+        }
+
+        return LicenseContentProvider.TryOpenExternalUri(OfficialLatestReleasePageUrl, _log);
     }
 
     /// <summary>

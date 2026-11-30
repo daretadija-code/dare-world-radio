@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using DareWorldRadio.Services;
 using DareWorldRadio.ViewModels;
 
@@ -9,6 +10,8 @@ public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _vm;
 
+    public SettingsViewModel ViewModel => _vm;
+
     public SettingsWindow(MainViewModel mainViewModel)
     {
         InitializeComponent();
@@ -17,8 +20,21 @@ public partial class SettingsWindow : Window
 
         _vm.CloseRequested += (_, saved) =>
         {
-            DialogResult = saved;
-            Close();
+            try
+            {
+                if (ComponentDispatcher.IsThreadModal && IsLoaded)
+                {
+                    DialogResult = saved;
+                }
+                else
+                {
+                    Close();
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                Close();
+            }
         };
 
         _vm.ConfirmRequested += message =>

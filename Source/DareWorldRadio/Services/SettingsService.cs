@@ -57,13 +57,16 @@ public sealed class SettingsService
     public void Save(AppSettings settings)
     {
         settings.EnsureValidDefaults();
-        Current = settings;
 
         try
         {
             _paths.EnsureDirectoriesExist();
             var json = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(_paths.SettingsFilePath, json);
+            var tempPath = _paths.SettingsFilePath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _paths.SettingsFilePath, overwrite: true);
+
+            Current = settings;
             ApplyStartWithWindows(settings.StartWithWindows);
         }
         catch (Exception ex)

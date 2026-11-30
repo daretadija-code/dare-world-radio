@@ -29,9 +29,26 @@ Dare World Radio dostupan je u dve verzije:
 ## 2. Prvo pokretanje i baza radio-stanica
 
 - Prilikom prvog pokretanja, Dare World Radio automatski kontaktira besplatni servis **Radio Browser API** (`https://www.radio-browser.info/`) i preuzima kompletnu svetsku bazu aktivnih internet radio-stanica u lokalnu SQLite bazu.
-- Stanice se automatski organizuju po **državama**, **kontinentima**, **gradovima**, **muzičkim žanrovima** i **jezicima**.
-- Za ručno ažuriranje pritisnite dugme **Osveži bazu radio-stanica** (ili prečicu `Ctrl + R`). Osvežavanje dodaje nove stanice, ažurira postojeće i uklanja nevažeće zapise, bez brisanja vaših omiljenih i ručno dodatih stanica.
+- Stanice se automatski organizuju po **kontinentima**, **državama**, **gradovima**, **muzičkim žanrovima**, **jezicima** i **kategorijama** (**Nacionalne radio stanice**, **Lokalne radio stanice**, **Informativne stanice**, **Muzičke stanice**, **Sportske stanice**, **Zabavne stanice**).
+- Možete koristiti **Osveži bazu radio-stanica** (`Ctrl + R`), **Učitaj nove stanice**, **Proveri dostupnost strima**, **Ukloni duplikate i neispravne** i filter **Samo aktivne stanice** bez potrebe za objavljivanjem nove verzije programa.
 - Ako internet trenutno nije dostupan, program automatski prikazuje ranije sačuvane stanice i obaveštava vas da osvežavanje trenutno nije moguće.
+
+---
+
+## 2a. Glasovne komande (srpski i engleski)
+
+- Kliknite dugme **Glasovne komande** na glavnom prozoru (ili pritisnite `Ctrl + Shift + V`) da otvorite panel glasovnog upravljanja.
+- Mikrofon je **podrazumevano isključen** i nikada ne sluša bez vašeg izričitog pokretanja dugmetom **Pokreni prepoznavanje govora**.
+- Izaberite jezik prepoznavanja govora: **Srpski (`sr-RS`, prioritetno)** ili **English (`en-US`)**.
+- Podržane komande: *Pokreni radio*, *Zaustavi radio*, *Pauziraj reprodukciju*, *Pojačaj zvuk*, *Smanji zvuk*, *Isključi zvuk*, *Uključi zvuk*, *Sledeća radio stanica*, *Prethodna radio stanica*, *Pusti Radio Beograd*, *Pusti [naziv stanice]*, *Otvori omiljene stanice*, *Otvori podešavanja*, *Zatvori program*.
+- Program u potpunosti radi i bez mikrofona; ukoliko mikrofon ili prepoznavanje govora nisu dostupni, prikazuje se jasno i pristupačno obaveštenje.
+
+---
+
+## 2b. Ažuriranje i ručno preuzimanje
+
+- **Proveri i instaliraj ažuriranje** (`Ctrl + U`): automatski proverava zvanični GitHub Releases repozitorijum, prikazuje novu verziju i listu izmena, prikazuje napredak preuzimanja, proverava SHA-256 i integritet paketa i bezbedno zatvara i ponovo pokreće program radi instalacije.
+- **Preuzmi novu verziju**: posebno dugme za korisnike koji žele ručno da preuzmu instalacionu EXE (`Dare World Radio 2.2.0 Setup.exe`) ili Portable ZIP (`Dare World Radio 2.2.0 Portable.zip`) verziju sa zvanične GitHub stranice.
 
 ---
 

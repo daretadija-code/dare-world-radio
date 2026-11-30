@@ -1,9 +1,9 @@
-# Korišćene biblioteke i licence — Dare World Radio 2.1.0
+# Korišćene biblioteke i licence — Dare World Radio 2.2.0
 
 **Autor programa:** Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)  
 **Autorska prava:** © 2026 Darko Tadić. Sva prava zadržana.
 
-Dare World Radio 2.1.0 koristi isključivo besplatne, otvorene i zvanično distribuirane biblioteke i javne API servise:
+Dare World Radio 2.2.0 koristi isključivo besplatne, otvorene i zvanično distribuirane biblioteke i javne API servise:
 
 | Biblioteka / Servis | Verzija | Autor / Organizacija | Licenca | Namena u programu |
 |---|---|---|---|---|
@@ -13,16 +13,18 @@ Dare World Radio 2.1.0 koristi isključivo besplatne, otvorene i zvanično distr
 | **VideoLAN.LibVLC.Windows** | 3.0.21 | VideoLAN | GNU LGPL v2.1 | Ugrađeni nativni LibVLC motor (MP3, AAC, AAC+, OGG, OPUS, FLAC, WAV, M3U, PLS, HLS) |
 | **Microsoft.Data.Sqlite** | 8.0.11 | Microsoft | MIT License | ADO.NET drajver za lokalnu SQLite bazu |
 | **SQLite (`SQLitePCLRaw`)** | 3.x | D. Richard Hipp / SQLite Consortium | Public Domain / Apache 2.0 | Lokalna relacijska baza podataka (`dare_world_radio.db`) |
+| **NAudio** | 2.2.1 | Mark Heath | MIT License | Zvučni ulaz sa mikrofona za opcioni sistem glasovnih komandi |
+| **Whisper.net / whisper.cpp** | 1.9.1 | Sandro Maglione / Georgi Gerganov | MIT License | Lokalno offline prepoznavanje govora (srpski i engleski jezik) |
 | **Radio Browser API** | v1 | Radio Browser Community (`https://www.radio-browser.info/`) | Public Domain / CC0 | Otvoreni globalni katalog internet radio-stanica |
 | **xUnit** | 2.9.2 | .NET Foundation | Apache 2.0 | Automatizovano testiranje (koristi se samo u razvojnom i test projektu) |
-| **Inno Setup** | 6.x | Jordan Russell | Inno Setup License | Kreiranje Windows instalacionog paketa (`Dare World Radio Setup.exe`) |
+| **Inno Setup** | 6.x | Jordan Russell | Inno Setup License | Kreiranje Windows instalacionog paketa (`Dare World Radio 2.2.0 Setup.exe`) |
 
 ---
 
 ## Napomena o Radio Browser API servisu
 
 Dare World Radio poštuje pravila korišćenja servisa **Radio Browser** (`https://www.radio-browser.info/`):
-- Šalje prepoznatljiv `User-Agent: DareWorldRadio/2.1.0`.
+- Šalje prepoznatljiv `User-Agent: DareWorldRadio/2.2.0`.
 - Koristi dinamičko otkrivanje API servera i paginirano preuzimanje bez preopterećivanja servera.
 - Kešira bazu lokalno u SQLite kako bi izbegao suvišne mrežne zahteve.
 - Registruje pokretanje stanica putem `/json/url/{uuid}` i omogućava glasanje i prijavljivanje neispravnih stanica.

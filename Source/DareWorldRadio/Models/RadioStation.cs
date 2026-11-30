@@ -17,6 +17,7 @@ public partial class RadioStation : ObservableObject
     public string State { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
+    public string Categories { get; set; } = string.Empty;
     public string Codec { get; set; } = string.Empty;
     public int Bitrate { get; set; }
     public int Votes { get; set; }

@@ -177,7 +177,7 @@ public sealed class RadioBrowserApiService : IDisposable
             batchNumber++;
             var currentOffset = offset;
             var dtos = await GetJsonWithMirrorFailoverAsync<List<StationDto>>(
-                b => $"{b}/json/stations/bycountrycodeexact/{Uri.EscapeDataString(normalizedCode)}?order=clickcount&reverse=true&limit={batchSize}&offset={currentOffset}",
+                b => $"{b}/json/stations/bycountrycodeexact/{Uri.EscapeDataString(normalizedCode)}?hidebroken=true&order=clickcount&reverse=true&limit={batchSize}&offset={currentOffset}",
                 ct);
 
             if (dtos is null || dtos.Count == 0)
@@ -186,8 +186,7 @@ public sealed class RadioBrowserApiService : IDisposable
             foreach (var dto in dtos)
             {
                 var mapped = MapDto(dto);
-                if (mapped is null) continue;
-                if (!mapped.LastCheckOk && mapped.ClickCount < 3 && mapped.Votes < 2) continue;
+                if (mapped is null || !mapped.LastCheckOk) continue;
                 AddOrMergeBestStation(mapped, dedupByUuid, dedupByUrl);
             }
 
@@ -263,7 +262,7 @@ public sealed class RadioBrowserApiService : IDisposable
             foreach (var dto in dtos)
             {
                 var mapped = MapDto(dto);
-                if (mapped is not null)
+                if (mapped is not null && mapped.LastCheckOk)
                 {
                     AddOrMergeBestStation(mapped, dedupByUuid, dedupByUrl);
                 }
@@ -284,14 +283,20 @@ public sealed class RadioBrowserApiService : IDisposable
             offset += batchSize;
         }
 
-        // Dedicated complete pass for Serbia and all former Yugoslav countries (RS, HR, BA, ME, SI, MK)
-        // so regional/local stations are never missed due to global offset drift or transient check flags.
-        foreach (var exYuCode in CountryLocalizationService.ExYuCountryCodes)
+        // Dedicated supplemental pass for Serbia, all former Yugoslav countries, and priority worldwide markets
+        // (RS, BA, HR, ME, MK, SI, DE, AT, CH, FR, IT, GB, US, CA, AU) to guarantee rich, complete coverage.
+        foreach (var priorityCode in CountryLocalizationService.PriorityWorldCountryCodes)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                var countryStations = await FetchStationsByCountryAsync(exYuCode, null, null, ct);
+                var existingCount = dedupByUuid.Values.Count(s => s.CountryCode.Equals(priorityCode, StringComparison.OrdinalIgnoreCase));
+                // Always run full country query for Ex-Yu; for larger global countries supplement if under-represented
+                var isExYu = CountryLocalizationService.ExYuCountryCodes.Contains(priorityCode, StringComparer.OrdinalIgnoreCase);
+                if (!isExYu && existingCount >= 250)
+                    continue;
+
+                var countryStations = await FetchStationsByCountryAsync(priorityCode, null, null, ct);
                 foreach (var st in countryStations)
                 {
                     AddOrMergeBestStation(st, dedupByUuid, dedupByUrl);
@@ -299,7 +304,7 @@ public sealed class RadioBrowserApiService : IDisposable
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                _log.Warn($"Supplemental regional fetch for {exYuCode} skipped due to transient error.", ex);
+                _log.Warn($"Supplemental fetch for {priorityCode} skipped due to transient error.", ex);
             }
         }
 
@@ -315,6 +320,51 @@ public sealed class RadioBrowserApiService : IDisposable
         var result = dedupByUuid.Values.ToList();
         _log.Info($"Fetched {result.Count} valid unique stations from Radio Browser API.");
         return result;
+    }
+
+    /// <summary>
+    /// Quickly fetches newly added and recently updated active stations from Radio Browser API
+    /// without requiring a full catalog download or a new application release.
+    /// </summary>
+    public async Task<List<RadioStation>> FetchNewStationsAsync(
+        int limit = 2500,
+        IProgress<SyncProgress>? progress = null,
+        Func<int, string>? statusFormatter = null,
+        CancellationToken ct = default)
+    {
+        await ResolveActiveServerAsync(ct);
+
+        var dedupByUuid = new Dictionary<string, RadioStation>(limit, StringComparer.OrdinalIgnoreCase);
+        var dedupByUrl = new Dictionary<string, RadioStation>(limit, StringComparer.OrdinalIgnoreCase);
+        var clamped = Math.Clamp(limit, 100, 5000);
+
+        var dtos = await GetJsonWithMirrorFailoverAsync<List<StationDto>>(
+            b => $"{b}/json/stations/search?hidebroken=true&order=changetime&reverse=true&limit={clamped}",
+            ct);
+
+        if (dtos is not null)
+        {
+            foreach (var dto in dtos)
+            {
+                var mapped = MapDto(dto);
+                if (mapped is not null && mapped.LastCheckOk)
+                {
+                    AddOrMergeBestStation(mapped, dedupByUuid, dedupByUrl);
+                }
+            }
+        }
+
+        progress?.Report(new SyncProgress
+        {
+            DownloadedCount = dedupByUuid.Count,
+            BatchNumber = 1,
+            StatusMessage = statusFormatter is not null
+                ? statusFormatter(dedupByUuid.Count)
+                : $"Loaded {dedupByUuid.Count:N0} new stations..."
+        });
+
+        _log.Info($"Fetched {dedupByUuid.Count} newly updated active stations from Radio Browser API.");
+        return dedupByUuid.Values.ToList();
     }
 
     private async Task<T?> GetJsonWithMirrorFailoverAsync<T>(Func<string, string> urlBuilder, CancellationToken ct)
@@ -625,6 +675,7 @@ public sealed class RadioBrowserApiService : IDisposable
         var tags = NormalizeCommaList(dto.Tags);
         var city = CountryLocalizationService.ExtractCity(state, name, tags, countryCode, country);
         var continent = ContinentMapper.ResolveContinent(countryCode, country);
+        var categories = StationCategoryClassifier.Classify(name, tags, city, countryCode);
 
         return new RadioStation
         {
@@ -641,6 +692,7 @@ public sealed class RadioBrowserApiService : IDisposable
             State = state,
             City = city,
             Language = NormalizeCommaList(dto.Language),
+            Categories = categories,
             Codec = CleanText(dto.Codec).ToUpperInvariant(),
             Bitrate = Math.Max(0, dto.Bitrate),
             Votes = Math.Max(0, dto.Votes),

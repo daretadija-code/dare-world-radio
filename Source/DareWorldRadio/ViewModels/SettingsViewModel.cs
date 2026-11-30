@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DareWorldRadio.Models;
@@ -22,9 +23,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly DatabaseService _db;
     private readonly LocalizationService _loc;
     private readonly AccessibilityService _a11y;
+    private readonly int _initialDefaultVolume;
 
     public LocalizationService Loc => _loc;
     public IReadOnlyList<LanguageOption> Languages => LocalizationService.SupportedLanguages;
+    public IReadOnlyList<VoiceLanguageOption> VoiceLanguages => VoiceCommandService.SupportedVoiceLanguages;
 
     public ObservableCollection<OptionItem<AppTheme>> ThemeOptions { get; } = new();
     public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
@@ -36,6 +39,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? BrowseFolderRequested;
+
+    [ObservableProperty] private string _saveErrorMessage = string.Empty;
+    public bool HasSaveError => !string.IsNullOrWhiteSpace(SaveErrorMessage);
+    public bool SaveSucceeded { get; private set; }
 
     // General
     [ObservableProperty] private bool _startWithWindows;
@@ -55,6 +62,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _autoRefreshDatabase;
     [ObservableProperty] private OptionItem<AutoRefreshInterval>? _selectedRefreshInterval;
     [ObservableProperty] private string _lastRefreshDisplay = string.Empty;
+    [ObservableProperty] private bool _onlyWorkingStations;
 
     // Appearance
     [ObservableProperty] private OptionItem<AppTheme>? _selectedTheme;
@@ -65,6 +73,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _announcePlaybackChanges;
     [ObservableProperty] private bool _announceSongChanges;
     [ObservableProperty] private bool _accessibleNotificationsEnabled;
+
+    // Voice Commands
+    [ObservableProperty] private VoiceLanguageOption? _selectedVoiceLanguage;
+    public string VoiceMicrophoneSummary => _main.VoiceService.HasMicrophone()
+        ? _loc.Format("Voice_MicDetected", _main.VoiceService.GetDefaultMicrophoneName() ?? _loc["Voice_MicDefault"])
+        : _loc["Voice_Err_NoMicrophone"];
 
     // Privacy
     [ObservableProperty] private bool _saveListeningHistory;
@@ -86,9 +100,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         _db = main.DatabaseService;
         _loc = main.Loc;
         _a11y = main.AccessibilityService;
+        _initialDefaultVolume = _settingsService.Current.DefaultVolume;
 
         BuildOptions();
         LoadFromSettings(_settingsService.Current.Clone());
+    }
+
+    partial void OnSaveErrorMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSaveError));
     }
 
     private void BuildOptions()
@@ -141,6 +161,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LastRefreshDisplay = s.LastDatabaseRefreshUtc.HasValue
             ? s.LastDatabaseRefreshUtc.Value.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")
             : _loc["Home_Never"];
+        OnlyWorkingStations = s.OnlyWorkingStations;
 
         SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == s.Theme) ?? ThemeOptions[1];
         FontSize = s.FontSize;
@@ -149,6 +170,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         AnnouncePlaybackChanges = s.AnnouncePlaybackChanges;
         AnnounceSongChanges = s.AnnounceSongChanges;
         AccessibleNotificationsEnabled = s.AccessibleNotificationsEnabled;
+
+        SelectedVoiceLanguage = VoiceLanguages.FirstOrDefault(v => v.Code.Equals(s.VoiceRecognitionLanguage, StringComparison.OrdinalIgnoreCase)) ?? VoiceLanguages[0];
 
         SaveListeningHistory = s.SaveListeningHistory;
 
@@ -168,6 +191,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             (ShortcutActionNames.VolumeUp, "Shortcut_VolumeUp"),
             (ShortcutActionNames.VolumeDown, "Shortcut_VolumeDown"),
             (ShortcutActionNames.ToggleMute, "Shortcut_ToggleMute"),
+            (ShortcutActionNames.NextStation, "Shortcut_NextStation"),
+            (ShortcutActionNames.PreviousStation, "Shortcut_PreviousStation"),
             (ShortcutActionNames.ToggleFavorite, "Shortcut_ToggleFavorite"),
             (ShortcutActionNames.RefreshDatabase, "Shortcut_RefreshDatabase"),
             (ShortcutActionNames.OpenHistory, "Shortcut_OpenHistory"),
@@ -176,6 +201,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             (ShortcutActionNames.OpenRecordings, "Shortcut_OpenRecordings"),
             (ShortcutActionNames.CopyStreamUrl, "Shortcut_CopyStreamUrl"),
             (ShortcutActionNames.PlayRandomStation, "Shortcut_PlayRandomStation"),
+            (ShortcutActionNames.ToggleVoiceCommands, "Shortcut_ToggleVoiceCommands"),
             (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates")
         ];
 
@@ -197,51 +223,95 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        var updated = _settingsService.Current.Clone();
+        SaveErrorMessage = string.Empty;
+        SaveSucceeded = false;
 
-        updated.StartWithWindows = StartWithWindows;
-        updated.StartMinimized = StartMinimized;
-        updated.RememberWindowBounds = RememberWindowBounds;
-        updated.LanguageCode = SelectedLanguage?.Code ?? "sr-Latn";
-
-        updated.DefaultVolume = Math.Clamp(DefaultVolume, 0, 100);
-        updated.AutoConnectLastStation = AutoConnectLastStation;
-        updated.AutoReconnect = AutoReconnect;
-        updated.AutoFallbackStream = AutoFallbackStream;
-        updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
-        updated.ShowSongMetadata = ShowSongMetadata;
-
-        updated.AutoRefreshDatabase = AutoRefreshDatabase;
-        updated.RefreshInterval = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
-
-        updated.Theme = SelectedTheme?.Value ?? AppTheme.Dark;
-        updated.FontSize = Math.Clamp(FontSize, 11, 24);
-        updated.HighContrastMode = HighContrastMode;
-
-        updated.AnnouncePlaybackChanges = AnnouncePlaybackChanges;
-        updated.AnnounceSongChanges = AnnounceSongChanges;
-        updated.AccessibleNotificationsEnabled = AccessibleNotificationsEnabled;
-
-        updated.SaveListeningHistory = SaveListeningHistory;
-
-        updated.RecordingDirectory = RecordingDirectory?.Trim() ?? string.Empty;
-        updated.RecordingFormat = SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3;
-        updated.RecordingBitrateKbps = SelectedRecordingBitrate?.Value ?? 192;
-        updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
-
-        updated.Shortcuts.Clear();
-        foreach (var row in ShortcutRows)
+        try
         {
-            if (ShortcutParser.TryParse(row.Gesture, out _, out _))
+            var recDir = RecordingDirectory?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(recDir))
             {
-                updated.Shortcuts[row.ActionKey] = row.Gesture.Trim();
+                if (recDir.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                {
+                    throw new ArgumentException(_loc["Err_InvalidFolderPath"]);
+                }
+                Directory.CreateDirectory(recDir);
+            }
+
+            var updated = _settingsService.Current.Clone();
+
+            updated.StartWithWindows = StartWithWindows;
+            updated.StartMinimized = StartMinimized;
+            updated.RememberWindowBounds = RememberWindowBounds;
+            updated.LanguageCode = SelectedLanguage?.Code ?? "sr-Latn";
+
+            var clampedDefaultVol = Math.Clamp(DefaultVolume, 0, 100);
+            updated.DefaultVolume = clampedDefaultVol;
+            if (clampedDefaultVol != _initialDefaultVolume)
+            {
+                updated.LastVolume = clampedDefaultVol;
+            }
+            updated.AutoConnectLastStation = AutoConnectLastStation;
+            updated.AutoReconnect = AutoReconnect;
+            updated.AutoFallbackStream = AutoFallbackStream;
+            updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
+            updated.ShowSongMetadata = ShowSongMetadata;
+
+            updated.AutoRefreshDatabase = AutoRefreshDatabase;
+            updated.RefreshInterval = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
+            updated.OnlyWorkingStations = OnlyWorkingStations;
+
+            updated.Theme = SelectedTheme?.Value ?? AppTheme.Dark;
+            updated.FontSize = Math.Clamp(FontSize, 11, 24);
+            updated.HighContrastMode = HighContrastMode;
+
+            updated.AnnouncePlaybackChanges = AnnouncePlaybackChanges;
+            updated.AnnounceSongChanges = AnnounceSongChanges;
+            updated.AccessibleNotificationsEnabled = AccessibleNotificationsEnabled;
+
+            updated.VoiceRecognitionLanguage = SelectedVoiceLanguage?.Code ?? "sr-RS";
+
+            updated.SaveListeningHistory = SaveListeningHistory;
+
+            updated.RecordingDirectory = recDir;
+            updated.RecordingFormat = SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3;
+            updated.RecordingBitrateKbps = SelectedRecordingBitrate?.Value ?? 192;
+            updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
+
+            updated.Shortcuts.Clear();
+            foreach (var row in ShortcutRows)
+            {
+                if (ShortcutParser.TryParse(row.Gesture, out _, out _))
+                {
+                    updated.Shortcuts[row.ActionKey] = row.Gesture.Trim();
+                }
+            }
+            updated.EnsureValidDefaults();
+
+            // Persist atomically to disk FIRST. If this throws, window stays open and shows an accessible error.
+            _settingsService.Save(updated);
+            SaveSucceeded = true;
+
+            // Immediately close SettingsWindow so the user returns right away to MainWindow
+            CloseRequested?.Invoke(this, true);
+
+            // Apply live runtime settings safely (cannot reopen or block closing after successful save)
+            try
+            {
+                _main.ApplyUpdatedSettings(applyDefaultVolume: clampedDefaultVol != _initialDefaultVolume);
+            }
+            catch (Exception applyEx)
+            {
+                _main.LogService.Error("Settings were saved, but an error occurred while applying live UI state.", applyEx);
             }
         }
-        updated.EnsureValidDefaults();
-
-        _settingsService.Save(updated);
-        _main.ApplyUpdatedSettings();
-        CloseRequested?.Invoke(this, true);
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Failed to save settings from SettingsWindow.", ex);
+            SaveSucceeded = false;
+            SaveErrorMessage = _loc.Format("Err_SettingsSaveFailed", ex.Message);
+            _a11y.AnnounceError(SaveErrorMessage);
+        }
     }
 
     [RelayCommand]
@@ -253,6 +323,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreDefaults()
     {
+        SaveErrorMessage = string.Empty;
         var defaults = new AppSettings();
         defaults.EnsureValidDefaults();
         defaults.LastDatabaseRefreshUtc = _settingsService.Current.LastDatabaseRefreshUtc;
@@ -267,6 +338,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         LastRefreshDisplay = _settingsService.Current.LastDatabaseRefreshUtc.HasValue
             ? _settingsService.Current.LastDatabaseRefreshUtc.Value.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")
             : _loc["Home_Never"];
+    }
+
+    [RelayCommand]
+    private async Task LoadNewStationsNowAsync()
+    {
+        await _main.LoadNewStationsAsync();
+    }
+
+    [RelayCommand]
+    private async Task CleanupDatabaseNowAsync()
+    {
+        await _main.CleanupDatabaseAsync();
     }
 
     [RelayCommand]
@@ -326,5 +409,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task CheckUpdatesNowAsync()
     {
         await _main.CheckForUpdatesManualAsync();
+    }
+
+    [RelayCommand]
+    private void OpenManualDownloadPage()
+    {
+        _main.OpenManualDownloadPage();
     }
 }

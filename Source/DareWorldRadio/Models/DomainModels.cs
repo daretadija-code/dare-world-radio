@@ -9,6 +9,7 @@ public enum NavigationSection
     Cities,
     Genres,
     Languages,
+    Categories,
     Popular,
     Favorites,
     RecentlyPlayed,
@@ -68,6 +69,7 @@ public enum SearchField
     All,
     Name,
     Country,
+    City,
     Genre
 }
 
@@ -173,6 +175,8 @@ public sealed class StationQuery
     public string? City { get; set; }
     public string? Genre { get; set; }
     public string? Language { get; set; }
+    public string? Category { get; set; }
+    public bool OnlyWorking { get; set; } = true;
     public StationSortBy SortBy { get; set; } = StationSortBy.Popularity;
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 250;

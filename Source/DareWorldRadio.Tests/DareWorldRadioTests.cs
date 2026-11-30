@@ -528,7 +528,8 @@ public sealed class DareWorldRadioTests : IDisposable
         using var player = new RadioPlayerService(_log, db, settings);
         using var recorder = new RecordingService(_paths, settings, _log);
         using var updater = new UpdateService(_paths, _log);
-        using var vm = new ViewModels.MainViewModel(db, api, player, recorder, updater, settings, loc, a11y, theme, _log)
+        using var voice = new VoiceCommandService(_paths, _log);
+        using var vm = new ViewModels.MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, _log)
         {
             ForceSynchronousUiUpdates = true
         };
@@ -572,5 +573,303 @@ public sealed class DareWorldRadioTests : IDisposable
         Assert.True(vm.CanGoBack);
         Assert.True(vm.NavigateBack());
         Assert.Equal(NavigationSection.Home, vm.ActiveSection);
+    }
+
+    [Fact]
+    public async Task VoiceCommands_SerbianAndEnglish_Parsing_Execution_And_NoMicFallback_Work()
+    {
+        // 1. Parse all 14 required Serbian (Latin, Cyrillic, ASCII) & English voice commands
+        Assert.Equal(VoiceCommandAction.PlayRadio, VoiceCommandParser.Parse("Pokreni radio.").Action);
+        Assert.Equal(VoiceCommandAction.PlayRadio, VoiceCommandParser.Parse("Покрени радио").Action);
+        Assert.Equal(VoiceCommandAction.PlayRadio, VoiceCommandParser.Parse("Play radio").Action);
+
+        Assert.Equal(VoiceCommandAction.StopRadio, VoiceCommandParser.Parse("Zaustavi radio.").Action);
+        Assert.Equal(VoiceCommandAction.StopRadio, VoiceCommandParser.Parse("Stop radio").Action);
+
+        Assert.Equal(VoiceCommandAction.PausePlayback, VoiceCommandParser.Parse("Pauziraj reprodukciju.").Action);
+        Assert.Equal(VoiceCommandAction.PausePlayback, VoiceCommandParser.Parse("Pause playback").Action);
+
+        Assert.Equal(VoiceCommandAction.VolumeUp, VoiceCommandParser.Parse("Pojačaj zvuk.").Action);
+        Assert.Equal(VoiceCommandAction.VolumeUp, VoiceCommandParser.Parse("Pojacaj zvuk").Action);
+        Assert.Equal(VoiceCommandAction.VolumeUp, VoiceCommandParser.Parse("Volume up").Action);
+
+        Assert.Equal(VoiceCommandAction.VolumeDown, VoiceCommandParser.Parse("Smanji zvuk.").Action);
+        Assert.Equal(VoiceCommandAction.VolumeDown, VoiceCommandParser.Parse("Volume down").Action);
+
+        Assert.Equal(VoiceCommandAction.Mute, VoiceCommandParser.Parse("Isključi zvuk.").Action);
+        Assert.Equal(VoiceCommandAction.Mute, VoiceCommandParser.Parse("Mute").Action);
+
+        Assert.Equal(VoiceCommandAction.Unmute, VoiceCommandParser.Parse("Uključi zvuk.").Action);
+        Assert.Equal(VoiceCommandAction.Unmute, VoiceCommandParser.Parse("Unmute").Action);
+
+        Assert.Equal(VoiceCommandAction.NextStation, VoiceCommandParser.Parse("Sledeća radio stanica.").Action);
+        Assert.Equal(VoiceCommandAction.NextStation, VoiceCommandParser.Parse("Next radio station").Action);
+
+        Assert.Equal(VoiceCommandAction.PreviousStation, VoiceCommandParser.Parse("Prethodna radio stanica.").Action);
+        Assert.Equal(VoiceCommandAction.PreviousStation, VoiceCommandParser.Parse("Previous radio station").Action);
+
+        var rb = VoiceCommandParser.Parse("Pusti Radio Beograd.");
+        Assert.Equal(VoiceCommandAction.PlayNamedStation, rb.Action);
+        Assert.Equal("Radio Beograd", rb.TargetStationQuery);
+
+        var named = VoiceCommandParser.Parse("Play BBC Radio 1");
+        Assert.Equal(VoiceCommandAction.PlayNamedStation, named.Action);
+        Assert.Equal("BBC Radio 1", named.TargetStationQuery);
+
+        Assert.Equal(VoiceCommandAction.OpenFavorites, VoiceCommandParser.Parse("Otvori omiljene stanice.").Action);
+        Assert.Equal(VoiceCommandAction.OpenFavorites, VoiceCommandParser.Parse("Open favorites").Action);
+
+        Assert.Equal(VoiceCommandAction.OpenSettings, VoiceCommandParser.Parse("Otvori podešavanja.").Action);
+        Assert.Equal(VoiceCommandAction.OpenSettings, VoiceCommandParser.Parse("Open settings").Action);
+
+        Assert.Equal(VoiceCommandAction.CloseApplication, VoiceCommandParser.Parse("Zatvori program.").Action);
+        Assert.Equal(VoiceCommandAction.CloseApplication, VoiceCommandParser.Parse("Close program").Action);
+
+        // 2. End-to-end ViewModel execution + opt-in privacy + no-microphone graceful handling
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+        await db.SyncRadioBrowserStationsAsync(
+        [
+            new RadioStation
+            {
+                StationUuid = "rb-1", Name = "Radio Beograd 1", Url = "https://rts.example.com/rb1.mp3",
+                UrlResolved = "https://rts.example.com/rb1.mp3", Country = "Serbia", CountryCode = "RS",
+                Continent = ContinentMapper.Europe, City = "Beograd", Tags = "news, national, music",
+                Language = "serbian", Votes = 900, ClickCount = 3000, LastCheckOk = true
+            },
+            new RadioStation
+            {
+                StationUuid = "rs-2", Name = "Radio S", Url = "https://radios.example.com/live.mp3",
+                UrlResolved = "https://radios.example.com/live.mp3", Country = "Serbia", CountryCode = "RS",
+                Continent = ContinentMapper.Europe, City = "Beograd", Tags = "pop, entertainment",
+                Language = "serbian", Votes = 700, ClickCount = 2000, LastCheckOk = true
+            }
+        ]);
+
+        var settings = new SettingsService(_paths, _log);
+        var loc = new LocalizationService(_paths, _log);
+        loc.SetLanguage("sr-Latn");
+        var a11y = new AccessibilityService(settings);
+        var theme = new ThemeService();
+        using var api = new RadioBrowserApiService(_log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+        using var updater = new UpdateService(_paths, _log);
+        using var voice = new VoiceCommandService(_paths, _log)
+        {
+            MicrophoneAvailabilityCheckOverride = () => false
+        };
+        using var vm = new ViewModels.MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, _log)
+        {
+            ForceSynchronousUiUpdates = true
+        };
+
+        // Microphone MUST NEVER listen automatically on startup
+        Assert.False(voice.IsListening);
+        Assert.False(vm.IsVoiceListening);
+        Assert.Equal(VoiceRecognitionStatus.Off, voice.Status);
+
+        // No microphone -> graceful accessible notification, no crash
+        await vm.StartVoiceListeningAsync();
+        Assert.False(vm.IsVoiceListening);
+        Assert.True(vm.HasNotification);
+        Assert.True(vm.IsNotificationError);
+
+        // Volume / Mute / Unmute / OpenFavorites / OpenSettings / CloseApplication commands
+        var startVol = vm.Volume;
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Pojačaj zvuk"));
+        Assert.Equal(Math.Min(100, startVol + 5), vm.Volume);
+
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Smanji zvuk"));
+        Assert.Equal(startVol, vm.Volume);
+
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Isključi zvuk"));
+        Assert.True(player.IsMuted);
+
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Uključi zvuk"));
+        Assert.False(player.IsMuted);
+
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Otvori omiljene stanice"));
+        Assert.Equal(NavigationSection.Favorites, vm.ActiveSection);
+
+        var settingsOpened = false;
+        vm.OpenSettingsDialogRequested += (_, _) => settingsOpened = true;
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Otvori podešavanja"));
+        Assert.True(settingsOpened);
+
+        var exitRequested = false;
+        vm.ExitApplicationRequested += (_, _) => exitRequested = true;
+        await vm.ExecuteVoiceCommandAsync(VoiceCommandParser.Parse("Zatvori program"));
+        Assert.True(exitRequested);
+
+        // Smart voice station lookup for "Radio Beograd"
+        var bestMatch = await db.FindBestStationByVoiceQueryAsync("Radio Beograd");
+        Assert.NotNull(bestMatch);
+        Assert.Equal("rb-1", bestMatch!.StationUuid);
+    }
+
+    [Fact]
+    public async Task Settings_SaveChanges_Persists_AutoCloses_And_StaysOpenOnFailure()
+    {
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+        var settings = new SettingsService(_paths, _log);
+        var loc = new LocalizationService(_paths, _log);
+        loc.SetLanguage("sr-Latn");
+        var a11y = new AccessibilityService(settings);
+        var theme = new ThemeService();
+        using var api = new RadioBrowserApiService(_log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+        using var updater = new UpdateService(_paths, _log);
+        using var voice = new VoiceCommandService(_paths, _log);
+        using var mainVm = new ViewModels.MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, _log)
+        {
+            ForceSynchronousUiUpdates = true
+        };
+
+        var settingsVm = new ViewModels.SettingsViewModel(mainVm);
+        bool? closeResult = null;
+        settingsVm.CloseRequested += (_, saved) => closeResult = saved;
+
+        // 1. Simulate invalid recording directory -> Save fails, dialog MUST stay open with clear error
+        settingsVm.RecordingDirectory = "C:\\Invalid\0Path\\Bad";
+        settingsVm.SaveCommand.Execute(null);
+        Assert.Null(closeResult);
+        Assert.False(settingsVm.SaveSucceeded);
+        Assert.True(settingsVm.HasSaveError);
+        Assert.False(string.IsNullOrWhiteSpace(settingsVm.SaveErrorMessage));
+
+        // 2. Fix settings, modify multiple options -> Save succeeds & immediately auto-closes (CloseRequested == true)
+        var validRecDir = Path.Combine(_tempDir, "CustomRecordings");
+        settingsVm.RecordingDirectory = validRecDir;
+        settingsVm.DefaultVolume = 65;
+        settingsVm.FontSize = 16;
+        settingsVm.OnlyWorkingStations = false;
+        settingsVm.CheckUpdatesOnStartup = false;
+        settingsVm.SelectedTheme = settingsVm.ThemeOptions.First(t => t.Value == AppTheme.Blue);
+        settingsVm.SelectedLanguage = settingsVm.Languages.First(l => l.Code == "en");
+        settingsVm.SelectedVoiceLanguage = settingsVm.VoiceLanguages.First(v => v.Code == "en-US");
+        settingsVm.SaveCommand.Execute(null);
+
+        Assert.True(settingsVm.SaveSucceeded);
+        Assert.False(settingsVm.HasSaveError);
+        Assert.Equal(true, closeResult);
+
+        // 3. Reload from disk (simulating app restart) and confirm every saved option persisted
+        var reloaded = new SettingsService(_paths, _log);
+        Assert.Equal(65, reloaded.Current.DefaultVolume);
+        Assert.Equal(16, reloaded.Current.FontSize);
+        Assert.False(reloaded.Current.OnlyWorkingStations);
+        Assert.False(reloaded.Current.CheckUpdatesOnStartup);
+        Assert.Equal(AppTheme.Blue, reloaded.Current.Theme);
+        Assert.Equal("en", reloaded.Current.LanguageCode);
+        Assert.Equal("en-US", reloaded.Current.VoiceRecognitionLanguage);
+        Assert.Equal(validRecDir, reloaded.Current.RecordingDirectory);
+    }
+
+    [Fact]
+    public async Task Categories_CitySearch_CleanupDuplicatesAndBroken_And_ManualDownload_Work()
+    {
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+
+        var stations = new List<RadioStation>
+        {
+            new()
+            {
+                StationUuid = "cat-1", Name = "Radio Beograd 1", Url = "https://rts.example.com/rb1.mp3",
+                UrlResolved = "https://rts.example.com/rb1.mp3", Country = "Serbia", CountryCode = "RS",
+                Continent = ContinentMapper.Europe, City = "Beograd", Tags = "news, public radio",
+                Language = "serbian", Votes = 900, ClickCount = 2000, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "cat-1-dup", Name = "Radio Beograd 1 Copy", Url = "https://rts.example.com/rb1.mp3/",
+                UrlResolved = "https://rts.example.com/rb1.mp3/", Country = "Serbia", CountryCode = "RS",
+                Continent = ContinentMapper.Europe, City = "Beograd", Tags = "news",
+                Language = "serbian", Votes = 100, ClickCount = 50, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "cat-2", Name = "London Sports FM", Url = "https://london.example.com/sport.mp3",
+                UrlResolved = "https://london.example.com/sport.mp3", Country = "United Kingdom", CountryCode = "GB",
+                Continent = ContinentMapper.Europe, City = CountryLocalizationService.ExtractCity("", "London Sports FM", "sport, football", "GB", "United Kingdom"),
+                Tags = "sport, football, local", Language = "english", Votes = 500, ClickCount = 1500, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "cat-3", Name = "Berlin Party Hits", Url = "https://berlin.example.com/party.mp3",
+                UrlResolved = "https://berlin.example.com/party.mp3", Country = "Germany", CountryCode = "DE",
+                Continent = ContinentMapper.Europe, City = CountryLocalizationService.ExtractCity("", "Berlin Party Hits", "pop, party, entertainment", "DE", "Germany"),
+                Tags = "pop, party, entertainment", Language = "german", Votes = 450, ClickCount = 1200, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "cat-broken", Name = "Dead Station", Url = "https://dead.example.com/offline.mp3",
+                UrlResolved = "https://dead.example.com/offline.mp3", Country = "Austria", CountryCode = "AT",
+                Continent = ContinentMapper.Europe, City = "Wien", Tags = "music",
+                Language = "german", Votes = 10, ClickCount = 5, LastCheckOk = false
+            }
+        };
+
+        await db.SyncRadioBrowserStationsAsync(stations);
+
+        // Verify world city extraction
+        Assert.Equal("London", stations[2].City);
+        Assert.Equal("Berlin", stations[3].City);
+
+        // Verify all 6 categories classify and query cleanly
+        var catCounts = await db.GetCategoryCountsAsync(onlyWorking: true);
+        Assert.Equal(6, catCounts.Count);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.National).Count >= 1);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Local).Count >= 1);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.News).Count >= 1);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Music).Count >= 1);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Sports).Count >= 1);
+        Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Entertainment).Count >= 1);
+
+        // Verify SearchField.City
+        var berlinSearch = await db.QueryStationsAsync(new StationQuery { SearchText = "Berlin", SearchField = SearchField.City });
+        Assert.Single(berlinSearch.Items);
+        Assert.Equal("cat-3", berlinSearch.Items[0].StationUuid);
+
+        // Verify OnlyWorking filters out broken station
+        var workingOnly = await db.QueryStationsAsync(new StationQuery { OnlyWorking = true });
+        Assert.DoesNotContain(workingOnly.Items, s => s.StationUuid == "cat-broken");
+
+        // Verify CleanupDuplicatesAndBrokenStationsAsync removes 1 duplicate + 1 broken station
+        var (dupsRemoved, brokenRemoved) = await db.CleanupDuplicatesAndBrokenStationsAsync();
+        Assert.Equal(1, dupsRemoved);
+        Assert.Equal(1, brokenRemoved);
+
+        // Verify manual download button opens official GitHub Releases latest page
+        var settings = new SettingsService(_paths, _log);
+        var loc = new LocalizationService(_paths, _log);
+        var a11y = new AccessibilityService(settings);
+        var theme = new ThemeService();
+        using var api = new RadioBrowserApiService(_log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+        using var updater = new UpdateService(_paths, _log);
+        using var voice = new VoiceCommandService(_paths, _log);
+        using var vm = new ViewModels.MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, _log)
+        {
+            ForceSynchronousUiUpdates = true
+        };
+
+        string? openedUrl = null;
+        vm.OpenExternalUrlAction = url => openedUrl = url;
+        vm.OpenManualDownloadPageCommand.Execute(null);
+        Assert.Equal(UpdateService.OfficialLatestReleasePageUrl, openedUrl);
+
+        // Verify PE header check for EXE integrity
+        var fakeExe = Path.Combine(_tempDir, "fake_setup.exe");
+        await File.WriteAllBytesAsync(fakeExe, new byte[128].Select((_, i) => i == 0 ? (byte)'M' : i == 1 ? (byte)'Z' : (byte)0).ToArray());
+        Assert.True(UpdateService.IsValidWindowsExecutableHeader(fakeExe));
+
+        var badExe = Path.Combine(_tempDir, "bad_setup.exe");
+        await File.WriteAllTextAsync(badExe, "not a windows executable");
+        Assert.False(UpdateService.IsValidWindowsExecutableHeader(badExe));
     }
 }

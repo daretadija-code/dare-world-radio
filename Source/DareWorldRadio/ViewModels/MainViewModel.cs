@@ -38,6 +38,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly RadioPlayerService _player;
     private readonly RecordingService _recorder;
     private readonly UpdateService _updater;
+    private readonly VoiceCommandService _voice;
     private readonly SettingsService _settings;
     private readonly LocalizationService _loc;
     private readonly AccessibilityService _a11y;
@@ -62,6 +63,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public Action<string>? CopyToClipboardAction { get; set; }
 
     /// <summary>
+    /// Optional external URL opener hook (defaults to Process.Start). Overridable in automated tests.
+    /// </summary>
+    public Action<string>? OpenExternalUrlAction { get; set; }
+
+    /// <summary>
     /// When true (used in unit tests without a running WPF message pump), RunOnUi executes inline.
     /// </summary>
     public bool ForceSynchronousUiUpdates { get; set; }
@@ -72,6 +78,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public RadioBrowserApiService ApiService => _api;
     public RecordingService RecordingService => _recorder;
     public UpdateService UpdateService => _updater;
+    public VoiceCommandService VoiceService => _voice;
     public AccessibilityService AccessibilityService => _a11y;
     public ThemeService ThemeService => _theme;
     public LogService LogService => _log;
@@ -106,8 +113,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<OptionItem<string>> CityFilterOptions { get; } = new();
     public ObservableCollection<OptionItem<string>> GenreFilterOptions { get; } = new();
     public ObservableCollection<OptionItem<string>> LanguageFilterOptions { get; } = new();
+    public ObservableCollection<OptionItem<string>> CategoryFilterOptions { get; } = new();
     public ObservableCollection<OptionItem<StationSortBy>> SortOptions { get; } = new();
     public ObservableCollection<int> PageSizeOptions { get; } = new([100, 250, 500, 1000]);
+    public IReadOnlyList<VoiceLanguageOption> VoiceLanguageOptions => VoiceCommandService.SupportedVoiceLanguages;
 
     // Favorites
     public ObservableCollection<FavoriteCategory> FavoriteCategories { get; } = new();
@@ -145,6 +154,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private OptionItem<string>? _selectedCityFilter;
     [ObservableProperty] private OptionItem<string>? _selectedGenreFilter;
     [ObservableProperty] private OptionItem<string>? _selectedLanguageFilter;
+    [ObservableProperty] private OptionItem<string>? _selectedCategoryFilter;
+    [ObservableProperty] private bool _onlyWorkingStations = true;
     [ObservableProperty] private OptionItem<StationSortBy>? _selectedSortOption;
     [ObservableProperty] private int _selectedPageSize = 250;
     [ObservableProperty] private PopularSubMode _popularMode = PopularSubMode.MostPopular;
@@ -215,6 +226,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _updateAvailableBannerText = string.Empty;
     private UpdateReleaseInfo? _availableUpdateRelease;
 
+    // Voice Commands UI properties
+    [ObservableProperty] private bool _isVoicePanelVisible;
+    [ObservableProperty] private bool _isVoiceListening;
+    [ObservableProperty] private string _voiceStatusText = string.Empty;
+    [ObservableProperty] private string _lastVoiceCommandText = string.Empty;
+    [ObservableProperty] private string _manualVoiceCommandInput = string.Empty;
+    [ObservableProperty] private VoiceLanguageOption? _selectedVoiceLanguage;
+    [ObservableProperty] private bool _isCheckingSelectedStream;
+
     // View layout visibility helpers
     public bool CanGoBack => _navHistory.Count > 0;
     public bool IsHomeView => ActiveSection == NavigationSection.Home;
@@ -224,6 +244,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Cities
         or NavigationSection.Genres
         or NavigationSection.Languages
+        or NavigationSection.Categories
         or NavigationSection.Popular
         or NavigationSection.Favorites
         or NavigationSection.RecentlyPlayed;
@@ -232,7 +253,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Continents
         or NavigationSection.Cities
         or NavigationSection.Genres
-        or NavigationSection.Languages;
+        or NavigationSection.Languages
+        or NavigationSection.Categories;
     public bool IsSecondaryFacetPaneVisible => ActiveSection == NavigationSection.Continents;
     public bool IsPopularTabsVisible => ActiveSection == NavigationSection.Popular;
     public bool IsFavoritesToolbarVisible => ActiveSection == NavigationSection.Favorites;
@@ -242,6 +264,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Cities
         or NavigationSection.Genres
         or NavigationSection.Languages
+        or NavigationSection.Categories
         or NavigationSection.Popular;
     public bool IsMyStationsView => ActiveSection == NavigationSection.MyStations;
     public bool IsRecordingsView => ActiveSection == NavigationSection.Recordings;
@@ -254,6 +277,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         NavigationSection.Cities => _loc["Nav_Cities"],
         NavigationSection.Genres => _loc["Nav_Genres"],
         NavigationSection.Languages => _loc["Nav_Languages"],
+        NavigationSection.Categories => _loc["Nav_Categories"],
         _ => SectionHeaderTitle
     };
 
@@ -286,6 +310,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RadioPlayerService player,
         RecordingService recorder,
         UpdateService updater,
+        VoiceCommandService voice,
         SettingsService settings,
         LocalizationService loc,
         AccessibilityService a11y,
@@ -297,6 +322,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player = player;
         _recorder = recorder;
         _updater = updater;
+        _voice = voice;
         _settings = settings;
         _loc = loc;
         _a11y = a11y;
@@ -305,10 +331,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
+        _onlyWorkingStations = _settings.Current.OnlyWorkingStations;
         _currentStationName = _loc["Player_NoStation"];
         _playbackStatusText = _loc["Status_Stopped"];
         _recordingStatusText = _loc["Rec_Status_Idle"];
         _recordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
+        _voiceStatusText = _loc["Voice_Status_Off"];
+        _selectedVoiceLanguage = VoiceLanguageOptions.FirstOrDefault(v =>
+            v.Code.Equals(_settings.Current.VoiceRecognitionLanguage, StringComparison.OrdinalIgnoreCase)) ?? VoiceLanguageOptions[0];
+        _voice.SetLanguage(_selectedVoiceLanguage.Code);
 
         BuildNavigationItems();
         RebuildSearchFieldOptions();
@@ -323,6 +354,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.MuteChanged += OnPlayerMuteChanged;
         _recorder.StateChanged += OnRecorderStateChanged;
         _recorder.ProgressUpdated += OnRecorderProgressUpdated;
+        _voice.StatusChanged += OnVoiceStatusChanged;
+        _voice.CommandRecognized += OnVoiceCommandRecognized;
         _loc.LanguageChanged += OnLanguageChanged;
     }
 
@@ -391,6 +424,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (NavigationSection.Cities, "🏙", "Nav_Cities"),
             (NavigationSection.Genres, "🎵", "Nav_Genres"),
             (NavigationSection.Languages, "🗣", "Nav_Languages"),
+            (NavigationSection.Categories, "🗂", "Nav_Categories"),
             (NavigationSection.Popular, "🔥", "Nav_Popular"),
             (NavigationSection.Favorites, "★", "Nav_Favorites"),
             (NavigationSection.RecentlyPlayed, "⏱", "Nav_RecentlyPlayed"),
@@ -423,6 +457,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.All, _loc["Search_Scope_All"]));
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Name, _loc["Search_Scope_Name"]));
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Country, _loc["Search_Scope_Country"]));
+        SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.City, _loc["Search_Scope_City"]));
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Genre, _loc["Search_Scope_Genre"]));
         _suppressFilterReload = true;
         SelectedSearchField = SearchFieldOptions.FirstOrDefault(o => o.Value == currentField) ?? SearchFieldOptions[0];
@@ -524,10 +559,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             PageSummaryText = _loc.Format("Page_Format", CurrentPage, TotalPages, $"{TotalMatchingStations:N0}");
             _ = LoadFilterDropdownsAsync();
             _ = RefreshStatsAndHomeAsync();
-            if (ActiveSection is NavigationSection.Countries or NavigationSection.Continents or NavigationSection.Cities)
+            if (ActiveSection is NavigationSection.Countries or NavigationSection.Continents or NavigationSection.Cities or NavigationSection.Categories)
             {
                 _ = LoadActiveSectionAsync();
             }
+            UpdateVoiceStatusLocalization(_voice.Status);
         });
     }
 
@@ -716,6 +752,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     await LoadLanguagesFacetAsync(restorePrimaryKey);
                     break;
 
+                case NavigationSection.Categories:
+                    await LoadCategoriesFacetAsync(restorePrimaryKey);
+                    break;
+
                 case NavigationSection.Popular:
                     await QueryPopularStationsAsync();
                     break;
@@ -894,6 +934,148 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    [RelayCommand]
+    public async Task LoadNewStationsAsync()
+    {
+        if (IsSyncing) return;
+
+        IsSyncing = true;
+        SyncProgressText = _loc["Status_LoadingNewStations"];
+        _a11y.Announce(SyncProgressText);
+
+        _syncCts?.Cancel();
+        _syncCts = new CancellationTokenSource();
+        var ct = _syncCts.Token;
+
+        try
+        {
+            var progress = new Progress<SyncProgress>(p =>
+            {
+                RunOnUi(() => SyncProgressText = p.StatusMessage);
+            });
+
+            var downloaded = await _api.FetchNewStationsAsync(
+                limit: 2500,
+                progress: progress,
+                statusFormatter: count => _loc.Format("Status_SyncDownloaded", $"{count:N0}"),
+                ct: ct);
+
+            var upserted = await _db.UpsertNewStationsAsync(downloaded, ct);
+            await LoadFilterDropdownsAsync();
+            await RefreshStatsAndHomeAsync();
+            if (ActiveSection != NavigationSection.Home)
+            {
+                await LoadActiveSectionAsync();
+            }
+
+            var msg = _loc.Format("Msg_NewStationsLoaded", $"{upserted:N0}");
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _log.Error("Failed to load newly added stations.", ex);
+            var msg = _loc["Msg_SyncError"];
+            ShowNotification(msg, isError: true);
+            _a11y.AnnounceError(msg);
+        }
+        finally
+        {
+            IsSyncing = false;
+            SyncProgressText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    public async Task CleanupDatabaseAsync()
+    {
+        if (IsSyncing) return;
+
+        IsSyncing = true;
+        SyncProgressText = _loc["Status_CleaningDatabase"];
+        _a11y.Announce(SyncProgressText);
+
+        try
+        {
+            var (dups, broken) = await _db.CleanupDuplicatesAndBrokenStationsAsync();
+            await LoadFilterDropdownsAsync();
+            await RefreshStatsAndHomeAsync();
+            if (ActiveSection != NavigationSection.Home)
+            {
+                await LoadActiveSectionAsync();
+            }
+
+            var msg = _loc.Format("Msg_CleanupComplete", $"{dups:N0}", $"{broken:N0}");
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Failed to clean up duplicate and broken stations.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+            _a11y.AnnounceError(_loc["Msg_SaveError"]);
+        }
+        finally
+        {
+            IsSyncing = false;
+            SyncProgressText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    public async Task CheckSelectedStreamAvailabilityAsync()
+    {
+        var target = ActiveSection == NavigationSection.MyStations
+            ? SelectedCustomStation ?? CurrentStation
+            : SelectedStation ?? CurrentStation;
+
+        if (target is null)
+        {
+            var err = _loc["Msg_NoStationSelected"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
+        }
+
+        if (IsCheckingSelectedStream) return;
+        IsCheckingSelectedStream = true;
+
+        try
+        {
+            var checkingMsg = _loc.Format("Msg_CheckingStream", target.Name);
+            ShowNotification(checkingMsg, isError: false);
+            _a11y.Announce(checkingMsg);
+
+            var result = await _api.TestStreamAsync(target.EffectiveStreamUrl);
+            target.LastCheckOk = result.Success;
+            await _db.UpdateStationAvailabilityAsync(target.StationUuid, result.Success);
+
+            if (result.Success)
+            {
+                var detail = string.IsNullOrWhiteSpace(result.ContentType)
+                    ? _loc.Format("Msg_StreamCheckWorking", target.Name)
+                    : $"{_loc.Format("Msg_StreamCheckWorking", target.Name)} ({result.ContentType}{(result.BitrateKbps > 0 ? $", {result.BitrateKbps} kbps" : string.Empty)})";
+                ShowNotification(detail, isError: false);
+                _a11y.Announce(detail);
+            }
+            else
+            {
+                var failMsg = _loc.Format("Msg_StreamCheckBroken", target.Name);
+                ShowNotification(failMsg, isError: true);
+                _a11y.AnnounceError(failMsg);
+                if (OnlyWorkingStations && ActiveSection != NavigationSection.MyStations && ActiveSection != NavigationSection.Favorites)
+                {
+                    await QueryStationsCurrentViewAsync(announceCount: false);
+                }
+            }
+        }
+        finally
+        {
+            IsCheckingSelectedStream = false;
+        }
+    }
+
     private bool IsAutoRefreshDue(DateTime? lastSyncUtc)
     {
         if (!_settings.Current.AutoRefreshDatabase) return false;
@@ -1027,6 +1209,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ = ExecuteSearchInternalAsync(focusResults: false);
     }
 
+    partial void OnSelectedCategoryFilterChanged(OptionItem<string>? value)
+    {
+        if (_suppressFilterReload) return;
+        CurrentPage = 1;
+        _ = ExecuteSearchInternalAsync(focusResults: false);
+    }
+
+    partial void OnOnlyWorkingStationsChanged(bool value)
+    {
+        if (!_isInitializing && _settings.Current.OnlyWorkingStations != value)
+        {
+            _settings.Current.OnlyWorkingStations = value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+        if (_suppressFilterReload) return;
+        CurrentPage = 1;
+        _ = ExecuteSearchInternalAsync(focusResults: false);
+    }
+
     partial void OnSelectedSortOptionChanged(OptionItem<StationSortBy>? value)
     {
         if (_suppressFilterReload) return;
@@ -1116,6 +1317,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedCityFilter = CityFilterOptions.FirstOrDefault();
         SelectedGenreFilter = GenreFilterOptions.FirstOrDefault();
         SelectedLanguageFilter = LanguageFilterOptions.FirstOrDefault();
+        SelectedCategoryFilter = CategoryFilterOptions.FirstOrDefault();
         SelectedSortOption = SortOptions.FirstOrDefault();
         _suppressFilterReload = false;
 
@@ -1131,6 +1333,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var cities = await _db.GetCitiesAsync(limit: 500);
         var genres = await _db.GetGenresAsync(200);
         var languages = await _db.GetLanguagesAsync(150);
+        var categories = await _db.GetCategoryCountsAsync(OnlyWorkingStations);
 
         RunOnUi(() =>
         {
@@ -1141,6 +1344,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var prevCity = SelectedCityFilter?.Value ?? string.Empty;
             var prevGenre = SelectedGenreFilter?.Value ?? string.Empty;
             var prevLang = SelectedLanguageFilter?.Value ?? string.Empty;
+            var prevCat = SelectedCategoryFilter?.Value ?? string.Empty;
 
             ContinentFilterOptions.Clear();
             ContinentFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
@@ -1176,6 +1380,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             foreach (var l in languages)
                 LanguageFilterOptions.Add(new OptionItem<string>(l.Key, $"{l.DisplayName} ({l.Count:N0})"));
             SelectedLanguageFilter = LanguageFilterOptions.FirstOrDefault(x => x.Value == prevLang) ?? LanguageFilterOptions[0];
+
+            CategoryFilterOptions.Clear();
+            CategoryFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            foreach (var cat in categories)
+            {
+                var label = _loc[StationCategoryClassifier.GetLocalizationKey(cat.Key)];
+                CategoryFilterOptions.Add(new OptionItem<string>(cat.Key, $"{label} ({cat.Count:N0})"));
+            }
+            SelectedCategoryFilter = CategoryFilterOptions.FirstOrDefault(x => x.Value == prevCat) ?? CategoryFilterOptions[0];
 
             _suppressFilterReload = false;
         });
@@ -1275,6 +1488,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             PrimaryFacets.Clear();
             SecondaryFacets.Clear();
             foreach (var item in list) PrimaryFacets.Add(item);
+            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
+                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
+                : PrimaryFacets.FirstOrDefault();
+            _suppressFacetReload = false;
+            OnPropertyChanged(nameof(StationListAccessibleName));
+        });
+        await QueryStationsCurrentViewAsync();
+    }
+
+    private async Task LoadCategoriesFacetAsync(string? restoreKey = null)
+    {
+        var list = await _db.GetCategoryCountsAsync(OnlyWorkingStations);
+        RunOnUi(() =>
+        {
+            _suppressFacetReload = true;
+            PrimaryFacets.Clear();
+            SecondaryFacets.Clear();
+            foreach (var item in list)
+            {
+                item.DisplayName = _loc[StationCategoryClassifier.GetLocalizationKey(item.Key)];
+                PrimaryFacets.Add(item);
+            }
             SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
                 ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
                 : PrimaryFacets.FirstOrDefault();
@@ -1393,6 +1628,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             City = useFilterBar ? SelectedCityFilter?.Value : null,
             Genre = useFilterBar ? SelectedGenreFilter?.Value : null,
             Language = useFilterBar ? SelectedLanguageFilter?.Value : null,
+            Category = useFilterBar ? SelectedCategoryFilter?.Value : null,
+            OnlyWorking = OnlyWorkingStations,
             SortBy = SelectedSortOption?.Value ?? StationSortBy.Popularity,
             Page = CurrentPage,
             PageSize = Math.Clamp(SelectedPageSize, 50, 1000)
@@ -1439,6 +1676,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 break;
             case NavigationSection.Languages when SelectedPrimaryFacet is not null:
                 q.Language = SelectedPrimaryFacet.Key;
+                break;
+            case NavigationSection.Categories when SelectedPrimaryFacet is not null:
+                q.Category = SelectedPrimaryFacet.Key;
                 break;
         }
 
@@ -2178,6 +2418,83 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _a11y.Announce(_player.IsMuted ? _loc["Msg_Muted"] : _loc["Msg_Unmuted"]);
     }
 
+    public void SetMuteState(bool mute)
+    {
+        if (_player.IsMuted != mute)
+        {
+            _player.ToggleMute();
+        }
+        var msg = mute ? _loc["Msg_Muted"] : _loc["Msg_Unmuted"];
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public async Task PlayNextStationAsync()
+    {
+        await PlayAdjacentStationAsync(step: +1);
+    }
+
+    [RelayCommand]
+    public async Task PlayPreviousStationAsync()
+    {
+        await PlayAdjacentStationAsync(step: -1);
+    }
+
+    private async Task PlayAdjacentStationAsync(int step)
+    {
+        IReadOnlyList<RadioStation> list = ActiveSection switch
+        {
+            NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
+            NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
+            _ when Stations.Count > 0 => Stations,
+            _ when HomePopularStations.Count > 0 => HomePopularStations,
+            _ => []
+        };
+
+        if (list.Count == 0)
+        {
+            var top = await _db.QueryStationsAsync(new StationQuery { OnlyWorking = OnlyWorkingStations, Page = 1, PageSize = 50 });
+            if (top.Items.Count == 0)
+            {
+                var err = _loc["Msg_NoStationsInDatabase"];
+                ShowNotification(err, isError: true);
+                _a11y.AnnounceError(err);
+                return;
+            }
+            list = top.Items;
+        }
+
+        var currentUuid = CurrentStation?.StationUuid ?? SelectedStation?.StationUuid;
+        var currentIndex = -1;
+        if (!string.IsNullOrWhiteSpace(currentUuid))
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (string.Equals(list[i].StationUuid, currentUuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    currentIndex = i;
+                    break;
+                }
+            }
+        }
+
+        var nextIndex = currentIndex < 0
+            ? (step >= 0 ? 0 : list.Count - 1)
+            : (currentIndex + step + list.Count) % list.Count;
+
+        var target = list[nextIndex];
+        RunOnUi(() =>
+        {
+            if (ActiveSection == NavigationSection.MyStations)
+                SelectedCustomStation = target;
+            else
+                SelectedStation = target;
+        });
+
+        await PlayStationAsync(target);
+    }
+
     [RelayCommand]
     private async Task VoteSelectedStationAsync()
     {
@@ -2210,10 +2527,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void RequestFocusSearch() => FocusSearchRequested?.Invoke(this, EventArgs.Empty);
 
-    public void ApplyUpdatedSettings()
+    public void ApplyUpdatedSettings(bool applyDefaultVolume = false)
     {
         var s = _settings.Current;
         SaveListeningHistory = s.SaveListeningHistory;
+        OnlyWorkingStations = s.OnlyWorkingStations;
+        if (applyDefaultVolume)
+        {
+            Volume = Math.Clamp(s.DefaultVolume, 0, 100);
+        }
+        var voiceOpt = VoiceLanguageOptions.FirstOrDefault(v => v.Code.Equals(s.VoiceRecognitionLanguage, StringComparison.OrdinalIgnoreCase))
+                       ?? VoiceLanguageOptions[0];
+        if (SelectedVoiceLanguage?.Code != voiceOpt.Code)
+        {
+            SelectedVoiceLanguage = voiceOpt;
+        }
+        _voice.SetLanguage(voiceOpt.Code);
         RecordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
         _loc.SetLanguage(s.LanguageCode);
         RebuildRecordingOptions();
@@ -2222,6 +2551,223 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshRecordings();
         ShowNotification(_loc["Msg_SettingsSaved"], isError: false);
         _a11y.Announce(_loc["Msg_SettingsSaved"]);
+    }
+
+    // ==================== VOICE COMMANDS ====================
+
+    [RelayCommand]
+    public void ToggleVoicePanel()
+    {
+        IsVoicePanelVisible = !IsVoicePanelVisible;
+        var msg = IsVoicePanelVisible ? _loc["Voice_PanelOpened"] : _loc["Voice_PanelClosed"];
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public async Task ToggleVoiceListeningAsync()
+    {
+        if (IsVoiceListening)
+        {
+            StopVoiceListening();
+        }
+        else
+        {
+            await StartVoiceListeningAsync();
+        }
+    }
+
+    [RelayCommand]
+    public async Task StartVoiceListeningAsync()
+    {
+        if (!IsVoicePanelVisible)
+        {
+            IsVoicePanelVisible = true;
+        }
+
+        var langCode = SelectedVoiceLanguage?.Code ?? _settings.Current.VoiceRecognitionLanguage;
+        var (started, errKey) = await _voice.StartListeningAsync(langCode);
+        if (!started)
+        {
+            var errMsg = !string.IsNullOrWhiteSpace(errKey) ? _loc[errKey] : _loc["Voice_Err_Unavailable"];
+            ShowNotification(errMsg, isError: true);
+            _a11y.AnnounceError(errMsg);
+            return;
+        }
+
+        var langName = SelectedVoiceLanguage?.DisplayName ?? langCode;
+        var okMsg = _loc.Format("Voice_Msg_Started", langName);
+        ShowNotification(okMsg, isError: false);
+        _a11y.Announce(okMsg);
+    }
+
+    [RelayCommand]
+    public void StopVoiceListening()
+    {
+        if (!_voice.IsListening && !IsVoiceListening) return;
+        _voice.StopListening();
+        var msg = _loc["Voice_Msg_Stopped"];
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public async Task ExecuteManualVoiceCommandAsync()
+    {
+        var input = ManualVoiceCommandInput?.Trim();
+        if (string.IsNullOrWhiteSpace(input)) return;
+
+        var parsed = VoiceCommandParser.Parse(input);
+        ManualVoiceCommandInput = string.Empty;
+        await ExecuteVoiceCommandAsync(parsed);
+    }
+
+    partial void OnSelectedVoiceLanguageChanged(VoiceLanguageOption? value)
+    {
+        if (value is null) return;
+        _voice.SetLanguage(value.Code);
+        if (!_isInitializing && !string.Equals(_settings.Current.VoiceRecognitionLanguage, value.Code, StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.Current.VoiceRecognitionLanguage = value.Code;
+            try { _settings.Save(_settings.Current); } catch { }
+            _a11y.Announce(_loc.Format("Voice_Msg_LanguageChanged", value.DisplayName));
+        }
+    }
+
+    private void OnVoiceStatusChanged(object? sender, VoiceStatusChangedEventArgs e)
+    {
+        RunOnUi(() =>
+        {
+            IsVoiceListening = _voice.IsListening;
+            UpdateVoiceStatusLocalization(e.Status, e.MessageKey);
+        });
+    }
+
+    private void UpdateVoiceStatusLocalization(VoiceRecognitionStatus status, string? keyOverride = null)
+    {
+        var key = keyOverride ?? status switch
+        {
+            VoiceRecognitionStatus.DownloadingModel => "Voice_Status_DownloadingModel",
+            VoiceRecognitionStatus.Initializing => "Voice_Status_Initializing",
+            VoiceRecognitionStatus.Listening => "Voice_Status_Listening",
+            VoiceRecognitionStatus.Processing => "Voice_Status_Processing",
+            VoiceRecognitionStatus.Unavailable => "Voice_Err_Unavailable",
+            VoiceRecognitionStatus.Error => "Voice_Err_Unavailable",
+            _ => "Voice_Status_Off"
+        };
+        VoiceStatusText = _loc[key];
+    }
+
+    private void OnVoiceCommandRecognized(object? sender, VoiceCommandParseResult parsed)
+    {
+        _ = RunOnUiAsync(() => ExecuteVoiceCommandAsync(parsed));
+    }
+
+    public async Task ExecuteVoiceCommandAsync(VoiceCommandParseResult parsed)
+    {
+        LastVoiceCommandText = parsed.RawText;
+
+        switch (parsed.Action)
+        {
+            case VoiceCommandAction.PlayRadio:
+                if (CurrentStation is not null && _player.Status == PlaybackStatus.Paused)
+                {
+                    await PlayPauseAsync();
+                }
+                else if (SelectedStation is not null || CurrentStation is not null)
+                {
+                    await PlaySelectedAsync();
+                }
+                else
+                {
+                    await PlayNextStationAsync();
+                }
+                break;
+
+            case VoiceCommandAction.StopRadio:
+                await StopPlaybackAsync();
+                break;
+
+            case VoiceCommandAction.PausePlayback:
+                if (_player.Status == PlaybackStatus.Playing)
+                {
+                    await PlayPauseAsync();
+                }
+                else
+                {
+                    _a11y.Announce(_loc["Msg_PlaybackPaused"]);
+                }
+                break;
+
+            case VoiceCommandAction.VolumeUp:
+                VolumeUp();
+                ShowNotification(_loc.Format("Msg_VolumeChanged", Volume), isError: false);
+                break;
+
+            case VoiceCommandAction.VolumeDown:
+                VolumeDown();
+                ShowNotification(_loc.Format("Msg_VolumeChanged", Volume), isError: false);
+                break;
+
+            case VoiceCommandAction.Mute:
+                SetMuteState(true);
+                break;
+
+            case VoiceCommandAction.Unmute:
+                SetMuteState(false);
+                break;
+
+            case VoiceCommandAction.NextStation:
+                await PlayNextStationAsync();
+                break;
+
+            case VoiceCommandAction.PreviousStation:
+                await PlayPreviousStationAsync();
+                break;
+
+            case VoiceCommandAction.PlayNamedStation:
+                var query = parsed.TargetStationQuery ?? string.Empty;
+                var match = await _db.FindBestStationByVoiceQueryAsync(query);
+                if (match is null)
+                {
+                    var notFound = _loc.Format("Voice_Err_StationNotFound", query);
+                    ShowNotification(notFound, isError: true);
+                    _a11y.AnnounceError(notFound);
+                }
+                else
+                {
+                    var foundMsg = _loc.Format("Voice_Msg_PlayingStation", match.Name);
+                    ShowNotification(foundMsg, isError: false);
+                    _a11y.Announce(foundMsg);
+                    await PlayStationAsync(match);
+                }
+                break;
+
+            case VoiceCommandAction.OpenFavorites:
+                NavigateToSection(NavigationSection.Favorites);
+                _a11y.Announce(_loc["Nav_Favorites"]);
+                break;
+
+            case VoiceCommandAction.OpenSettings:
+                _a11y.Announce(_loc["Nav_Settings"]);
+                OpenSettingsDialogRequested?.Invoke(this, EventArgs.Empty);
+                break;
+
+            case VoiceCommandAction.CloseApplication:
+                _a11y.Announce(_loc["Voice_Msg_ClosingApp"]);
+                StopVoiceListening();
+                StopRecordingSafelyForShutdown();
+                ExitApplicationRequested?.Invoke(this, EventArgs.Empty);
+                break;
+
+            default:
+                if (!string.IsNullOrWhiteSpace(parsed.RawText))
+                {
+                    var unknownMsg = _loc.Format("Voice_Err_CommandNotRecognized", parsed.RawText);
+                    ShowNotification(unknownMsg, isError: false);
+                    _a11y.Announce(unknownMsg);
+                }
+                break;
+        }
     }
 
     // ==================== RADIO RECORDING ====================
@@ -2598,6 +3144,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public void OpenManualDownloadPage()
+    {
+        if (_updater.OpenManualDownloadPage(OpenExternalUrlAction))
+        {
+            var msg = _loc["Update_Msg_ManualPageOpened"];
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        else
+        {
+            var err = _loc["Update_Err_ManualPageFailed"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
+    [RelayCommand]
     public void OpenDonationDialog()
     {
         OpenDonationDialogRequested?.Invoke(this, EventArgs.Empty);
@@ -2807,6 +3370,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.MuteChanged -= OnPlayerMuteChanged;
         _recorder.StateChanged -= OnRecorderStateChanged;
         _recorder.ProgressUpdated -= OnRecorderProgressUpdated;
+        _voice.StatusChanged -= OnVoiceStatusChanged;
+        _voice.CommandRecognized -= OnVoiceCommandRecognized;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 }

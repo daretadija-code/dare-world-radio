@@ -55,6 +55,12 @@ public partial class AboutWindow : Window
         }
     }
 
+    private void ManualDownloadButton_Click(object sender, RoutedEventArgs e)
+    {
+        LicenseContentProvider.TryOpenExternalUri(UpdateService.OfficialLatestReleasePageUrl, _log);
+        _a11y?.Announce(_loc["Update_Msg_ManualPageOpened"]);
+    }
+
     private void EmailButton_Click(object sender, RoutedEventArgs e)
     {
         LicenseContentProvider.TryOpenExternalUri($"mailto:{LicenseContentProvider.AuthorEmail}", _log);

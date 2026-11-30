@@ -27,6 +27,8 @@ Installer/*.exe
 *.zip
 *.7z
 *.msi
+Resources/VoiceModels/*.bin
+VoiceModels/*.bin
 
 # Runtime logs, local user settings & local SQLite database files
 Logs/

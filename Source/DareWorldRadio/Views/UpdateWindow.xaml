@@ -93,9 +93,9 @@
 
             <Button x:Name="OpenGitHubButton"
                     Grid.Column="0"
-                    Content="{Binding [Update_Btn_OpenGitHub]}"
+                    Content="{Binding [Update_Btn_ManualDownload]}"
                     Click="OpenGitHubButton_Click"
-                    AutomationProperties.Name="{Binding [Update_Btn_OpenGitHub]}"/>
+                    AutomationProperties.Name="{Binding [Update_Btn_ManualDownload]}"/>
 
             <Button x:Name="LaterButton"
                     Grid.Column="2"

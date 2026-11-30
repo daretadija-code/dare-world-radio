@@ -120,6 +120,8 @@
                         <TextBlock Text="• LibVLCSharp (VideoLAN) — GNU LGPL v2.1" Margin="0,3" TextWrapping="Wrap"/>
                         <TextBlock Text="• VideoLAN.LibVLC.Windows / LibVLC (VideoLAN) — GNU LGPL v2.1" Margin="0,3" TextWrapping="Wrap"/>
                         <TextBlock Text="• Microsoft.Data.Sqlite — MIT License &amp; SQLite (Public Domain)" Margin="0,3" TextWrapping="Wrap"/>
+                        <TextBlock Text="• NAudio (Mark Heath) — MIT License (Microphone Audio Input)" Margin="0,3" TextWrapping="Wrap"/>
+                        <TextBlock Text="• Whisper.net / whisper.cpp — MIT License (Offline Speech Recognition)" Margin="0,3" TextWrapping="Wrap"/>
                         <TextBlock Text="• Radio Browser API (https://www.radio-browser.info/) — Open Community Database (Public Domain / CC0)" Margin="0,3" TextWrapping="Wrap"/>
                         <TextBlock Text="• Inno Setup 6 (Jordan Russell) — Inno Setup License" Margin="0,3" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -148,11 +150,17 @@
                         Click="SupportDevelopmentButton_Click"
                         AutomationProperties.Name="{Binding [Nav_Support]}"/>
                 <Button x:Name="CheckUpdatesButton"
-                        Content="{Binding [Update_Btn_CheckNow]}"
-                        MinWidth="145"
+                        Content="{Binding [Update_Btn_CheckAndInstall]}"
+                        MinWidth="165"
                         Margin="0,0,8,4"
                         Click="CheckUpdatesButton_Click"
-                        AutomationProperties.Name="{Binding [Update_Btn_CheckNow]}"/>
+                        AutomationProperties.Name="{Binding [Update_Btn_CheckAndInstall]}"/>
+                <Button x:Name="ManualDownloadButton"
+                        Content="{Binding [Update_Btn_ManualDownload]}"
+                        MinWidth="150"
+                        Margin="0,0,8,4"
+                        Click="ManualDownloadButton_Click"
+                        AutomationProperties.Name="{Binding [Update_Btn_ManualDownload]}"/>
             </WrapPanel>
 
             <Button Grid.Column="1"

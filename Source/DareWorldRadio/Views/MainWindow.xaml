@@ -182,22 +182,33 @@
                                    AutomationProperties.HeadingLevel="Level1"/>
 
                         <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="VoiceCommandsHeaderButton"
+                                    Content="{Binding Loc[Voice_Btn_Main]}"
+                                    Command="{Binding ToggleVoicePanelCommand}"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Voice_Btn_Main]}"/>
                             <Button x:Name="RandomStationButton"
                                     Content="{Binding Loc[Btn_RandomStation]}"
                                     Command="{Binding PlayRandomStationCommand}"
                                     Style="{StaticResource PrimaryButtonStyle}"
-                                    Margin="0,0,8,0"
+                                    Margin="0,0,6,2"
                                     AutomationProperties.Name="{Binding Loc[Btn_RandomStation]}"/>
                             <Button x:Name="CheckUpdatesHeaderButton"
-                                    Content="{Binding Loc[Update_Btn_CheckNow]}"
+                                    Content="{Binding Loc[Update_Btn_CheckAndInstall]}"
                                     Command="{Binding CheckForUpdatesManualCommand}"
                                     IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}"
-                                    Margin="0,0,8,0"
-                                    AutomationProperties.Name="{Binding Loc[Update_Btn_CheckNow]}"/>
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Update_Btn_CheckAndInstall]}"/>
+                            <Button x:Name="ManualDownloadHeaderButton"
+                                    Content="{Binding Loc[Update_Btn_ManualDownload]}"
+                                    Command="{Binding OpenManualDownloadPageCommand}"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Update_Btn_ManualDownload]}"/>
                             <Button x:Name="RefreshDbButton"
                                     Content="{Binding Loc[Btn_RefreshDb]}"
                                     Command="{Binding RefreshDatabaseCommand}"
                                     IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,0,2"
                                     AutomationProperties.Name="{Binding Loc[Btn_RefreshDb]}"/>
                         </WrapPanel>
                     </Grid>
@@ -298,6 +309,22 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_Category]}" Target="{Binding ElementName=CategoryFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="CategoryFilterBox"
+                                      Width="180"
+                                      ItemsSource="{Binding CategoryFilterOptions}"
+                                      SelectedItem="{Binding SelectedCategoryFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_Category]}"/>
+                        </StackPanel>
+
+                        <CheckBox x:Name="OnlyWorkingCheckBox"
+                                  Content="{Binding Loc[Filter_OnlyWorking]}"
+                                  IsChecked="{Binding OnlyWorkingStations}"
+                                  VerticalAlignment="Center"
+                                  Margin="0,2,12,2"
+                                  AutomationProperties.Name="{Binding Loc[Filter_OnlyWorking]}"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_SortBy]}" Target="{Binding ElementName=SortByBox}" VerticalAlignment="Center"/>
                             <ComboBox x:Name="SortByBox"
                                       Width="150"
@@ -317,8 +344,101 @@
                     </WrapPanel>
                 </Border>
 
-                <!-- SYNC PROGRESS, UPDATE & NOTIFICATION BANNER -->
+                <!-- VOICE COMMANDS BAR, SYNC PROGRESS, UPDATE & NOTIFICATION BANNER -->
                 <StackPanel Grid.Row="2" Margin="0,0,0,8">
+                    <!-- Accessible Voice Commands Control Bar (opt-in only; microphone never active unless started) -->
+                    <Border x:Name="VoiceCommandsPanel"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,6"
+                            Visibility="{Binding IsVoicePanelVisible, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                                <Button x:Name="VoiceStartStopButton"
+                                        Command="{Binding ToggleVoiceListeningCommand}"
+                                        Margin="0,2,10,2">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                            <Setter Property="Content" Value="{Binding Loc[Voice_Btn_Start]}"/>
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Voice_Btn_Start]}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsVoiceListening}" Value="True">
+                                                    <Setter Property="Content" Value="{Binding Loc[Voice_Btn_Stop]}"/>
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Voice_Btn_Stop]}"/>
+                                                    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
+                                    <TextBlock Text="{Binding Loc[Voice_MicStatusLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushColor}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="8,2">
+                                        <TextBlock x:Name="VoiceMicStatusText"
+                                                   Text="{Binding VoiceStatusText}"
+                                                   FontWeight="Bold"
+                                                   AutomationProperties.LiveSetting="Polite"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
+                                    <Label Content="{Binding Loc[Voice_LanguageLabel]}" Target="{Binding ElementName=VoiceLanguageComboBox}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="VoiceLanguageComboBox"
+                                              Width="175"
+                                              ItemsSource="{Binding VoiceLanguageOptions}"
+                                              SelectedItem="{Binding SelectedVoiceLanguage}"
+                                              DisplayMemberPath="DisplayName"
+                                              AutomationProperties.Name="{Binding Loc[Voice_LanguageLabel]}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2"
+                                            Visibility="{Binding LastVoiceCommandText, Converter={StaticResource StrToVis}}">
+                                    <TextBlock Text="{Binding Loc[Voice_LastCommandLabel]}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding LastVoiceCommandText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <Grid Margin="0,2,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Label Grid.Column="0"
+                                       Content="{Binding Loc[Voice_ManualCommandLabel]}"
+                                       Target="{Binding ElementName=VoiceManualInputBox}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                                <TextBox x:Name="VoiceManualInputBox"
+                                         Grid.Column="1"
+                                         Text="{Binding ManualVoiceCommandInput, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="{Binding Loc[Voice_ManualCommandHint]}"
+                                         AutomationProperties.Name="{Binding Loc[Voice_ManualCommandLabel]}"
+                                         AutomationProperties.HelpText="{Binding Loc[Voice_ManualCommandHint]}"
+                                         KeyDown="VoiceManualInputBox_KeyDown"/>
+                                <Button x:Name="VoiceExecuteTextButton"
+                                        Grid.Column="2"
+                                        Content="{Binding Loc[Voice_Btn_Execute]}"
+                                        Command="{Binding ExecuteManualVoiceCommandCommand}"
+                                        Margin="8,0,0,0"
+                                        AutomationProperties.Name="{Binding Loc[Voice_Btn_Execute]}"/>
+                            </Grid>
+
+                            <TextBlock Text="{Binding Loc[Voice_QuickCommandsHint]}"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
                     <Border Background="{DynamicResource CardAltBackgroundBrush}"
                             BorderBrush="{DynamicResource AccentBrush}"
                             BorderThickness="1.5"
@@ -611,6 +731,24 @@
                         </Button>
                         <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
                         <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
+                        <Button x:Name="CheckStreamToolbarButton"
+                                Content="{Binding Loc[Btn_CheckStream]}"
+                                Command="{Binding CheckSelectedStreamAvailabilityCommand}"
+                                IsEnabled="{Binding IsCheckingSelectedStream, Converter={StaticResource InvBool}}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
+                        <Button x:Name="LoadNewStationsToolbarButton"
+                                Content="{Binding Loc[Btn_LoadNewStations]}"
+                                Command="{Binding LoadNewStationsCommand}"
+                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding Loc[Btn_LoadNewStations]}"/>
+                        <Button x:Name="CleanupDbToolbarButton"
+                                Content="{Binding Loc[Btn_CleanupDb]}"
+                                Command="{Binding CleanupDatabaseCommand}"
+                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding Loc[Btn_CleanupDb]}"/>
                         <Button Content="{Binding Loc[Btn_RefreshCountry]}"
                                 Command="{Binding RefreshSelectedCountryCommand}"
                                 IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
@@ -757,6 +895,7 @@
                                             <Separator/>
                                             <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_CheckStream]}" Command="{Binding CheckSelectedStreamAvailabilityCommand}" AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
                                         </ContextMenu>
                                     </ListBox.ContextMenu>
@@ -1280,6 +1419,13 @@
 
                 <!-- Center: Playback & Recording Transport Controls -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Button x:Name="PrevStationBarButton"
+                            Content="⏮"
+                            Command="{Binding PlayPreviousStationCommand}"
+                            ToolTip="{Binding Loc[Btn_PrevStation]}"
+                            Margin="0,0,4,0"
+                            Padding="9,6"
+                            AutomationProperties.Name="{Binding Loc[Btn_PrevStation]}"/>
                     <Button x:Name="PlayBarButton"
                             Content="{Binding Loc[Btn_Play]}"
                             Command="{Binding PlaySelectedCommand}"
@@ -1305,8 +1451,15 @@
                     <Button x:Name="StopBarButton"
                             Content="{Binding Loc[Btn_Stop]}"
                             Command="{Binding StopPlaybackCommand}"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Stop]}"/>
+                    <Button x:Name="NextStationBarButton"
+                            Content="⏭"
+                            Command="{Binding PlayNextStationCommand}"
+                            ToolTip="{Binding Loc[Btn_NextStation]}"
+                            Margin="0,0,6,0"
+                            Padding="9,6"
+                            AutomationProperties.Name="{Binding Loc[Btn_NextStation]}"/>
                     <Button Content="{Binding Loc[Rec_Btn_Start]}"
                             Command="{Binding StartRecordingCommand}"
                             Visibility="{Binding IsRecording, Converter={StaticResource InvBoolToVis}}"

@@ -26,9 +26,19 @@
   - Added **Listen to Random Station (`Slušaj nasumičnu stanicu`)** button in the main header (`Ctrl+L`).
   - Added search scope selector (**All**, **Station name**, **Country**, **Genre**) with screen-reader result count announcements.
   - Added **Back (`Nazad`, `Alt+Left` / `Escape`)** button restoring previous section and facet selection.
-- **Improved GitHub Releases Auto-Updater:**
-  - Added **Check for Updates (`Proveri ažuriranja`)** directly in the main window header (`Ctrl+U`).
-  - Added concurrent update protection (in-process lock + cross-process named mutex), 15-second check timeout, ZIP archive integrity check alongside mandatory SHA-256 verification, and spoken progress milestones for NVDA/JAWS.
+- **Voice Commands (`Glasovne komande`):**
+  - Built-in local speech recognition (`NAudio` + `Whisper.net`) supporting **Serbian (`sr-RS`, priority)** and **English (`en-US`)**.
+  - Dedicated **Voice Commands** button (`Ctrl+Shift+V`) on the main window with explicit Start/Stop listening, live microphone status badge, language selector, and full support for playback, volume, mute, next/previous station, playing specific stations (e.g., *"Pusti Radio Beograd"*), opening favorites/settings, and closing the application.
+  - Strict privacy: the microphone never listens unless explicitly enabled, and the app works completely without a microphone with accessible notifications.
+- **Expanded Worldwide Station Catalog & Categories:**
+  - Organized across **Continents**, **Countries**, **Cities**, **Music Genres**, **Languages**, and 6 program **Categories** (**National**, **Local**, **News**, **Music**, **Sports**, **Entertainment**).
+  - Rich coverage across Serbia, Bosnia & Herzegovina, Croatia, Montenegro, North Macedonia, Slovenia, Germany, Austria, Switzerland, France, Italy, UK, USA, Canada, Australia, and worldwide via the live Radio Browser API.
+  - Added City search scope, **Check Stream Availability**, **Load New Stations**, **Remove Duplicates & Broken**, and **Active stations only** filtering.
+- **Fixed Settings Save & Auto-Close (`Sačuvaj promene`):**
+  - Atomic settings persistence: clicking **Save Changes** immediately writes all modified options to disk, closes the Settings dialog automatically, and returns focus to the main window. If saving fails, the dialog stays open and displays an accessible error announcement.
+- **Auto-Update & Separate Manual Download (GitHub Releases):**
+  - **Check and Install Update (`Proveri i instaliraj ažuriranje`, `Ctrl+U`):** checks official GitHub Releases, displays release notes, shows download progress, verifies SHA-256 and EXE/ZIP integrity, and safely restarts for installation.
+  - **Download New Version (`Preuzmi novu verziju`):** separate button opening the official GitHub Releases page for manual download of `Dare World Radio 2.2.0 Setup.exe` and `Dare World Radio 2.2.0 Portable.zip`.
 
 ---
 
@@ -99,15 +109,15 @@ All keyboard shortcuts can be customized in **Settings → Accessibility**.
 
 Official builds are published on [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases). Both packages are self-contained for **Windows 10 / Windows 11 (64-bit / x64)** and do not require installing .NET or VLC separately.
 
-### 1. Installer Version (`Dare World Radio Setup.exe`)
-1. Download **`Dare World Radio Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+### 1. Installer Version (`Dare World Radio 2.2.0 Setup.exe`)
+1. Download **`Dare World Radio 2.2.0 Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
 2. Run the installer, choose the installation folder, and optionally create Desktop and Start Menu shortcuts.
 3. Launch **Dare World Radio** from the Start Menu or Desktop shortcut.
 4. User data (local SQLite database, settings, recordings, and logs) is stored in `%LOCALAPPDATA%\Dare World Radio`.
 5. You can uninstall the program at any time via **Windows Settings → Apps**.
 
-### 2. Portable Version (`Dare World Radio Portable.zip`)
-1. Download **`Dare World Radio Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+### 2. Portable Version (`Dare World Radio 2.2.0 Portable.zip`)
+1. Download **`Dare World Radio 2.2.0 Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
 2. Extract the entire `Dare World Radio Portable` folder to any directory or USB flash drive (keep all files and subfolders together, including `portable.flag`, `libvlc`, and `Resources`).
 3. Run **`Dare World Radio Portable.exe`**.
 4. All application data (station database, favorites, history, recordings, settings, and logs) is stored locally inside the portable folder's `Data` directory.

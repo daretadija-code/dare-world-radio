@@ -1,9 +1,9 @@
-# Dare World Radio 2.1.0 — Tehnička dokumentacija i vodič za buduće nadogradnje
+# Dare World Radio 2.2.0 — Tehnička dokumentacija i vodič za buduće nadogradnje
 
 **Autor:** Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)  
-**Verzija:** 2.1.0 (Datum izdanja: 30.11.2026.)  
+**Verzija:** 2.2.0 (Datum izdanja: 30.11.2026.)  
 **GitHub:** https://github.com/daretadija-code/dare-world-radio  
-**Tehnologije:** C#, .NET 8 LTS (`net8.0-windows`, `win-x64`), WPF, MVVM (`CommunityToolkit.Mvvm`), LibVLCSharp + VideoLAN.LibVLC.Windows, Microsoft.Data.Sqlite, Radio Browser API, GitHub Releases API, Inno Setup 6.
+**Tehnologije:** C#, .NET 8 LTS (`net8.0-windows`, `win-x64`), WPF, MVVM (`CommunityToolkit.Mvvm`), LibVLCSharp + VideoLAN.LibVLC.Windows, Microsoft.Data.Sqlite, NAudio, Whisper.net, Radio Browser API, GitHub Releases API, Inno Setup 6.
 
 ---
 

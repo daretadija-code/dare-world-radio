@@ -30,9 +30,23 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 - Proširena pretraga izborom opsega (**Sve**, **Naziv stanice**, **Država**, **Žanr**) sa najavom broja rezultata za čitače ekrana.
 - Dodato dugme **Nazad** (`Alt+Levo` / `Escape`) za jednostavan povratak na prethodnu sekciju i prethodni izbor.
 
-#### 5. Unapređenje sistema ažuriranja preko GitHub Releases
-- Dodato dugme **Proveri ažuriranja** direktno u glavni prozor aplikacije (i prečica `Ctrl+U`), potpuno pristupačno tastaturom i čitačima ekrana.
-- Dodata zaštita od pokretanja više istovremenih provera/procesa ažuriranja (unutar aplikacije i međuprocesnim `Mutex`-om), timeout od 15 s za proveru, provera integriteta ZIP arhive pored obavezne SHA-256 verifikacije i najava napretka preuzimanja za NVDA/JAWS.
+#### 5. Sistem glasovnih komandi (srpski i engleski jezik)
+- Dodato dugme **Glasovne komande** direktno na glavni prozor (`Ctrl+Shift+V`) sa preglednim panelom koji prikazuje status mikrofona, izbor jezika prepoznavanja govora (**Srpski `sr-RS`** prioritetno i **English `en-US`**), dugme za eksplicitno pokretanje/zaustavljanje slušanja i poslednju prepoznatu komandu.
+- Podržane sve glavne glasovne komande: *Pokreni radio*, *Zaustavi radio*, *Pauziraj reprodukciju*, *Pojačaj zvuk*, *Smanji zvuk*, *Isključi zvuk*, *Uključi zvuk*, *Sledeća radio stanica*, *Prethodna radio stanica*, *Pusti Radio Beograd*, *Pusti [naziv stanice]*, *Otvori omiljene stanice*, *Otvori podešavanja*, *Zatvori program*.
+- Lokalno prepoznavanje govora putem `NAudio` + `Whisper.net` (bez slanja glasa na eksterne servise); mikrofon nikada ne sluša bez izričitog uključivanja, a program u potpunosti radi i bez mikrofona uz pristupačna obaveštenja.
+
+#### 6. Proširenje baze stanica, kategorije i održavanje strimova
+- Dodata nova sekcija **Kategorije stanica** i filter kategorija: **Nacionalne radio stanice**, **Lokalne radio stanice**, **Informativne stanice**, **Muzičke stanice**, **Sportske stanice** i **Zabavne stanice**.
+- Prošireno pokriće svetskih radio-stanica i gradova za Srbiju, BiH, Hrvatsku, Crnu Goru, Severnu Makedoniju, Sloveniju, Nemačku, Austriju, Švajcarsku, Francusku, Italiju, Veliku Britaniju, SAD, Kanadu, Australiju i ceo svet preko Radio Browser API-ja.
+- Dodata pretraga po gradu (`Grad`), dugme **Proveri dostupnost strima**, **Učitaj nove stanice**, **Ukloni duplikate i neispravne** i filter **Samo aktivne stanice**.
+
+#### 7. Ispravka podešavanja („Sačuvaj promene“)
+- Ispravljeno čuvanje podešavanja atomskim upisom na disk: klik na **Sačuvaj promene** odmah čuva sve opcije (uključujući jezik, temu, font, jačinu zvuka, glasovne komande, filtere i prečice) i automatski zatvara prozor podešavanja vraćajući korisnika na glavni prozor bez dodatnog zatvaranja.
+- Ukoliko čuvanje ne uspe, prozor podešavanja ostaje otvoren i prikazuje jasno pristupačno obaveštenje o grešci (vizuelno i putem NVDA/JAWS najave).
+
+#### 8. Automatsko ažuriranje i odvojeno ručno preuzimanje (GitHub Releases)
+- Dodato dugme **Proveri i instaliraj ažuriranje** (provera najnovije verzije na zvaničnom GitHub Releases repozitorijumu, prikaz novina, napredak preuzimanja, SHA-256 i PE/ZIP verifikacija integriteta, bezbedno zatvaranje i ponovno pokretanje).
+- Dodato posebno odvojeno dugme **Preuzmi novu verziju** na glavnom prozoru, u Podešavanjima i u O programu, koje otvara zvaničnu GitHub stranicu za ručno preuzimanje instalacione EXE (`Dare World Radio 2.2.0 Setup.exe`) i Portable ZIP (`Dare World Radio 2.2.0 Portable.zip`) verzije.
 
 ---
 

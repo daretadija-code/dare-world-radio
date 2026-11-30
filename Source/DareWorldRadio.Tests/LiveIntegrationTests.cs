@@ -63,13 +63,26 @@ public sealed class LiveIntegrationTests : IDisposable
         Assert.True(stats.TotalCountries >= 100, $"Expected >= 100 countries, got {stats.TotalCountries}");
         Assert.True(stats.TotalCities >= 100, $"Expected >= 100 cities/regions, got {stats.TotalCities}");
 
-        foreach (var exYu in CountryLocalizationService.ExYuCountryCodes)
+        foreach (var priorityCode in CountryLocalizationService.PriorityWorldCountryCodes)
         {
-            var res = await db.QueryStationsAsync(new StationQuery { CountryCode = exYu, PageSize = 1000 });
-            Assert.True(res.TotalCount > 0, $"Expected stations for Ex-Yu country {exYu}");
+            var res = await db.QueryStationsAsync(new StationQuery { CountryCode = priorityCode, PageSize = 1000 });
+            Assert.True(res.TotalCount > 0, $"Expected active stations for priority country {priorityCode}");
         }
         var serbiaRes = await db.QueryStationsAsync(new StationQuery { CountryCode = "RS", PageSize = 1000 });
         Assert.True(serbiaRes.TotalCount > 100, $"Expected > 100 Serbian stations (no 100-cap), got {serbiaRes.TotalCount}");
+
+        // Verify all 6 station categories are populated
+        var catCounts = await db.GetCategoryCountsAsync(onlyWorking: true);
+        Assert.Equal(6, catCounts.Count);
+        Assert.All(catCounts, c => Assert.True(c.Count > 0, $"Category {c.Key} should have active stations."));
+
+        // Verify incremental new-station fetch works live
+        var newlyUpdated = await api.FetchNewStationsAsync(limit: 200);
+        Assert.NotEmpty(newlyUpdated);
+
+        // Verify Radio Beograd voice lookup works on live catalog
+        var radioBeograd = await db.FindBestStationByVoiceQueryAsync("Radio Beograd");
+        Assert.NotNull(radioBeograd);
 
         var continents = await db.GetContinentCountsAsync();
         Assert.All(continents, c => Assert.True(c.Count > 0, $"Continent {c.Key} should have stations."));
