@@ -5,6 +5,8 @@
 [Rr]elease/
 x64/
 x86/
+publish/
+artifacts/
 .vs/
 *.user
 *.suo
@@ -23,16 +25,29 @@ Installer/Staging/
 Installer/Output/
 Installer/*.exe
 *.zip
+*.7z
+*.msi
 
-# Runtime logs & local SQLite database files
+# Runtime logs, local user settings & local SQLite database files
 Logs/
 *.log
+Data/
+settings.json
 Database/*.db
 Database/*.db-wal
 Database/*.db-shm
 *.db
 *.db-wal
 *.db-shm
+
+# Temporary & backup files
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+*.orig
+*.swp
 
 # OS / Editor artifacts
 .DS_Store
