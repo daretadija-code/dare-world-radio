@@ -1,0 +1,94 @@
+# Dare World Radio 2.0.0 — Korisničko uputstvo
+
+**Naziv programa:** Dare World Radio  
+**Verzija:** 2.0.0 (Datum izdanja: 29.11.2026.)  
+**Autor:** Darko Tadić  
+**Kontakt:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988  
+**Platforma:** Windows 10 i Windows 11 (64-bit)  
+**Licenca:** Potpuno besplatan program za ličnu i nekomercijalnu upotrebu, bez registracije i bez reklama. Kompletnu licencu možete pročitati tokom instalacije ili u programu (sekcija **Licenca** ili **O programu → Prikaži licencu**).
+
+---
+
+## 1. Instalacija i pokretanje
+
+Dare World Radio dostupan je u dve verzije:
+
+1. **Instalaciona verzija (`Installer\Dare World Radio Setup.exe`)**:
+   - Pokrenite `Dare World Radio Setup.exe`.
+   - Izaberite željenu lokaciju za instalaciju.
+   - Po želji označite kreiranje prečice na radnoj površini (Desktop) i u Start meniju.
+   - Program možete deinstalirati u bilo kom trenutku preko **Windows Podešavanja → Aplikacije**.
+   - Korisnički podaci (lokalna SQLite baza, podešavanja i logovi) čuvaju se u `%LOCALAPPDATA%\Dare World Radio`.
+
+2. **Portable verzija (`Portable\Dare World Radio Portable.exe`)**:
+   - Nije potrebna instalacija — jednostavno kopirajte ceo folder `Portable` (npr. na USB fleš memoriju ili bilo koju fasciklu) i pokrenite `Dare World Radio Portable.exe`.
+   - Svi podaci (lokalna baza radio-stanica, omiljene, istorija, podešavanja i logovi) čuvaju se u prenosivoj fascikli `Portable\Data`.
+
+---
+
+## 2. Prvo pokretanje i baza radio-stanica
+
+- Prilikom prvog pokretanja, Dare World Radio automatski kontaktira besplatni servis **Radio Browser API** (`https://www.radio-browser.info/`) i preuzima kompletnu svetsku bazu aktivnih internet radio-stanica u lokalnu SQLite bazu.
+- Stanice se automatski organizuju po **državama**, **kontinentima**, **gradovima**, **muzičkim žanrovima** i **jezicima**.
+- Za ručno ažuriranje pritisnite dugme **Osveži bazu radio-stanica** (ili prečicu `Ctrl + R`). Osvežavanje dodaje nove stanice, ažurira postojeće i uklanja nevažeće zapise, bez brisanja vaših omiljenih i ručno dodatih stanica.
+- Ako internet trenutno nije dostupan, program automatski prikazuje ranije sačuvane stanice i obaveštava vas da osvežavanje trenutno nije moguće.
+
+---
+
+## 3. Glavne sekcije programa
+
+1. **Početna** — Pregled broja stanica, država, omiljenih i poslednjeg osvežavanja, uz brze liste za popularne, nedavno slušane i omiljene stanice.
+2. **Sve radio-stanice** — Kompletna lista svih stanica sa paginacijom, brzom pretragom i kombinovanjem filtera.
+3. **Države** — Pregled svih dostupnih država sa brojem stanica.
+4. **Kontinenti** — Globalna pretraga po kontinentima (Evropa, Azija, Afrika, Severna Amerika, Južna Amerika, Australija i Okeanija) → države → stanice, uz sortiranje po popularnosti, nazivu i broju slušalaca.
+5. **Gradovi** — Pregled stanica po gradovima i regijama.
+6. **Muzički žanrovi** — Pregled i filtriranje po žanrovima (Rock, Pop, Jazz, Folk, Classical, News, Dance itd.).
+7. **Jezici** — Filtriranje stanica po jeziku emitovanja.
+8. **Popularne stanice** — Brzi izbor između: *Najpopularnije*, *Najčešće slušane* i *Nedavno dodate*.
+9. **Omiljene stanice** — Organizovanje omiljenih stanica u sopstvene kategorije, promena redosleda (Pomeri gore / Pomeri dole) i brzo pokretanje.
+10. **Nedavno slušane** — Sažeta lista poslednjih stanica koje ste slušali.
+11. **Moje radio-stanice** — Ručno dodavanje, izmena, brisanje i testiranje sopstvenih internet radio-strimova nezavisno od Radio Browser baze.
+12. **Istorija slušanja** — Hronološka lista svih pokrenutih stanica sa datumom i vremenom, mogućnošću ponovnog pokretanja, brisanja pojedinačnih zapisa ili cele istorije, kao i isključivanja beleženja istorije.
+13. **Podešavanja** — Kompletna konfiguracija u 6 kategorija (Opšta podešavanja, Reprodukcija, Baza radio-stanica, Izgled, Pristupačnost, Privatnost).
+14. **O programu** — Informacije o programu, autoru, korišćenim bibliotekama i licencama.
+
+---
+
+## 4. Pretraga i filteri
+
+- Polje za pretragu na vrhu prozora uvek je dostupno iz svake sekcije — nema potrebe da se vraćate na Početnu stranicu.
+- Možete pretraživati po nazivu stanice, državi, gradu, kontinentu, jeziku, žanru i formatu, kao i kombinovati padajuće filtere.
+- Pritisnite `Enter` u polju za pretragu da pokrenete pretragu — fokus se automatski prebacuje na listu rezultata kako biste odmah koristili strelice **Gore** i **Dole** i pritisnuli `Enter` za reprodukciju.
+
+---
+
+## 5. Prečice na tastaturi i pristupačnost (NVDA i JAWS)
+
+Dare World Radio je projektovan za potpunu upotrebu bez miša i u potpunosti podržava čitače ekrana **NVDA** i **JAWS** putem Windows UI Automation (`AutomationProperties` i `LiveRegion` najava).
+
+| Prečica | Radnja |
+|---|---|
+| `Ctrl + F` | Fokus na polje za pretragu |
+| `Ctrl + P` | Reprodukcija ili pauziranje |
+| `Ctrl + S` | Zaustavljanje reprodukcije |
+| `Ctrl + Gore` | Pojačavanje zvuka (+5%) |
+| `Ctrl + Dole` | Smanjivanje zvuka (-5%) |
+| `Ctrl + M` | Isključivanje / uključivanje zvuka (Mute) |
+| `Ctrl + D` | Dodavanje ili uklanjanje stanice iz omiljenih |
+| `Ctrl + R` | Osvežavanje baze radio-stanica |
+| `Ctrl + H` | Otvaranje istorije slušanja |
+| `Ctrl + O` | Otvaranje omiljenih stanica |
+| `Enter` | Pokretanje izabrane stanice u listi |
+| `F6` | Brzo prebacivanje fokusa između panela (Navigacija → Pretraga → Lista stanica → Zvuk) |
+| `Levo / Desno` (na klizaču zvuka) | Smanjivanje / pojačavanje zvuka |
+| `Escape` | Zatvaranje dijaloga / obaveštenja ili povratak na prethodni prikaz |
+
+Sve prečice možete prilagoditi u **Podešavanja → Pristupačnost**.
+
+---
+
+## 6. Reprodukcija i rešavanje problema
+
+- Program koristi **LibVLC** motor koji direktno podržava MP3, AAC, AAC+, OGG, OPUS, FLAC, WAV, M3U, PLS i HLS strimove bez potrebe za instaliranjem VLC plejera.
+- Ako dođe do prekida veze, program automatski pokušava ponovno povezivanje. Ako je uključena opcija **Automatski pređi na drugi dostupan strim iste stanice**, program pronalazi rezervni strim iz baze.
+- Detaljni tehnički zapisi o greškama upisuju se u fasciklu `Logs` radi lakše dijagnostike, dok korisnički interfejs uvek prikazuje jasne i razumljive poruke.

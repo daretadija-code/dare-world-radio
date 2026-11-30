@@ -1,0 +1,904 @@
+using System.Globalization;
+using System.Text;
+
+namespace DareWorldRadio.Services;
+
+/// <summary>
+/// Provides localized country names (including Serbian Latin and Serbian Cyrillic),
+/// Cyrillic/diacritic-insensitive search normalization, and smart city extraction
+/// for Serbia, all former Yugoslav republics, and worldwide stations.
+/// </summary>
+public static class CountryLocalizationService
+{
+    public static readonly string[] ExYuCountryCodes = ["RS", "HR", "BA", "ME", "SI", "MK"];
+
+    private static readonly Dictionary<string, string> SerbianLatinCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Former Yugoslavia (priority)
+        ["RS"] = "Srbija",
+        ["HR"] = "Hrvatska",
+        ["BA"] = "Bosna i Hercegovina",
+        ["ME"] = "Crna Gora",
+        ["SI"] = "Slovenija",
+        ["MK"] = "Severna Makedonija",
+
+        // Europe
+        ["AD"] = "Andora",
+        ["AL"] = "Albanija",
+        ["AT"] = "Austrija",
+        ["AX"] = "Olandska Ostrva",
+        ["BE"] = "Belgija",
+        ["BG"] = "Bugarska",
+        ["BY"] = "Belorusija",
+        ["CH"] = "Švajcarska",
+        ["CY"] = "Kipar",
+        ["CZ"] = "Češka",
+        ["DE"] = "Nemačka",
+        ["DK"] = "Danska",
+        ["EE"] = "Estonija",
+        ["ES"] = "Španija",
+        ["FI"] = "Finska",
+        ["FO"] = "Farska Ostrva",
+        ["FR"] = "Francuska",
+        ["GB"] = "Ujedinjeno Kraljevstvo",
+        ["UK"] = "Ujedinjeno Kraljevstvo",
+        ["GG"] = "Gernzi",
+        ["GI"] = "Gibraltar",
+        ["GR"] = "Grčka",
+        ["HU"] = "Mađarska",
+        ["IE"] = "Irska",
+        ["IM"] = "Ostrvo Men",
+        ["IS"] = "Island",
+        ["IT"] = "Italija",
+        ["JE"] = "Džerzi",
+        ["LI"] = "Lihtenštajn",
+        ["LT"] = "Litvanija",
+        ["LU"] = "Luksemburg",
+        ["LV"] = "Letonija",
+        ["MC"] = "Monako",
+        ["MD"] = "Moldavija",
+        ["MT"] = "Malta",
+        ["NL"] = "Holandija",
+        ["NO"] = "Norveška",
+        ["PL"] = "Poljska",
+        ["PT"] = "Portugalija",
+        ["RO"] = "Rumunija",
+        ["RU"] = "Rusija",
+        ["SE"] = "Švedska",
+        ["SM"] = "San Marino",
+        ["SK"] = "Slovačka",
+        ["UA"] = "Ukrajina",
+        ["VA"] = "Vatikan",
+        ["XK"] = "Kosovo i Metohija",
+
+        // North America & Caribbean
+        ["AG"] = "Antigva i Barbuda",
+        ["AW"] = "Aruba",
+        ["BB"] = "Barbados",
+        ["BM"] = "Bermudi",
+        ["BS"] = "Bahami",
+        ["BZ"] = "Belize",
+        ["CA"] = "Kanada",
+        ["CR"] = "Kostarika",
+        ["CU"] = "Kuba",
+        ["CW"] = "Kurasao",
+        ["DM"] = "Dominika",
+        ["DO"] = "Dominikanska Republika",
+        ["GD"] = "Grenada",
+        ["GL"] = "Grenland",
+        ["GP"] = "Gvadelup",
+        ["GT"] = "Gvatemala",
+        ["HN"] = "Honduras",
+        ["HT"] = "Haiti",
+        ["JM"] = "Jamajka",
+        ["KN"] = "Sveti Kits i Nevis",
+        ["KY"] = "Kajmanska Ostrva",
+        ["LC"] = "Sveta Lucija",
+        ["MQ"] = "Martinik",
+        ["MX"] = "Meksiko",
+        ["NI"] = "Nikaragva",
+        ["PA"] = "Panama",
+        ["PR"] = "Portoriko",
+        ["SV"] = "Salvador",
+        ["TT"] = "Trinidad i Tobago",
+        ["US"] = "Sjedinjene Američke Države",
+        ["VC"] = "Sveti Vinsent i Grenadini",
+
+        // South America
+        ["AR"] = "Argentina",
+        ["BO"] = "Bolivija",
+        ["BR"] = "Brazil",
+        ["CL"] = "Čile",
+        ["CO"] = "Kolumbija",
+        ["EC"] = "Ekvador",
+        ["GF"] = "Francuska Gvajana",
+        ["GY"] = "Gvajana",
+        ["PE"] = "Peru",
+        ["PY"] = "Paragvaj",
+        ["SR"] = "Surinam",
+        ["UY"] = "Urugvaj",
+        ["VE"] = "Venecuela",
+
+        // Asia
+        ["AE"] = "Ujedinjeni Arapski Emirati",
+        ["AF"] = "Avganistan",
+        ["AM"] = "Jermenija",
+        ["AZ"] = "Azerbejdžan",
+        ["BD"] = "Bangladeš",
+        ["BH"] = "Bahrein",
+        ["BN"] = "Brunej",
+        ["BT"] = "Butan",
+        ["CN"] = "Kina",
+        ["GE"] = "Gruzija",
+        ["HK"] = "Hongkong",
+        ["ID"] = "Indonezija",
+        ["IL"] = "Izrael",
+        ["IN"] = "Indija",
+        ["IQ"] = "Irak",
+        ["IR"] = "Iran",
+        ["JO"] = "Jordan",
+        ["JP"] = "Japan",
+        ["KG"] = "Kirgistan",
+        ["KH"] = "Kambodža",
+        ["KP"] = "Severna Koreja",
+        ["KR"] = "Južna Koreja",
+        ["KW"] = "Kuvajt",
+        ["KZ"] = "Kazahstan",
+        ["LA"] = "Laos",
+        ["LB"] = "Liban",
+        ["LK"] = "Šri Lanka",
+        ["MM"] = "Mjanmar",
+        ["MN"] = "Mongolija",
+        ["MO"] = "Makao",
+        ["MV"] = "Maldivi",
+        ["MY"] = "Malezija",
+        ["NP"] = "Nepal",
+        ["OM"] = "Oman",
+        ["PH"] = "Filipini",
+        ["PK"] = "Pakistan",
+        ["PS"] = "Palestina",
+        ["QA"] = "Katar",
+        ["SA"] = "Saudijska Arabija",
+        ["SG"] = "Singapur",
+        ["SY"] = "Sirija",
+        ["TH"] = "Tajland",
+        ["TJ"] = "Tadžikistan",
+        ["TL"] = "Istočni Timor",
+        ["TM"] = "Turkmenistan",
+        ["TR"] = "Turska",
+        ["TW"] = "Tajvan",
+        ["UZ"] = "Uzbekistan",
+        ["VN"] = "Vijetnam",
+        ["YE"] = "Jemen",
+
+        // Africa
+        ["AO"] = "Angola",
+        ["BF"] = "Burkina Faso",
+        ["BI"] = "Burundi",
+        ["BJ"] = "Benin",
+        ["BW"] = "Bocvana",
+        ["CD"] = "Demokratska Republika Kongo",
+        ["CF"] = "Centralnoafrička Republika",
+        ["CG"] = "Kongo",
+        ["CI"] = "Obala Slonovače",
+        ["CM"] = "Kamerun",
+        ["CV"] = "Zelenortska Ostrva",
+        ["DJ"] = "Džibuti",
+        ["DZ"] = "Alžir",
+        ["EG"] = "Egipat",
+        ["ER"] = "Eritreja",
+        ["ET"] = "Etiopija",
+        ["GA"] = "Gabon",
+        ["GH"] = "Gana",
+        ["GM"] = "Gambija",
+        ["GN"] = "Gvineja",
+        ["GQ"] = "Ekvatorijalna Gvineja",
+        ["GW"] = "Gvineja Bisao",
+        ["KE"] = "Kenija",
+        ["KM"] = "Komori",
+        ["LR"] = "Liberija",
+        ["LS"] = "Lesoto",
+        ["LY"] = "Libija",
+        ["MA"] = "Maroko",
+        ["MG"] = "Madagaskar",
+        ["ML"] = "Mali",
+        ["MR"] = "Mauritanija",
+        ["MU"] = "Mauricijus",
+        ["MW"] = "Malavi",
+        ["MZ"] = "Mozambik",
+        ["NA"] = "Namibija",
+        ["NE"] = "Niger",
+        ["NG"] = "Nigerija",
+        ["RE"] = "Reinion",
+        ["RW"] = "Ruanda",
+        ["SC"] = "Sejšeli",
+        ["SD"] = "Sudan",
+        ["SL"] = "Sijera Leone",
+        ["SN"] = "Senegal",
+        ["SO"] = "Somalija",
+        ["SS"] = "Južni Sudan",
+        ["ST"] = "Sao Tome i Prinsipe",
+        ["SZ"] = "Esvatini",
+        ["TD"] = "Čad",
+        ["TG"] = "Togo",
+        ["TN"] = "Tunis",
+        ["TZ"] = "Tanzanija",
+        ["UG"] = "Uganda",
+        ["ZA"] = "Južnoafrička Republika",
+        ["ZM"] = "Zambija",
+        ["ZW"] = "Zimbabve",
+
+        // Australia & Oceania
+        ["AU"] = "Australija",
+        ["FJ"] = "Fidži",
+        ["FM"] = "Mikronezija",
+        ["GU"] = "Guam",
+        ["KI"] = "Kiribati",
+        ["MH"] = "Maršalska Ostrva",
+        ["NC"] = "Nova Kaledonija",
+        ["NZ"] = "Novi Zeland",
+        ["PF"] = "Francuska Polinezija",
+        ["PG"] = "Papua Nova Gvineja",
+        ["PW"] = "Palau",
+        ["SB"] = "Solomonska Ostrva",
+        ["TO"] = "Tonga",
+        ["TV"] = "Tuvalu",
+        ["VU"] = "Vanuatu",
+        ["WS"] = "Samoa"
+    };
+
+    private static readonly Dictionary<string, string> CroatianCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Srbija", ["HR"] = "Hrvatska", ["BA"] = "Bosna i Hercegovina",
+        ["ME"] = "Crna Gora", ["SI"] = "Slovenija", ["MK"] = "Sjeverna Makedonija",
+        ["DE"] = "Njemačka", ["US"] = "Sjedinjene Američke Države", ["GB"] = "Ujedinjeno Kraljevstvo",
+        ["FR"] = "Francuska", ["IT"] = "Italija", ["ES"] = "Španjolska", ["PT"] = "Portugal",
+        ["AT"] = "Austrija", ["CH"] = "Švicarska", ["NL"] = "Nizozemska", ["BE"] = "Belgija",
+        ["SE"] = "Švedska", ["NO"] = "Norveška", ["DK"] = "Danska", ["FI"] = "Finska",
+        ["RU"] = "Rusija", ["UA"] = "Ukrajina", ["PL"] = "Poljska", ["CZ"] = "Češka",
+        ["SK"] = "Slovačka", ["HU"] = "Mađarska", ["RO"] = "Rumunjska", ["BG"] = "Bugarska",
+        ["GR"] = "Grčka", ["TR"] = "Turska", ["AU"] = "Australija", ["NZ"] = "Novi Zeland",
+        ["CA"] = "Kanada", ["BR"] = "Brazil", ["AR"] = "Argentina", ["JP"] = "Japan", ["CN"] = "Kina"
+    };
+
+    private static readonly Dictionary<string, string> EnglishCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbia", ["HR"] = "Croatia", ["BA"] = "Bosnia and Herzegovina",
+        ["ME"] = "Montenegro", ["SI"] = "Slovenia", ["MK"] = "North Macedonia",
+        ["US"] = "United States", ["GB"] = "United Kingdom", ["UK"] = "United Kingdom",
+        ["DE"] = "Germany", ["FR"] = "France", ["IT"] = "Italy", ["ES"] = "Spain",
+        ["RU"] = "Russia", ["AT"] = "Austria", ["CH"] = "Switzerland", ["NL"] = "Netherlands",
+        ["BE"] = "Belgium", ["SE"] = "Sweden", ["NO"] = "Norway", ["DK"] = "Denmark",
+        ["FI"] = "Finland", ["PL"] = "Poland", ["CZ"] = "Czechia", ["SK"] = "Slovakia",
+        ["HU"] = "Hungary", ["RO"] = "Romania", ["BG"] = "Bulgaria", ["GR"] = "Greece",
+        ["TR"] = "Turkey", ["UA"] = "Ukraine", ["AU"] = "Australia", ["NZ"] = "New Zealand",
+        ["CA"] = "Canada", ["MX"] = "Mexico", ["BR"] = "Brazil", ["AR"] = "Argentina",
+        ["JP"] = "Japan", ["CN"] = "China", ["KR"] = "South Korea", ["IN"] = "India"
+    };
+
+    private static readonly Dictionary<string, string> GermanCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbien", ["HR"] = "Kroatien", ["BA"] = "Bosnien und Herzegowina",
+        ["ME"] = "Montenegro", ["SI"] = "Slowenien", ["MK"] = "Nordmazedonien",
+        ["DE"] = "Deutschland", ["AT"] = "Österreich", ["CH"] = "Schweiz",
+        ["US"] = "Vereinigte Staaten", ["GB"] = "Vereinigtes Königreich", ["FR"] = "Frankreich",
+        ["IT"] = "Italien", ["ES"] = "Spanien", ["RU"] = "Russland", ["NL"] = "Niederlande",
+        ["PL"] = "Polen", ["CZ"] = "Tschechien", ["HU"] = "Ungarn", ["GR"] = "Griechenland",
+        ["TR"] = "Türkei", ["RO"] = "Rumänien", ["BG"] = "Bulgarien", ["SE"] = "Schweden",
+        ["NO"] = "Norwegen", ["DK"] = "Dänemark", ["AU"] = "Australien", ["CA"] = "Kanada",
+        ["BR"] = "Brasilien", ["JP"] = "Japan", ["CN"] = "China"
+    };
+
+    private static readonly Dictionary<string, string> FrenchCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbie", ["HR"] = "Croatie", ["BA"] = "Bosnie-Herzégovine",
+        ["ME"] = "Monténégro", ["SI"] = "Slovénie", ["MK"] = "Macédoine du Nord",
+        ["FR"] = "France", ["DE"] = "Allemagne", ["US"] = "États-Unis",
+        ["GB"] = "Royaume-Uni", ["IT"] = "Italie", ["ES"] = "Espagne", ["RU"] = "Russie",
+        ["AT"] = "Autriche", ["CH"] = "Suisse", ["BE"] = "Belgique", ["NL"] = "Pays-Bas",
+        ["PL"] = "Pologne", ["GR"] = "Grèce", ["TR"] = "Turquie", ["RO"] = "Roumanie",
+        ["BG"] = "Bulgarie", ["SE"] = "Suède", ["NO"] = "Norvège", ["DK"] = "Danemark",
+        ["AU"] = "Australie", ["CA"] = "Canada", ["BR"] = "Brésil", ["JP"] = "Japon", ["CN"] = "Chine"
+    };
+
+    private static readonly Dictionary<string, string> RussianCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Сербия", ["HR"] = "Хорватия", ["BA"] = "Босния и Герцеговина",
+        ["ME"] = "Черногория", ["SI"] = "Словения", ["MK"] = "Северная Македония",
+        ["RU"] = "Россия", ["US"] = "США", ["GB"] = "Великобритания", ["DE"] = "Германия",
+        ["FR"] = "Франция", ["IT"] = "Италия", ["ES"] = "Испания", ["AT"] = "Австрия",
+        ["CH"] = "Швейцария", ["NL"] = "Нидерланды", ["BE"] = "Бельгия", ["PL"] = "Польша",
+        ["CZ"] = "Чехия", ["SK"] = "Словакия", ["HU"] = "Венгрия", ["RO"] = "Румыния",
+        ["BG"] = "Болгария", ["GR"] = "Греция", ["TR"] = "Турция", ["UA"] = "Украина",
+        ["BY"] = "Беларусь", ["SE"] = "Швеция", ["NO"] = "Норвегия", ["DK"] = "Дания",
+        ["FI"] = "Финляндия", ["AU"] = "Австралия", ["CA"] = "Канада", ["BR"] = "Бразилия",
+        ["AR"] = "Аргентина", ["JP"] = "Япония", ["CN"] = "Китай", ["IN"] = "Индия"
+    };
+
+    private static readonly Dictionary<string, string> RawCountryNameToCode = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["serbia"] = "RS", ["republic of serbia"] = "RS", ["srbija"] = "RS",
+        ["croatia"] = "HR", ["hrvatska"] = "HR",
+        ["bosnia and herzegovina"] = "BA", ["bosnia & herzegovina"] = "BA", ["bosna i hercegovina"] = "BA",
+        ["montenegro"] = "ME", ["crna gora"] = "ME",
+        ["slovenia"] = "SI", ["slovenija"] = "SI",
+        ["north macedonia"] = "MK", ["macedonia"] = "MK", ["republic of north macedonia"] = "MK",
+        ["the former yugoslav republic of macedonia"] = "MK", ["severna makedonija"] = "MK",
+        ["the united states of america"] = "US", ["united states of america"] = "US", ["united states"] = "US",
+        ["the united kingdom"] = "GB", ["united kingdom"] = "GB", ["great britain"] = "GB",
+        ["the russian federation"] = "RU", ["russian federation"] = "RU", ["russia"] = "RU",
+        ["the netherlands"] = "NL", ["netherlands"] = "NL",
+        ["germany"] = "DE", ["france"] = "FR", ["italy"] = "IT", ["spain"] = "ES",
+        ["austria"] = "AT", ["switzerland"] = "CH", ["greece"] = "GR", ["hungary"] = "HU",
+        ["romania"] = "RO", ["bulgaria"] = "BG", ["albania"] = "AL", ["turkey"] = "TR",
+        ["poland"] = "PL", ["czechia"] = "CZ", ["czech republic"] = "CZ", ["slovakia"] = "SK",
+        ["sweden"] = "SE", ["norway"] = "NO", ["denmark"] = "DK", ["finland"] = "FI",
+        ["ireland"] = "IE", ["portugal"] = "PT", ["ukraine"] = "UA", ["belarus"] = "BY",
+        ["canada"] = "CA", ["mexico"] = "MX", ["brazil"] = "BR", ["argentina"] = "AR",
+        ["australia"] = "AU", ["new zealand"] = "NZ", ["japan"] = "JP", ["china"] = "CN"
+    };
+
+    // Known cities in Serbia and former Yugoslavia (CanonicalDisplayName, MatchAliases)
+    private static readonly (string CountryCode, string CanonicalName, string[] Aliases)[] ExYuCities =
+    [
+        // Serbia
+        ("RS", "Beograd", ["beograd", "belgrade", "bgd", "zemun", "novi beograd", "obrenovac", "mladenovac", "lazarevac"]),
+        ("RS", "Novi Sad", ["novi sad", "novisad", "petrovaradin"]),
+        ("RS", "Niš", ["nis", "niš"]),
+        ("RS", "Kragujevac", ["kragujevac"]),
+        ("RS", "Užice", ["uzice", "užice", "zlatibor", "sevojno"]),
+        ("RS", "Bajina Bašta", ["bajina basta", "bajina bašta", "bajinabasta"]),
+        ("RS", "Čačak", ["cacak", "čačak"]),
+        ("RS", "Valjevo", ["valjevo"]),
+        ("RS", "Šabac", ["sabac", "šabac"]),
+        ("RS", "Kraljevo", ["kraljevo", "vrnjacka banja", "vrnjačka banja"]),
+        ("RS", "Novi Pazar", ["novi pazar", "novipazar"]),
+        ("RS", "Zrenjanin", ["zrenjanin"]),
+        ("RS", "Subotica", ["subotica"]),
+        ("RS", "Pančevo", ["pancevo", "pančevo"]),
+        ("RS", "Sombor", ["sombor"]),
+        ("RS", "Leskovac", ["leskovac"]),
+        ("RS", "Vranje", ["vranje"]),
+        ("RS", "Smederevo", ["smederevo"]),
+        ("RS", "Kruševac", ["krusevac", "kruševac"]),
+        ("RS", "Jagodina", ["jagodina"]),
+        ("RS", "Požarevac", ["pozarevac", "požarevac"]),
+        ("RS", "Pirot", ["pirot"]),
+        ("RS", "Zaječar", ["zajecar", "zaječar"]),
+        ("RS", "Bor", ["radio bor", "bor, serbia", "bor, srbija"]),
+        ("RS", "Prokuplje", ["prokuplje"]),
+        ("RS", "Loznica", ["loznica"]),
+        ("RS", "Sremska Mitrovica", ["sremska mitrovica"]),
+        ("RS", "Vršac", ["vrsac", "vršac"]),
+        ("RS", "Kikinda", ["kikinda"]),
+        ("RS", "Ruma", ["ruma"]),
+        ("RS", "Paraćin", ["paracin", "paraćin"]),
+        ("RS", "Ćuprija", ["cuprija", "ćuprija"]),
+        ("RS", "Aranđelovac", ["arandjelovac", "aranđelovac"]),
+        ("RS", "Gornji Milanovac", ["gornji milanovac"]),
+        ("RS", "Požega", ["pozega", "požega"]),
+        ("RS", "Ivanjica", ["ivanjica"]),
+        ("RS", "Arilje", ["arilje"]),
+        ("RS", "Prijepolje", ["prijepolje"]),
+        ("RS", "Priboj", ["priboj"]),
+        ("RS", "Sjenica", ["sjenica"]),
+        ("RS", "Tutin", ["tutin"]),
+        ("RS", "Raška", ["raska", "raška"]),
+        ("RS", "Negotin", ["negotin"]),
+        ("RS", "Knjaževac", ["knjazevac", "knjaževac"]),
+        ("RS", "Sokobanja", ["sokobanja", "soko banja"]),
+        ("RS", "Aleksinac", ["aleksinac"]),
+        ("RS", "Inđija", ["indjija", "inđija"]),
+        ("RS", "Stara Pazova", ["stara pazova", "nova pazova"]),
+        ("RS", "Bačka Palanka", ["backa palanka", "bačka palanka"]),
+        ("RS", "Bačka Topola", ["backa topola", "bačka topola"]),
+        ("RS", "Vrbas", ["vrbas"]),
+        ("RS", "Bečej", ["becej", "bečej"]),
+        ("RS", "Senta", ["senta"]),
+        ("RS", "Apatin", ["apatin"]),
+        ("RS", "Kula", ["radio kula"]),
+        ("RS", "Smederevska Palanka", ["smederevska palanka"]),
+        ("RS", "Velika Plana", ["velika plana"]),
+        ("RS", "Trstenik", ["trstenik"]),
+        ("RS", "Kosovska Mitrovica", ["kosovska mitrovica", "mitrovica"]),
+        ("RS", "Priština", ["pristina", "priština"]),
+
+        // Croatia
+        ("HR", "Zagreb", ["zagreb"]),
+        ("HR", "Split", ["split"]),
+        ("HR", "Rijeka", ["rijeka"]),
+        ("HR", "Osijek", ["osijek"]),
+        ("HR", "Zadar", ["zadar"]),
+        ("HR", "Pula", ["pula"]),
+        ("HR", "Dubrovnik", ["dubrovnik"]),
+        ("HR", "Slavonski Brod", ["slavonski brod"]),
+        ("HR", "Karlovac", ["karlovac"]),
+        ("HR", "Varaždin", ["varazdin", "varaždin"]),
+        ("HR", "Šibenik", ["sibenik", "šibenik"]),
+        ("HR", "Sisak", ["sisak"]),
+        ("HR", "Vukovar", ["vukovar"]),
+        ("HR", "Vinkovci", ["vinkovci"]),
+        ("HR", "Bjelovar", ["bjelovar"]),
+        ("HR", "Koprivnica", ["koprivnica"]),
+        ("HR", "Čakovec", ["cakovec", "čakovec"]),
+
+        // Bosnia and Herzegovina
+        ("BA", "Sarajevo", ["sarajevo"]),
+        ("BA", "Banja Luka", ["banja luka", "banjaluka"]),
+        ("BA", "Tuzla", ["tuzla"]),
+        ("BA", "Zenica", ["zenica"]),
+        ("BA", "Mostar", ["mostar"]),
+        ("BA", "Bijeljina", ["bijeljina"]),
+        ("BA", "Brčko", ["brcko", "brčko"]),
+        ("BA", "Prijedor", ["prijedor"]),
+        ("BA", "Doboj", ["doboj"]),
+        ("BA", "Bihać", ["bihac", "bihać"]),
+        ("BA", "Trebinje", ["trebinje"]),
+        ("BA", "Travnik", ["travnik"]),
+        ("BA", "Goražde", ["gorazde", "goražde"]),
+        ("BA", "Gradiška", ["gradiska", "gradiška"]),
+        ("BA", "Zvornik", ["zvornik"]),
+        ("BA", "Foča", ["foca", "foča"]),
+
+        // Montenegro
+        ("ME", "Podgorica", ["podgorica"]),
+        ("ME", "Nikšić", ["niksic", "nikšić"]),
+        ("ME", "Bar", ["radio bar", "bar, montenegro"]),
+        ("ME", "Budva", ["budva"]),
+        ("ME", "Herceg Novi", ["herceg novi"]),
+        ("ME", "Kotor", ["kotor"]),
+        ("ME", "Tivat", ["tivat"]),
+        ("ME", "Cetinje", ["cetinje"]),
+        ("ME", "Bijelo Polje", ["bijelo polje"]),
+        ("ME", "Pljevlja", ["pljevlja"]),
+        ("ME", "Berane", ["berane"]),
+        ("ME", "Ulcinj", ["ulcinj"]),
+        ("ME", "Rožaje", ["rozaje", "rožaje"]),
+        ("ME", "Danilovgrad", ["danilovgrad"]),
+
+        // Slovenia
+        ("SI", "Ljubljana", ["ljubljana"]),
+        ("SI", "Maribor", ["maribor"]),
+        ("SI", "Celje", ["celje"]),
+        ("SI", "Kranj", ["kranj"]),
+        ("SI", "Koper", ["koper"]),
+        ("SI", "Velenje", ["velenje"]),
+        ("SI", "Novo Mesto", ["novo mesto"]),
+        ("SI", "Nova Gorica", ["nova gorica"]),
+        ("SI", "Murska Sobota", ["murska sobota"]),
+        ("SI", "Ptuj", ["ptuj"]),
+
+        // North Macedonia
+        ("MK", "Skoplje", ["skopje", "skoplje", "скопје"]),
+        ("MK", "Bitolj", ["bitola", "bitolj", "битола"]),
+        ("MK", "Kumanovo", ["kumanovo", "куманово"]),
+        ("MK", "Prilep", ["prilep", "прилеп"]),
+        ("MK", "Tetovo", ["tetovo", "тетово"]),
+        ("MK", "Ohrid", ["ohrid", "охрид"]),
+        ("MK", "Veles", ["veles", "велес"]),
+        ("MK", "Štip", ["stip", "štip", "штип"]),
+        ("MK", "Strumica", ["strumica", "струмица"]),
+        ("MK", "Gostivar", ["gostivar", "гостивар"]),
+        ("MK", "Kavadarci", ["kavadarci", "кавадарци"])
+    ];
+
+    public static string NormalizeCountryCode(string? countryCode, string? rawCountry = null)
+    {
+        if (!string.IsNullOrWhiteSpace(countryCode))
+        {
+            var code = countryCode.Trim().ToUpperInvariant();
+            if (code == "UK") return "GB";
+            if (code.Length == 2) return code;
+        }
+
+        if (!string.IsNullOrWhiteSpace(rawCountry))
+        {
+            var cleaned = rawCountry.Trim();
+            if (RawCountryNameToCode.TryGetValue(cleaned, out var mapped))
+                return mapped;
+        }
+
+        return string.Empty;
+    }
+
+    public static string GetLocalizedCountryName(string? countryCode, string? rawCountry, string? languageCode = null)
+    {
+        var lang = string.IsNullOrWhiteSpace(languageCode)
+            ? (LocalizationService.Instance?.CurrentLanguageCode ?? "sr-Latn")
+            : languageCode;
+
+        var code = NormalizeCountryCode(countryCode, rawCountry);
+
+        if (!string.IsNullOrEmpty(code))
+        {
+            if (lang.Equals("sr-Cyrl", StringComparison.OrdinalIgnoreCase))
+            {
+                if (SerbianLatinCountries.TryGetValue(code, out var srLatn))
+                    return TransliterateLatinToSerbianCyrillic(srLatn);
+                var fallback = ResolveRegionEnglishName(code) ?? rawCountry ?? code;
+                return TransliterateLatinToSerbianCyrillic(fallback);
+            }
+
+            if (lang.Equals("sr-Latn", StringComparison.OrdinalIgnoreCase))
+            {
+                if (SerbianLatinCountries.TryGetValue(code, out var srLatn))
+                    return srLatn;
+            }
+            else if (lang.Equals("hr", StringComparison.OrdinalIgnoreCase))
+            {
+                if (CroatianCountries.TryGetValue(code, out var hr)) return hr;
+                if (SerbianLatinCountries.TryGetValue(code, out var srFallback)) return srFallback;
+            }
+            else if (lang.Equals("bs", StringComparison.OrdinalIgnoreCase))
+            {
+                if (code == "MK") return "Sjeverna Makedonija";
+                if (code == "DE") return "Njemačka";
+                if (SerbianLatinCountries.TryGetValue(code, out var srFallback)) return srFallback;
+            }
+            else if (lang.Equals("de", StringComparison.OrdinalIgnoreCase))
+            {
+                if (GermanCountries.TryGetValue(code, out var de)) return de;
+            }
+            else if (lang.Equals("fr", StringComparison.OrdinalIgnoreCase))
+            {
+                if (FrenchCountries.TryGetValue(code, out var fr)) return fr;
+            }
+            else if (lang.Equals("ru", StringComparison.OrdinalIgnoreCase))
+            {
+                if (RussianCountries.TryGetValue(code, out var ru)) return ru;
+            }
+            else if (lang.Equals("en", StringComparison.OrdinalIgnoreCase))
+            {
+                if (EnglishCountries.TryGetValue(code, out var en)) return en;
+                var regionEn = ResolveRegionEnglishName(code);
+                if (!string.IsNullOrWhiteSpace(regionEn)) return regionEn;
+            }
+
+            var regionFallback = ResolveRegionEnglishName(code);
+            if (!string.IsNullOrWhiteSpace(regionFallback))
+                return regionFallback;
+        }
+
+        if (!string.IsNullOrWhiteSpace(rawCountry))
+        {
+            var trimmed = rawCountry.Trim();
+            if (lang.Equals("sr-Cyrl", StringComparison.OrdinalIgnoreCase))
+                return TransliterateLatinToSerbianCyrillic(trimmed);
+            return trimmed;
+        }
+
+        return string.Empty;
+    }
+
+    public static string GetLocalizedCityName(string? city, string? languageCode = null)
+    {
+        if (string.IsNullOrWhiteSpace(city)) return string.Empty;
+        var lang = string.IsNullOrWhiteSpace(languageCode)
+            ? (LocalizationService.Instance?.CurrentLanguageCode ?? "sr-Latn")
+            : languageCode;
+
+        var trimmed = city.Trim();
+        if (lang.Equals("sr-Cyrl", StringComparison.OrdinalIgnoreCase))
+        {
+            // Only transliterate known Ex-Yu/Serbian cities or already-Latin regional city names
+            foreach (var entry in ExYuCities)
+            {
+                if (entry.CanonicalName.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+                    return TransliterateLatinToSerbianCyrillic(entry.CanonicalName);
+            }
+        }
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Returns ISO country codes whose localized name (in any supported language or search script)
+    /// matches the given search token.
+    /// </summary>
+    public static List<string> FindMatchingCountryCodes(string searchToken)
+    {
+        var matches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var norm = NormalizeSearchText(searchToken);
+        if (norm.Length < 2) return [];
+
+        void CheckDict(Dictionary<string, string> dict)
+        {
+            foreach (var (code, name) in dict)
+            {
+                if (NormalizeSearchText(name).Contains(norm, StringComparison.Ordinal))
+                    matches.Add(code);
+            }
+        }
+
+        CheckDict(SerbianLatinCountries);
+        CheckDict(CroatianCountries);
+        CheckDict(EnglishCountries);
+        CheckDict(GermanCountries);
+        CheckDict(FrenchCountries);
+        CheckDict(RussianCountries);
+
+        foreach (var (raw, code) in RawCountryNameToCode)
+        {
+            if (NormalizeSearchText(raw).Contains(norm, StringComparison.Ordinal))
+                matches.Add(code);
+        }
+
+        return matches.ToList();
+    }
+
+    /// <summary>
+    /// Extracts a clean city name from Radio Browser state, station name, or tags.
+    /// Especially enriches Serbia and all former Yugoslav countries where state is often blank.
+    /// </summary>
+    public static string ExtractCity(string? state, string? stationName, string? tags, string? countryCode, string? country)
+    {
+        var code = NormalizeCountryCode(countryCode, country);
+        var cleanState = (state ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
+
+        // 1. Check if state matches a known Ex-Yu city alias (normalizes Belgrade -> Beograd, Nis -> Niš, etc.)
+        if (!string.IsNullOrWhiteSpace(cleanState))
+        {
+            var firstStatePart = cleanState.Split(',')[0].Trim();
+            if (!firstStatePart.Equals(country, StringComparison.OrdinalIgnoreCase))
+            {
+                var normState = NormalizeSearchText(firstStatePart);
+                if (!string.IsNullOrEmpty(code) && ExYuCountryCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+                {
+                    foreach (var entry in ExYuCities)
+                    {
+                        if (!entry.CountryCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+                        foreach (var alias in entry.Aliases)
+                        {
+                            var normAlias = NormalizeSearchText(alias);
+                            if (normState == normAlias || ContainsWholeWord(normState, normAlias))
+                                return entry.CanonicalName;
+                        }
+                    }
+                }
+
+                // Ignore overly generic non-city values
+                if (firstStatePart.Length >= 2 &&
+                    !firstStatePart.Equals("serbia", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("srbija", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("croatia", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("bosnia", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("montenegro", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("slovenia", StringComparison.OrdinalIgnoreCase) &&
+                    !firstStatePart.Equals("macedonia", StringComparison.OrdinalIgnoreCase))
+                {
+                    return firstStatePart.Length <= 60 ? firstStatePart : firstStatePart[..60].Trim();
+                }
+            }
+        }
+
+        // 2. If state was empty/generic, infer city for Ex-Yu stations from station name or tags
+        if (!string.IsNullOrEmpty(code) && ExYuCountryCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+        {
+            var normName = NormalizeSearchText(stationName ?? string.Empty);
+            var normTags = NormalizeSearchText(tags ?? string.Empty);
+
+            foreach (var entry in ExYuCities)
+            {
+                if (!entry.CountryCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var alias in entry.Aliases)
+                {
+                    var normAlias = NormalizeSearchText(alias);
+                    if (normAlias.Length < 3) continue;
+                    if (ContainsWholeWord(normName, normAlias) || ContainsWholeWord(normTags, normAlias))
+                        return entry.CanonicalName;
+                }
+            }
+        }
+
+        return string.Empty;
+    }
+
+    public static string BuildSearchBlob(
+        string name,
+        string countryCode,
+        string country,
+        string city,
+        string state,
+        string continent,
+        string tags,
+        string language,
+        string codec)
+    {
+        var sb = new StringBuilder(256);
+        sb.Append(name).Append(' ');
+        sb.Append(country).Append(' ');
+        if (!string.IsNullOrWhiteSpace(countryCode))
+        {
+            sb.Append(countryCode).Append(' ');
+            if (SerbianLatinCountries.TryGetValue(countryCode, out var sr)) sb.Append(sr).Append(' ');
+            if (EnglishCountries.TryGetValue(countryCode, out var en)) sb.Append(en).Append(' ');
+            if (CroatianCountries.TryGetValue(countryCode, out var hr)) sb.Append(hr).Append(' ');
+        }
+        sb.Append(city).Append(' ');
+        sb.Append(state).Append(' ');
+        sb.Append(continent).Append(' ');
+        sb.Append(tags).Append(' ');
+        sb.Append(language).Append(' ');
+        sb.Append(codec);
+        return NormalizeSearchText(sb.ToString());
+    }
+
+    /// <summary>
+    /// Converts Serbian/Russian Cyrillic to Latin, lowercases, and folds diacritics (č/ć->c, š->s, ž->z, đ->dj)
+    /// for seamless cross-script searching.
+    /// </summary>
+    public static string NormalizeSearchText(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+
+        var latin = TransliterateCyrillicToLatin(input);
+        var normalized = latin.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalized.Length);
+
+        foreach (var ch in normalized)
+        {
+            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat == UnicodeCategory.NonSpacingMark) continue;
+
+            var lower = char.ToLowerInvariant(ch);
+            switch (lower)
+            {
+                case 'đ':
+                    sb.Append("dj");
+                    break;
+                default:
+                    sb.Append(lower);
+                    break;
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    public static string TransliterateCyrillicToLatin(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        var sb = new StringBuilder(text.Length + 8);
+        foreach (var ch in text)
+        {
+            sb.Append(ch switch
+            {
+                'А' or 'а' => "a",
+                'Б' or 'б' => "b",
+                'В' or 'в' => "v",
+                'Г' or 'г' => "g",
+                'Д' or 'д' => "d",
+                'Ђ' or 'ђ' => "dj",
+                'Е' or 'е' => "e",
+                'Ж' or 'ж' => "z",
+                'З' or 'з' => "z",
+                'И' or 'и' => "i",
+                'Ј' or 'ј' or 'Й' or 'й' => "j",
+                'К' or 'к' => "k",
+                'Л' or 'л' => "l",
+                'Љ' or 'љ' => "lj",
+                'М' or 'м' => "m",
+                'Н' or 'н' => "n",
+                'Њ' or 'њ' => "nj",
+                'О' or 'о' => "o",
+                'П' or 'п' => "p",
+                'Р' or 'р' => "r",
+                'С' or 'с' => "s",
+                'Т' or 'т' => "t",
+                'Ћ' or 'ћ' => "c",
+                'У' or 'у' => "u",
+                'Ф' or 'ф' => "f",
+                'Х' or 'х' => "h",
+                'Ц' or 'ц' => "c",
+                'Ч' or 'ч' => "c",
+                'Џ' or 'џ' => "dz",
+                'Ш' or 'ш' => "s",
+                'Щ' or 'щ' => "sc",
+                'Ы' or 'ы' => "y",
+                'Э' or 'э' => "e",
+                'Ю' or 'ю' => "ju",
+                'Я' or 'я' => "ja",
+                'Ё' or 'ё' => "e",
+                'Ѓ' or 'ѓ' => "gj",
+                'Ќ' or 'ќ' => "kj",
+                'Ѕ' or 'ѕ' => "dz",
+                _ => ch.ToString()
+            });
+        }
+        return sb.ToString();
+    }
+
+    public static string TransliterateLatinToSerbianCyrillic(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        var sb = new StringBuilder(text.Length);
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (i + 1 < text.Length)
+            {
+                var pair = text.Substring(i, 2);
+                var mappedPair = pair switch
+                {
+                    "LJ" => "Љ",
+                    "Lj" => "Љ",
+                    "lj" => "љ",
+                    "NJ" => "Њ",
+                    "Nj" => "Њ",
+                    "nj" => "њ",
+                    "DŽ" => "Џ",
+                    "Dž" => "Џ",
+                    "dž" => "џ",
+                    _ => null
+                };
+                if (mappedPair is not null)
+                {
+                    sb.Append(mappedPair);
+                    i += 2;
+                    continue;
+                }
+            }
+
+            sb.Append(text[i] switch
+            {
+                'A' => 'А', 'a' => 'а',
+                'B' => 'Б', 'b' => 'б',
+                'C' => 'Ц', 'c' => 'ц',
+                'Č' => 'Ч', 'č' => 'ч',
+                'Ć' => 'Ћ', 'ć' => 'ћ',
+                'D' => 'Д', 'd' => 'д',
+                'Đ' => 'Ђ', 'đ' => 'ђ',
+                'E' => 'Е', 'e' => 'е',
+                'F' => 'Ф', 'f' => 'ф',
+                'G' => 'Г', 'g' => 'г',
+                'H' => 'Х', 'h' => 'х',
+                'I' => 'И', 'i' => 'и',
+                'J' => 'Ј', 'j' => 'ј',
+                'K' => 'К', 'k' => 'к',
+                'L' => 'Л', 'l' => 'л',
+                'M' => 'М', 'm' => 'м',
+                'N' => 'Н', 'n' => 'н',
+                'O' => 'О', 'o' => 'о',
+                'P' => 'П', 'p' => 'п',
+                'R' => 'Р', 'r' => 'р',
+                'S' => 'С', 's' => 'с',
+                'Š' => 'Ш', 'š' => 'ш',
+                'T' => 'Т', 't' => 'т',
+                'U' => 'У', 'u' => 'у',
+                'V' => 'В', 'v' => 'в',
+                'Z' => 'З', 'z' => 'з',
+                'Ž' => 'Ж', 'ž' => 'ж',
+                var other => other
+            });
+            i++;
+        }
+        return sb.ToString();
+    }
+
+    private static bool ContainsWholeWord(string haystack, string needle)
+    {
+        if (string.IsNullOrEmpty(haystack) || string.IsNullOrEmpty(needle)) return false;
+        var idx = haystack.IndexOf(needle, StringComparison.Ordinal);
+        while (idx >= 0)
+        {
+            var leftOk = idx == 0 || !char.IsLetterOrDigit(haystack[idx - 1]);
+            var rightIdx = idx + needle.Length;
+            var rightOk = rightIdx >= haystack.Length || !char.IsLetterOrDigit(haystack[rightIdx]);
+            if (leftOk && rightOk) return true;
+            idx = haystack.IndexOf(needle, idx + 1, StringComparison.Ordinal);
+        }
+        return false;
+    }
+
+    private static string? ResolveRegionEnglishName(string countryCode)
+    {
+        try
+        {
+            var region = new RegionInfo(countryCode);
+            return region.EnglishName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}

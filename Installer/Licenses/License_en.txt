@@ -1,0 +1,26 @@
+﻿END-USER SOFTWARE LICENSE AGREEMENT — DARE WORLD RADIO
+
+Application Name: Dare World Radio
+Version: 2.0.0
+Release Date: 2026-11-29
+Author & Copyright Owner: Darko Tadić
+Copyright: © 2026 Darko Tadić. All rights reserved.
+
+1. Dare World Radio is the copyrighted original work of Darko Tadić.
+2. The program may be used free of charge for personal and non-commercial purposes.
+3. Unauthorized copying, modification, repackaging, or redistribution under another name is strictly prohibited.
+4. Removing copyright notices, author name (Darko Tadić), or ownership markings is prohibited.
+5. Selling the program or any of its parts without prior written consent of the author is prohibited.
+6. The user is responsible for how the program is used and for respecting copyrights when listening to radio streams.
+7. Radio stations and their streams are the content and property of their respective owners. The author does not own the radio stations.
+8. The author does not guarantee continuous availability of all radio stations, as their operation depends on third parties.
+9. The author reserves the right to develop, improve, and release new versions of the program.
+10. By installing or using Dare World Radio, the user confirms having read and accepted all terms of this license.
+
+AUTHOR CONTACT:
+Author: Darko Tadić
+E-mail: dare.tadija@gmail.com
+Telegram: https://t.me/Dare988
+
+If you have feedback, find a bug, have a feature suggestion, or wish to report an issue with the program, you can contact the author via e-mail or Telegram.
+Your suggestions, ideas, and bug reports are welcome and help improve Dare World Radio.

@@ -1,0 +1,274 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DareWorldRadio.Models;
+using DareWorldRadio.Services;
+
+namespace DareWorldRadio.ViewModels;
+
+public sealed partial class ShortcutBindingRow : ObservableObject
+{
+    public string ActionKey { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private string _gesture = string.Empty;
+}
+
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly MainViewModel _main;
+    private readonly SettingsService _settingsService;
+    private readonly DatabaseService _db;
+    private readonly LocalizationService _loc;
+    private readonly AccessibilityService _a11y;
+
+    public LocalizationService Loc => _loc;
+    public IReadOnlyList<LanguageOption> Languages => LocalizationService.SupportedLanguages;
+
+    public ObservableCollection<OptionItem<AppTheme>> ThemeOptions { get; } = new();
+    public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
+    public ObservableCollection<OptionItem<AutoRefreshInterval>> RefreshIntervalOptions { get; } = new();
+    public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
+
+    public event EventHandler<bool>? CloseRequested;
+    public event Func<string, bool>? ConfirmRequested;
+
+    // General
+    [ObservableProperty] private bool _startWithWindows;
+    [ObservableProperty] private bool _startMinimized;
+    [ObservableProperty] private bool _rememberWindowBounds;
+    [ObservableProperty] private LanguageOption? _selectedLanguage;
+
+    // Playback
+    [ObservableProperty] private int _defaultVolume;
+    [ObservableProperty] private bool _autoConnectLastStation;
+    [ObservableProperty] private bool _autoReconnect;
+    [ObservableProperty] private bool _autoFallbackStream;
+    [ObservableProperty] private OptionItem<CloseBehavior>? _selectedCloseBehavior;
+    [ObservableProperty] private bool _showSongMetadata;
+
+    // Database
+    [ObservableProperty] private bool _autoRefreshDatabase;
+    [ObservableProperty] private OptionItem<AutoRefreshInterval>? _selectedRefreshInterval;
+    [ObservableProperty] private string _lastRefreshDisplay = string.Empty;
+
+    // Appearance
+    [ObservableProperty] private OptionItem<AppTheme>? _selectedTheme;
+    [ObservableProperty] private double _fontSize;
+    [ObservableProperty] private bool _highContrastMode;
+
+    // Accessibility
+    [ObservableProperty] private bool _announcePlaybackChanges;
+    [ObservableProperty] private bool _announceSongChanges;
+    [ObservableProperty] private bool _accessibleNotificationsEnabled;
+
+    // Privacy
+    [ObservableProperty] private bool _saveListeningHistory;
+
+    public SettingsViewModel(MainViewModel main)
+    {
+        _main = main;
+        _settingsService = main.SettingsService;
+        _db = main.DatabaseService;
+        _loc = main.Loc;
+        _a11y = main.AccessibilityService;
+
+        BuildOptions();
+        LoadFromSettings(_settingsService.Current.Clone());
+    }
+
+    private void BuildOptions()
+    {
+        ThemeOptions.Clear();
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Light, _loc["Theme_Light"]));
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Dark, _loc["Theme_Dark"]));
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Blue, _loc["Theme_Blue"]));
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Green, _loc["Theme_Green"]));
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.HighContrast, _loc["Theme_HighContrast"]));
+
+        CloseBehaviorOptions.Clear();
+        CloseBehaviorOptions.Add(new OptionItem<CloseBehavior>(CloseBehavior.ExitApplication, _loc["Set_CloseExit"]));
+        CloseBehaviorOptions.Add(new OptionItem<CloseBehavior>(CloseBehavior.MinimizeToTray, _loc["Set_CloseTray"]));
+
+        RefreshIntervalOptions.Clear();
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Disabled, _loc["Set_IntervalDisabled"]));
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Daily, _loc["Set_IntervalDaily"]));
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Every3Days, _loc["Set_Interval3Days"]));
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Weekly, _loc["Set_IntervalWeekly"]));
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Every14Days, _loc["Set_Interval14Days"]));
+        RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Monthly, _loc["Set_IntervalMonthly"]));
+    }
+
+    private void LoadFromSettings(AppSettings s)
+    {
+        StartWithWindows = s.StartWithWindows;
+        StartMinimized = s.StartMinimized;
+        RememberWindowBounds = s.RememberWindowBounds;
+        SelectedLanguage = Languages.FirstOrDefault(l => l.Code.Equals(s.LanguageCode, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
+
+        DefaultVolume = s.DefaultVolume;
+        AutoConnectLastStation = s.AutoConnectLastStation;
+        AutoReconnect = s.AutoReconnect;
+        AutoFallbackStream = s.AutoFallbackStream;
+        SelectedCloseBehavior = CloseBehaviorOptions.FirstOrDefault(o => o.Value == s.CloseBehavior) ?? CloseBehaviorOptions[0];
+        ShowSongMetadata = s.ShowSongMetadata;
+
+        AutoRefreshDatabase = s.AutoRefreshDatabase;
+        SelectedRefreshInterval = RefreshIntervalOptions.FirstOrDefault(o => o.Value == s.RefreshInterval) ?? RefreshIntervalOptions[3];
+        LastRefreshDisplay = s.LastDatabaseRefreshUtc.HasValue
+            ? s.LastDatabaseRefreshUtc.Value.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")
+            : _loc["Home_Never"];
+
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == s.Theme) ?? ThemeOptions[1];
+        FontSize = s.FontSize;
+        HighContrastMode = s.HighContrastMode;
+
+        AnnouncePlaybackChanges = s.AnnouncePlaybackChanges;
+        AnnounceSongChanges = s.AnnounceSongChanges;
+        AccessibleNotificationsEnabled = s.AccessibleNotificationsEnabled;
+
+        SaveListeningHistory = s.SaveListeningHistory;
+
+        ShortcutRows.Clear();
+        (string Key, string LabelKey)[] actions =
+        [
+            (ShortcutActionNames.FocusSearch, "Shortcut_FocusSearch"),
+            (ShortcutActionNames.PlayPause, "Shortcut_PlayPause"),
+            (ShortcutActionNames.Stop, "Shortcut_Stop"),
+            (ShortcutActionNames.VolumeUp, "Shortcut_VolumeUp"),
+            (ShortcutActionNames.VolumeDown, "Shortcut_VolumeDown"),
+            (ShortcutActionNames.ToggleMute, "Shortcut_ToggleMute"),
+            (ShortcutActionNames.ToggleFavorite, "Shortcut_ToggleFavorite"),
+            (ShortcutActionNames.RefreshDatabase, "Shortcut_RefreshDatabase"),
+            (ShortcutActionNames.OpenHistory, "Shortcut_OpenHistory"),
+            (ShortcutActionNames.OpenFavorites, "Shortcut_OpenFavorites")
+        ];
+
+        var defaults = AppSettings.CreateDefaultShortcuts();
+        foreach (var (key, labelKey) in actions)
+        {
+            var gesture = s.Shortcuts.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val)
+                ? val
+                : defaults[key];
+            ShortcutRows.Add(new ShortcutBindingRow
+            {
+                ActionKey = key,
+                DisplayName = _loc[labelKey],
+                Gesture = gesture
+            });
+        }
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        var updated = _settingsService.Current.Clone();
+
+        updated.StartWithWindows = StartWithWindows;
+        updated.StartMinimized = StartMinimized;
+        updated.RememberWindowBounds = RememberWindowBounds;
+        updated.LanguageCode = SelectedLanguage?.Code ?? "sr-Latn";
+
+        updated.DefaultVolume = Math.Clamp(DefaultVolume, 0, 100);
+        updated.AutoConnectLastStation = AutoConnectLastStation;
+        updated.AutoReconnect = AutoReconnect;
+        updated.AutoFallbackStream = AutoFallbackStream;
+        updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
+        updated.ShowSongMetadata = ShowSongMetadata;
+
+        updated.AutoRefreshDatabase = AutoRefreshDatabase;
+        updated.RefreshInterval = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
+
+        updated.Theme = SelectedTheme?.Value ?? AppTheme.Dark;
+        updated.FontSize = Math.Clamp(FontSize, 11, 24);
+        updated.HighContrastMode = HighContrastMode;
+
+        updated.AnnouncePlaybackChanges = AnnouncePlaybackChanges;
+        updated.AnnounceSongChanges = AnnounceSongChanges;
+        updated.AccessibleNotificationsEnabled = AccessibleNotificationsEnabled;
+
+        updated.SaveListeningHistory = SaveListeningHistory;
+
+        updated.Shortcuts.Clear();
+        foreach (var row in ShortcutRows)
+        {
+            if (ShortcutParser.TryParse(row.Gesture, out _, out _))
+            {
+                updated.Shortcuts[row.ActionKey] = row.Gesture.Trim();
+            }
+        }
+        updated.EnsureValidDefaults();
+
+        _settingsService.Save(updated);
+        _main.ApplyUpdatedSettings();
+        CloseRequested?.Invoke(this, true);
+    }
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        CloseRequested?.Invoke(this, false);
+    }
+
+    [RelayCommand]
+    private void RestoreDefaults()
+    {
+        var defaults = new AppSettings();
+        defaults.EnsureValidDefaults();
+        defaults.LastDatabaseRefreshUtc = _settingsService.Current.LastDatabaseRefreshUtc;
+        LoadFromSettings(defaults);
+        _a11y.Announce(_loc["Msg_SettingsReset"]);
+    }
+
+    [RelayCommand]
+    private async Task ManualRefreshNowAsync()
+    {
+        await _main.RefreshDatabaseAsync();
+        LastRefreshDisplay = _settingsService.Current.LastDatabaseRefreshUtc.HasValue
+            ? _settingsService.Current.LastDatabaseRefreshUtc.Value.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")
+            : _loc["Home_Never"];
+    }
+
+    [RelayCommand]
+    private async Task ClearCachedDatabaseAsync()
+    {
+        if (ConfirmRequested is not null && !ConfirmRequested(_loc["Confirm_ClearCache"]))
+            return;
+
+        await _db.ClearCachedRadioBrowserStationsAsync();
+        _settingsService.Current.LastDatabaseRefreshUtc = null;
+        _settingsService.Save(_settingsService.Current);
+        LastRefreshDisplay = _loc["Home_Never"];
+        await _main.RefreshStatsAndHomeAsync();
+        _main.ShowNotification(_loc["Msg_CacheCleared"], isError: false);
+        _a11y.Announce(_loc["Msg_CacheCleared"]);
+    }
+
+    [RelayCommand]
+    private async Task ClearHistoryAsync()
+    {
+        if (ConfirmRequested is not null && !ConfirmRequested(_loc["Confirm_ClearHistory"]))
+            return;
+
+        await _db.ClearHistoryAsync();
+        await _main.RefreshStatsAndHomeAsync();
+        _main.ShowNotification(_loc["Msg_HistoryCleared"], isError: false);
+        _a11y.Announce(_loc["Msg_HistoryCleared"]);
+    }
+
+    [RelayCommand]
+    private async Task ClearAllLocalDataAsync()
+    {
+        if (ConfirmRequested is not null && !ConfirmRequested(_loc["Confirm_ClearAllData"]))
+            return;
+
+        await _db.ClearAllLocalDataAsync();
+        _settingsService.Current.LastDatabaseRefreshUtc = null;
+        _settingsService.Save(_settingsService.Current);
+        LastRefreshDisplay = _loc["Home_Never"];
+        await _main.RefreshStatsAndHomeAsync();
+        _main.ShowNotification(_loc["Msg_LocalDataCleared"], isError: false);
+        _a11y.Announce(_loc["Msg_LocalDataCleared"]);
+    }
+}

@@ -1,0 +1,47 @@
+﻿LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
+
+Naziv programa: Dare World Radio
+Verzija: 2.0.0
+Datum izdanja: 29.11.2026.
+Autor i vlasnik programa: Darko Tadić
+Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.
+
+Molimo vas da pažljivo pročitate sljedeće uslove korištenja prije instalacije i upotrebe programa Dare World Radio:
+
+1. AUTORSKA PRAVA I VLASNIŠTVO
+Dare World Radio je autorsko djelo Darka Tadića. Sva prava intelektualnog vlasništva nad izvornim kodom, dizajnom, nazivom programa i pratećom dokumentacijom pripadaju autoru.
+
+2. BESPLATNA LIČNA I NEKOMERCIJALNA UPOTREBA
+Program Dare World Radio može se besplatno preuzimati, instalirati i koristiti u lične i nekomercijalne svrhe, bez registracije i bez naknade.
+
+3. ZABRANA NEOVLAŠTENOG KOPIRANJA I PREPAKIVANJA
+Nije dozvoljeno neovlašteno kopiranje, mijenjanje, dekompajliranje, prepakivanje niti distribucija programa ili njegovih dijelova pod tuđim imenom ili kao vlastitog proizvoda.
+
+4. ZABRANA UKLANJANJA OZNAKA AUTORSKIH PRAVA
+Nije dozvoljeno uklanjanje, prikrivanje ili mijenjanje obavještenja o autorskim pravima, naziva autora (Darko Tadić), naziva programa (Dare World Radio) ni drugih oznaka vlasništva.
+
+5. ZABRANA KOMERCIJALNE PRODAJE
+Nije dozvoljeno prodavati program, iznajmljivati ga ili ga distribuirati u komercijalne svrhe, u cijelosti ili djelimično, bez prethodne pisane saglasnosti autora.
+
+6. ODGOVORNOST KORISNIKA
+Korisnik je isključivo odgovoran za način korištenja programa i za poštovanje važećih propisa i autorskih prava prilikom slušanja i korištenja internet radio-streamova.
+
+7. SADRŽAJ TREĆIH STRANA (RADIO-STANICE I STREAMOVI)
+Sve radio-stanice, njihovi nazivi, logotipi, audio-streamovi i emitovani programi predstavljaju sadržaj i vlasništvo njihovih odgovarajućih emitera i vlasnika. Autor programa Dare World Radio nije vlasnik radio-stanica niti odgovara za sadržaj koji one emituju.
+
+8. DOSTUPNOST RADIO-STANICA I OGRANIČENJE ODGOVORNOSTI
+Autor ne garantuje neprekidnu dostupnost niti kvalitet signala svih radio-stanica, jer njihov rad zavisi od trećih strana (emitera, servera i internet veze korisnika). Program se isporučuje „takav kakav jeste“, bez izričitih ili prećutnih garancija.
+
+9. RAZVOJ I NOVE VERZIJE
+Autor zadržava pravo da u bilo kom trenutku razvija, unapređuje, mijenja funkcionalnosti i objavljuje nove verzije programa Dare World Radio.
+
+10. PRIHVATANJE USLOVA LICENCE
+Instaliranjem, pokretanjem ili korištenjem programa Dare World Radio korisnik potvrđuje da je u potpunosti pročitao, razumio i prihvatio sve uslove ove licence. Ukoliko se ne slažete sa uslovima licence, izaberite „Ne prihvatam uslove licence“ i prekinite instalaciju.
+
+KONTAKT INFORMACIJE AUTORA:
+Autor: Darko Tadić
+E-mail: dare.tadija@gmail.com
+Telegram: https://t.me/Dare988
+
+Ukoliko imate primjedbu, pronađete grešku, imate prijedlog za unapređenje ili želite da prijavite problem u radu programa, možete kontaktirati autora putem elektronske pošte ili Telegrama.
+Vaše sugestije, prijedlozi i prijave grešaka su dobrodošli i pomoći će u daljem razvoju i unapređenju programa Dare World Radio.

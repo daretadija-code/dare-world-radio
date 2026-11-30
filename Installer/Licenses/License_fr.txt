@@ -1,0 +1,23 @@
+﻿CONTRAT DE LICENCE LOGICIEL — DARE WORLD RADIO
+
+Nom du programme : Dare World Radio
+Version : 2.0.0
+Date de sortie : 29/11/2026
+Auteur et propriétaire : Darko Tadić
+Droits d'auteur : © 2026 Darko Tadić. Tous droits réservés.
+
+1. Dare World Radio est une œuvre protégée par le droit d'auteur de Darko Tadić.
+2. Le programme peut être utilisé gratuitement à des fins personnelles et non commerciales.
+3. La copie, la modification, le reconditionnement ou la distribution non autorisée sous un autre nom est interdite.
+4. Il est interdit de supprimer les mentions de droits d'auteur ou le nom de l'auteur (Darko Tadić).
+5. La vente du programme ou de ses parties sans accord écrit préalable de l'auteur est interdite.
+6. L'utilisateur est responsable de son utilisation du programme et du respect des droits d'auteur lors de l'écoute des flux.
+7. Les stations de radio et leurs flux appartiennent à leurs propriétaires respectifs. L'auteur n'est pas propriétaire des stations.
+8. L'auteur ne garantit pas la disponibilité continue de toutes les stations, car elles dépendent de tiers.
+9. L'auteur se réserve le droit de développer, améliorer et publier de nouvelles versions.
+10. En installant ou utilisant le programme, l'utilisateur confirme avoir lu et accepté les termes de cette licence.
+
+CONTACT DE L'AUTEUR :
+Auteur : Darko Tadić
+E-mail : dare.tadija@gmail.com
+Telegram : https://t.me/Dare988

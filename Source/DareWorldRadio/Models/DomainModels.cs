@@ -1,0 +1,144 @@
+namespace DareWorldRadio.Models;
+
+public enum NavigationSection
+{
+    Home,
+    AllStations,
+    Countries,
+    Continents,
+    Cities,
+    Genres,
+    Languages,
+    Popular,
+    Favorites,
+    RecentlyPlayed,
+    MyStations,
+    History,
+    Settings,
+    About,
+    License
+}
+
+public enum PopularSubMode
+{
+    MostPopular,
+    MostListened,
+    RecentlyAdded
+}
+
+public enum StationSortBy
+{
+    Popularity,
+    Name,
+    Listeners,
+    RecentlyAdded
+}
+
+public enum PlaybackStatus
+{
+    Stopped,
+    Connecting,
+    Buffering,
+    Playing,
+    Paused,
+    Reconnecting,
+    Error
+}
+
+public enum CloseBehavior
+{
+    ExitApplication,
+    MinimizeToTray
+}
+
+public enum AppTheme
+{
+    Light,
+    Dark,
+    Blue,
+    Green,
+    HighContrast
+}
+
+public enum AutoRefreshInterval
+{
+    Disabled = 0,
+    Daily = 1,
+    Every3Days = 3,
+    Weekly = 7,
+    Every14Days = 14,
+    Monthly = 30
+}
+
+public sealed class FavoriteCategory
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public int StationCount { get; set; }
+
+    public string DisplayNameWithCount => $"{Name} ({StationCount})";
+}
+
+public sealed class ListeningHistoryEntry
+{
+    public long Id { get; set; }
+    public string StationUuid { get; set; } = string.Empty;
+    public string StationName { get; set; } = string.Empty;
+    public string Country { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string StreamUrl { get; set; } = string.Empty;
+    public string Tags { get; set; } = string.Empty;
+    public string Codec { get; set; } = string.Empty;
+    public int Bitrate { get; set; }
+    public DateTime PlayedAtUtc { get; set; }
+
+    public string LocalTimeDisplay => PlayedAtUtc.ToLocalTime().ToString("dd.MM.yyyy. HH:mm");
+
+    public string AccessibleLabel => $"{StationName}, {Country}, {LocalTimeDisplay}";
+}
+
+public sealed class FacetCount
+{
+    public string Key { get; set; } = string.Empty;
+    public string CountryCode { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public int Count { get; set; }
+
+    public string DisplayWithCount => $"{DisplayName} ({Count:N0})";
+}
+
+public sealed class StationQuery
+{
+    public string? SearchText { get; set; }
+    public string? Continent { get; set; }
+    public string? Country { get; set; }
+    public string? CountryCode { get; set; }
+    public string? City { get; set; }
+    public string? Genre { get; set; }
+    public string? Language { get; set; }
+    public StationSortBy SortBy { get; set; } = StationSortBy.Popularity;
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 250;
+    public bool CustomOnly { get; set; }
+}
+
+public sealed class PagedResult<T>
+{
+    public List<T> Items { get; set; } = new();
+    public int TotalCount { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 100;
+    public int TotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling((double)TotalCount / PageSize));
+}
+
+public sealed class DatabaseStats
+{
+    public int TotalStations { get; set; }
+    public int TotalCountries { get; set; }
+    public int TotalCities { get; set; }
+    public int TotalLanguages { get; set; }
+    public int TotalFavorites { get; set; }
+    public int TotalCustomStations { get; set; }
+    public DateTime? LastSyncUtc { get; set; }
+}

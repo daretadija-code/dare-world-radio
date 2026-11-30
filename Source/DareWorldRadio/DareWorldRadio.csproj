@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>DareWorldRadio</AssemblyName>
+    <RootNamespace>DareWorldRadio</RootNamespace>
+    <ApplicationIcon>..\..\Assets\app.ico</ApplicationIcon>
+    <Product>Dare World Radio</Product>
+    <AssemblyTitle>Dare World Radio</AssemblyTitle>
+    <Description>Besplatan program za slušanje internet radio-stanica iz Srbije, bivše Jugoslavije i celog sveta.</Description>
+    <Authors>Darko Tadić</Authors>
+    <Company>Darko Tadić</Company>
+    <Copyright>Copyright © 2026 Darko Tadić</Copyright>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
+    <NeutralLanguage>sr-Latn</NeutralLanguage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="LibVLCSharp" Version="3.9.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\Assets\app.ico" Link="Assets\app.ico" />
+    <Resource Include="..\..\Assets\app.png" Link="Assets\app.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\Resources\Localization\*.json" Link="Resources\Localization\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

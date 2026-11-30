@@ -1,0 +1,63 @@
+using System.Windows;
+using System.Windows.Input;
+using DareWorldRadio.Services;
+using DareWorldRadio.ViewModels;
+
+namespace DareWorldRadio.Views;
+
+public partial class SettingsWindow : Window
+{
+    private readonly SettingsViewModel _vm;
+
+    public SettingsWindow(MainViewModel mainViewModel)
+    {
+        InitializeComponent();
+        _vm = new SettingsViewModel(mainViewModel);
+        DataContext = _vm;
+
+        _vm.CloseRequested += (_, saved) =>
+        {
+            DialogResult = saved;
+            Close();
+        };
+
+        _vm.ConfirmRequested += message =>
+        {
+            var res = System.Windows.MessageBox.Show(
+                this,
+                message,
+                _vm.Loc["Confirm_Title"],
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            return res == MessageBoxResult.Yes;
+        };
+    }
+
+    private void ShortcutBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        // Allow Tab / Shift+Tab / Escape to work normally for keyboard accessibility
+        if (e.Key is Key.Tab or Key.Escape)
+            return;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Require at least Ctrl or Alt so shortcuts never interfere with normal typing or screen readers
+        var modifiers = Keyboard.Modifiers;
+        if (!modifiers.HasFlag(ModifierKeys.Control) && !modifiers.HasFlag(ModifierKeys.Alt))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (sender is System.Windows.Controls.TextBox tb && tb.DataContext is ShortcutBindingRow row)
+        {
+            row.Gesture = ShortcutParser.Format(modifiers, key);
+            e.Handled = true;
+        }
+    }
+}

@@ -1,0 +1,27 @@
+<Window x:Class="DareWorldRadio.Views.InputDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="440" Height="195"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        Loaded="Window_Loaded">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Label x:Name="PromptLabel" Grid.Row="0" Target="{Binding ElementName=ValueTextBox}" Margin="0,0,0,6"/>
+        <TextBox x:Name="ValueTextBox" Grid.Row="1" Margin="0,0,0,12"/>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CancelBtn" MinWidth="95" Margin="0,0,10,0" IsCancel="True" Click="CancelBtn_Click"/>
+            <Button x:Name="OkBtn" MinWidth="105" Style="{StaticResource PrimaryButtonStyle}" IsDefault="True" Click="OkBtn_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

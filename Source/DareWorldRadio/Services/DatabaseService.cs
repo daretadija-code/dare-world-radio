@@ -1,0 +1,1570 @@
+using System.Data;
+using DareWorldRadio.Models;
+using Microsoft.Data.Sqlite;
+
+namespace DareWorldRadio.Services;
+
+public sealed class DatabaseService
+{
+    private readonly string _connectionString;
+    private readonly LogService _log;
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    public DatabaseService(AppPaths paths, LogService log)
+    {
+        _log = log;
+        paths.EnsureDirectoriesExist();
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = paths.DatabaseFilePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared
+        };
+        _connectionString = builder.ToString();
+    }
+
+    private SqliteConnection CreateConnection()
+    {
+        var conn = new SqliteConnection(_connectionString);
+        conn.Open();
+        using var pragma = conn.CreateCommand();
+        pragma.CommandText = """
+            PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = NORMAL;
+            PRAGMA temp_store = MEMORY;
+            PRAGMA foreign_keys = ON;
+            PRAGMA busy_timeout = 5000;
+            """;
+        pragma.ExecuteNonQuery();
+        return conn;
+    }
+
+    public async Task InitializeAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE IF NOT EXISTS stations (
+                        station_uuid TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        name_lower TEXT NOT NULL,
+                        url TEXT NOT NULL,
+                        url_resolved TEXT NOT NULL DEFAULT '',
+                        homepage TEXT NOT NULL DEFAULT '',
+                        favicon TEXT NOT NULL DEFAULT '',
+                        tags TEXT NOT NULL DEFAULT '',
+                        country TEXT NOT NULL DEFAULT '',
+                        country_code TEXT NOT NULL DEFAULT '',
+                        continent TEXT NOT NULL DEFAULT 'Other',
+                        state TEXT NOT NULL DEFAULT '',
+                        city TEXT NOT NULL DEFAULT '',
+                        language TEXT NOT NULL DEFAULT '',
+                        codec TEXT NOT NULL DEFAULT '',
+                        bitrate INTEGER NOT NULL DEFAULT 0,
+                        votes INTEGER NOT NULL DEFAULT 0,
+                        click_count INTEGER NOT NULL DEFAULT 0,
+                        click_trend INTEGER NOT NULL DEFAULT 0,
+                        last_check_ok INTEGER NOT NULL DEFAULT 1,
+                        last_change_time TEXT NOT NULL DEFAULT '',
+                        is_hls INTEGER NOT NULL DEFAULT 0,
+                        is_custom INTEGER NOT NULL DEFAULT 0,
+                        sync_token TEXT NOT NULL DEFAULT '',
+                        search_blob TEXT NOT NULL DEFAULT ''
+                    );
+
+                    CREATE INDEX IF NOT EXISTS idx_stations_name_lower ON stations(name_lower);
+                    CREATE INDEX IF NOT EXISTS idx_stations_country ON stations(country);
+                    CREATE INDEX IF NOT EXISTS idx_stations_country_code ON stations(country_code);
+                    CREATE INDEX IF NOT EXISTS idx_stations_continent ON stations(continent);
+                    CREATE INDEX IF NOT EXISTS idx_stations_city ON stations(city);
+                    CREATE INDEX IF NOT EXISTS idx_stations_language ON stations(language);
+                    CREATE INDEX IF NOT EXISTS idx_stations_votes ON stations(votes DESC);
+                    CREATE INDEX IF NOT EXISTS idx_stations_clicks ON stations(click_count DESC);
+                    CREATE INDEX IF NOT EXISTS idx_stations_changed ON stations(last_change_time DESC);
+                    CREATE INDEX IF NOT EXISTS idx_stations_custom ON stations(is_custom);
+
+                    CREATE TABLE IF NOT EXISTS favorite_categories (
+                        id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL UNIQUE,
+                        sort_order INTEGER NOT NULL DEFAULT 0
+                    );
+
+                    CREATE TABLE IF NOT EXISTS favorites (
+                        station_uuid TEXT PRIMARY KEY,
+                        category_id TEXT NOT NULL DEFAULT 'default',
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        added_at_utc TEXT NOT NULL,
+                        snapshot_name TEXT NOT NULL DEFAULT '',
+                        snapshot_url TEXT NOT NULL DEFAULT '',
+                        snapshot_country TEXT NOT NULL DEFAULT '',
+                        snapshot_city TEXT NOT NULL DEFAULT '',
+                        snapshot_tags TEXT NOT NULL DEFAULT '',
+                        snapshot_language TEXT NOT NULL DEFAULT '',
+                        snapshot_codec TEXT NOT NULL DEFAULT '',
+                        snapshot_bitrate INTEGER NOT NULL DEFAULT 0
+                    );
+
+                    CREATE INDEX IF NOT EXISTS idx_favorites_sort ON favorites(sort_order ASC);
+
+                    CREATE TABLE IF NOT EXISTS listening_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        station_uuid TEXT NOT NULL,
+                        station_name TEXT NOT NULL,
+                        country TEXT NOT NULL DEFAULT '',
+                        city TEXT NOT NULL DEFAULT '',
+                        stream_url TEXT NOT NULL,
+                        tags TEXT NOT NULL DEFAULT '',
+                        codec TEXT NOT NULL DEFAULT '',
+                        bitrate INTEGER NOT NULL DEFAULT 0,
+                        played_at_utc TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS idx_history_played_at ON listening_history(played_at_utc DESC);
+                    CREATE INDEX IF NOT EXISTS idx_history_uuid ON listening_history(station_uuid);
+
+                    CREATE TABLE IF NOT EXISTS app_metadata (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL
+                    );
+
+                    INSERT OR IGNORE INTO favorite_categories (id, name, sort_order)
+                    VALUES ('default', 'Opšte', 0);
+                    """;
+                cmd.ExecuteNonQuery();
+
+                // Schema migration for databases created by v1.0.0
+                EnsureColumnExists(conn, "stations", "search_blob", "TEXT NOT NULL DEFAULT ''");
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private static void EnsureColumnExists(SqliteConnection conn, string tableName, string columnName, string columnDef)
+    {
+        using var check = conn.CreateCommand();
+        check.CommandText = $"PRAGMA table_info({tableName});";
+        var found = false;
+        using (var reader = check.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                if (reader.GetString(1).Equals(columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        if (!found)
+        {
+            using var alter = conn.CreateCommand();
+            alter.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDef};";
+            alter.ExecuteNonQuery();
+        }
+    }
+
+    public async Task<DatabaseStats> GetStatsAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            var stats = new DatabaseStats();
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = """
+                    SELECT
+                        (SELECT COUNT(*) FROM stations),
+                        (SELECT COUNT(DISTINCT country) FROM stations WHERE country <> ''),
+                        (SELECT COUNT(DISTINCT city) FROM stations WHERE city <> ''),
+                        (SELECT COUNT(DISTINCT language) FROM stations WHERE language <> ''),
+                        (SELECT COUNT(*) FROM favorites),
+                        (SELECT COUNT(*) FROM stations WHERE is_custom = 1),
+                        (SELECT value FROM app_metadata WHERE key = 'last_sync_utc');
+                    """;
+                using var reader = cmd.ExecuteReader();
+                if (reader.Read())
+                {
+                    stats.TotalStations = reader.GetInt32(0);
+                    stats.TotalCountries = reader.GetInt32(1);
+                    stats.TotalCities = reader.GetInt32(2);
+                    stats.TotalLanguages = reader.GetInt32(3);
+                    stats.TotalFavorites = reader.GetInt32(4);
+                    stats.TotalCustomStations = reader.GetInt32(5);
+                    if (!reader.IsDBNull(6) && DateTime.TryParse(reader.GetString(6), null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt))
+                    {
+                        stats.LastSyncUtc = dt;
+                    }
+                }
+            }
+
+            return stats;
+        }, ct);
+    }
+
+    public async Task<(int InsertedOrUpdated, int Removed)> SyncRadioBrowserStationsAsync(
+        IReadOnlyList<RadioStation> incomingStations,
+        CancellationToken ct = default)
+    {
+        var syncToken = Guid.NewGuid().ToString("N");
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                using var upsert = conn.CreateCommand();
+                upsert.Transaction = tx;
+                upsert.CommandText = """
+                    INSERT INTO stations (
+                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                        tags, country, country_code, continent, state, city, language,
+                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                        last_change_time, is_hls, is_custom, sync_token, search_blob
+                    ) VALUES (
+                        $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
+                        $tags, $country, $countryCode, $continent, $state, $city, $language,
+                        $codec, $bitrate, $votes, $clickCount, $clickTrend, $lastCheckOk,
+                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob
+                    )
+                    ON CONFLICT(station_uuid) DO UPDATE SET
+                        name = excluded.name,
+                        name_lower = excluded.name_lower,
+                        url = excluded.url,
+                        url_resolved = excluded.url_resolved,
+                        homepage = excluded.homepage,
+                        favicon = excluded.favicon,
+                        tags = excluded.tags,
+                        country = excluded.country,
+                        country_code = excluded.country_code,
+                        continent = excluded.continent,
+                        state = excluded.state,
+                        city = excluded.city,
+                        language = excluded.language,
+                        codec = excluded.codec,
+                        bitrate = excluded.bitrate,
+                        votes = excluded.votes,
+                        click_count = excluded.click_count,
+                        click_trend = excluded.click_trend,
+                        last_check_ok = excluded.last_check_ok,
+                        last_change_time = excluded.last_change_time,
+                        is_hls = excluded.is_hls,
+                        sync_token = excluded.sync_token,
+                        search_blob = excluded.search_blob
+                    WHERE stations.is_custom = 0;
+                    """;
+
+                var pUuid = upsert.Parameters.Add("$uuid", SqliteType.Text);
+                var pName = upsert.Parameters.Add("$name", SqliteType.Text);
+                var pNameLower = upsert.Parameters.Add("$nameLower", SqliteType.Text);
+                var pUrl = upsert.Parameters.Add("$url", SqliteType.Text);
+                var pUrlResolved = upsert.Parameters.Add("$urlResolved", SqliteType.Text);
+                var pHomepage = upsert.Parameters.Add("$homepage", SqliteType.Text);
+                var pFavicon = upsert.Parameters.Add("$favicon", SqliteType.Text);
+                var pTags = upsert.Parameters.Add("$tags", SqliteType.Text);
+                var pCountry = upsert.Parameters.Add("$country", SqliteType.Text);
+                var pCountryCode = upsert.Parameters.Add("$countryCode", SqliteType.Text);
+                var pContinent = upsert.Parameters.Add("$continent", SqliteType.Text);
+                var pState = upsert.Parameters.Add("$state", SqliteType.Text);
+                var pCity = upsert.Parameters.Add("$city", SqliteType.Text);
+                var pLanguage = upsert.Parameters.Add("$language", SqliteType.Text);
+                var pCodec = upsert.Parameters.Add("$codec", SqliteType.Text);
+                var pBitrate = upsert.Parameters.Add("$bitrate", SqliteType.Integer);
+                var pVotes = upsert.Parameters.Add("$votes", SqliteType.Integer);
+                var pClickCount = upsert.Parameters.Add("$clickCount", SqliteType.Integer);
+                var pClickTrend = upsert.Parameters.Add("$clickTrend", SqliteType.Integer);
+                var pLastCheckOk = upsert.Parameters.Add("$lastCheckOk", SqliteType.Integer);
+                var pLastChangeTime = upsert.Parameters.Add("$lastChangeTime", SqliteType.Text);
+                var pIsHls = upsert.Parameters.Add("$isHls", SqliteType.Integer);
+                var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
+                var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
+
+                var processed = 0;
+                foreach (var s in incomingStations)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var cc = CountryLocalizationService.NormalizeCountryCode(s.CountryCode, s.Country);
+                    pUuid.Value = s.StationUuid;
+                    pName.Value = s.Name;
+                    pNameLower.Value = s.Name.ToLowerInvariant();
+                    pUrl.Value = s.Url;
+                    pUrlResolved.Value = s.UrlResolved;
+                    pHomepage.Value = s.Homepage;
+                    pFavicon.Value = s.Favicon;
+                    pTags.Value = s.Tags;
+                    pCountry.Value = s.Country;
+                    pCountryCode.Value = cc;
+                    pContinent.Value = s.Continent;
+                    pState.Value = s.State;
+                    pCity.Value = s.City;
+                    pLanguage.Value = s.Language;
+                    pCodec.Value = s.Codec;
+                    pBitrate.Value = s.Bitrate;
+                    pVotes.Value = s.Votes;
+                    pClickCount.Value = s.ClickCount;
+                    pClickTrend.Value = s.ClickTrend;
+                    pLastCheckOk.Value = s.LastCheckOk ? 1 : 0;
+                    pLastChangeTime.Value = s.LastChangeTime;
+                    pIsHls.Value = s.IsHls ? 1 : 0;
+                    pSyncToken.Value = syncToken;
+                    pSearchBlob.Value = CountryLocalizationService.BuildSearchBlob(
+                        s.Name, cc, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
+                    upsert.ExecuteNonQuery();
+                    processed++;
+                }
+
+                // Remove obsolete/broken Radio Browser records not present in this full sync (never deletes custom stations)
+                var removed = 0;
+                if (incomingStations.Count > 0)
+                {
+                    using var cleanup = conn.CreateCommand();
+                    cleanup.Transaction = tx;
+                    cleanup.CommandText = "DELETE FROM stations WHERE is_custom = 0 AND sync_token <> $syncToken;";
+                    cleanup.Parameters.AddWithValue("$syncToken", syncToken);
+                    removed = cleanup.ExecuteNonQuery();
+                }
+
+                using (var meta = conn.CreateCommand())
+                {
+                    meta.Transaction = tx;
+                    meta.CommandText = """
+                        INSERT INTO app_metadata (key, value) VALUES ('last_sync_utc', $utc)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        """;
+                    meta.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
+                    meta.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                _log.Info($"SQLite sync complete: {processed} upserted, {removed} stale removed.");
+                return (processed, removed);
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<PagedResult<RadioStation>> QueryStationsAsync(StationQuery query, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            var whereClauses = new List<string>();
+            var parameters = new List<(string Name, object Value)>();
+
+            if (query.CustomOnly)
+            {
+                whereClauses.Add("s.is_custom = 1");
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.Continent))
+            {
+                whereClauses.Add("s.continent = $continent");
+                parameters.Add(("$continent", query.Continent.Trim()));
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.CountryCode))
+            {
+                whereClauses.Add("UPPER(s.country_code) = UPPER($countryCode)");
+                parameters.Add(("$countryCode", query.CountryCode.Trim()));
+            }
+            else if (!string.IsNullOrWhiteSpace(query.Country))
+            {
+                var inferredCode = CountryLocalizationService.NormalizeCountryCode(null, query.Country);
+                if (!string.IsNullOrEmpty(inferredCode))
+                {
+                    whereClauses.Add("(LOWER(s.country) = LOWER($country) OR UPPER(s.country_code) = UPPER($inferredCc))");
+                    parameters.Add(("$country", query.Country.Trim()));
+                    parameters.Add(("$inferredCc", inferredCode));
+                }
+                else
+                {
+                    whereClauses.Add("LOWER(s.country) = LOWER($country)");
+                    parameters.Add(("$country", query.Country.Trim()));
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.City))
+            {
+                whereClauses.Add("LOWER(s.city) = LOWER($city)");
+                parameters.Add(("$city", query.City.Trim()));
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.Language))
+            {
+                whereClauses.Add("LOWER(s.language) LIKE LOWER($language)");
+                parameters.Add(("$language", $"%{query.Language.Trim()}%"));
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.Genre))
+            {
+                whereClauses.Add("LOWER(s.tags) LIKE LOWER($genre)");
+                parameters.Add(("$genre", $"%{query.Genre.Trim()}%"));
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.SearchText))
+            {
+                var terms = query.SearchText
+                    .Trim()
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                for (var i = 0; i < terms.Length; i++)
+                {
+                    var pName = $"$q{i}";
+                    var pNorm = $"$qn{i}";
+                    var normTerm = CountryLocalizationService.NormalizeSearchText(terms[i]);
+                    var matchingCodes = CountryLocalizationService.FindMatchingCountryCodes(terms[i]);
+
+                    var subClauses = new List<string>
+                    {
+                        $"s.name_lower LIKE {pName}",
+                        $"LOWER(s.country) LIKE {pName}",
+                        $"LOWER(s.city) LIKE {pName}",
+                        $"LOWER(s.state) LIKE {pName}",
+                        $"LOWER(s.continent) LIKE {pName}",
+                        $"LOWER(s.tags) LIKE {pName}",
+                        $"LOWER(s.language) LIKE {pName}",
+                        $"LOWER(s.codec) LIKE {pName}",
+                        $"s.search_blob LIKE {pNorm}"
+                    };
+
+                    if (matchingCodes.Count > 0)
+                    {
+                        var codeParams = new List<string>(matchingCodes.Count);
+                        for (var cIdx = 0; cIdx < matchingCodes.Count; cIdx++)
+                        {
+                            var cp = $"$cc{i}_{cIdx}";
+                            codeParams.Add(cp);
+                            parameters.Add((cp, matchingCodes[cIdx]));
+                        }
+                        subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+                    }
+
+                    whereClauses.Add("(" + string.Join(" OR ", subClauses) + ")");
+                    parameters.Add((pName, $"%{terms[i].ToLowerInvariant()}%"));
+                    parameters.Add((pNorm, $"%{normTerm}%"));
+                }
+            }
+
+            var whereSql = whereClauses.Count > 0 ? "WHERE " + string.Join(" AND ", whereClauses) : string.Empty;
+
+            var orderBy = query.SortBy switch
+            {
+                StationSortBy.Name => "ORDER BY s.name_lower ASC",
+                StationSortBy.Listeners => "ORDER BY s.click_count DESC, s.votes DESC, s.name_lower ASC",
+                StationSortBy.RecentlyAdded => "ORDER BY s.last_change_time DESC, s.click_count DESC",
+                _ => "ORDER BY s.votes DESC, s.click_count DESC, s.name_lower ASC"
+            };
+
+            var page = Math.Max(1, query.Page);
+            var pageSize = Math.Clamp(query.PageSize, 10, 1000);
+            var offset = (page - 1) * pageSize;
+
+            int totalCount;
+            using (var countCmd = conn.CreateCommand())
+            {
+                countCmd.CommandText = $"SELECT COUNT(*) FROM stations s {whereSql};";
+                foreach (var (name, val) in parameters)
+                    countCmd.Parameters.AddWithValue(name, val);
+                totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+            }
+
+            var items = new List<RadioStation>(Math.Min(pageSize, totalCount));
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = $"""
+                    SELECT
+                        s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon,
+                        s.tags, s.country, s.country_code, s.continent, s.state, s.city,
+                        s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
+                        s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
+                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                    FROM stations s
+                    LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                    {whereSql}
+                    {orderBy}
+                    LIMIT $limit OFFSET $offset;
+                    """;
+                foreach (var (name, val) in parameters)
+                    cmd.Parameters.AddWithValue(name, val);
+                cmd.Parameters.AddWithValue("$limit", pageSize);
+                cmd.Parameters.AddWithValue("$offset", offset);
+
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    items.Add(ReadStation(reader));
+                }
+            }
+
+            return new PagedResult<RadioStation>
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
+        }, ct);
+    }
+
+    public async Task<RadioStation?> GetStationByUuidAsync(string uuid, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT
+                    s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon,
+                    s.tags, s.country, s.country_code, s.continent, s.state, s.city,
+                    s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
+                    s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                FROM stations s
+                LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                WHERE s.station_uuid = $uuid
+                LIMIT 1;
+                """;
+            cmd.Parameters.AddWithValue("$uuid", uuid);
+            using var reader = cmd.ExecuteReader();
+            return reader.Read() ? ReadStation(reader) : null;
+        }, ct);
+    }
+
+    public async Task<List<RadioStation>> FindAlternateStreamsAsync(RadioStation current, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            var results = new List<RadioStation>();
+            if (string.IsNullOrWhiteSpace(current.Name)) return results;
+
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT
+                    s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon,
+                    s.tags, s.country, s.country_code, s.continent, s.state, s.city,
+                    s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
+                    s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                FROM stations s
+                LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                WHERE s.station_uuid <> $uuid
+                  AND s.url <> $url
+                  AND s.url_resolved <> $urlResolved
+                  AND (
+                      s.name_lower = $nameLower
+                      OR (s.homepage <> '' AND s.homepage = $homepage AND LOWER(s.country) = LOWER($country))
+                  )
+                ORDER BY s.last_check_ok DESC, s.votes DESC, s.bitrate DESC
+                LIMIT 5;
+                """;
+            cmd.Parameters.AddWithValue("$uuid", current.StationUuid);
+            cmd.Parameters.AddWithValue("$url", current.Url);
+            cmd.Parameters.AddWithValue("$urlResolved", current.UrlResolved);
+            cmd.Parameters.AddWithValue("$nameLower", current.Name.Trim().ToLowerInvariant());
+            cmd.Parameters.AddWithValue("$homepage", current.Homepage ?? string.Empty);
+            cmd.Parameters.AddWithValue("$country", current.Country ?? string.Empty);
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                results.Add(ReadStation(reader));
+            }
+            return results;
+        }, ct);
+    }
+
+    public async Task<List<FacetCount>> GetContinentCountsAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT continent, COUNT(*) FROM stations GROUP BY continent;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                map[reader.GetString(0)] = reader.GetInt32(1);
+            }
+
+            var list = new List<FacetCount>();
+            foreach (var c in ContinentMapper.OrderedContinents)
+            {
+                list.Add(new FacetCount
+                {
+                    Key = c,
+                    DisplayName = c,
+                    Count = map.TryGetValue(c, out var cnt) ? cnt : 0
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<int> UpsertStationsForCountryAsync(
+        string countryCode,
+        IReadOnlyList<RadioStation> incomingStations,
+        CancellationToken ct = default)
+    {
+        if (incomingStations.Count == 0) return 0;
+        var syncToken = "country-" + Guid.NewGuid().ToString("N");
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                using var upsert = conn.CreateCommand();
+                upsert.Transaction = tx;
+                upsert.CommandText = """
+                    INSERT INTO stations (
+                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                        tags, country, country_code, continent, state, city, language,
+                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                        last_change_time, is_hls, is_custom, sync_token, search_blob
+                    ) VALUES (
+                        $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
+                        $tags, $country, $countryCode, $continent, $state, $city, $language,
+                        $codec, $bitrate, $votes, $clickCount, $clickTrend, $lastCheckOk,
+                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob
+                    )
+                    ON CONFLICT(station_uuid) DO UPDATE SET
+                        name = excluded.name,
+                        name_lower = excluded.name_lower,
+                        url = excluded.url,
+                        url_resolved = excluded.url_resolved,
+                        homepage = excluded.homepage,
+                        favicon = excluded.favicon,
+                        tags = excluded.tags,
+                        country = excluded.country,
+                        country_code = excluded.country_code,
+                        continent = excluded.continent,
+                        state = excluded.state,
+                        city = excluded.city,
+                        language = excluded.language,
+                        codec = excluded.codec,
+                        bitrate = excluded.bitrate,
+                        votes = excluded.votes,
+                        click_count = excluded.click_count,
+                        click_trend = excluded.click_trend,
+                        last_check_ok = excluded.last_check_ok,
+                        last_change_time = excluded.last_change_time,
+                        is_hls = excluded.is_hls,
+                        sync_token = excluded.sync_token,
+                        search_blob = excluded.search_blob
+                    WHERE stations.is_custom = 0;
+                    """;
+
+                var pUuid = upsert.Parameters.Add("$uuid", SqliteType.Text);
+                var pName = upsert.Parameters.Add("$name", SqliteType.Text);
+                var pNameLower = upsert.Parameters.Add("$nameLower", SqliteType.Text);
+                var pUrl = upsert.Parameters.Add("$url", SqliteType.Text);
+                var pUrlResolved = upsert.Parameters.Add("$urlResolved", SqliteType.Text);
+                var pHomepage = upsert.Parameters.Add("$homepage", SqliteType.Text);
+                var pFavicon = upsert.Parameters.Add("$favicon", SqliteType.Text);
+                var pTags = upsert.Parameters.Add("$tags", SqliteType.Text);
+                var pCountry = upsert.Parameters.Add("$country", SqliteType.Text);
+                var pCountryCode = upsert.Parameters.Add("$countryCode", SqliteType.Text);
+                var pContinent = upsert.Parameters.Add("$continent", SqliteType.Text);
+                var pState = upsert.Parameters.Add("$state", SqliteType.Text);
+                var pCity = upsert.Parameters.Add("$city", SqliteType.Text);
+                var pLanguage = upsert.Parameters.Add("$language", SqliteType.Text);
+                var pCodec = upsert.Parameters.Add("$codec", SqliteType.Text);
+                var pBitrate = upsert.Parameters.Add("$bitrate", SqliteType.Integer);
+                var pVotes = upsert.Parameters.Add("$votes", SqliteType.Integer);
+                var pClickCount = upsert.Parameters.Add("$clickCount", SqliteType.Integer);
+                var pClickTrend = upsert.Parameters.Add("$clickTrend", SqliteType.Integer);
+                var pLastCheckOk = upsert.Parameters.Add("$lastCheckOk", SqliteType.Integer);
+                var pLastChangeTime = upsert.Parameters.Add("$lastChangeTime", SqliteType.Text);
+                var pIsHls = upsert.Parameters.Add("$isHls", SqliteType.Integer);
+                var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
+                var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
+
+                var count = 0;
+                foreach (var s in incomingStations)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var cc = CountryLocalizationService.NormalizeCountryCode(
+                        string.IsNullOrWhiteSpace(s.CountryCode) ? countryCode : s.CountryCode,
+                        s.Country);
+                    pUuid.Value = s.StationUuid;
+                    pName.Value = s.Name;
+                    pNameLower.Value = s.Name.ToLowerInvariant();
+                    pUrl.Value = s.Url;
+                    pUrlResolved.Value = s.UrlResolved;
+                    pHomepage.Value = s.Homepage;
+                    pFavicon.Value = s.Favicon;
+                    pTags.Value = s.Tags;
+                    pCountry.Value = s.Country;
+                    pCountryCode.Value = cc;
+                    pContinent.Value = s.Continent;
+                    pState.Value = s.State;
+                    pCity.Value = s.City;
+                    pLanguage.Value = s.Language;
+                    pCodec.Value = s.Codec;
+                    pBitrate.Value = s.Bitrate;
+                    pVotes.Value = s.Votes;
+                    pClickCount.Value = s.ClickCount;
+                    pClickTrend.Value = s.ClickTrend;
+                    pLastCheckOk.Value = s.LastCheckOk ? 1 : 0;
+                    pLastChangeTime.Value = s.LastChangeTime;
+                    pIsHls.Value = s.IsHls ? 1 : 0;
+                    pSyncToken.Value = syncToken;
+                    pSearchBlob.Value = CountryLocalizationService.BuildSearchBlob(
+                        s.Name, cc, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
+                    upsert.ExecuteNonQuery();
+                    count++;
+                }
+
+                tx.Commit();
+                return count;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<List<FacetCount>> GetCountriesAsync(string? continent = null, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            if (string.IsNullOrWhiteSpace(continent))
+            {
+                cmd.CommandText = """
+                    SELECT
+                        CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
+                        MAX(country) AS sample_name,
+                        COUNT(*) AS cnt
+                    FROM stations
+                    WHERE country <> '' OR country_code <> ''
+                    GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
+                    ORDER BY cnt DESC, sample_name ASC;
+                    """;
+            }
+            else
+            {
+                cmd.CommandText = """
+                    SELECT
+                        CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
+                        MAX(country) AS sample_name,
+                        COUNT(*) AS cnt
+                    FROM stations
+                    WHERE (country <> '' OR country_code <> '') AND continent = $continent
+                    GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
+                    ORDER BY cnt DESC, sample_name ASC;
+                    """;
+                cmd.Parameters.AddWithValue("$continent", continent);
+            }
+
+            var list = new List<FacetCount>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var cc = reader.GetString(0);
+                var rawName = reader.GetString(1);
+                var cnt = reader.GetInt32(2);
+                var normalizedCc = CountryLocalizationService.NormalizeCountryCode(cc, rawName);
+                var localizedName = CountryLocalizationService.GetLocalizedCountryName(normalizedCc, rawName);
+                if (string.IsNullOrWhiteSpace(localizedName)) localizedName = rawName;
+
+                list.Add(new FacetCount
+                {
+                    Key = string.IsNullOrWhiteSpace(rawName) ? localizedName : rawName,
+                    CountryCode = normalizedCc,
+                    DisplayName = localizedName,
+                    Count = cnt
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<List<FacetCount>> GetCitiesAsync(string? country = null, int limit = 2000, string? countryCode = null, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            if (!string.IsNullOrWhiteSpace(countryCode))
+            {
+                cmd.CommandText = """
+                    SELECT city, COUNT(*) AS cnt
+                    FROM stations
+                    WHERE city <> '' AND UPPER(country_code) = UPPER($countryCode)
+                    GROUP BY city
+                    ORDER BY cnt DESC, city ASC
+                    LIMIT $limit;
+                    """;
+                cmd.Parameters.AddWithValue("$countryCode", countryCode.Trim());
+            }
+            else if (string.IsNullOrWhiteSpace(country))
+            {
+                cmd.CommandText = """
+                    SELECT city, COUNT(*) AS cnt
+                    FROM stations
+                    WHERE city <> ''
+                    GROUP BY city
+                    ORDER BY cnt DESC, city ASC
+                    LIMIT $limit;
+                    """;
+            }
+            else
+            {
+                cmd.CommandText = """
+                    SELECT city, COUNT(*) AS cnt
+                    FROM stations
+                    WHERE city <> '' AND LOWER(country) = LOWER($country)
+                    GROUP BY city
+                    ORDER BY cnt DESC, city ASC
+                    LIMIT $limit;
+                    """;
+                cmd.Parameters.AddWithValue("$country", country);
+            }
+            cmd.Parameters.AddWithValue("$limit", limit);
+
+            var list = new List<FacetCount>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var rawCity = reader.GetString(0);
+                list.Add(new FacetCount
+                {
+                    Key = rawCity,
+                    DisplayName = CountryLocalizationService.GetLocalizedCityName(rawCity),
+                    Count = reader.GetInt32(1)
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<List<FacetCount>> GetLanguagesAsync(int limit = 250, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT language FROM stations WHERE language <> '';";
+
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var raw = reader.GetString(0);
+                foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length < 2 || part.Length > 40) continue;
+                    var normalized = char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant();
+                    counts[normalized] = counts.TryGetValue(normalized, out var c) ? c + 1 : 1;
+                }
+            }
+
+            return counts
+                .OrderByDescending(kv => kv.Value)
+                .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Take(limit)
+                .Select(kv => new FacetCount { Key = kv.Key, DisplayName = kv.Key, Count = kv.Value })
+                .ToList();
+        }, ct);
+    }
+
+    public async Task<List<FacetCount>> GetGenresAsync(int limit = 300, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT tags FROM stations WHERE tags <> '';";
+
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var raw = reader.GetString(0);
+                foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (part.Length < 2 || part.Length > 36) continue;
+                    var normalized = char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant();
+                    counts[normalized] = counts.TryGetValue(normalized, out var c) ? c + 1 : 1;
+                }
+            }
+
+            return counts
+                .OrderByDescending(kv => kv.Value)
+                .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Take(limit)
+                .Select(kv => new FacetCount { Key = kv.Key, DisplayName = kv.Key, Count = kv.Value })
+                .ToList();
+        }, ct);
+    }
+
+    // ==================== FAVORITES & CATEGORIES ====================
+
+    public async Task<List<FavoriteCategory>> GetFavoriteCategoriesAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT c.id, c.name, c.sort_order, COUNT(f.station_uuid) AS cnt
+                FROM favorite_categories c
+                LEFT JOIN favorites f ON f.category_id = c.id
+                GROUP BY c.id, c.name, c.sort_order
+                ORDER BY c.sort_order ASC, c.name ASC;
+                """;
+            var list = new List<FavoriteCategory>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new FavoriteCategory
+                {
+                    Id = reader.GetString(0),
+                    Name = reader.GetString(1),
+                    SortOrder = reader.GetInt32(2),
+                    StationCount = reader.GetInt32(3)
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<FavoriteCategory> AddFavoriteCategoryAsync(string name, CancellationToken ct = default)
+    {
+        var clean = name.Trim();
+        if (string.IsNullOrWhiteSpace(clean)) throw new ArgumentException("Category name cannot be empty.");
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                var id = Guid.NewGuid().ToString("N");
+                int nextOrder;
+                using (var maxCmd = conn.CreateCommand())
+                {
+                    maxCmd.CommandText = "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM favorite_categories;";
+                    nextOrder = Convert.ToInt32(maxCmd.ExecuteScalar());
+                }
+
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "INSERT INTO favorite_categories (id, name, sort_order) VALUES ($id, $name, $order);";
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.Parameters.AddWithValue("$name", clean);
+                cmd.Parameters.AddWithValue("$order", nextOrder);
+                cmd.ExecuteNonQuery();
+
+                return new FavoriteCategory { Id = id, Name = clean, SortOrder = nextOrder, StationCount = 0 };
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task RenameFavoriteCategoryAsync(string categoryId, string newName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "UPDATE favorite_categories SET name = $name WHERE id = $id;";
+                cmd.Parameters.AddWithValue("$name", newName.Trim());
+                cmd.Parameters.AddWithValue("$id", categoryId);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task DeleteFavoriteCategoryAsync(string categoryId, CancellationToken ct = default)
+    {
+        if (categoryId == "default") return;
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+                using (var move = conn.CreateCommand())
+                {
+                    move.Transaction = tx;
+                    move.CommandText = "UPDATE favorites SET category_id = 'default' WHERE category_id = $id;";
+                    move.Parameters.AddWithValue("$id", categoryId);
+                    move.ExecuteNonQuery();
+                }
+                using (var del = conn.CreateCommand())
+                {
+                    del.Transaction = tx;
+                    del.CommandText = "DELETE FROM favorite_categories WHERE id = $id;";
+                    del.Parameters.AddWithValue("$id", categoryId);
+                    del.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<List<RadioStation>> GetFavoritesAsync(string? categoryId = null, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            var filter = string.IsNullOrWhiteSpace(categoryId) ? string.Empty : "WHERE f.category_id = $catId";
+            cmd.CommandText = $"""
+                SELECT
+                    f.station_uuid,
+                    COALESCE(s.name, f.snapshot_name) AS name,
+                    COALESCE(s.url, f.snapshot_url) AS url,
+                    COALESCE(s.url_resolved, f.snapshot_url) AS url_resolved,
+                    COALESCE(s.homepage, '') AS homepage,
+                    COALESCE(s.favicon, '') AS favicon,
+                    COALESCE(s.tags, f.snapshot_tags) AS tags,
+                    COALESCE(s.country, f.snapshot_country) AS country,
+                    COALESCE(s.country_code, '') AS country_code,
+                    COALESCE(s.continent, 'Other') AS continent,
+                    COALESCE(s.state, '') AS state,
+                    COALESCE(s.city, f.snapshot_city) AS city,
+                    COALESCE(s.language, f.snapshot_language) AS language,
+                    COALESCE(s.codec, f.snapshot_codec) AS codec,
+                    COALESCE(s.bitrate, f.snapshot_bitrate) AS bitrate,
+                    COALESCE(s.votes, 0) AS votes,
+                    COALESCE(s.click_count, 0) AS click_count,
+                    COALESCE(s.click_trend, 0) AS click_trend,
+                    COALESCE(s.last_check_ok, 1) AS last_check_ok,
+                    COALESCE(s.last_change_time, '') AS last_change_time,
+                    COALESCE(s.is_hls, 0) AS is_hls,
+                    COALESCE(s.is_custom, 0) AS is_custom,
+                    1 AS is_fav,
+                    f.sort_order,
+                    f.category_id,
+                    COALESCE(c.name, 'Opšte') AS cat_name
+                FROM favorites f
+                LEFT JOIN stations s ON s.station_uuid = f.station_uuid
+                LEFT JOIN favorite_categories c ON c.id = f.category_id
+                {filter}
+                ORDER BY f.sort_order ASC, f.added_at_utc ASC;
+                """;
+            if (!string.IsNullOrWhiteSpace(categoryId))
+                cmd.Parameters.AddWithValue("$catId", categoryId);
+
+            var list = new List<RadioStation>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var st = ReadStation(reader);
+                st.FavoriteSortOrder = reader.GetInt32(23);
+                st.FavoriteCategoryId = reader.GetString(24);
+                st.FavoriteCategoryName = reader.GetString(25);
+                list.Add(st);
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task AddFavoriteAsync(RadioStation station, string categoryId = "default", CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                int nextOrder;
+                using (var maxCmd = conn.CreateCommand())
+                {
+                    maxCmd.CommandText = "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM favorites;";
+                    nextOrder = Convert.ToInt32(maxCmd.ExecuteScalar());
+                }
+
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO favorites (
+                        station_uuid, category_id, sort_order, added_at_utc,
+                        snapshot_name, snapshot_url, snapshot_country, snapshot_city,
+                        snapshot_tags, snapshot_language, snapshot_codec, snapshot_bitrate
+                    ) VALUES (
+                        $uuid, $catId, $order, $utc,
+                        $name, $url, $country, $city,
+                        $tags, $lang, $codec, $bitrate
+                    )
+                    ON CONFLICT(station_uuid) DO UPDATE SET
+                        category_id = excluded.category_id,
+                        snapshot_name = excluded.snapshot_name,
+                        snapshot_url = excluded.snapshot_url;
+                    """;
+                cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
+                cmd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
+                cmd.Parameters.AddWithValue("$order", nextOrder);
+                cmd.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
+                cmd.Parameters.AddWithValue("$name", station.Name);
+                cmd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
+                cmd.Parameters.AddWithValue("$country", station.Country);
+                cmd.Parameters.AddWithValue("$city", station.City);
+                cmd.Parameters.AddWithValue("$tags", station.Tags);
+                cmd.Parameters.AddWithValue("$lang", station.Language);
+                cmd.Parameters.AddWithValue("$codec", station.Codec);
+                cmd.Parameters.AddWithValue("$bitrate", station.Bitrate);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task RemoveFavoriteAsync(string stationUuid, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
+                cmd.Parameters.AddWithValue("$uuid", stationUuid);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task UpdateFavoriteCategoryAsync(string stationUuid, string categoryId, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "UPDATE favorites SET category_id = $catId WHERE station_uuid = $uuid;";
+                cmd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
+                cmd.Parameters.AddWithValue("$uuid", stationUuid);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task ReorderFavoritesAsync(IReadOnlyList<string> orderedUuids, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = "UPDATE favorites SET sort_order = $order WHERE station_uuid = $uuid;";
+                var pOrder = cmd.Parameters.Add("$order", SqliteType.Integer);
+                var pUuid = cmd.Parameters.Add("$uuid", SqliteType.Text);
+                for (var i = 0; i < orderedUuids.Count; i++)
+                {
+                    pOrder.Value = i;
+                    pUuid.Value = orderedUuids[i];
+                    cmd.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    // ==================== CUSTOM STATIONS (MOJE RADIO-STANICE) ====================
+
+    public async Task SaveCustomStationAsync(RadioStation station, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(station.StationUuid))
+            station.StationUuid = "custom-" + Guid.NewGuid().ToString("N");
+
+        station.IsCustom = true;
+        station.UrlResolved = station.Url;
+        station.Continent = ContinentMapper.ResolveContinent(station.CountryCode, station.Country);
+        station.LastChangeTime = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO stations (
+                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                        tags, country, country_code, continent, state, city, language,
+                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                        last_change_time, is_hls, is_custom, sync_token, search_blob
+                    ) VALUES (
+                        $uuid, $name, $nameLower, $url, $urlResolved, $homepage, '',
+                        $tags, $country, $countryCode, $continent, $city, $city, $language,
+                        $codec, $bitrate, 0, 0, 0, 1,
+                        $lastChangeTime, $isHls, 1, 'custom', $searchBlob
+                    )
+                    ON CONFLICT(station_uuid) DO UPDATE SET
+                        name = excluded.name,
+                        name_lower = excluded.name_lower,
+                        url = excluded.url,
+                        url_resolved = excluded.url_resolved,
+                        tags = excluded.tags,
+                        country = excluded.country,
+                        country_code = excluded.country_code,
+                        continent = excluded.continent,
+                        state = excluded.state,
+                        city = excluded.city,
+                        language = excluded.language,
+                        codec = excluded.codec,
+                        bitrate = excluded.bitrate,
+                        last_change_time = excluded.last_change_time,
+                        is_hls = excluded.is_hls,
+                        search_blob = excluded.search_blob;
+                    """;
+                var normalizedCc = CountryLocalizationService.NormalizeCountryCode(station.CountryCode, station.Country);
+                cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
+                cmd.Parameters.AddWithValue("$name", station.Name.Trim());
+                cmd.Parameters.AddWithValue("$nameLower", station.Name.Trim().ToLowerInvariant());
+                cmd.Parameters.AddWithValue("$url", station.Url.Trim());
+                cmd.Parameters.AddWithValue("$urlResolved", station.Url.Trim());
+                cmd.Parameters.AddWithValue("$homepage", station.Homepage?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$tags", station.Tags?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$country", station.Country?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$countryCode", normalizedCc);
+                cmd.Parameters.AddWithValue("$continent", station.Continent);
+                cmd.Parameters.AddWithValue("$city", station.City?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$language", station.Language?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$codec", station.Codec?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$bitrate", station.Bitrate);
+                cmd.Parameters.AddWithValue("$lastChangeTime", station.LastChangeTime);
+                cmd.Parameters.AddWithValue("$isHls", station.Url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+                cmd.Parameters.AddWithValue("$searchBlob", CountryLocalizationService.BuildSearchBlob(
+                    station.Name.Trim(), normalizedCc, station.Country?.Trim() ?? string.Empty,
+                    station.City?.Trim() ?? string.Empty, station.City?.Trim() ?? string.Empty,
+                    station.Continent, station.Tags?.Trim() ?? string.Empty,
+                    station.Language?.Trim() ?? string.Empty, station.Codec?.Trim() ?? string.Empty));
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task DeleteCustomStationAsync(string stationUuid, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM stations WHERE station_uuid = $uuid AND is_custom = 1;";
+                cmd.Parameters.AddWithValue("$uuid", stationUuid);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    // ==================== LISTENING HISTORY & RECENTLY PLAYED ====================
+
+    public async Task RecordListeningHistoryAsync(RadioStation station, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO listening_history (
+                        station_uuid, station_name, country, city, stream_url, tags, codec, bitrate, played_at_utc
+                    ) VALUES (
+                        $uuid, $name, $country, $city, $url, $tags, $codec, $bitrate, $utc
+                    );
+                    """;
+                cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
+                cmd.Parameters.AddWithValue("$name", station.Name);
+                cmd.Parameters.AddWithValue("$country", station.Country);
+                cmd.Parameters.AddWithValue("$city", station.City);
+                cmd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
+                cmd.Parameters.AddWithValue("$tags", station.Tags);
+                cmd.Parameters.AddWithValue("$codec", station.Codec);
+                cmd.Parameters.AddWithValue("$bitrate", station.Bitrate);
+                cmd.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<List<ListeningHistoryEntry>> GetHistoryAsync(int limit = 200, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT id, station_uuid, station_name, country, city, stream_url, tags, codec, bitrate, played_at_utc
+                FROM listening_history
+                ORDER BY played_at_utc DESC
+                LIMIT $limit;
+                """;
+            cmd.Parameters.AddWithValue("$limit", limit);
+
+            var list = new List<ListeningHistoryEntry>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                DateTime.TryParse(reader.GetString(9), null, System.Globalization.DateTimeStyles.RoundtripKind, out var playedAt);
+                list.Add(new ListeningHistoryEntry
+                {
+                    Id = reader.GetInt64(0),
+                    StationUuid = reader.GetString(1),
+                    StationName = reader.GetString(2),
+                    Country = reader.GetString(3),
+                    City = reader.GetString(4),
+                    StreamUrl = reader.GetString(5),
+                    Tags = reader.GetString(6),
+                    Codec = reader.GetString(7),
+                    Bitrate = reader.GetInt32(8),
+                    PlayedAtUtc = playedAt
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<List<RadioStation>> GetRecentlyPlayedStationsAsync(int limit = 50, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT
+                    h.station_uuid,
+                    COALESCE(s.name, h.station_name) AS name,
+                    COALESCE(s.url, h.stream_url) AS url,
+                    COALESCE(s.url_resolved, h.stream_url) AS url_resolved,
+                    COALESCE(s.homepage, '') AS homepage,
+                    COALESCE(s.favicon, '') AS favicon,
+                    COALESCE(s.tags, h.tags) AS tags,
+                    COALESCE(s.country, h.country) AS country,
+                    COALESCE(s.country_code, '') AS country_code,
+                    COALESCE(s.continent, 'Other') AS continent,
+                    COALESCE(s.state, '') AS state,
+                    COALESCE(s.city, h.city) AS city,
+                    COALESCE(s.language, '') AS language,
+                    COALESCE(s.codec, h.codec) AS codec,
+                    COALESCE(s.bitrate, h.bitrate) AS bitrate,
+                    COALESCE(s.votes, 0) AS votes,
+                    COALESCE(s.click_count, 0) AS click_count,
+                    COALESCE(s.click_trend, 0) AS click_trend,
+                    COALESCE(s.last_check_ok, 1) AS last_check_ok,
+                    COALESCE(s.last_change_time, '') AS last_change_time,
+                    COALESCE(s.is_hls, 0) AS is_hls,
+                    COALESCE(s.is_custom, 0) AS is_custom,
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                FROM (
+                    SELECT h1.*
+                    FROM listening_history h1
+                    INNER JOIN (
+                        SELECT station_uuid, MAX(id) AS max_id
+                        FROM listening_history
+                        GROUP BY station_uuid
+                    ) h2 ON h1.id = h2.max_id
+                ) h
+                LEFT JOIN stations s ON s.station_uuid = h.station_uuid
+                LEFT JOIN favorites f ON f.station_uuid = h.station_uuid
+                ORDER BY h.played_at_utc DESC
+                LIMIT $limit;
+                """;
+            cmd.Parameters.AddWithValue("$limit", limit);
+
+            var list = new List<RadioStation>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(ReadStation(reader));
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task DeleteHistoryEntryAsync(long id, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM listening_history WHERE id = $id;";
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task ClearHistoryAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM listening_history;";
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task ClearCachedRadioBrowserStationsAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    DELETE FROM stations WHERE is_custom = 0;
+                    DELETE FROM app_metadata WHERE key = 'last_sync_utc';
+                    VACUUM;
+                    """;
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task ClearAllLocalDataAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    DELETE FROM listening_history;
+                    DELETE FROM favorites;
+                    DELETE FROM favorite_categories WHERE id <> 'default';
+                    DELETE FROM stations;
+                    DELETE FROM app_metadata;
+                    VACUUM;
+                    """;
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private static RadioStation ReadStation(IDataRecord reader)
+    {
+        return new RadioStation
+        {
+            StationUuid = reader.GetString(0),
+            Name = reader.GetString(1),
+            Url = reader.GetString(2),
+            UrlResolved = reader.GetString(3),
+            Homepage = reader.GetString(4),
+            Favicon = reader.GetString(5),
+            Tags = reader.GetString(6),
+            Country = reader.GetString(7),
+            CountryCode = reader.GetString(8),
+            Continent = reader.GetString(9),
+            State = reader.GetString(10),
+            City = reader.GetString(11),
+            Language = reader.GetString(12),
+            Codec = reader.GetString(13),
+            Bitrate = reader.GetInt32(14),
+            Votes = reader.GetInt32(15),
+            ClickCount = reader.GetInt32(16),
+            ClickTrend = reader.GetInt32(17),
+            LastCheckOk = reader.GetInt32(18) == 1,
+            LastChangeTime = reader.GetString(19),
+            IsHls = reader.GetInt32(20) == 1,
+            IsCustom = reader.GetInt32(21) == 1,
+            IsFavorite = reader.GetInt32(22) == 1
+        };
+    }
+}

@@ -1,0 +1,112 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace DareWorldRadio.Models;
+
+public partial class RadioStation : ObservableObject
+{
+    public string StationUuid { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public string UrlResolved { get; set; } = string.Empty;
+    public string Homepage { get; set; } = string.Empty;
+    public string Favicon { get; set; } = string.Empty;
+    public string Tags { get; set; } = string.Empty;
+    public string Country { get; set; } = string.Empty;
+    public string CountryCode { get; set; } = string.Empty;
+    public string Continent { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
+    public string Codec { get; set; } = string.Empty;
+    public int Bitrate { get; set; }
+    public int Votes { get; set; }
+    public int ClickCount { get; set; }
+    public int ClickTrend { get; set; }
+    public bool LastCheckOk { get; set; } = true;
+    public string LastChangeTime { get; set; } = string.Empty;
+    public bool IsHls { get; set; }
+    public bool IsCustom { get; set; }
+    public int FavoriteSortOrder { get; set; }
+    public string FavoriteCategoryId { get; set; } = string.Empty;
+    public string FavoriteCategoryName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    [ObservableProperty]
+    private bool _isPlaying;
+
+    [ObservableProperty]
+    private string _playbackStatusText = string.Empty;
+
+    public string EffectiveStreamUrl => !string.IsNullOrWhiteSpace(UrlResolved) ? UrlResolved : Url;
+
+    public string LocalizedCountry =>
+        Services.CountryLocalizationService.GetLocalizedCountryName(CountryCode, Country);
+
+    public string LocalizedCity =>
+        Services.CountryLocalizationService.GetLocalizedCityName(City);
+
+    public string DisplayLocation
+    {
+        get
+        {
+            var city = LocalizedCity;
+            var country = LocalizedCountry;
+            if (!string.IsNullOrWhiteSpace(city) && !string.IsNullOrWhiteSpace(country))
+                return $"{city}, {country}";
+            if (!string.IsNullOrWhiteSpace(country))
+                return country;
+            if (!string.IsNullOrWhiteSpace(city))
+                return city;
+            return "-";
+        }
+    }
+
+    public string DisplayFormat
+    {
+        get
+        {
+            var codec = string.IsNullOrWhiteSpace(Codec) ? "STREAM" : Codec.ToUpperInvariant();
+            return Bitrate > 0 ? $"{codec} • {Bitrate} kbps" : codec;
+        }
+    }
+
+    public string DisplayGenre => string.IsNullOrWhiteSpace(Tags) ? "-" : Tags;
+
+    /// <summary>
+    /// Accessible description announced by NVDA and JAWS when navigating the station list.
+    /// </summary>
+    public string AccessibleLabel
+    {
+        get
+        {
+            var loc = Services.LocalizationService.Instance;
+            var parts = new List<string> { Name };
+            var country = LocalizedCountry;
+            var city = LocalizedCity;
+            if (!string.IsNullOrWhiteSpace(country)) parts.Add(country);
+            if (!string.IsNullOrWhiteSpace(city) && !city.Equals(country, StringComparison.OrdinalIgnoreCase)) parts.Add(city);
+            if (!string.IsNullOrWhiteSpace(Tags)) parts.Add(Tags);
+            if (!string.IsNullOrWhiteSpace(Codec))
+                parts.Add(Bitrate > 0 ? $"{Codec} {Bitrate} kbps" : Codec);
+            if (IsPlaying)
+                parts.Add(string.IsNullOrWhiteSpace(PlaybackStatusText) ? (loc?["Status_Playing"] ?? "Playing") : PlaybackStatusText);
+            if (IsFavorite)
+                parts.Add(loc?["A11y_FavoriteBadge"] ?? "Favorite");
+            return string.Join(", ", parts);
+        }
+    }
+
+    public void RefreshLocalizedProperties()
+    {
+        OnPropertyChanged(nameof(LocalizedCountry));
+        OnPropertyChanged(nameof(LocalizedCity));
+        OnPropertyChanged(nameof(DisplayLocation));
+        OnPropertyChanged(nameof(AccessibleLabel));
+    }
+
+    partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
+    partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
+    partial void OnPlaybackStatusTextChanged(string value) => OnPropertyChanged(nameof(AccessibleLabel));
+}

@@ -1,0 +1,948 @@
+<Window x:Class="DareWorldRadio.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Dare World Radio 2.0.0"
+        Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
+        Width="1300" Height="840"
+        MinWidth="920" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Invisible UIA Live Regions for NVDA and JAWS announcements (must stay Visible, never Collapsed) -->
+        <TextBlock x:Name="LivePoliteText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.Name="{Binding Loc[A11y_StatusLiveRegion]}"/>
+        <TextBlock x:Name="LiveAssertiveText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Assertive"
+                   AutomationProperties.Name="{Binding Loc[A11y_AlertLiveRegion]}"/>
+
+        <!-- Main Workspace: Left Sidebar + Right Content -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="245" MinWidth="210"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT SIDEBAR NAVIGATION (14 Sections) -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrushColor}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <!-- Brand Header -->
+                    <StackPanel DockPanel.Dock="Top" Margin="16,16,16,12" Orientation="Horizontal">
+                        <Image Source="pack://application:,,,/DareWorldRadio;component/Assets/app.png"
+                               Width="40" Height="40" Margin="0,0,10,0"
+                               AutomationProperties.Name="{Binding Loc[A11y_AppIcon]}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Loc[App_Title]}"
+                                       FontSize="{DynamicResource AppLargeFontSize}"
+                                       FontWeight="Bold"/>
+                            <TextBlock Text="{Binding Loc[App_Version]}"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Radio Browser Attribution Footer -->
+                    <Border DockPanel.Dock="Bottom" Padding="14,10"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="0,1,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Loc[App_Author]}"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            <TextBlock Text="{Binding Loc[App_DataSourceAttribution]}"
+                                       TextWrapping="Wrap"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 15 Navigation Sections -->
+                    <ListBox x:Name="NavListBox"
+                             ItemsSource="{Binding NavigationItems}"
+                             SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="8,4"
+                             AutomationProperties.Name="{Binding Loc[A11y_MainNavigation]}"
+                             KeyboardNavigation.TabNavigation="Once">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="12,9"/>
+                                <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd"
+                                                    Background="Transparent"
+                                                    BorderBrush="Transparent"
+                                                    BorderThickness="1.5"
+                                                    CornerRadius="6"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusBorderBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding IconGlyph}" Width="26" VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- RIGHT CONTENT AREA -->
+            <Grid Grid.Column="1" Margin="18,14,18,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- TOP HEADER + PERSISTENT SEARCH BAR -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding SectionHeaderTitle}"
+                               FontSize="{DynamicResource AppTitleFontSize}"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               Margin="0,0,16,0"
+                               AutomationProperties.HeadingLevel="Level1"/>
+
+                    <!-- Search Box + Search Button -->
+                    <Grid Grid.Column="1" Margin="0,0,10,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="SearchTextBox"
+                                 Grid.Column="0"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="{Binding Loc[Search_Placeholder]}"
+                                 AutomationProperties.Name="{Binding Loc[Search_Label]}"
+                                 AutomationProperties.HelpText="{Binding Loc[Search_Placeholder]}"
+                                 KeyDown="SearchTextBox_KeyDown"/>
+                        <Button Grid.Column="1"
+                                Content="{Binding Loc[Search_Button]}"
+                                Command="{Binding ExecuteSearchCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="8,0,0,0"
+                                AutomationProperties.Name="{Binding Loc[Search_Button]}"/>
+                        <Button Grid.Column="2"
+                                Content="{Binding Loc[Search_Clear]}"
+                                Command="{Binding ClearFiltersCommand}"
+                                Margin="6,0,0,0"
+                                AutomationProperties.Name="{Binding Loc[Search_Clear]}"/>
+                    </Grid>
+
+                    <!-- Refresh Database Button -->
+                    <Button Grid.Column="2"
+                            Content="{Binding Loc[Btn_RefreshDb]}"
+                            Command="{Binding RefreshDatabaseCommand}"
+                            IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                            AutomationProperties.Name="{Binding Loc[Btn_RefreshDb]}"/>
+                </Grid>
+
+                <!-- MULTI-FILTER BAR (Combinable Filters) -->
+                <Border Grid.Row="1"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="10,8"
+                        Margin="0,0,0,10"
+                        Visibility="{Binding IsStationBrowseView, Converter={StaticResource BoolToVis}}">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_Continent]}" Target="{Binding ElementName=ContinentFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ContinentFilterBox"
+                                      Width="165"
+                                      ItemsSource="{Binding ContinentFilterOptions}"
+                                      SelectedItem="{Binding SelectedContinentFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_Continent]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_Country]}" Target="{Binding ElementName=CountryFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="CountryFilterBox"
+                                      Width="170"
+                                      ItemsSource="{Binding CountryFilterOptions}"
+                                      SelectedItem="{Binding SelectedCountryFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_Country]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_City]}" Target="{Binding ElementName=CityFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="CityFilterBox"
+                                      Width="155"
+                                      ItemsSource="{Binding CityFilterOptions}"
+                                      SelectedItem="{Binding SelectedCityFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_City]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_Genre]}" Target="{Binding ElementName=GenreFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="GenreFilterBox"
+                                      Width="145"
+                                      ItemsSource="{Binding GenreFilterOptions}"
+                                      SelectedItem="{Binding SelectedGenreFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_Genre]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_Language]}" Target="{Binding ElementName=LanguageFilterBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="LanguageFilterBox"
+                                      Width="145"
+                                      ItemsSource="{Binding LanguageFilterOptions}"
+                                      SelectedItem="{Binding SelectedLanguageFilter}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_Language]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
+                            <Label Content="{Binding Loc[Filter_SortBy]}" Target="{Binding ElementName=SortByBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SortByBox"
+                                      Width="150"
+                                      ItemsSource="{Binding SortOptions}"
+                                      SelectedItem="{Binding SelectedSortOption}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_SortBy]}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                            <Label Content="{Binding Loc[Filter_PageSize]}" Target="{Binding ElementName=PageSizeBox}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="PageSizeBox"
+                                      Width="88"
+                                      ItemsSource="{Binding PageSizeOptions}"
+                                      SelectedItem="{Binding SelectedPageSize}"
+                                      AutomationProperties.Name="{Binding Loc[Filter_PageSize]}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <!-- SYNC PROGRESS & NOTIFICATION BANNER -->
+                <StackPanel Grid.Row="2" Margin="0,0,0,8">
+                    <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,8"
+                            Margin="0,0,0,6"
+                            Visibility="{Binding IsSyncing, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="180"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding SyncProgressText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <ProgressBar Grid.Column="1" IsIndeterminate="True" Height="12" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[Status_Syncing]}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="6"
+                            Padding="12,7"
+                            Visibility="{Binding HasNotification, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Content="✕"
+                                    Padding="8,2"
+                                    Command="{Binding DismissNotificationCommand}"
+                                    AutomationProperties.Name="{Binding Loc[Btn_Close]}"/>
+                            <TextBlock Text="{Binding NotificationMessage}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ==================== 1. HOME DASHBOARD VIEW ==================== -->
+                <ScrollViewer Grid.Row="3"
+                              VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsHomeView, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Loc[Home_WelcomeHint]}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,12"/>
+
+                        <!-- Stats Cards -->
+                        <UniformGrid Columns="4" Margin="0,0,0,16">
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Home_TotalStations]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                    <TextBlock Text="{Binding TotalStationsCount, StringFormat={}{0:N0}}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Home_TotalCountries]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                    <TextBlock Text="{Binding TotalCountriesCount, StringFormat={}{0:N0}}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Home_TotalFavorites]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                    <TextBlock Text="{Binding TotalFavoritesCount, StringFormat={}{0:N0}}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Home_LastSync]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                    <TextBlock Text="{Binding LastSyncDisplay}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="Bold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Quick Lists Grid -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Quick Popular -->
+                            <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,10,0">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickPopular]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ListBox ItemsSource="{Binding HomePopularStations}"
+                                             Height="360"
+                                             BorderThickness="0"
+                                             AutomationProperties.Name="{Binding Loc[Home_QuickPopular]}"
+                                             MouseDoubleClick="QuickStationList_DoubleClick"
+                                             KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                                <Setter Property="Padding" Value="8,6"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Quick Recently Played -->
+                            <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,10,0">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickRecent]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ListBox ItemsSource="{Binding HomeRecentStations}"
+                                             Height="360"
+                                             BorderThickness="0"
+                                             AutomationProperties.Name="{Binding Loc[Home_QuickRecent]}"
+                                             MouseDoubleClick="QuickStationList_DoubleClick"
+                                             KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                                <Setter Property="Padding" Value="8,6"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Quick Favorites -->
+                            <Border Grid.Column="2" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickFavorites]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ListBox ItemsSource="{Binding HomeFavoriteStations}"
+                                             Height="360"
+                                             BorderThickness="0"
+                                             AutomationProperties.Name="{Binding Loc[Home_QuickFavorites]}"
+                                             MouseDoubleClick="QuickStationList_DoubleClick"
+                                             KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                                <Setter Property="Padding" Value="8,6"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ==================== 2. STATION BROWSE VIEW (All / Countries / Continents / Cities / Genres / Languages / Popular / Favorites / Recent) ==================== -->
+                <Grid Grid.Row="3" Visibility="{Binding IsStationBrowseView, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Popular Sub-mode Buttons -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8"
+                                Visibility="{Binding IsPopularTabsVisible, Converter={StaticResource BoolToVis}}">
+                        <Button Content="{Binding Loc[Popular_MostPopular]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostPopular" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Popular_MostListened]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostListened" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Popular_RecentlyAdded]}" Command="{Binding SetPopularModeCommand}" CommandParameter="RecentlyAdded"/>
+                    </StackPanel>
+
+                    <!-- Favorites Management Toolbar -->
+                    <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8"
+                               Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}">
+                        <Label Content="{Binding Loc[Col_Category]}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <ComboBox Width="180"
+                                  ItemsSource="{Binding FavoriteCategories}"
+                                  SelectedItem="{Binding SelectedFavoriteCategory}"
+                                  DisplayMemberPath="DisplayNameWithCount"
+                                  Margin="0,2,8,2"
+                                  AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
+                        <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2"/>
+                        <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2"/>
+                        <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2"/>
+                        <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2"/>
+                        <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2"/>
+                        <ComboBox Width="150"
+                                  ItemsSource="{Binding AssignableCategories}"
+                                  SelectedItem="{Binding TargetAssignCategory}"
+                                  DisplayMemberPath="Name"
+                                  Margin="0,2,6,2"
+                                  AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
+                        <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,0,2"/>
+                    </WrapPanel>
+
+                    <!-- Station Action Toolbar -->
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
+                        <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Content" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                            <Setter Property="Content" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_RefreshCountry]}"
+                                Command="{Binding RefreshSelectedCountryCommand}"
+                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding Loc[Btn_RefreshCountry]}"/>
+                    </WrapPanel>
+
+                    <!-- Main Split: Optional Facets + Station List -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Primary Facet List (Countries / Continents / Cities / Genres / Languages) -->
+                        <ListBox x:Name="PrimaryFacetListBox"
+                                 Grid.Column="0"
+                                 Width="230"
+                                 Margin="0,0,10,0"
+                                 ItemsSource="{Binding PrimaryFacets}"
+                                 SelectedItem="{Binding SelectedPrimaryFacet, Mode=TwoWay}"
+                                 DisplayMemberPath="DisplayWithCount"
+                                 Visibility="{Binding IsFacetPaneVisible, Converter={StaticResource BoolToVis}}"
+                                 AutomationProperties.Name="{Binding SectionHeaderTitle}"
+                                 KeyDown="PrimaryFacetListBox_KeyDown"/>
+
+                        <!-- Secondary Facet List (Countries inside Continent) -->
+                        <ListBox x:Name="SecondaryFacetListBox"
+                                 Grid.Column="1"
+                                 Width="220"
+                                 Margin="0,0,10,0"
+                                 ItemsSource="{Binding SecondaryFacets}"
+                                 SelectedItem="{Binding SelectedSecondaryFacet, Mode=TwoWay}"
+                                 DisplayMemberPath="DisplayWithCount"
+                                 Visibility="{Binding IsSecondaryFacetPaneVisible, Converter={StaticResource BoolToVis}}"
+                                 AutomationProperties.Name="{Binding Loc[Nav_Countries]}"
+                                 KeyDown="SecondaryFacetListBox_KeyDown"/>
+
+                        <!-- Main Virtualized Accessible Station List -->
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                            <DockPanel>
+                                <!-- Column Header Row -->
+                                <Grid DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Height="34">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2.4*"/>
+                                        <ColumnDefinition Width="1.4*"/>
+                                        <ColumnDefinition Width="1.4*"/>
+                                        <ColumnDefinition Width="1.0*"/>
+                                        <ColumnDefinition Width="75"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Loc[Col_Station]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Loc[Col_Country]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Loc[Col_Genre]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Loc[Col_Format]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="4" Text="★" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <ListBox x:Name="StationsListBox"
+                                         ItemsSource="{Binding Stations}"
+                                         SelectedItem="{Binding SelectedStation, Mode=TwoWay}"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         AlternationCount="2"
+                                         AutomationProperties.Name="{Binding Loc[Nav_AllStations]}"
+                                         MouseDoubleClick="StationsListBox_DoubleClick"
+                                         KeyDown="StationsListBox_KeyDown">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="RowBd"
+                                                                Background="Transparent"
+                                                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                                                BorderThickness="0,0,0,0.5"
+                                                                Padding="6,9">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                                                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource ListAltRowBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                <Setter TargetName="RowBd" Property="BorderBrush" Value="{DynamicResource FocusBorderBrush}"/>
+                                                                <Setter TargetName="RowBd" Property="BorderThickness" Value="2"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2.4*"/>
+                                                    <ColumnDefinition Width="1.4*"/>
+                                                    <ColumnDefinition Width="1.4*"/>
+                                                    <ColumnDefinition Width="1.0*"/>
+                                                    <ColumnDefinition Width="75"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="6,0">
+                                                    <TextBlock Text="▶ "
+                                                               FontWeight="Bold"
+                                                               Foreground="{DynamicResource SuccessBrush}"
+                                                               Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                </StackPanel>
+
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayLocation}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding DisplayGenre}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding DisplayFormat}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                <TextBlock Grid.Column="4" HorizontalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="☆"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                    <Setter Property="Text" Value="★"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Pagination Bar -->
+                    <Grid Grid.Row="3" Margin="0,10,0,0" Visibility="{Binding IsPaginationVisible, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="{Binding Loc[Btn_PrevPage]}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPreviousPage}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding PageSummaryText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <Button Grid.Column="2" Content="{Binding Loc[Btn_NextPage]}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNextPage}"/>
+                    </Grid>
+                </Grid>
+
+                <!-- ==================== 3. MY RADIO STATIONS VIEW (CUSTOM CRUD) ==================== -->
+                <Grid Grid.Row="3" Visibility="{Binding IsMyStationsView, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.2*"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Saved Custom Stations List -->
+                    <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,12,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <TextBlock Text="{Binding Loc[MyStations_Subtitle]}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <ListBox x:Name="CustomStationsListBox"
+                                     ItemsSource="{Binding CustomStations}"
+                                     SelectedItem="{Binding SelectedCustomStation, Mode=TwoWay}"
+                                     BorderThickness="0"
+                                     AutomationProperties.Name="{Binding Loc[MyStations_Title]}"
+                                     MouseDoubleClick="CustomStationsListBox_DoubleClick"
+                                     KeyDown="CustomStationsListBox_KeyDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                        <Setter Property="Padding" Value="10,8"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Url}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Add / Edit Form -->
+                    <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="16">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Label Content="{Binding Loc[Field_StationName]}" Target="{Binding ElementName=CustomNameBox}"/>
+                                <TextBox x:Name="CustomNameBox" Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StationName]}"/>
+
+                                <Label Content="{Binding Loc[Field_StreamUrl]}" Target="{Binding ElementName=CustomUrlBox}"/>
+                                <TextBox x:Name="CustomUrlBox" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StreamUrl]}"/>
+
+                                <Label Content="{Binding Loc[Field_Country]}" Target="{Binding ElementName=CustomCountryBox}"/>
+                                <TextBox x:Name="CustomCountryBox" Text="{Binding CustomCountry, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_Country]}"/>
+
+                                <Label Content="{Binding Loc[Field_City]}" Target="{Binding ElementName=CustomCityBox}"/>
+                                <TextBox x:Name="CustomCityBox" Text="{Binding CustomCity, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_City]}"/>
+
+                                <Label Content="{Binding Loc[Field_Genre]}" Target="{Binding ElementName=CustomGenreBox}"/>
+                                <TextBox x:Name="CustomGenreBox" Text="{Binding CustomGenre, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_Genre]}"/>
+
+                                <Label Content="{Binding Loc[Field_Language]}" Target="{Binding ElementName=CustomLangBox}"/>
+                                <TextBox x:Name="CustomLangBox" Text="{Binding CustomLanguage, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" AutomationProperties.Name="{Binding Loc[Field_Language]}"/>
+
+                                <WrapPanel Margin="0,0,0,10">
+                                    <Button Content="{Binding Loc[Btn_Save]}" Command="{Binding SaveCustomStationCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,6"/>
+                                    <Button Content="{Binding Loc[Btn_TestStream]}" Command="{Binding TestCustomStreamCommand}" IsEnabled="{Binding IsTestingStream, Converter={StaticResource InvBool}}" Margin="0,0,8,6"/>
+                                    <Button Content="{Binding Loc[Btn_EditStation]}" Command="{Binding SaveCustomStationCommand}" Margin="0,0,8,6"/>
+                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,6"/>
+                                </WrapPanel>
+
+                                <TextBlock Text="{Binding StreamTestStatus}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                           Visibility="{Binding StreamTestStatus, Converter={StaticResource StrToVis}}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <!-- ==================== 4. LISTENING HISTORY VIEW ==================== -->
+                <Grid Grid.Row="3" Visibility="{Binding IsHistoryView, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10" VerticalAlignment="Center">
+                        <CheckBox Content="{Binding Loc[History_EnableSaving]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_ClearHistory]}" Command="{Binding ClearAllHistoryCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                    </WrapPanel>
+
+                    <Border Grid.Row="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Height="34">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2.5*"/>
+                                    <ColumnDefinition Width="1.5*"/>
+                                    <ColumnDefinition Width="1.4*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Loc[Col_Station]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Loc[Col_Country]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Loc[Col_DateTime]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                            </Grid>
+
+                            <ListBox x:Name="HistoryListBox"
+                                     ItemsSource="{Binding HistoryEntries}"
+                                     SelectedItem="{Binding SelectedHistoryEntry, Mode=TwoWay}"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     AutomationProperties.Name="{Binding Loc[Nav_History]}"
+                                     MouseDoubleClick="HistoryListBox_DoubleClick"
+                                     KeyDown="HistoryListBox_KeyDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="6,9"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2.5*"/>
+                                                <ColumnDefinition Width="1.5*"/>
+                                                <ColumnDefinition Width="1.4*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding StationName}" FontWeight="SemiBold" Margin="6,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Country}" Margin="6,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding LocalTimeDisplay}" Margin="6,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- ==================== BOTTOM PERSISTENT PLAYER BAR ==================== -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource PlayerBarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushColor}"
+                BorderThickness="0,1.5,0,0"
+                Padding="18,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2.3*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="1.4*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Current Station Info & Song Metadata -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding CurrentStationName}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="420"/>
+                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,2"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PlaybackStatusText}"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+
+                    <WrapPanel Margin="0,3,0,0">
+                        <TextBlock Text="{Binding CurrentStationLocation}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding CurrentStationGenre}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding CurrentStationFormat}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding ElapsedTimeText}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" FontWeight="SemiBold"/>
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding NowPlayingText}"
+                               FontSize="{DynamicResource AppSmallFontSize}"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,3,0,0"
+                               Visibility="{Binding NowPlayingText, Converter={StaticResource StrToVis}}"/>
+                </StackPanel>
+
+                <!-- Center: Playback Transport Controls -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <Button Content="{Binding Loc[Btn_Play]}"
+                            Command="{Binding PlaySelectedCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Margin="0,0,8,0"
+                            AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                    <Button Content="{Binding Loc[Btn_Pause]}"
+                            Command="{Binding PlayPauseCommand}"
+                            Margin="0,0,8,0"
+                            AutomationProperties.Name="{Binding Loc[Btn_Pause]}"/>
+                    <Button Content="{Binding Loc[Btn_Stop]}"
+                            Command="{Binding StopPlaybackCommand}"
+                            Margin="0,0,8,0"
+                            AutomationProperties.Name="{Binding Loc[Btn_Stop]}"/>
+                    <Button Command="{Binding ToggleCurrentFavoriteCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCurrentStationFavorite}" Value="True">
+                                        <Setter Property="Content" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+
+                <!-- Right: Mute & Volume Slider (Left/Right arrow accessible) -->
+                <Grid Grid.Column="2" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="46"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0"
+                            Command="{Binding ToggleMuteCommand}"
+                            Margin="0,0,10,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="{Binding Loc[Btn_Mute]}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_Mute]}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                        <Setter Property="Content" Value="{Binding Loc[Btn_Unmute]}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_Unmute]}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Slider x:Name="VolumeSlider"
+                            Grid.Column="1"
+                            Minimum="0" Maximum="100"
+                            SmallChange="5" LargeChange="10"
+                            Value="{Binding Volume, Mode=TwoWay}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding Loc[Player_Volume]}"
+                            PreviewKeyDown="VolumeSlider_PreviewKeyDown"/>
+
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Volume, StringFormat={}{0}%}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               FontWeight="SemiBold"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,119 @@
+using System.IO;
+using System.Text.Json;
+using DareWorldRadio.Models;
+using Microsoft.Win32;
+
+namespace DareWorldRadio.Services;
+
+public sealed class SettingsService
+{
+    private const string StartupRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupValueName = "DareWorldRadio";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly AppPaths _paths;
+    private readonly LogService _log;
+
+    public AppSettings Current { get; private set; } = new();
+
+    public SettingsService(AppPaths paths, LogService log)
+    {
+        _paths = paths;
+        _log = log;
+        Load();
+    }
+
+    public AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(_paths.SettingsFilePath))
+            {
+                var json = File.ReadAllText(_paths.SettingsFilePath);
+                var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                if (loaded is not null)
+                {
+                    loaded.EnsureValidDefaults();
+                    Current = loaded;
+                    return Current;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Failed to load settings file, using defaults.", ex);
+        }
+
+        Current = new AppSettings();
+        Current.EnsureValidDefaults();
+        return Current;
+    }
+
+    public void Save(AppSettings settings)
+    {
+        settings.EnsureValidDefaults();
+        Current = settings;
+
+        try
+        {
+            _paths.EnsureDirectoriesExist();
+            var json = JsonSerializer.Serialize(settings, JsonOptions);
+            File.WriteAllText(_paths.SettingsFilePath, json);
+            ApplyStartWithWindows(settings.StartWithWindows);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Failed to save settings.", ex);
+            throw;
+        }
+    }
+
+    public AppSettings ResetToDefaults()
+    {
+        var defaults = new AppSettings();
+        defaults.EnsureValidDefaults();
+        Save(defaults);
+        return defaults;
+    }
+
+    private void ApplyStartWithWindows(bool enable)
+    {
+        if (_paths.IsPortableMode)
+        {
+            // Portable edition does not mutate Windows Registry startup keys unless installed
+            return;
+        }
+
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(StartupRegistryPath, writable: true);
+            if (key is null) return;
+
+            if (enable)
+            {
+                var exePath = Environment.ProcessPath;
+                if (!string.IsNullOrWhiteSpace(exePath))
+                {
+                    var arg = Current.StartMinimized ? " --minimized" : string.Empty;
+                    key.SetValue(StartupValueName, $"\"{exePath}\"{arg}");
+                }
+            }
+            else
+            {
+                if (key.GetValue(StartupValueName) is not null)
+                {
+                    key.DeleteValue(StartupValueName, false);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not update Windows startup registry entry.", ex);
+        }
+    }
+}

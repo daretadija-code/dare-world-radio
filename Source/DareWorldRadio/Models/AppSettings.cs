@@ -1,0 +1,124 @@
+namespace DareWorldRadio.Models;
+
+public sealed class ShortcutActionNames
+{
+    public const string FocusSearch = "FocusSearch";
+    public const string PlayPause = "PlayPause";
+    public const string Stop = "Stop";
+    public const string VolumeUp = "VolumeUp";
+    public const string VolumeDown = "VolumeDown";
+    public const string ToggleMute = "ToggleMute";
+    public const string ToggleFavorite = "ToggleFavorite";
+    public const string RefreshDatabase = "RefreshDatabase";
+    public const string OpenHistory = "OpenHistory";
+    public const string OpenFavorites = "OpenFavorites";
+}
+
+public sealed class AppSettings
+{
+    // General
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimized { get; set; }
+    public bool RememberWindowBounds { get; set; } = true;
+    public double WindowWidth { get; set; } = 1280;
+    public double WindowHeight { get; set; } = 820;
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public bool WindowMaximized { get; set; }
+    public string LanguageCode { get; set; } = "sr-Latn";
+
+    // Playback
+    public int DefaultVolume { get; set; } = 75;
+    public int LastVolume { get; set; } = 75;
+    public bool AutoConnectLastStation { get; set; }
+    public string LastPlayedStationUuid { get; set; } = string.Empty;
+    public bool AutoReconnect { get; set; } = true;
+    public int MaxReconnectAttempts { get; set; } = 4;
+    public bool AutoFallbackStream { get; set; } = true;
+    public CloseBehavior CloseBehavior { get; set; } = CloseBehavior.ExitApplication;
+    public bool ShowSongMetadata { get; set; } = true;
+
+    // Database
+    public bool AutoRefreshDatabase { get; set; } = true;
+    public AutoRefreshInterval RefreshInterval { get; set; } = AutoRefreshInterval.Weekly;
+    public DateTime? LastDatabaseRefreshUtc { get; set; }
+
+    // Appearance
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
+    public double FontSize { get; set; } = 14;
+    public bool HighContrastMode { get; set; }
+
+    // Accessibility
+    public bool AnnouncePlaybackChanges { get; set; } = true;
+    public bool AnnounceSongChanges { get; set; } = true;
+    public bool AccessibleNotificationsEnabled { get; set; } = true;
+    public Dictionary<string, string> Shortcuts { get; set; } = CreateDefaultShortcuts();
+
+    // Privacy
+    public bool SaveListeningHistory { get; set; } = true;
+
+    public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
+    {
+        [ShortcutActionNames.FocusSearch] = "Ctrl+F",
+        [ShortcutActionNames.PlayPause] = "Ctrl+P",
+        [ShortcutActionNames.Stop] = "Ctrl+S",
+        [ShortcutActionNames.VolumeUp] = "Ctrl+Up",
+        [ShortcutActionNames.VolumeDown] = "Ctrl+Down",
+        [ShortcutActionNames.ToggleMute] = "Ctrl+M",
+        [ShortcutActionNames.ToggleFavorite] = "Ctrl+D",
+        [ShortcutActionNames.RefreshDatabase] = "Ctrl+R",
+        [ShortcutActionNames.OpenHistory] = "Ctrl+H",
+        [ShortcutActionNames.OpenFavorites] = "Ctrl+O"
+    };
+
+    public AppSettings Clone()
+    {
+        return new AppSettings
+        {
+            StartWithWindows = StartWithWindows,
+            StartMinimized = StartMinimized,
+            RememberWindowBounds = RememberWindowBounds,
+            WindowWidth = WindowWidth,
+            WindowHeight = WindowHeight,
+            WindowLeft = WindowLeft,
+            WindowTop = WindowTop,
+            WindowMaximized = WindowMaximized,
+            LanguageCode = LanguageCode,
+            DefaultVolume = DefaultVolume,
+            LastVolume = LastVolume,
+            AutoConnectLastStation = AutoConnectLastStation,
+            LastPlayedStationUuid = LastPlayedStationUuid,
+            AutoReconnect = AutoReconnect,
+            MaxReconnectAttempts = MaxReconnectAttempts,
+            AutoFallbackStream = AutoFallbackStream,
+            CloseBehavior = CloseBehavior,
+            ShowSongMetadata = ShowSongMetadata,
+            AutoRefreshDatabase = AutoRefreshDatabase,
+            RefreshInterval = RefreshInterval,
+            LastDatabaseRefreshUtc = LastDatabaseRefreshUtc,
+            Theme = Theme,
+            FontSize = FontSize,
+            HighContrastMode = HighContrastMode,
+            AnnouncePlaybackChanges = AnnouncePlaybackChanges,
+            AnnounceSongChanges = AnnounceSongChanges,
+            AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,
+            Shortcuts = new Dictionary<string, string>(Shortcuts, StringComparer.OrdinalIgnoreCase),
+            SaveListeningHistory = SaveListeningHistory
+        };
+    }
+
+    public void EnsureValidDefaults()
+    {
+        if (DefaultVolume < 0 || DefaultVolume > 100) DefaultVolume = 75;
+        if (LastVolume < 0 || LastVolume > 100) LastVolume = DefaultVolume;
+        if (FontSize < 11 || FontSize > 26) FontSize = 14;
+        if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
+        if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "sr-Latn";
+        if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();
+        foreach (var pair in CreateDefaultShortcuts())
+        {
+            if (!Shortcuts.ContainsKey(pair.Key) || string.IsNullOrWhiteSpace(Shortcuts[pair.Key]))
+                Shortcuts[pair.Key] = pair.Value;
+        }
+    }
+}

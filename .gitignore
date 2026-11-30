@@ -1,0 +1,42 @@
+# .NET / Visual Studio build outputs
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Published portable builds & installer binaries (use GitHub Releases for distribution)
+Dare World Radio Portable/
+Portable/
+Installer/Staging/
+Installer/Output/
+Installer/*.exe
+*.zip
+
+# Runtime logs & local SQLite database files
+Logs/
+*.log
+Database/*.db
+Database/*.db-wal
+Database/*.db-shm
+*.db
+*.db-wal
+*.db-shm
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
