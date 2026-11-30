@@ -5,7 +5,10 @@ using System.Windows.Input;
 
 namespace DareWorldRadio.Services;
 
-public sealed record LanguageOption(string Code, string NativeName);
+public sealed record LanguageOption(string Code, string NativeName)
+{
+    public override string ToString() => NativeName;
+}
 
 public sealed class LocalizationService : INotifyPropertyChanged
 {

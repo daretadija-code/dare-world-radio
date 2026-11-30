@@ -1,3 +1,5 @@
+using System.Net.Http;
+using System.Net.NetworkInformation;
 using DareWorldRadio.Models;
 using LibVLCSharp.Shared;
 
@@ -13,27 +15,35 @@ public sealed class PlaybackStateChangedEventArgs : EventArgs
 
 public sealed class RadioPlayerService : IDisposable
 {
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
+
     private readonly LogService _log;
     private readonly DatabaseService _database;
     private readonly SettingsService _settings;
     private readonly string? _libVlcDirectory;
     private readonly SemaphoreSlim _opLock = new(1, 1);
+    private readonly HttpClient _resolveHttp;
 
     private LibVLC? _libVlc;
     private MediaPlayer? _mediaPlayer;
     private Media? _currentMedia;
     private CancellationTokenSource? _reconnectCts;
+    private CancellationTokenSource? _connectWatchdogCts;
     private System.Threading.Timer? _elapsedTimer;
     private DateTime _playbackStartedUtc;
     private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
     private int _reconnectAttempt;
+    private long _playbackSessionId;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private bool _userStopped;
+    private bool _userPausedLiveStream;
+    private bool _hasReachedPlayingInSession;
     private bool _isLocalFile;
     private bool _disposed;
 
     public RadioStation? CurrentStation { get; private set; }
     public string? CurrentLocalFilePath { get; private set; }
+    public string? ActiveResolvedStreamUrl { get; private set; }
     public PlaybackStatus Status { get; private set; } = PlaybackStatus.Stopped;
     public string NowPlaying { get; private set; } = string.Empty;
     public int Volume { get; private set; } = 75;
@@ -54,6 +64,18 @@ public sealed class RadioPlayerService : IDisposable
         _settings = settings;
         _libVlcDirectory = libVlcDirectory;
         Volume = Math.Clamp(settings.Current.LastVolume, 0, 100);
+
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 6,
+            ConnectTimeout = TimeSpan.FromSeconds(5)
+        };
+        _resolveHttp = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(6)
+        };
+        _resolveHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"DareWorldRadio/{LicenseContentProvider.AppVersion}");
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -75,12 +97,12 @@ public sealed class RadioPlayerService : IDisposable
                 {
                     Core.Initialize();
                 }
+
                 _libVlc = new LibVLC(
                     "--no-video",
                     "--quiet",
                     "--network-caching=1500",
-                    "--http-reconnect",
-                    "--audio-resampler=soxr"
+                    "--http-reconnect"
                 );
                 _mediaPlayer = new MediaPlayer(_libVlc)
                 {
@@ -115,32 +137,72 @@ public sealed class RadioPlayerService : IDisposable
     {
         if (_disposed) return;
 
-        if (!RadioBrowserApiService.IsValidStreamUrl(station.EffectiveStreamUrl))
+        var primaryUrl = GetBestInitialUrl(station);
+        if (!RadioBrowserApiService.IsValidStreamUrl(primaryUrl))
         {
-            RaiseState(PlaybackStatus.Error, station, "Err_InvalidStreamUrl", station.EffectiveStreamUrl);
+            RaiseState(PlaybackStatus.Error, station, "Err_InvalidStreamUrl", primaryUrl);
             return;
         }
 
-        await InitializeAsync(ct);
+        if (!IsNetworkAvailableSafe(primaryUrl))
+        {
+            CurrentStation = station;
+            RaiseState(PlaybackStatus.Error, station, "Err_NoInternet");
+            return;
+        }
+
+        try
+        {
+            await InitializeAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Audio engine failed to initialize for '{station.Name}'.", ex);
+            CurrentStation = station;
+            RaiseState(PlaybackStatus.Error, station, "Err_AudioEngineInit");
+            return;
+        }
 
         CancelPendingReconnect();
+        CancelConnectWatchdog();
 
         await _opLock.WaitAsync(ct);
         try
         {
+            var sessionId = Interlocked.Increment(ref _playbackSessionId);
             _userStopped = false;
+            _userPausedLiveStream = false;
+            _hasReachedPlayingInSession = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
-            _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { station.EffectiveStreamUrl };
+            _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { primaryUrl };
             CurrentStation = station;
+            ActiveResolvedStreamUrl = primaryUrl;
             _accumulatedElapsed = TimeSpan.Zero;
             Elapsed = TimeSpan.Zero;
             ElapsedChanged?.Invoke(this, Elapsed);
             SetNowPlaying(string.Empty);
 
             RaiseState(PlaybackStatus.Connecting, station, "Status_Connecting");
-            await StartMediaInternalAsync(station.EffectiveStreamUrl, ct);
+
+            var playableUrl = await ResolvePlayableStreamUrlAsync(primaryUrl, ct);
+            if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped || _disposed)
+                return;
+
+            ActiveResolvedStreamUrl = playableUrl;
+            if (!string.Equals(playableUrl, primaryUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                _triedStreamUrls.Add(playableUrl);
+                _log.Info($"Resolved stream URL for '{station.Name}': {primaryUrl} -> {playableUrl}");
+            }
+
+            await StartMediaInternalAsync(playableUrl, ct);
+            StartConnectWatchdog(sessionId, station);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer action
         }
         catch (Exception ex)
         {
@@ -163,15 +225,30 @@ public sealed class RadioPlayerService : IDisposable
             return;
         }
 
-        await InitializeAsync(ct);
+        try
+        {
+            await InitializeAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Audio engine failed to initialize for local file '{filePath}'.", ex);
+            RaiseState(PlaybackStatus.Error, null, "Err_AudioEngineInit");
+            return;
+        }
+
         CancelPendingReconnect();
+        CancelConnectWatchdog();
 
         await _opLock.WaitAsync(ct);
         try
         {
+            Interlocked.Increment(ref _playbackSessionId);
             _userStopped = false;
+            _userPausedLiveStream = false;
+            _hasReachedPlayingInSession = false;
             _isLocalFile = true;
             CurrentLocalFilePath = filePath;
+            ActiveResolvedStreamUrl = null;
             _reconnectAttempt = 0;
             _triedStreamUrls.Clear();
 
@@ -198,15 +275,7 @@ public sealed class RadioPlayerService : IDisposable
             await Task.Run(() =>
             {
                 if (_libVlc is null || _mediaPlayer is null) return;
-                try
-                {
-                    if (_mediaPlayer.IsPlaying || _mediaPlayer.State == VLCState.Buffering || _mediaPlayer.State == VLCState.Opening)
-                    {
-                        _mediaPlayer.Stop();
-                    }
-                }
-                catch { }
-
+                StopMediaPlayerSafe();
                 DisposeCurrentMedia();
 
                 var media = new Media(_libVlc, filePath, FromType.FromPath);
@@ -243,10 +312,22 @@ public sealed class RadioPlayerService : IDisposable
             await _opLock.WaitAsync(ct);
             try
             {
-                if (_mediaPlayer is not null && _mediaPlayer.IsPlaying)
+                if (_mediaPlayer is not null && Status == PlaybackStatus.Playing)
                 {
-                    await Task.Run(() => _mediaPlayer.SetPause(true), ct);
                     _accumulatedElapsed += DateTime.UtcNow - _playbackStartedUtc;
+                    if (_isLocalFile || _mediaPlayer.CanPause)
+                    {
+                        _userPausedLiveStream = false;
+                        await Task.Run(() => _mediaPlayer.SetPause(true), ct);
+                    }
+                    else
+                    {
+                        // Live stream does not support native pause — stop cleanly and reconnect on resume
+                        _userPausedLiveStream = true;
+                        Interlocked.Increment(ref _playbackSessionId);
+                        CancelConnectWatchdog();
+                        await Task.Run(StopMediaPlayerSafe, ct);
+                    }
                     RaiseState(PlaybackStatus.Paused, CurrentStation, "Status_Paused");
                 }
             }
@@ -257,24 +338,61 @@ public sealed class RadioPlayerService : IDisposable
         }
         else if (Status == PlaybackStatus.Paused)
         {
+            if (!_isLocalFile && (_userPausedLiveStream || _mediaPlayer?.State != VLCState.Paused))
+            {
+                var station = CurrentStation;
+                var savedElapsed = _accumulatedElapsed;
+                await PlayStationAsync(station, ct);
+                _accumulatedElapsed = savedElapsed;
+                return;
+            }
+
+            var needsReconnect = false;
             await _opLock.WaitAsync(ct);
             try
             {
-                if (_mediaPlayer is not null)
+                if (_mediaPlayer is not null && _mediaPlayer.State == VLCState.Paused)
                 {
                     await Task.Run(() => _mediaPlayer.SetPause(false), ct);
                     _playbackStartedUtc = DateTime.UtcNow;
                     RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
+                }
+                else
+                {
+                    needsReconnect = true;
                 }
             }
             finally
             {
                 _opLock.Release();
             }
+
+            if (needsReconnect)
+            {
+                if (_isLocalFile && !string.IsNullOrWhiteSpace(CurrentLocalFilePath))
+                {
+                    await PlayLocalFileAsync(CurrentLocalFilePath, CurrentStation.Name, ct);
+                }
+                else
+                {
+                    await PlayStationAsync(CurrentStation, ct);
+                }
+            }
+        }
+        else if (Status is PlaybackStatus.Connecting or PlaybackStatus.Buffering or PlaybackStatus.Reconnecting)
+        {
+            await StopAsync(ct);
         }
         else
         {
-            await PlayStationAsync(CurrentStation, ct);
+            if (_isLocalFile && !string.IsNullOrWhiteSpace(CurrentLocalFilePath))
+            {
+                await PlayLocalFileAsync(CurrentLocalFilePath, CurrentStation.Name, ct);
+            }
+            else
+            {
+                await PlayStationAsync(CurrentStation, ct);
+            }
         }
     }
 
@@ -282,11 +400,15 @@ public sealed class RadioPlayerService : IDisposable
     {
         if (_disposed) return;
         CancelPendingReconnect();
+        CancelConnectWatchdog();
 
         await _opLock.WaitAsync(ct);
         try
         {
+            Interlocked.Increment(ref _playbackSessionId);
             _userStopped = true;
+            _userPausedLiveStream = false;
+            _hasReachedPlayingInSession = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _accumulatedElapsed = TimeSpan.Zero;
@@ -296,10 +418,7 @@ public sealed class RadioPlayerService : IDisposable
 
             if (_mediaPlayer is not null)
             {
-                await Task.Run(() =>
-                {
-                    try { _mediaPlayer.Stop(); } catch { }
-                }, ct);
+                await Task.Run(StopMediaPlayerSafe, ct);
             }
 
             DisposeCurrentMedia();
@@ -348,24 +467,126 @@ public sealed class RadioPlayerService : IDisposable
         MuteChanged?.Invoke(this, IsMuted);
     }
 
+    /// <summary>
+    /// Resolves HTTP redirects and M3U/PLS/ASX/XSPF playlists to a direct playable stream URL.
+    /// Falls back safely to the original URL if the server uses non-standard ICY responses or non-HTTP schemes.
+    /// </summary>
+    public async Task<string> ResolvePlayableStreamUrlAsync(string streamUrl, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(streamUrl)) return streamUrl;
+        var trimmed = streamUrl.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)) return trimmed;
+        if (uri.Scheme is not ("http" or "https")) return trimmed;
+
+        // HLS (.m3u8) is played natively by LibVLC — do not strip its manifest
+        if (uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
+            return trimmed;
+
+        var looksLikePlaylist =
+            uri.AbsolutePath.EndsWith(".pls", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath.EndsWith(".asx", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath.EndsWith(".xspf", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath.EndsWith(".ram", StringComparison.OrdinalIgnoreCase);
+
+        if (!looksLikePlaylist)
+        {
+            // Fast path: let LibVLC connect directly to standard audio streams unless it's a known playlist extension
+            return trimmed;
+        }
+
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+            using var req = new HttpRequestMessage(HttpMethod.Get, trimmed);
+            using var resp = await _resolveHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+            if (!resp.IsSuccessStatusCode) return trimmed;
+
+            var contentType = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? string.Empty;
+            var finalUrl = resp.RequestMessage?.RequestUri?.ToString() ?? trimmed;
+
+            if (contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) &&
+                !contentType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) &&
+                !contentType.Contains("scpls", StringComparison.OrdinalIgnoreCase))
+            {
+                return finalUrl;
+            }
+
+            // Read at most 32 KB of playlist text to avoid hanging on infinite audio streams
+            await using var stream = await resp.Content.ReadAsStreamAsync(timeoutCts.Token);
+            var buffer = new byte[32768];
+            var totalRead = 0;
+            while (totalRead < buffer.Length)
+            {
+                var n = await stream.ReadAsync(buffer.AsMemory(totalRead, buffer.Length - totalRead), timeoutCts.Token);
+                if (n <= 0) break;
+                totalRead += n;
+            }
+
+            var body = System.Text.Encoding.UTF8.GetString(buffer, 0, totalRead);
+            var extracted = RadioBrowserApiService.ExtractFirstStreamFromPlaylist(body);
+            if (!string.IsNullOrWhiteSpace(extracted) && RadioBrowserApiService.IsValidStreamUrl(extracted))
+            {
+                return extracted;
+            }
+
+            return finalUrl;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _log.Warn($"Playlist URL resolution fell back to original URL for '{trimmed}': {ex.Message}");
+            return trimmed;
+        }
+    }
+
+    private static string GetBestInitialUrl(RadioStation station)
+    {
+        if (RadioBrowserApiService.IsValidStreamUrl(station.UrlResolved))
+            return station.UrlResolved.Trim();
+        if (RadioBrowserApiService.IsValidStreamUrl(station.Url))
+            return station.Url.Trim();
+        return station.EffectiveStreamUrl?.Trim() ?? string.Empty;
+    }
+
+    private static bool IsNetworkAvailableSafe(string url)
+    {
+        try
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsLoopback)
+                return true;
+            return NetworkInterface.GetIsNetworkAvailable();
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private void StopMediaPlayerSafe()
+    {
+        if (_mediaPlayer is null) return;
+        try
+        {
+            var state = _mediaPlayer.State;
+            if (state is VLCState.Playing or VLCState.Paused or VLCState.Buffering or VLCState.Opening)
+            {
+                _mediaPlayer.Stop();
+            }
+        }
+        catch { }
+    }
+
     private async Task StartMediaInternalAsync(string streamUrl, CancellationToken ct)
     {
         if (_libVlc is null || _mediaPlayer is null) return;
 
         await Task.Run(() =>
         {
-            try
-            {
-                if (_mediaPlayer.IsPlaying || _mediaPlayer.State == VLCState.Buffering || _mediaPlayer.State == VLCState.Opening)
-                {
-                    _mediaPlayer.Stop();
-                }
-            }
-            catch { }
-
+            StopMediaPlayerSafe();
             DisposeCurrentMedia();
 
-            var media = new Media(_libVlc, new Uri(streamUrl));
+            var media = new Media(_libVlc, streamUrl, FromType.FromLocation);
             media.AddOption(":network-caching=1500");
             media.AddOption(":http-reconnect");
             media.MetaChanged += OnMediaMetaChanged;
@@ -381,15 +602,50 @@ public sealed class RadioPlayerService : IDisposable
         }, ct);
     }
 
+    private void StartConnectWatchdog(long sessionId, RadioStation station)
+    {
+        CancelConnectWatchdog();
+        var cts = new CancellationTokenSource();
+        _connectWatchdogCts = cts;
+        var token = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(ConnectTimeout, token);
+                if (token.IsCancellationRequested || _disposed || _userStopped) return;
+                if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                if (Status is PlaybackStatus.Connecting or PlaybackStatus.Buffering)
+                {
+                    _log.Warn($"Connection timeout ({ConnectTimeout.TotalSeconds:0}s) while opening '{station.Name}'.");
+                    await HandleStreamDropAsync(sessionId, timedOut: true);
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, token);
+    }
+
+    private void CancelConnectWatchdog()
+    {
+        try
+        {
+            _connectWatchdogCts?.Cancel();
+            _connectWatchdogCts?.Dispose();
+        }
+        catch { }
+        _connectWatchdogCts = null;
+    }
+
     private void OnMediaOpening(object? sender, EventArgs e)
     {
-        if (_userStopped) return;
+        if (_userStopped || _userPausedLiveStream) return;
         RaiseState(PlaybackStatus.Connecting, CurrentStation, "Status_Connecting");
     }
 
     private void OnMediaBuffering(object? sender, MediaPlayerBufferingEventArgs e)
     {
-        if (_userStopped) return;
+        if (_userStopped || _userPausedLiveStream) return;
         if (e.Cache < 100f && Status != PlaybackStatus.Playing)
         {
             RaiseState(PlaybackStatus.Buffering, CurrentStation, "Status_Buffering", $"{(int)e.Cache}%");
@@ -398,7 +654,9 @@ public sealed class RadioPlayerService : IDisposable
 
     private void OnMediaPlaying(object? sender, EventArgs e)
     {
-        if (_userStopped) return;
+        if (_userStopped || _userPausedLiveStream) return;
+        CancelConnectWatchdog();
+        _hasReachedPlayingInSession = true;
         _reconnectAttempt = 0;
         _playbackStartedUtc = DateTime.UtcNow;
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
@@ -421,7 +679,9 @@ public sealed class RadioPlayerService : IDisposable
 
     private void OnMediaEndReached(object? sender, EventArgs e)
     {
-        if (_userStopped || _disposed) return;
+        if (_userStopped || _userPausedLiveStream || _disposed) return;
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+
         if (_isLocalFile)
         {
             _userStopped = true;
@@ -430,13 +690,25 @@ public sealed class RadioPlayerService : IDisposable
             RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
             return;
         }
+
+        // If LibVLC parsed a playlist into SubItems without ever playing, automatically try the first subitem
+        if (!_hasReachedPlayingInSession && TryExtractSubItemUrl(out var subItemUrl) &&
+            !string.IsNullOrWhiteSpace(subItemUrl) && !_triedStreamUrls.Contains(subItemUrl))
+        {
+            _log.Info($"LibVLC playlist yielded subitem URL for '{CurrentStation?.Name}': {subItemUrl}");
+            _ = Task.Run(() => TryPlayDirectUrlInSessionAsync(sessionId, subItemUrl));
+            return;
+        }
+
         _log.Warn($"Stream ended unexpectedly for '{CurrentStation?.Name}'.");
-        _ = Task.Run(HandleStreamDropAsync);
+        _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
     }
 
     private void OnMediaEncounteredError(object? sender, EventArgs e)
     {
-        if (_userStopped || _disposed) return;
+        if (_userStopped || _userPausedLiveStream || _disposed) return;
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+
         if (_isLocalFile)
         {
             _userStopped = true;
@@ -445,8 +717,59 @@ public sealed class RadioPlayerService : IDisposable
             RaiseState(PlaybackStatus.Error, CurrentStation, "Rec_Err_PlaybackFailed");
             return;
         }
+
         _log.Warn($"LibVLC encountered playback error for '{CurrentStation?.Name}'.");
-        _ = Task.Run(HandleStreamDropAsync);
+        _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+    }
+
+    private bool TryExtractSubItemUrl(out string? subUrl)
+    {
+        subUrl = null;
+        try
+        {
+            var media = _currentMedia;
+            if (media?.SubItems is null) return false;
+            using var subItems = media.SubItems;
+            if (subItems.Count == 0) return false;
+            for (var i = 0; i < subItems.Count; i++)
+            {
+                var item = subItems[i];
+                if (item is not null && RadioBrowserApiService.IsValidStreamUrl(item.Mrl))
+                {
+                    subUrl = item.Mrl;
+                    return true;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private async Task TryPlayDirectUrlInSessionAsync(long sessionId, string directUrl)
+    {
+        if (_userStopped || _disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+
+        await _opLock.WaitAsync();
+        try
+        {
+            if (_userStopped || _disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+            _triedStreamUrls.Add(directUrl);
+            ActiveResolvedStreamUrl = directUrl;
+            await StartMediaInternalAsync(directUrl, CancellationToken.None);
+            if (CurrentStation is not null)
+            {
+                StartConnectWatchdog(sessionId, CurrentStation);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Subitem playback failed for '{directUrl}'.", ex);
+            _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+        }
+        finally
+        {
+            _opLock.Release();
+        }
     }
 
     private void OnMediaMetaChanged(object? sender, MediaMetaChangedEventArgs e)
@@ -492,11 +815,60 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
-    private async Task HandleStreamDropAsync()
+    private async Task HandleStreamDropAsync(long sessionId, bool timedOut)
     {
-        if (_userStopped || _disposed || CurrentStation is null) return;
+        if (_userStopped || _userPausedLiveStream || _disposed || CurrentStation is null) return;
+        if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
+        CancelConnectWatchdog();
         var station = CurrentStation;
+
+        if (!IsNetworkAvailableSafe(station.EffectiveStreamUrl))
+        {
+            await _opLock.WaitAsync();
+            try { StopMediaPlayerSafe(); } finally { _opLock.Release(); }
+            if (Volatile.Read(ref _playbackSessionId) == sessionId && !_userStopped)
+            {
+                RaiseState(PlaybackStatus.Error, station, "Err_NoInternet");
+            }
+            return;
+        }
+
+        // Before burning reconnect attempts, try secondary station.Url if different from UrlResolved
+        if (!string.IsNullOrWhiteSpace(station.Url) &&
+            RadioBrowserApiService.IsValidStreamUrl(station.Url) &&
+            !_triedStreamUrls.Contains(station.Url.Trim()))
+        {
+            var fallbackUrl = station.Url.Trim();
+            _triedStreamUrls.Add(fallbackUrl);
+            _log.Info($"Primary stream failed for '{station.Name}', trying original station URL: {fallbackUrl}");
+            RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting");
+
+            try
+            {
+                var resolvedFallback = await ResolvePlayableStreamUrlAsync(fallbackUrl, CancellationToken.None);
+                if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
+
+                await _opLock.WaitAsync();
+                try
+                {
+                    if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
+                    ActiveResolvedStreamUrl = resolvedFallback;
+                    await StartMediaInternalAsync(resolvedFallback, CancellationToken.None);
+                    StartConnectWatchdog(sessionId, station);
+                }
+                finally
+                {
+                    _opLock.Release();
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Fallback station URL also failed for '{station.Name}'.", ex);
+            }
+        }
+
         var maxAttempts = _settings.Current.AutoReconnect ? Math.Clamp(_settings.Current.MaxReconnectAttempts, 1, 10) : 0;
 
         CancelPendingReconnect();
@@ -509,18 +881,20 @@ public sealed class RadioPlayerService : IDisposable
             if (_reconnectAttempt < maxAttempts)
             {
                 _reconnectAttempt++;
-                var delaySeconds = Math.Min(8, _reconnectAttempt * 2);
+                var delaySeconds = Math.Min(6, _reconnectAttempt * 2);
                 RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting", $"{_reconnectAttempt}/{maxAttempts}");
                 _log.Info($"Reconnecting to '{station.Name}' (attempt {_reconnectAttempt}/{maxAttempts}) in {delaySeconds}s...");
 
                 await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token);
-                if (_userStopped || token.IsCancellationRequested) return;
+                if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
+                var retryUrl = ActiveResolvedStreamUrl ?? GetBestInitialUrl(station);
                 await _opLock.WaitAsync(token);
                 try
                 {
-                    if (_userStopped || token.IsCancellationRequested) return;
-                    await StartMediaInternalAsync(station.EffectiveStreamUrl, token);
+                    if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                    await StartMediaInternalAsync(retryUrl, token);
+                    StartConnectWatchdog(sessionId, station);
                 }
                 finally
                 {
@@ -539,17 +913,24 @@ public sealed class RadioPlayerService : IDisposable
 
                 if (candidate is not null)
                 {
-                    _triedStreamUrls.Add(candidate.EffectiveStreamUrl);
+                    var candidateUrl = GetBestInitialUrl(candidate);
+                    _triedStreamUrls.Add(candidateUrl);
                     _reconnectAttempt = 0;
+                    _hasReachedPlayingInSession = false;
                     CurrentStation = candidate;
-                    _log.Info($"Switching to alternate stream for '{station.Name}': {candidate.EffectiveStreamUrl}");
+                    _log.Info($"Switching to alternate stream for '{station.Name}': {candidateUrl}");
                     RaiseState(PlaybackStatus.Reconnecting, candidate, "Status_SwitchingAlternateStream");
+
+                    var resolvedAlt = await ResolvePlayableStreamUrlAsync(candidateUrl, token);
+                    if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
                     await _opLock.WaitAsync(token);
                     try
                     {
-                        if (_userStopped || token.IsCancellationRequested) return;
-                        await StartMediaInternalAsync(candidate.EffectiveStreamUrl, token);
+                        if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                        ActiveResolvedStreamUrl = resolvedAlt;
+                        await StartMediaInternalAsync(resolvedAlt, token);
+                        StartConnectWatchdog(sessionId, candidate);
                     }
                     finally
                     {
@@ -559,7 +940,13 @@ public sealed class RadioPlayerService : IDisposable
                 }
             }
 
-            RaiseState(PlaybackStatus.Error, station, "Err_StreamUnavailable");
+            await _opLock.WaitAsync(token);
+            try { StopMediaPlayerSafe(); } finally { _opLock.Release(); }
+
+            if (Volatile.Read(ref _playbackSessionId) == sessionId && !_userStopped)
+            {
+                RaiseState(PlaybackStatus.Error, station, timedOut ? "Err_ConnectionTimeout" : "Err_StreamUnavailable");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -568,7 +955,10 @@ public sealed class RadioPlayerService : IDisposable
         catch (Exception ex)
         {
             _log.Error($"Reconnect/fallback failed for '{station.Name}'.", ex);
-            RaiseState(PlaybackStatus.Error, station, "Err_StreamUnavailable");
+            if (Volatile.Read(ref _playbackSessionId) == sessionId && !_userStopped)
+            {
+                RaiseState(PlaybackStatus.Error, station, "Err_StreamUnavailable");
+            }
         }
     }
 
@@ -627,8 +1017,10 @@ public sealed class RadioPlayerService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _userStopped = true;
+        Interlocked.Increment(ref _playbackSessionId);
 
         CancelPendingReconnect();
+        CancelConnectWatchdog();
         try { _elapsedTimer?.Dispose(); } catch { }
 
         try
@@ -651,6 +1043,7 @@ public sealed class RadioPlayerService : IDisposable
         DisposeCurrentMedia();
 
         try { _libVlc?.Dispose(); } catch { }
+        try { _resolveHttp.Dispose(); } catch { }
         try { _opLock.Dispose(); } catch { }
     }
 }

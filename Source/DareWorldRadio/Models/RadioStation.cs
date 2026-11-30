@@ -109,4 +109,6 @@ public partial class RadioStation : ObservableObject
     partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
     partial void OnPlaybackStatusTextChanged(string value) => OnPropertyChanged(nameof(AccessibleLabel));
+
+    public override string ToString() => AccessibleLabel;
 }

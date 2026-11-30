@@ -60,6 +60,15 @@ public sealed class RecordingItem
     }
 
     public string AccessibleLabel => $"{DisplayName}, {Format}, {FileSizeDisplay}, {CreatedDisplay}";
+    public override string ToString() => AccessibleLabel;
+}
+
+public enum SearchField
+{
+    All,
+    Name,
+    Country,
+    Genre
 }
 
 public enum PopularSubMode
@@ -121,6 +130,7 @@ public sealed class FavoriteCategory
     public int StationCount { get; set; }
 
     public string DisplayNameWithCount => $"{Name} ({StationCount})";
+    public override string ToString() => DisplayNameWithCount;
 }
 
 public sealed class ListeningHistoryEntry
@@ -139,6 +149,7 @@ public sealed class ListeningHistoryEntry
     public string LocalTimeDisplay => PlayedAtUtc.ToLocalTime().ToString("dd.MM.yyyy. HH:mm");
 
     public string AccessibleLabel => $"{StationName}, {Country}, {LocalTimeDisplay}";
+    public override string ToString() => AccessibleLabel;
 }
 
 public sealed class FacetCount
@@ -149,11 +160,13 @@ public sealed class FacetCount
     public int Count { get; set; }
 
     public string DisplayWithCount => $"{DisplayName} ({Count:N0})";
+    public override string ToString() => DisplayWithCount;
 }
 
 public sealed class StationQuery
 {
     public string? SearchText { get; set; }
+    public SearchField SearchField { get; set; } = SearchField.All;
     public string? Continent { get; set; }
     public string? Country { get; set; }
     public string? CountryCode { get; set; }

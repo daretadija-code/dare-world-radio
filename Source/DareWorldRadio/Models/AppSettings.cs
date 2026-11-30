@@ -14,6 +14,9 @@ public sealed class ShortcutActionNames
     public const string OpenFavorites = "OpenFavorites";
     public const string ToggleRecording = "ToggleRecording";
     public const string OpenRecordings = "OpenRecordings";
+    public const string CopyStreamUrl = "CopyStreamUrl";
+    public const string PlayRandomStation = "PlayRandomStation";
+    public const string CheckUpdates = "CheckUpdates";
 }
 
 public sealed class AppSettings
@@ -80,7 +83,10 @@ public sealed class AppSettings
         [ShortcutActionNames.OpenHistory] = "Ctrl+H",
         [ShortcutActionNames.OpenFavorites] = "Ctrl+O",
         [ShortcutActionNames.ToggleRecording] = "Ctrl+Shift+R",
-        [ShortcutActionNames.OpenRecordings] = "Ctrl+E"
+        [ShortcutActionNames.OpenRecordings] = "Ctrl+E",
+        [ShortcutActionNames.CopyStreamUrl] = "Ctrl+Shift+C",
+        [ShortcutActionNames.PlayRandomStation] = "Ctrl+L",
+        [ShortcutActionNames.CheckUpdates] = "Ctrl+U"
     };
 
     public AppSettings Clone()

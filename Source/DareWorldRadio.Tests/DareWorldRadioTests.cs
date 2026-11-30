@@ -230,6 +230,12 @@ public sealed class DareWorldRadioTests : IDisposable
 
         var m3u = "#EXTM3U\n#EXTINF:-1,Test Radio\nhttp://stream.example.org/live.aac\n";
         Assert.Equal("http://stream.example.org/live.aac", RadioBrowserApiService.ExtractFirstStreamFromPlaylist(m3u));
+
+        var asx = "<asx version=\"3.0\"><entry><ref href=\"https://asx.example.com/radio.mp3\"/></entry></asx>";
+        Assert.Equal("https://asx.example.com/radio.mp3", RadioBrowserApiService.ExtractFirstStreamFromPlaylist(asx));
+
+        var xspf = "<?xml version=\"1.0\"?><playlist><trackList><track><location>https://xspf.example.com/live.ogg</location></track></trackList></playlist>";
+        Assert.Equal("https://xspf.example.com/live.ogg", RadioBrowserApiService.ExtractFirstStreamFromPlaylist(xspf));
     }
 
     [Fact]
@@ -294,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.1.0", license);
+            Assert.Contains("2.2.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -353,11 +359,11 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.1.0", LicenseContentProvider.AppVersion);
-        Assert.True(UpdateService.IsNewerVersion("2.0.0", "2.1.0"));
-        Assert.True(UpdateService.IsNewerVersion("2.1.0", "v2.2.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.1.0", "v2.1.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.1.0", "v2.0.0"));
+        Assert.Equal("2.2.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.1.0", "2.2.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.2.0", "v2.3.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.2.0", "v2.2.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.2.0", "v2.1.0"));
 
         // 2. Strict official GitHub repo URL validation
         Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
@@ -448,5 +454,123 @@ public sealed class DareWorldRadioTests : IDisposable
         Assert.Equal("USER_MP3", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "Recordings", "emisija.mp3")));
         Assert.Equal("{\"Theme\":\"Dark\"}", await File.ReadAllTextAsync(Path.Combine(portableTarget, "Data", "settings.json")));
         Assert.True(File.Exists(Path.Combine(portableTarget, "portable.flag")));
+    }
+
+    [Fact]
+    public async Task ModelToString_SearchByField_RandomStation_CopyUrl_And_ContinentCountryFlow_Work()
+    {
+        // 1. Verify no model ToString() leaks CLR type names to NVDA/JAWS
+        var facet = new FacetCount { Key = "Serbia", CountryCode = "RS", DisplayName = "Srbija", Count = 120 };
+        Assert.DoesNotContain("DareWorldRadio", facet.ToString());
+        Assert.Contains("Srbija", facet.ToString());
+
+        var favCat = new FavoriteCategory { Id = "c1", Name = "Rok", StationCount = 5 };
+        Assert.DoesNotContain("DareWorldRadio", favCat.ToString());
+        Assert.Equal("Rok (5)", favCat.ToString());
+
+        var langOpt = new LanguageOption("sr-Latn", "Srpski (latinica)");
+        Assert.DoesNotContain("LanguageOption", langOpt.ToString());
+        Assert.Equal("Srpski (latinica)", langOpt.ToString());
+
+        // 2. Database: Search by Name, Country, Genre + Random station
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+
+        var stations = new List<RadioStation>
+        {
+            new()
+            {
+                StationUuid = "s-rs-1", Name = "Radio Beograd 202", Url = "https://rb202.example.com/raw",
+                UrlResolved = "https://rb202.example.com/live.mp3", Homepage = "https://rts.rs",
+                Country = "Serbia", CountryCode = "RS", Continent = ContinentMapper.Europe, City = "Beograd",
+                Tags = "rock, pop", Language = "serbian", Codec = "MP3", Bitrate = 128, Votes = 400, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "s-de-1", Name = "Berlin Jazz Club", Url = "https://berlin.example.com/jazz.aac",
+                UrlResolved = "https://berlin.example.com/jazz.aac", Homepage = "https://berlinjazz.de",
+                Country = "Germany", CountryCode = "DE", Continent = ContinentMapper.Europe, City = "Berlin",
+                Tags = "jazz, lounge", Language = "german", Codec = "AAC", Bitrate = 192, Votes = 300, LastCheckOk = true
+            },
+            new()
+            {
+                StationUuid = "s-jp-1", Name = "Tokyo Anime Hits", Url = "https://tokyo.example.com/hits.mp3",
+                UrlResolved = "https://tokyo.example.com/hits.mp3", Homepage = "https://tokyo.jp",
+                Country = "Japan", CountryCode = "JP", Continent = ContinentMapper.Asia, City = "Tokyo",
+                Tags = "anime, jpop", Language = "japanese", Codec = "MP3", Bitrate = 128, Votes = 500, LastCheckOk = true
+            }
+        };
+        await db.SyncRadioBrowserStationsAsync(stations);
+
+        var byName = await db.QueryStationsAsync(new StationQuery { SearchText = "Berlin", SearchField = SearchField.Name });
+        Assert.Single(byName.Items);
+        Assert.Equal("s-de-1", byName.Items[0].StationUuid);
+
+        var byCountry = await db.QueryStationsAsync(new StationQuery { SearchText = "Srbija", SearchField = SearchField.Country });
+        Assert.Single(byCountry.Items);
+        Assert.Equal("s-rs-1", byCountry.Items[0].StationUuid);
+
+        var byGenre = await db.QueryStationsAsync(new StationQuery { SearchText = "jazz", SearchField = SearchField.Genre });
+        Assert.Single(byGenre.Items);
+        Assert.Equal("s-de-1", byGenre.Items[0].StationUuid);
+
+        var randomEurope = await db.GetRandomStationAsync(new StationQuery { Continent = ContinentMapper.Europe }, excludeUuid: "s-rs-1");
+        Assert.NotNull(randomEurope);
+        Assert.Equal("s-de-1", randomEurope!.StationUuid);
+
+        // 3. ViewModel: Copy Stream URL (copies real stream URL, never Homepage/Name; handles missing URL)
+        var settings = new SettingsService(_paths, _log);
+        var loc = new LocalizationService(_paths, _log);
+        loc.SetLanguage("sr-Latn");
+        var a11y = new AccessibilityService(settings);
+        var theme = new ThemeService();
+        using var api = new RadioBrowserApiService(_log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+        using var updater = new UpdateService(_paths, _log);
+        using var vm = new ViewModels.MainViewModel(db, api, player, recorder, updater, settings, loc, a11y, theme, _log)
+        {
+            ForceSynchronousUiUpdates = true
+        };
+
+        string? copiedText = null;
+        vm.CopyToClipboardAction = text => copiedText = text;
+
+        vm.CopyStationUrl(stations[0]);
+        Assert.Equal("https://rb202.example.com/live.mp3", copiedText);
+        Assert.False(vm.IsNotificationError);
+        Assert.Contains("Radio Beograd 202", vm.NotificationMessage);
+
+        // Invalid/missing URL produces error notification and does not overwrite clipboard
+        copiedText = null;
+        vm.CopyStationUrl(new RadioStation { StationUuid = "bad-1", Name = "Broken Station", Homepage = "https://homepage.only", Url = "", UrlResolved = "" });
+        Assert.Null(copiedText);
+        Assert.True(vm.IsNotificationError);
+
+        // 4. ViewModel: PlaySelected with no selection gives clear notification instead of silent no-op
+        vm.SelectedStation = null;
+        await vm.PlaySelectedAsync();
+        Assert.True(vm.HasNotification);
+        Assert.True(vm.IsNotificationError);
+
+        // 5. ViewModel: Continent -> Country -> Stations & Back navigation
+        vm.NavigateToSection(NavigationSection.Continents);
+        await vm.LoadActiveSectionAsync();
+        Assert.NotEmpty(vm.PrimaryFacets);
+
+        var europeFacet = vm.PrimaryFacets.First(f => f.Key == ContinentMapper.Europe);
+        vm.SelectedPrimaryFacet = europeFacet;
+        await vm.LoadCountriesForContinentAsync(europeFacet.Key);
+        Assert.True(vm.SecondaryFacets.Count >= 3); // "All" + Serbia + Germany
+
+        var serbiaFacet = vm.SecondaryFacets.First(f => f.CountryCode == "RS");
+        vm.SelectedSecondaryFacet = serbiaFacet;
+        await Task.Delay(120);
+        Assert.Single(vm.Stations);
+        Assert.Equal("s-rs-1", vm.Stations[0].StationUuid);
+
+        Assert.True(vm.CanGoBack);
+        Assert.True(vm.NavigateBack());
+        Assert.Equal(NavigationSection.Home, vm.ActiveSection);
     }
 }

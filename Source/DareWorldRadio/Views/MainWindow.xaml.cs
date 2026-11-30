@@ -140,7 +140,7 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        // Escape: navigate back cleanly or return focus to station list
+        // Escape or Alt+Left: dismiss notification or navigate back cleanly
         if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
         {
             if (_vm.HasNotification)
@@ -151,6 +151,17 @@ public partial class MainWindow : Window
             }
             if (_vm.NavigateBack())
             {
+                _vm.AccessibilityService.Announce(_vm.Loc.Format("Msg_ReturnedToSection", _vm.SectionHeaderTitle));
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if ((e.Key == Key.Left || e.SystemKey == Key.Left) && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            if (_vm.NavigateBack())
+            {
+                _vm.AccessibilityService.Announce(_vm.Loc.Format("Msg_ReturnedToSection", _vm.SectionHeaderTitle));
                 e.Handled = true;
                 return;
             }
@@ -231,6 +242,60 @@ public partial class MainWindow : Window
             _vm.NavigateToSection(NavigationSection.Recordings);
             e.Handled = true;
         }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.CopyStreamUrl)))
+        {
+            _vm.CopyStationUrl(null);
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.PlayRandomStation)))
+        {
+            _ = _vm.PlayRandomStationAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.CheckUpdates)))
+        {
+            _ = _vm.CheckForUpdatesManualAsync();
+            e.Handled = true;
+        }
+    }
+
+    private void NavListBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
+        {
+            // Allow smooth keyboard arrow exploration of all sidebar items without popping open modal dialogs
+            _vm.SuppressAutoOpenDialogNav = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+            {
+                _vm.SuppressAutoOpenDialogNav = false;
+            });
+        }
+        else if (e.Key is Key.Enter or Key.Space)
+        {
+            if (NavListBox.SelectedItem is NavigationItem navItem && MainViewModel.IsDialogSection(navItem.Section))
+            {
+                e.Handled = true;
+                _vm.ActivateNavigationItem(navItem);
+            }
+            else if (_vm.IsFacetPaneVisible)
+            {
+                e.Handled = true;
+                FocusListBoxSelectedItem(PrimaryFacetListBox);
+            }
+            else if (_vm.IsStationBrowseView)
+            {
+                e.Handled = true;
+                FocusStationList();
+            }
+        }
+    }
+
+    private void NavListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (NavListBox.SelectedItem is NavigationItem navItem && MainViewModel.IsDialogSection(navItem.Section))
+        {
+            _vm.ActivateNavigationItem(navItem);
+        }
     }
 
     private void CycleMajorFocusPane()
@@ -239,32 +304,61 @@ public partial class MainWindow : Window
         {
             FocusSearchBox();
         }
-        else if (SearchTextBox.IsKeyboardFocusWithin)
+        else if (SearchTextBox.IsKeyboardFocusWithin || SearchFieldComboBox.IsKeyboardFocusWithin)
         {
-            if (_vm.IsRecordingsView)
+            if (_vm.IsFacetPaneVisible && PrimaryFacetListBox.Items.Count > 0)
             {
-                RecordingsListBox.Focus();
+                FocusListBoxSelectedItem(PrimaryFacetListBox);
+            }
+            else if (_vm.IsRecordingsView)
+            {
+                FocusListBoxSelectedItem(RecordingsListBox);
             }
             else if (_vm.IsHistoryView)
             {
-                HistoryListBox.Focus();
+                FocusListBoxSelectedItem(HistoryListBox);
             }
             else if (_vm.IsMyStationsView)
             {
-                CustomStationsListBox.Focus();
+                FocusListBoxSelectedItem(CustomStationsListBox);
+            }
+            else if (_vm.IsHomeView)
+            {
+                FocusListBoxSelectedItem(HomePopularListBox);
             }
             else
             {
                 FocusStationList();
             }
         }
-        else if (StationsListBox.IsKeyboardFocusWithin || HistoryListBox.IsKeyboardFocusWithin || CustomStationsListBox.IsKeyboardFocusWithin || RecordingsListBox.IsKeyboardFocusWithin)
+        else if (PrimaryFacetListBox.IsKeyboardFocusWithin)
         {
-            VolumeSlider.Focus();
+            if (_vm.IsSecondaryFacetPaneVisible && SecondaryFacetListBox.Items.Count > 0)
+            {
+                FocusListBoxSelectedItem(SecondaryFacetListBox);
+            }
+            else
+            {
+                FocusStationList();
+            }
+        }
+        else if (SecondaryFacetListBox.IsKeyboardFocusWithin)
+        {
+            FocusStationList();
+        }
+        else if (StationsListBox.IsKeyboardFocusWithin ||
+                 HistoryListBox.IsKeyboardFocusWithin ||
+                 CustomStationsListBox.IsKeyboardFocusWithin ||
+                 RecordingsListBox.IsKeyboardFocusWithin ||
+                 HomePopularListBox.IsKeyboardFocusWithin ||
+                 HomeRecentListBox.IsKeyboardFocusWithin ||
+                 HomeFavoriteListBox.IsKeyboardFocusWithin)
+        {
+            PlayBarButton.Focus();
         }
         else
         {
-            NavListBox.Focus();
+            FocusListBoxSelectedItem(NavListBox);
         }
     }
 
@@ -274,27 +368,36 @@ public partial class MainWindow : Window
         SearchTextBox.SelectAll();
     }
 
-    private void FocusStationList()
+    private void FocusListBoxSelectedItem(System.Windows.Controls.ListBox listBox)
     {
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
-            if (_vm.IsStationBrowseView)
+            if (listBox.Items.Count > 0 && listBox.SelectedIndex < 0)
             {
-                if (StationsListBox.Items.Count > 0 && StationsListBox.SelectedIndex < 0)
-                    StationsListBox.SelectedIndex = 0;
+                listBox.SelectedIndex = 0;
+            }
 
-                StationsListBox.UpdateLayout();
-                if (StationsListBox.SelectedIndex >= 0 &&
-                    StationsListBox.ItemContainerGenerator.ContainerFromIndex(StationsListBox.SelectedIndex) is ListBoxItem item)
+            listBox.UpdateLayout();
+            if (listBox.SelectedIndex >= 0)
+            {
+                listBox.ScrollIntoView(listBox.SelectedItem);
+                listBox.UpdateLayout();
+                if (listBox.ItemContainerGenerator.ContainerFromIndex(listBox.SelectedIndex) is ListBoxItem item)
                 {
                     item.Focus();
-                }
-                else
-                {
-                    StationsListBox.Focus();
+                    return;
                 }
             }
+            listBox.Focus();
         });
+    }
+
+    private void FocusStationList()
+    {
+        if (_vm.IsStationBrowseView)
+        {
+            FocusListBoxSelectedItem(StationsListBox);
+        }
     }
 
     private async void SearchTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -321,12 +424,33 @@ public partial class MainWindow : Window
             e.Handled = true;
             await _vm.PlayStationAsync(_vm.SelectedStation);
         }
+        else if (e.Key == Key.Back && _vm.IsFacetPaneVisible)
+        {
+            e.Handled = true;
+            if (_vm.IsSecondaryFacetPaneVisible && SecondaryFacetListBox.Items.Count > 0)
+            {
+                FocusListBoxSelectedItem(SecondaryFacetListBox);
+            }
+            else if (PrimaryFacetListBox.Items.Count > 0)
+            {
+                FocusListBoxSelectedItem(PrimaryFacetListBox);
+            }
+        }
+    }
+
+    private void QuickStationList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
+        {
+            _vm.SelectedStation = st;
+        }
     }
 
     private async void QuickStationList_DoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
         {
+            _vm.SelectedStation = st;
             await _vm.PlayStationAsync(st);
         }
     }
@@ -336,6 +460,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
         {
             e.Handled = true;
+            _vm.SelectedStation = st;
             await _vm.PlayStationAsync(st);
         }
     }
@@ -407,12 +532,12 @@ public partial class MainWindow : Window
 
     private void PrimaryFacetListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        if (e.Key is Key.Enter or Key.Right)
         {
             e.Handled = true;
             if (_vm.IsSecondaryFacetPaneVisible && SecondaryFacetListBox.Items.Count > 0)
             {
-                SecondaryFacetListBox.Focus();
+                FocusListBoxSelectedItem(SecondaryFacetListBox);
             }
             else
             {
@@ -423,10 +548,15 @@ public partial class MainWindow : Window
 
     private void SecondaryFacetListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        if (e.Key is Key.Enter or Key.Right)
         {
             e.Handled = true;
             FocusStationList();
+        }
+        else if (e.Key is Key.Back or Key.Left)
+        {
+            e.Handled = true;
+            FocusListBoxSelectedItem(PrimaryFacetListBox);
         }
     }
 

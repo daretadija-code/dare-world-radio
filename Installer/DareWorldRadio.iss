@@ -1,8 +1,8 @@
-﻿; Dare World Radio 2.1.0 — Inno Setup 6 Script
+﻿; Dare World Radio 2.2.0 — Inno Setup 6 Script
 ; Author: Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "2.1.0"
+#define MyAppVersion "2.2.0"
 #define MyAppPublisher "Darko Tadić"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"

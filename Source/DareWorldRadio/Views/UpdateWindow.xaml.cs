@@ -88,6 +88,7 @@ public partial class UpdateWindow : Window
 
         try
         {
+            var lastAnnouncedMilestone = 0;
             var progress = new Progress<double>(pct =>
             {
                 Dispatcher.BeginInvoke(() =>
@@ -96,6 +97,13 @@ public partial class UpdateWindow : Window
                     StatusMessageText.Text = pct >= 99.5
                         ? _loc["Update_Status_VerifyingSha256"]
                         : _loc.Format("Update_Status_DownloadingPct", $"{pct:0}");
+
+                    var milestone = (int)(pct / 25.0) * 25;
+                    if (milestone >= 25 && milestone <= 75 && milestone > lastAnnouncedMilestone)
+                    {
+                        lastAnnouncedMilestone = milestone;
+                        _a11y.Announce(_loc.Format("Update_Status_DownloadingPct", milestone));
+                    }
                 });
             });
 

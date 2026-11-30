@@ -4,6 +4,38 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.2.0] — 2026-11-30
+
+### Popravke i unapređenja
+
+#### 1. Pouzdana reprodukcija radio-stanica (`RadioPlayerService` & `MainViewModel`)
+- Popravljeno dugme **Reprodukuj** tako da pouzdano pokreće reprodukciju sa Početne strane (brze liste), iz lista stanica, Mojih radio-stanica, Istorije i Snimaka, kao i da nastavlja pauziranu stanicu ili jasno obaveštava korisnika kada nijedna stanica nije izabrana.
+- Dodato razrešavanje `.pls`, `.m3u`, `.asx` i `.xspf` plejlisti i automatska obrada LibVLC podstavki (`SubItems`) pre pokretanja reprodukcije.
+- Dodat fallback na originalni `Url` kada je `UrlResolved` zastareo ili nedostupan, kao i nadzor isteka vremena povezivanja (15 s) kako strim nikada ne bi ostao beskonačno u stanju „Povezivanje...“.
+- Dodata izolacija sesija reprodukcije (sprečava da zastareli događaji prethodne stanice utiču na novu stanicu), provera dostupnosti mreže sa jasnim obaveštenjem bez interneta, i pouzdano pauziranje/nastavljanje live strimova (uz dinamičku promenu dugmeta **Pauziraj** ↔ **Nastavi**).
+
+#### 2. Popravka liste kontinenata i država i puna pristupačnost za NVDA / JAWS
+- Otklonjen uzrok zbog kojeg je NVDA izgovarao „Države, lista, DareWorldRadio.Models.FacetCount...“ — svi modeli (`FacetCount`, `FavoriteCategory`, `LanguageOption`, `NavigationItem`, `RadioStation`, `RecordingItem`, `ListeningHistoryEntry`) sada imaju čist `ToString()` i eksplicitan `AutomationProperties.Name` na svim stavkama listi i padajućih menija.
+- Otklonjen beskonačni Tab ciklus u NVDA i JAWS: sve liste (`ListBox`) globalno i eksplicitno koriste `KeyboardNavigation.TabNavigation="Once"` i `DirectionalNavigation="Contained"`.
+- Popravljeno ažuriranje liste država i radio-stanica pri promeni kontinenta i države (uklonjeno curenje starih filtera iz druge sekcije i dodato otkazivanje zastarelih asinhronih upita).
+- Pojednostavljen tok za korisnike čitača ekrana: Kontinenti → Države → Radio-stanice (uz `Enter`/`Strelica desno` za prelazak na sledeću listu, `Backspace`/`Strelica levo` za povratak, i brzu pretragu prvim slovom).
+- Kretanje strelicama kroz glavni meni u levoj traci više ne otvara nenamerno modalne prozore (Podešavanja, Podrži razvoj, O programu, Licenca otvaraju se na `Enter`, `Space` ili klik).
+
+#### 3. Kopiranje direktne URL adrese audio-strima
+- Dodata opcija **Kopiraj URL adresu** dostupna preko dugmeta u traci sa alatkama, kontekstnog menija (`Desni klik`, `Shift+F10` ili `Menu` taster) i tastaturne prečice `Ctrl+Shift+C`.
+- Kopira isključivo stvarnu adresu audio-strima (nikada samo naziv ili internet stranicu), obaveštava korisnika tekstualno i putem NVDA/JAWS najave, i prikazuje jasnu poruku ako direktna adresa nije dostupna.
+
+#### 4. Unapređenje pronalaženja stanica
+- Dodata funkcija **Slušaj nasumičnu stanicu** (dugme u glavnom zaglavlju i prečica `Ctrl+L`) koja bira aktivnu radio-stanicu i najavljuje izabranu stanicu čitaču ekrana.
+- Proširena pretraga izborom opsega (**Sve**, **Naziv stanice**, **Država**, **Žanr**) sa najavom broja rezultata za čitače ekrana.
+- Dodato dugme **Nazad** (`Alt+Levo` / `Escape`) za jednostavan povratak na prethodnu sekciju i prethodni izbor.
+
+#### 5. Unapređenje sistema ažuriranja preko GitHub Releases
+- Dodato dugme **Proveri ažuriranja** direktno u glavni prozor aplikacije (i prečica `Ctrl+U`), potpuno pristupačno tastaturom i čitačima ekrana.
+- Dodata zaštita od pokretanja više istovremenih provera/procesa ažuriranja (unutar aplikacije i međuprocesnim `Mutex`-om), timeout od 15 s za proveru, provera integriteta ZIP arhive pored obavezne SHA-256 verifikacije i najava napretka preuzimanja za NVDA/JAWS.
+
+---
+
 ## [2.1.0] — 2026-11-30
 
 ### Nove funkcionalnosti

@@ -1,7 +1,7 @@
-LIZENZVEREINBARUNG — DARE WORLD RADIO
+﻿LIZENZVEREINBARUNG — DARE WORLD RADIO
 
 Programmname: Dare World Radio
-Version: 2.1.0
+Version: 2.2.0
 Veröffentlichungsdatum: 30.11.2026
 Autor und Rechteinhaber: Darko Tadić
 Urheberrecht: © 2026 Darko Tadić. Alle Rechte vorbehalten.

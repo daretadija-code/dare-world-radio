@@ -79,7 +79,9 @@ public sealed class UpdateService : IDisposable
     private readonly LogService _log;
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
+    private int _isBusyFlag;
 
+    public bool IsBusy => Volatile.Read(ref _isBusyFlag) != 0;
     public string CurrentVersion => LicenseContentProvider.AppVersion;
     public bool IsPortableMode => _paths.IsPortableMode;
 
@@ -163,12 +165,25 @@ public sealed class UpdateService : IDisposable
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken ct = default)
     {
+        if (Interlocked.CompareExchange(ref _isBusyFlag, 1, 0) != 0)
+        {
+            return new UpdateCheckResult
+            {
+                Success = false,
+                CurrentVersion = CurrentVersion,
+                ErrorKey = "Update_Status_AlreadyRunning"
+            };
+        }
+
         try
         {
             _log.Info($"Checking GitHub Releases for updates (current={CurrentVersion}, portable={IsPortableMode})...");
 
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
+
             using var req = new HttpRequestMessage(HttpMethod.Get, OfficialLatestReleaseApiUrl);
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, ct);
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
             if (!resp.IsSuccessStatusCode)
             {
                 var status = (int)resp.StatusCode;
@@ -182,8 +197,8 @@ public sealed class UpdateService : IDisposable
                 };
             }
 
-            var json = await resp.Content.ReadAsStringAsync(ct);
-            var release = await ParseReleaseJsonAsync(json, IsPortableMode, ct);
+            var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
+            var release = await ParseReleaseJsonAsync(json, IsPortableMode, timeoutCts.Token);
             if (release is null)
             {
                 return new UpdateCheckResult
@@ -205,9 +220,20 @@ public sealed class UpdateService : IDisposable
                 LatestRelease = release
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return new UpdateCheckResult { Success = false, CurrentVersion = CurrentVersion, ErrorKey = "Update_Err_Cancelled" };
+        }
+        catch (OperationCanceledException)
+        {
+            _log.Warn("GitHub update check timed out.");
+            return new UpdateCheckResult
+            {
+                Success = false,
+                CurrentVersion = CurrentVersion,
+                ErrorKey = "Update_Err_NoNetwork",
+                ErrorDetail = "Timeout"
+            };
         }
         catch (HttpRequestException ex)
         {
@@ -230,6 +256,10 @@ public sealed class UpdateService : IDisposable
                 ErrorKey = "Update_Err_CheckFailed",
                 ErrorDetail = ex.Message
             };
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isBusyFlag, 0);
         }
     }
 
@@ -366,100 +396,148 @@ public sealed class UpdateService : IDisposable
         IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
-        if (release is null || !IsTrustedOfficialDownloadUrl(release.PackageDownloadUrl))
+        if (Interlocked.CompareExchange(ref _isBusyFlag, 1, 0) != 0)
         {
             return new UpdateDownloadResult
             {
                 Success = false,
-                ErrorKey = "Update_Err_UntrustedSource"
+                ErrorKey = "Update_Status_AlreadyRunning"
             };
         }
-
-        if (string.IsNullOrWhiteSpace(release.ExpectedSha256) || !Sha256HexRegex.IsMatch(release.ExpectedSha256))
-        {
-            _log.Warn($"Refusing to install update {release.Version}: no valid SHA-256 checksum published on official GitHub Release.");
-            return new UpdateDownloadResult
-            {
-                Success = false,
-                ErrorKey = "Update_Err_ChecksumMissing"
-            };
-        }
-
-        Directory.CreateDirectory(_paths.UpdatesDirectory);
-        var safeFileName = RecordingService.SanitizeFileName(Path.GetFileNameWithoutExtension(release.PackageFileName), "DareWorldRadioUpdate")
-                           + Path.GetExtension(release.PackageFileName);
-        var destPath = Path.Combine(_paths.UpdatesDirectory, safeFileName);
-        var tempPath = destPath + ".download";
 
         try
         {
-            if (File.Exists(tempPath)) File.Delete(tempPath);
-
-            _log.Info($"Downloading update package from official GitHub Release: {release.PackageDownloadUrl}");
-            using var resp = await _http.GetAsync(release.PackageDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            resp.EnsureSuccessStatusCode();
-
-            var totalBytes = resp.Content.Headers.ContentLength ?? release.PackageSizeBytes;
-            await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
-            await using (var localStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            if (release is null || string.IsNullOrWhiteSpace(release.PackageDownloadUrl))
             {
-                var buffer = new byte[81920];
-                long received = 0;
-                int read;
-                while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
-                {
-                    await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                    received += read;
-                    if (totalBytes > 0)
-                    {
-                        progress?.Report(Math.Clamp((double)received / totalBytes * 100.0, 0, 100));
-                    }
-                }
-            }
-
-            // Compute and verify SHA-256 checksum strictly before accepting the package
-            var computedSha = await ComputeSha256Async(tempPath, ct);
-            if (!computedSha.Equals(release.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-            {
-                _log.Error($"SHA-256 mismatch for {safeFileName}! Expected={release.ExpectedSha256}, Actual={computedSha}. Deleting file.");
-                try { File.Delete(tempPath); } catch { }
                 return new UpdateDownloadResult
                 {
                     Success = false,
-                    ComputedSha256 = computedSha,
-                    ChecksumVerified = false,
-                    ErrorKey = "Update_Err_ChecksumMismatch"
+                    ErrorKey = "Update_Err_PackageMissing"
                 };
             }
 
-            if (File.Exists(destPath)) File.Delete(destPath);
-            File.Move(tempPath, destPath);
-            progress?.Report(100);
+            if (!IsTrustedOfficialDownloadUrl(release.PackageDownloadUrl))
+            {
+                return new UpdateDownloadResult
+                {
+                    Success = false,
+                    ErrorKey = "Update_Err_UntrustedSource"
+                };
+            }
 
-            _log.Info($"Update package downloaded and SHA-256 verified: '{destPath}' ({computedSha}).");
-            return new UpdateDownloadResult
+            if (string.IsNullOrWhiteSpace(release.ExpectedSha256) || !Sha256HexRegex.IsMatch(release.ExpectedSha256))
             {
-                Success = true,
-                DownloadedFilePath = destPath,
-                ComputedSha256 = computedSha,
-                ChecksumVerified = true
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-            return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_Cancelled" };
-        }
-        catch (Exception ex)
-        {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-            _log.Error("Update package download failed.", ex);
-            return new UpdateDownloadResult
+                _log.Warn($"Refusing to install update {release.Version}: no valid SHA-256 checksum published on official GitHub Release.");
+                return new UpdateDownloadResult
+                {
+                    Success = false,
+                    ErrorKey = "Update_Err_ChecksumMissing"
+                };
+            }
+
+            Directory.CreateDirectory(_paths.UpdatesDirectory);
+            var safeFileName = RecordingService.SanitizeFileName(Path.GetFileNameWithoutExtension(release.PackageFileName), "DareWorldRadioUpdate")
+                               + Path.GetExtension(release.PackageFileName);
+            var destPath = Path.Combine(_paths.UpdatesDirectory, safeFileName);
+            var tempPath = destPath + ".download";
+
+            try
             {
-                Success = false,
-                ErrorKey = "Update_Err_DownloadFailed",
-                ErrorDetail = ex.Message
-            };
+                if (File.Exists(tempPath)) File.Delete(tempPath);
+
+                _log.Info($"Downloading update package from official GitHub Release: {release.PackageDownloadUrl}");
+                using var resp = await _http.GetAsync(release.PackageDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+                resp.EnsureSuccessStatusCode();
+
+                var totalBytes = resp.Content.Headers.ContentLength ?? release.PackageSizeBytes;
+                await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
+                await using (var localStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                {
+                    var buffer = new byte[81920];
+                    long received = 0;
+                    int read;
+                    while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
+                    {
+                        await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                        received += read;
+                        if (totalBytes > 0)
+                        {
+                            progress?.Report(Math.Clamp((double)received / totalBytes * 100.0, 0, 100));
+                        }
+                    }
+                }
+
+                if (new FileInfo(tempPath).Length == 0)
+                {
+                    try { File.Delete(tempPath); } catch { }
+                    return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_DownloadFailed" };
+                }
+
+                // Compute and verify SHA-256 checksum strictly before accepting the package
+                var computedSha = await ComputeSha256Async(tempPath, ct);
+                if (!computedSha.Equals(release.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    _log.Error($"SHA-256 mismatch for {safeFileName}! Expected={release.ExpectedSha256}, Actual={computedSha}. Deleting file.");
+                    try { File.Delete(tempPath); } catch { }
+                    return new UpdateDownloadResult
+                    {
+                        Success = false,
+                        ComputedSha256 = computedSha,
+                        ChecksumVerified = false,
+                        ErrorKey = "Update_Err_ChecksumMismatch"
+                    };
+                }
+
+                // For Portable ZIP packages, verify archive integrity before replacing files
+                if (release.IsPortablePackage)
+                {
+                    try
+                    {
+                        using var zip = ZipFile.OpenRead(tempPath);
+                        if (zip.Entries.Count == 0)
+                            throw new InvalidDataException("Empty zip archive.");
+                    }
+                    catch (Exception zipEx)
+                    {
+                        _log.Error("Downloaded portable ZIP package is corrupted.", zipEx);
+                        try { File.Delete(tempPath); } catch { }
+                        return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_InvalidPackage", ErrorDetail = zipEx.Message };
+                    }
+                }
+
+                if (File.Exists(destPath)) File.Delete(destPath);
+                File.Move(tempPath, destPath);
+                progress?.Report(100);
+
+                _log.Info($"Update package downloaded and SHA-256 verified: '{destPath}' ({computedSha}).");
+                return new UpdateDownloadResult
+                {
+                    Success = true,
+                    DownloadedFilePath = destPath,
+                    ComputedSha256 = computedSha,
+                    ChecksumVerified = true
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_Cancelled" };
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                _log.Error("Update package download failed.", ex);
+                return new UpdateDownloadResult
+                {
+                    Success = false,
+                    ErrorKey = "Update_Err_DownloadFailed",
+                    ErrorDetail = ex.Message
+                };
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isBusyFlag, 0);
         }
     }
 
@@ -473,6 +551,7 @@ public sealed class UpdateService : IDisposable
 
     /// <summary>
     /// Installs a SHA-256-verified update package safely for either Installer or Portable mode.
+    /// Prevents concurrent update launches across processes via a named mutex.
     /// </summary>
     public UpdateInstallResult LaunchVerifiedUpdate(string verifiedPackagePath, string newVersion)
     {
@@ -481,12 +560,35 @@ public sealed class UpdateService : IDisposable
             return new UpdateInstallResult { Success = false, ErrorKey = "Update_Err_PackageMissing" };
         }
 
-        // Always create a safety backup of user settings before any update
-        BackupUserSettingsSnapshot();
+        using var installMutex = new Mutex(false, @"Local\DareWorldRadio_Updater_Install_Lock", out _);
+        var acquired = false;
+        try
+        {
+            acquired = installMutex.WaitOne(0);
+        }
+        catch (AbandonedMutexException)
+        {
+            acquired = true;
+        }
 
-        return IsPortableMode
-            ? PrepareAndLaunchPortableUpdate(verifiedPackagePath, newVersion)
-            : LaunchInstallerUpdate(verifiedPackagePath);
+        if (!acquired)
+        {
+            return new UpdateInstallResult { Success = false, ErrorKey = "Update_Status_AlreadyRunning" };
+        }
+
+        try
+        {
+            // Always create a safety backup of user settings before any update
+            BackupUserSettingsSnapshot();
+
+            return IsPortableMode
+                ? PrepareAndLaunchPortableUpdate(verifiedPackagePath, newVersion)
+                : LaunchInstallerUpdate(verifiedPackagePath);
+        }
+        finally
+        {
+            try { installMutex.ReleaseMutex(); } catch { }
+        }
     }
 
     private void BackupUserSettingsSnapshot()

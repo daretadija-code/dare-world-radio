@@ -1,13 +1,34 @@
-# Dare World Radio 2.1.0
+# Dare World Radio 2.2.0
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It enables fast browsing, reliable streaming, independent radio recording, automatic GitHub updates, and full keyboard navigation with screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.1.0
+- **Version:** 2.2.0
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.2.0
+
+- **Reliable Audio Playback Engine & Controls:**
+  - Fixed the **Play (`Reprodukuj`)** button across all views (Home quick lists, Browse, My Stations, History, Recordings) with smart resume from pause and clear notifications when no station is selected.
+  - Added `.pls`, `.m3u`, `.asx`, and `.xspf` playlist resolution, LibVLC `SubItems` handling, fallback from `UrlResolved` to `Url`, 15-second connection timeout watchdog, session isolation against stale events, offline detection, and dynamic **Pause / Resume** state handling.
+- **Fixed Continents, Countries & Screen Reader Accessibility (NVDA / JAWS):**
+  - Eliminated CLR type-name announcements (`DareWorldRadio.Models.FacetCount`, etc.) by adding clean `ToString()` overrides and explicit `AutomationProperties.Name` across all list and dropdown item containers.
+  - Eliminated infinite/trapped `Tab` cycles by enforcing `KeyboardNavigation.TabNavigation="Once"` and `DirectionalNavigation="Contained"` on every `ListBox`.
+  - Fixed continent → country → station list synchronization, removed cross-section filter pollution, simplified keyboard navigation (`Enter`/`Right` forward, `Backspace`/`Left` back, first-letter jump), and prevented modal dialogs from popping up during arrow-key sidebar exploration.
+- **Copy Direct Stream URL (`Kopiraj URL adresu`):**
+  - Available via toolbar button, accessible `ContextMenu` (Right-Click / `Shift+F10` / Menu key), and keyboard shortcut (`Ctrl+Shift+C`). Copies the real audio stream URL with NVDA/JAWS confirmation and clear error handling when unavailable.
+- **Enhanced Station Discovery:**
+  - Added **Listen to Random Station (`Slušaj nasumičnu stanicu`)** button in the main header (`Ctrl+L`).
+  - Added search scope selector (**All**, **Station name**, **Country**, **Genre**) with screen-reader result count announcements.
+  - Added **Back (`Nazad`, `Alt+Left` / `Escape`)** button restoring previous section and facet selection.
+- **Improved GitHub Releases Auto-Updater:**
+  - Added **Check for Updates (`Proveri ažuriranja`)** directly in the main window header (`Ctrl+U`).
+  - Added concurrent update protection (in-process lock + cross-process named mutex), 15-second check timeout, ZIP archive integrity check alongside mandatory SHA-256 verification, and spoken progress milestones for NVDA/JAWS.
 
 ---
 
@@ -47,13 +68,16 @@
 
 ## Accessibility (NVDA, JAWS & Windows Narrator)
 
-Dare World Radio 2.1.0 is designed for complete mouse-free operation and full compatibility with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
+Dare World Radio 2.2.0 is designed for complete mouse-free operation and full compatibility with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl + F` | Focus search bar |
 | `Ctrl + P` | Play or pause |
 | `Ctrl + S` | Stop playback |
+| `Ctrl + Shift + C` | Copy direct stream URL of selected/current station |
+| `Ctrl + L` | Listen to a random station |
+| `Ctrl + U` | Check for updates on GitHub Releases |
 | `Ctrl + Shift + R` | Start or stop recording |
 | `Ctrl + E` | Open recordings |
 | `Ctrl + Up` / `Ctrl + Down` | Volume up (+5%) / Volume down (-5%) |
@@ -62,9 +86,10 @@ Dare World Radio 2.1.0 is designed for complete mouse-free operation and full co
 | `Ctrl + R` | Refresh radio station database |
 | `Ctrl + H` | Open listening history |
 | `Ctrl + O` | Open favorite stations |
-| `Enter` | Play selected station or recording |
-| `F6` | Move focus between main panels (Navigation → Search → Station/Recording List → Audio) |
-| `Escape` | Close dialog/notification or return to previous view |
+| `Enter` | Play selected station or recording / advance facet list |
+| `Shift + F10` / `Menu` | Open station context menu (Play, Copy Stream URL, Favorite, etc.) |
+| `F6` | Move focus between main panels (Navigation → Search → Facets → Station List → Player) |
+| `Alt + Left` / `Escape` | Close notification or return to previous selection |
 
 All keyboard shortcuts can be customized in **Settings → Accessibility**.
 
@@ -108,7 +133,7 @@ If you would like to support further development by **Darko Tadić**, recommende
 
 ## Third-Party Libraries & Licenses
 
-Dare World Radio 2.1.0 is free for personal and non-commercial use. The full end-user license agreement is available inside the installer (`Installer/Licenses/`) and within the application.
+Dare World Radio 2.2.0 is free for personal and non-commercial use. The full end-user license agreement is available inside the installer (`Installer/Licenses/`) and within the application.
 
 Third-party open-source components used:
 - **.NET 8 & WPF** (Microsoft) — MIT License

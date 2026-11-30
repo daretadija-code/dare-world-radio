@@ -428,34 +428,61 @@ public sealed class DatabaseService
                     var normTerm = CountryLocalizationService.NormalizeSearchText(terms[i]);
                     var matchingCodes = CountryLocalizationService.FindMatchingCountryCodes(terms[i]);
 
-                    var subClauses = new List<string>
+                    var subClauses = new List<string>();
+                    switch (query.SearchField)
                     {
-                        $"s.name_lower LIKE {pName}",
-                        $"LOWER(s.country) LIKE {pName}",
-                        $"LOWER(s.city) LIKE {pName}",
-                        $"LOWER(s.state) LIKE {pName}",
-                        $"LOWER(s.continent) LIKE {pName}",
-                        $"LOWER(s.tags) LIKE {pName}",
-                        $"LOWER(s.language) LIKE {pName}",
-                        $"LOWER(s.codec) LIKE {pName}",
-                        $"s.search_blob LIKE {pNorm}"
-                    };
-
-                    if (matchingCodes.Count > 0)
-                    {
-                        var codeParams = new List<string>(matchingCodes.Count);
-                        for (var cIdx = 0; cIdx < matchingCodes.Count; cIdx++)
-                        {
-                            var cp = $"$cc{i}_{cIdx}";
-                            codeParams.Add(cp);
-                            parameters.Add((cp, matchingCodes[cIdx]));
-                        }
-                        subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+                        case SearchField.Name:
+                            subClauses.Add($"s.name_lower LIKE {pName}");
+                            subClauses.Add($"s.name_lower LIKE {pNorm}");
+                            break;
+                        case SearchField.Country:
+                            subClauses.Add($"LOWER(s.country) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.country) LIKE {pNorm}");
+                            if (matchingCodes.Count > 0)
+                            {
+                                var codeParams = new List<string>(matchingCodes.Count);
+                                for (var cIdx = 0; cIdx < matchingCodes.Count; cIdx++)
+                                {
+                                    var cp = $"$cc{i}_{cIdx}";
+                                    codeParams.Add(cp);
+                                    parameters.Add((cp, matchingCodes[cIdx]));
+                                }
+                                subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+                            }
+                            break;
+                        case SearchField.Genre:
+                            subClauses.Add($"LOWER(s.tags) LIKE {pName}");
+                            break;
+                        default:
+                            subClauses.Add($"s.name_lower LIKE {pName}");
+                            subClauses.Add($"LOWER(s.country) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.city) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.state) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.continent) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.tags) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.language) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.codec) LIKE {pName}");
+                            subClauses.Add($"s.search_blob LIKE {pNorm}");
+                            if (matchingCodes.Count > 0)
+                            {
+                                var codeParams = new List<string>(matchingCodes.Count);
+                                for (var cIdx = 0; cIdx < matchingCodes.Count; cIdx++)
+                                {
+                                    var cp = $"$cc{i}_{cIdx}";
+                                    codeParams.Add(cp);
+                                    parameters.Add((cp, matchingCodes[cIdx]));
+                                }
+                                subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+                            }
+                            break;
                     }
 
                     whereClauses.Add("(" + string.Join(" OR ", subClauses) + ")");
                     parameters.Add((pName, $"%{terms[i].ToLowerInvariant()}%"));
-                    parameters.Add((pNorm, $"%{normTerm}%"));
+                    if (query.SearchField != SearchField.Genre)
+                    {
+                        parameters.Add((pNorm, $"%{normTerm}%"));
+                    }
                 }
             }
 
@@ -517,6 +544,88 @@ public sealed class DatabaseService
                 Page = page,
                 PageSize = pageSize
             };
+        }, ct);
+    }
+
+    public async Task<RadioStation?> GetRandomStationAsync(
+        StationQuery? scope = null,
+        string? excludeUuid = null,
+        CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+
+            RadioStation? Pick(bool applyScope, bool requireCheckOk, bool applyExclude)
+            {
+                var where = new List<string> { "(s.url_resolved <> '' OR s.url <> '')" };
+                var parameters = new List<(string Name, object Value)>();
+
+                if (requireCheckOk)
+                {
+                    where.Add("s.last_check_ok = 1");
+                }
+                if (applyExclude && !string.IsNullOrWhiteSpace(excludeUuid))
+                {
+                    where.Add("s.station_uuid <> $excludeUuid");
+                    parameters.Add(("$excludeUuid", excludeUuid));
+                }
+
+                if (applyScope && scope is not null)
+                {
+                    if (!string.IsNullOrWhiteSpace(scope.Continent))
+                    {
+                        where.Add("s.continent = $continent");
+                        parameters.Add(("$continent", scope.Continent.Trim()));
+                    }
+                    if (!string.IsNullOrWhiteSpace(scope.CountryCode))
+                    {
+                        where.Add("UPPER(s.country_code) = UPPER($countryCode)");
+                        parameters.Add(("$countryCode", scope.CountryCode.Trim()));
+                    }
+                    else if (!string.IsNullOrWhiteSpace(scope.Country))
+                    {
+                        where.Add("LOWER(s.country) = LOWER($country)");
+                        parameters.Add(("$country", scope.Country.Trim()));
+                    }
+                    if (!string.IsNullOrWhiteSpace(scope.Genre))
+                    {
+                        where.Add("LOWER(s.tags) LIKE LOWER($genre)");
+                        parameters.Add(("$genre", $"%{scope.Genre.Trim()}%"));
+                    }
+                    if (!string.IsNullOrWhiteSpace(scope.Language))
+                    {
+                        where.Add("LOWER(s.language) LIKE LOWER($language)");
+                        parameters.Add(("$language", $"%{scope.Language.Trim()}%"));
+                    }
+                }
+
+                var whereSql = "WHERE " + string.Join(" AND ", where);
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
+                    SELECT
+                        s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon,
+                        s.tags, s.country, s.country_code, s.continent, s.state, s.city,
+                        s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
+                        s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
+                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                    FROM stations s
+                    LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                    {whereSql}
+                    ORDER BY RANDOM()
+                    LIMIT 1;
+                    """;
+                foreach (var (name, val) in parameters)
+                    cmd.Parameters.AddWithValue(name, val);
+
+                using var reader = cmd.ExecuteReader();
+                return reader.Read() ? ReadStation(reader) : null;
+            }
+
+            return Pick(applyScope: true, requireCheckOk: true, applyExclude: true)
+                ?? Pick(applyScope: true, requireCheckOk: false, applyExclude: true)
+                ?? Pick(applyScope: false, requireCheckOk: true, applyExclude: true)
+                ?? Pick(applyScope: false, requireCheckOk: false, applyExclude: false);
         }, ct);
     }
 

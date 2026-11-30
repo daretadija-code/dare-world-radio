@@ -562,6 +562,29 @@ public sealed class RadioBrowserApiService : IDisposable
     public static string? ExtractFirstStreamFromPlaylist(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
+
+        // Support ASX (<ref href="..."/>) and XSPF (<location>...</location>) XML playlists
+        if (content.Contains("<asx", StringComparison.OrdinalIgnoreCase) ||
+            content.Contains("<ref", StringComparison.OrdinalIgnoreCase))
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(
+                content,
+                @"href\s*=\s*[""']([^""']+)[""']",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (match.Success && IsValidStreamUrl(match.Groups[1].Value))
+                return match.Groups[1].Value.Trim();
+        }
+
+        if (content.Contains("<location>", StringComparison.OrdinalIgnoreCase))
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(
+                content,
+                @"<location>\s*([^<\s]+)\s*</location>",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (match.Success && IsValidStreamUrl(match.Groups[1].Value))
+                return match.Groups[1].Value.Trim();
+        }
+
         foreach (var rawLine in content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (rawLine.StartsWith('#')) continue;

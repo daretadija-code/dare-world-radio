@@ -1,7 +1,7 @@
-# Dare World Radio 2.1.0 — Korisničko uputstvo
+# Dare World Radio 2.2.0 — Korisničko uputstvo
 
 **Naziv programa:** Dare World Radio  
-**Verzija:** 2.1.0 (Datum izdanja: 30.11.2026.)  
+**Verzija:** 2.2.0 (Datum izdanja: 30.11.2026.)  
 **Autor:** Darko Tadić  
 **Kontakt / PayPal:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988 | GitHub: https://github.com/daretadija-code/dare-world-radio  
 **Platforma:** Windows 10 i Windows 11 (64-bit)  
@@ -73,6 +73,9 @@ Dare World Radio je projektovan za potpunu upotrebu bez miša i u potpunosti pod
 | `Ctrl + F` | Fokus na polje za pretragu |
 | `Ctrl + P` | Reprodukcija ili pauziranje |
 | `Ctrl + S` | Zaustavljanje reprodukcije |
+| `Ctrl + Shift + C` | Kopiranje direktne URL adrese audio-strima |
+| `Ctrl + L` | Slušaj nasumičnu stanicu |
+| `Ctrl + U` | Provera ažuriranja na GitHub-u |
 | `Ctrl + Shift + R` | Započinjanje / zaustavljanje snimanja |
 | `Ctrl + E` | Otvaranje sekcije Snimci |
 | `Ctrl + Gore` | Pojačavanje zvuka (+5%) |
@@ -82,10 +85,11 @@ Dare World Radio je projektovan za potpunu upotrebu bez miša i u potpunosti pod
 | `Ctrl + R` | Osvežavanje baze radio-stanica |
 | `Ctrl + H` | Otvaranje istorije slušanja |
 | `Ctrl + O` | Otvaranje omiljenih stanica |
-| `Enter` | Pokretanje izabrane stanice u listi |
-| `F6` | Brzo prebacivanje fokusa između panela (Navigacija → Pretraga → Lista stanica → Zvuk) |
+| `Enter` | Pokretanje izabrane stanice u listi ili prelazak na sledeću listu |
+| `Shift + F10` / `Menu` | Kontekstni meni stanice (Reprodukuj, Kopiraj URL adresu, Omiljene...) |
+| `F6` | Brzo prebacivanje fokusa između panela (Navigacija → Pretraga → Liste → Plejer) |
 | `Levo / Desno` (na klizaču zvuka) | Smanjivanje / pojačavanje zvuka |
-| `Escape` | Zatvaranje dijaloga / obaveštenja ili povratak na prethodni prikaz |
+| `Alt + Levo` / `Escape` | Zatvaranje dijaloga / obaveštenja ili povratak na prethodni izbor |
 
 Sve prečice možete prilagoditi u **Podešavanja → Pristupačnost**.
 

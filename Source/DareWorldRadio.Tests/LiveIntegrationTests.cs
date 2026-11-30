@@ -87,8 +87,8 @@ public sealed class LiveIntegrationTests : IDisposable
             PageSize = 20
         });
 
-        var playedSuccessfully = false;
-        foreach (var candidate in topStations.Items.Take(8))
+        var playedCount = 0;
+        foreach (var candidate in topStations.Items.Take(12))
         {
             var playingTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             void Handler(object? s, PlaybackStateChangedEventArgs args)
@@ -105,21 +105,29 @@ public sealed class LiveIntegrationTests : IDisposable
                 var completed = await Task.WhenAny(playingTcs.Task, Task.Delay(TimeSpan.FromSeconds(10)));
                 if (completed == playingTcs.Task && await playingTcs.Task)
                 {
-                    playedSuccessfully = true;
+                    playedCount++;
 
-                    // Test Pause, Resume, Volume, Mute, Stop
-                    await player.PauseOrResumeAsync();
-                    Assert.Equal(PlaybackStatus.Paused, player.Status);
+                    if (playedCount == 1)
+                    {
+                        // Test Pause, Resume, Volume, Mute, Stop
+                        await player.PauseOrResumeAsync();
+                        Assert.Equal(PlaybackStatus.Paused, player.Status);
 
-                    player.SetVolume(40);
-                    Assert.Equal(40, player.Volume);
+                        await player.PauseOrResumeAsync();
+                        await Task.Delay(600);
+                        Assert.True(player.Status is PlaybackStatus.Playing or PlaybackStatus.Connecting or PlaybackStatus.Buffering);
 
-                    player.ToggleMute();
-                    Assert.True(player.IsMuted);
+                        player.SetVolume(40);
+                        Assert.Equal(40, player.Volume);
+
+                        player.ToggleMute();
+                        Assert.True(player.IsMuted);
+                    }
 
                     await player.StopAsync();
                     Assert.Equal(PlaybackStatus.Stopped, player.Status);
-                    break;
+
+                    if (playedCount >= 3) break;
                 }
                 else
                 {
@@ -132,7 +140,35 @@ public sealed class LiveIntegrationTests : IDisposable
             }
         }
 
-        Assert.True(playedSuccessfully, "LibVLCSharp should successfully stream and play at least one top global radio station.");
+        Assert.True(playedCount >= 3, $"LibVLCSharp should successfully play at least 3 different radio stations, played {playedCount}.");
+
+        // 5. Verify unavailable stream reports Error cleanly instead of hanging
+        settings.Current.AutoReconnect = false;
+        var errTcs = new TaskCompletionSource<PlaybackStateChangedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void ErrHandler(object? s, PlaybackStateChangedEventArgs args)
+        {
+            if (args.Status == PlaybackStatus.Error) errTcs.TrySetResult(args);
+        }
+        player.StateChanged += ErrHandler;
+        try
+        {
+            await player.PlayStationAsync(new RadioStation
+            {
+                StationUuid = "dead-stream-test",
+                Name = "Unavailable Test Station",
+                Url = "http://127.0.0.1:1/nonexistent.mp3",
+                UrlResolved = "http://127.0.0.1:1/nonexistent.mp3"
+            });
+            var done = await Task.WhenAny(errTcs.Task, Task.Delay(TimeSpan.FromSeconds(12)));
+            Assert.Equal(errTcs.Task, done);
+            var errArgs = await errTcs.Task;
+            Assert.Equal(PlaybackStatus.Error, errArgs.Status);
+        }
+        finally
+        {
+            player.StateChanged -= ErrHandler;
+            await player.StopAsync();
+        }
     }
 
     [Fact]

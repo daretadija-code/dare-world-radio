@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.1.0"
+        Title="Dare World Radio 2.2.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -76,7 +76,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 15 Navigation Sections -->
+                    <!-- 17 Navigation Sections -->
                     <ListBox x:Name="NavListBox"
                              ItemsSource="{Binding NavigationItems}"
                              SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}"
@@ -84,7 +84,10 @@
                              BorderThickness="0"
                              Padding="8,4"
                              AutomationProperties.Name="{Binding Loc[A11y_MainNavigation]}"
-                             KeyboardNavigation.TabNavigation="Once">
+                             KeyboardNavigation.TabNavigation="Once"
+                             KeyboardNavigation.DirectionalNavigation="Contained"
+                             PreviewKeyDown="NavListBox_PreviewKeyDown"
+                             PreviewMouseLeftButtonUp="NavListBox_PreviewMouseLeftButtonUp">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
@@ -144,58 +147,102 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- TOP HEADER + PERSISTENT SEARCH BAR -->
+                <!-- TOP HEADER + PERSISTENT SEARCH BAR + QUICK ACTIONS -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding SectionHeaderTitle}"
-                               FontSize="{DynamicResource AppTitleFontSize}"
-                               FontWeight="Bold"
-                               VerticalAlignment="Center"
-                               Margin="0,0,16,0"
-                               AutomationProperties.HeadingLevel="Level1"/>
-
-                    <!-- Search Box + Search Button -->
-                    <Grid Grid.Column="1" Margin="0,0,10,0">
+                    <!-- Row 0: Back Button, Section Title, Random Station, Check Updates, Refresh DB -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="GoBackButton"
+                                Grid.Column="0"
+                                Content="{Binding Loc[Btn_GoBack]}"
+                                Command="{Binding GoBackCommand}"
+                                IsEnabled="{Binding CanGoBack}"
+                                Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Loc[Btn_GoBack]}"/>
+
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding SectionHeaderTitle}"
+                                   FontSize="{DynamicResource AppTitleFontSize}"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,0,12,0"
+                                   AutomationProperties.HeadingLevel="Level1"/>
+
+                        <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="RandomStationButton"
+                                    Content="{Binding Loc[Btn_RandomStation]}"
+                                    Command="{Binding PlayRandomStationCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    AutomationProperties.Name="{Binding Loc[Btn_RandomStation]}"/>
+                            <Button x:Name="CheckUpdatesHeaderButton"
+                                    Content="{Binding Loc[Update_Btn_CheckNow]}"
+                                    Command="{Binding CheckForUpdatesManualCommand}"
+                                    IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,8,0"
+                                    AutomationProperties.Name="{Binding Loc[Update_Btn_CheckNow]}"/>
+                            <Button x:Name="RefreshDbButton"
+                                    Content="{Binding Loc[Btn_RefreshDb]}"
+                                    Command="{Binding RefreshDatabaseCommand}"
+                                    IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                    AutomationProperties.Name="{Binding Loc[Btn_RefreshDb]}"/>
+                        </WrapPanel>
+                    </Grid>
+
+                    <!-- Row 1: Search Scope + Search Box + Search Button + Clear Filters -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
+
+                        <ComboBox x:Name="SearchFieldComboBox"
+                                  Grid.Column="0"
+                                  Width="190"
+                                  Margin="0,0,8,0"
+                                  ItemsSource="{Binding SearchFieldOptions}"
+                                  SelectedItem="{Binding SelectedSearchField}"
+                                  AutomationProperties.Name="{Binding Loc[Search_Scope_Label]}"/>
+
                         <TextBox x:Name="SearchTextBox"
-                                 Grid.Column="0"
+                                 Grid.Column="1"
                                  Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                  ToolTip="{Binding Loc[Search_Placeholder]}"
                                  AutomationProperties.Name="{Binding Loc[Search_Label]}"
                                  AutomationProperties.HelpText="{Binding Loc[Search_Placeholder]}"
                                  KeyDown="SearchTextBox_KeyDown"/>
-                        <Button Grid.Column="1"
+
+                        <Button Grid.Column="2"
                                 Content="{Binding Loc[Search_Button]}"
                                 Command="{Binding ExecuteSearchCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Margin="8,0,0,0"
                                 AutomationProperties.Name="{Binding Loc[Search_Button]}"/>
-                        <Button Grid.Column="2"
+
+                        <Button Grid.Column="3"
                                 Content="{Binding Loc[Search_Clear]}"
                                 Command="{Binding ClearFiltersCommand}"
                                 Margin="6,0,0,0"
                                 AutomationProperties.Name="{Binding Loc[Search_Clear]}"/>
                     </Grid>
-
-                    <!-- Refresh Database Button -->
-                    <Button Grid.Column="2"
-                            Content="{Binding Loc[Btn_RefreshDb]}"
-                            Command="{Binding RefreshDatabaseCommand}"
-                            IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
-                            AutomationProperties.Name="{Binding Loc[Btn_RefreshDb]}"/>
                 </Grid>
 
-                <!-- MULTI-FILTER BAR (Combinable Filters) -->
+                <!-- MULTI-FILTER BAR (Visible in All Stations and Popular views) -->
                 <Border Grid.Row="1"
                         Background="{DynamicResource CardBackgroundBrush}"
                         BorderBrush="{DynamicResource BorderBrushColor}"
@@ -203,7 +250,7 @@
                         CornerRadius="8"
                         Padding="10,8"
                         Margin="0,0,0,10"
-                        Visibility="{Binding IsStationBrowseView, Converter={StaticResource BoolToVis}}">
+                        Visibility="{Binding IsFilterBarVisible, Converter={StaticResource BoolToVis}}">
                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Continent]}" Target="{Binding ElementName=ContinentFilterBox}" VerticalAlignment="Center"/>
@@ -387,12 +434,22 @@
                             <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,10,0">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickPopular]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                    <ListBox ItemsSource="{Binding HomePopularStations}"
+                                    <ListBox x:Name="HomePopularListBox"
+                                             ItemsSource="{Binding HomePopularStations}"
                                              Height="360"
                                              BorderThickness="0"
+                                             KeyboardNavigation.TabNavigation="Once"
                                              AutomationProperties.Name="{Binding Loc[Home_QuickPopular]}"
+                                             SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
                                              KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
                                             <Style TargetType="ListBoxItem">
                                                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -416,12 +473,22 @@
                             <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,10,0">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickRecent]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                    <ListBox ItemsSource="{Binding HomeRecentStations}"
+                                    <ListBox x:Name="HomeRecentListBox"
+                                             ItemsSource="{Binding HomeRecentStations}"
                                              Height="360"
                                              BorderThickness="0"
+                                             KeyboardNavigation.TabNavigation="Once"
                                              AutomationProperties.Name="{Binding Loc[Home_QuickRecent]}"
+                                             SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
                                              KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
                                             <Style TargetType="ListBoxItem">
                                                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -445,12 +512,22 @@
                             <Border Grid.Column="2" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Text="{Binding Loc[Home_QuickFavorites]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                    <ListBox ItemsSource="{Binding HomeFavoriteStations}"
+                                    <ListBox x:Name="HomeFavoriteListBox"
+                                             ItemsSource="{Binding HomeFavoriteStations}"
                                              Height="360"
                                              BorderThickness="0"
+                                             KeyboardNavigation.TabNavigation="Once"
                                              AutomationProperties.Name="{Binding Loc[Home_QuickFavorites]}"
+                                             SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
                                              KeyDown="QuickStationList_KeyDown">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                                <MenuItem Header="{Binding Loc[Btn_RemoveFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
                                             <Style TargetType="ListBoxItem">
                                                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -516,7 +593,8 @@
 
                     <!-- Station Action Toolbar -->
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                        <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                         <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,0">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -531,8 +609,8 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,0"/>
-                        <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,0"/>
+                        <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
+                        <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
                         <Button Content="{Binding Loc[Btn_RefreshCountry]}"
                                 Command="{Binding RefreshSelectedCountryCommand}"
                                 IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
@@ -549,28 +627,92 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Primary Facet List (Countries / Continents / Cities / Genres / Languages) -->
-                        <ListBox x:Name="PrimaryFacetListBox"
-                                 Grid.Column="0"
-                                 Width="230"
-                                 Margin="0,0,10,0"
-                                 ItemsSource="{Binding PrimaryFacets}"
-                                 SelectedItem="{Binding SelectedPrimaryFacet, Mode=TwoWay}"
-                                 DisplayMemberPath="DisplayWithCount"
-                                 Visibility="{Binding IsFacetPaneVisible, Converter={StaticResource BoolToVis}}"
-                                 AutomationProperties.Name="{Binding SectionHeaderTitle}"
-                                 KeyDown="PrimaryFacetListBox_KeyDown"/>
+                        <Border Grid.Column="0"
+                                Width="230"
+                                Margin="0,0,10,0"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Visibility="{Binding IsFacetPaneVisible, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Padding="10,7">
+                                    <TextBlock Text="{Binding PrimaryFacetHeader}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                </Border>
+                                <ListBox x:Name="PrimaryFacetListBox"
+                                         ItemsSource="{Binding PrimaryFacets}"
+                                         SelectedItem="{Binding SelectedPrimaryFacet, Mode=TwoWay}"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         IsTextSearchEnabled="True"
+                                         TextSearch.TextPath="DisplayName"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         KeyboardNavigation.DirectionalNavigation="Contained"
+                                         AutomationProperties.Name="{Binding PrimaryFacetHeader}"
+                                         KeyDown="PrimaryFacetListBox_KeyDown">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayWithCount}"/>
+                                            <Setter Property="Padding" Value="10,7"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DisplayWithCount}" TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
 
                         <!-- Secondary Facet List (Countries inside Continent) -->
-                        <ListBox x:Name="SecondaryFacetListBox"
-                                 Grid.Column="1"
-                                 Width="220"
-                                 Margin="0,0,10,0"
-                                 ItemsSource="{Binding SecondaryFacets}"
-                                 SelectedItem="{Binding SelectedSecondaryFacet, Mode=TwoWay}"
-                                 DisplayMemberPath="DisplayWithCount"
-                                 Visibility="{Binding IsSecondaryFacetPaneVisible, Converter={StaticResource BoolToVis}}"
-                                 AutomationProperties.Name="{Binding Loc[Nav_Countries]}"
-                                 KeyDown="SecondaryFacetListBox_KeyDown"/>
+                        <Border Grid.Column="1"
+                                Width="230"
+                                Margin="0,0,10,0"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Visibility="{Binding IsSecondaryFacetPaneVisible, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Padding="10,7">
+                                    <TextBlock Text="{Binding SecondaryFacetHeader}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                </Border>
+                                <ListBox x:Name="SecondaryFacetListBox"
+                                         ItemsSource="{Binding SecondaryFacets}"
+                                         SelectedItem="{Binding SelectedSecondaryFacet, Mode=TwoWay}"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         IsTextSearchEnabled="True"
+                                         TextSearch.TextPath="DisplayName"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         KeyboardNavigation.DirectionalNavigation="Contained"
+                                         AutomationProperties.Name="{Binding SecondaryFacetHeader}"
+                                         KeyDown="SecondaryFacetListBox_KeyDown">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayWithCount}"/>
+                                            <Setter Property="Padding" Value="10,7"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DisplayWithCount}" TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
 
                         <!-- Main Virtualized Accessible Station List -->
                         <Border Grid.Column="2"
@@ -601,9 +743,23 @@
                                          BorderThickness="0"
                                          Background="Transparent"
                                          AlternationCount="2"
-                                         AutomationProperties.Name="{Binding Loc[Nav_AllStations]}"
+                                         IsTextSearchEnabled="True"
+                                         TextSearch.TextPath="Name"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         KeyboardNavigation.DirectionalNavigation="Contained"
+                                         AutomationProperties.Name="{Binding StationListAccessibleName}"
                                          MouseDoubleClick="StationsListBox_DoubleClick"
                                          KeyDown="StationsListBox_KeyDown">
+                                    <ListBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
+                                        </ContextMenu>
+                                    </ListBox.ContextMenu>
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -716,9 +872,10 @@
                             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                                 <TextBlock Text="{Binding Loc[MyStations_Subtitle]}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <WrapPanel>
-                                    <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
-                                    <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0"/>
-                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                                    <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                    <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                    <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_AddStation]}"/>
+                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
                                 </WrapPanel>
                             </StackPanel>
 
@@ -726,9 +883,17 @@
                                      ItemsSource="{Binding CustomStations}"
                                      SelectedItem="{Binding SelectedCustomStation, Mode=TwoWay}"
                                      BorderThickness="0"
+                                     KeyboardNavigation.TabNavigation="Once"
                                      AutomationProperties.Name="{Binding Loc[MyStations_Title]}"
                                      MouseDoubleClick="CustomStationsListBox_DoubleClick"
                                      KeyDown="CustomStationsListBox_KeyDown">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -992,9 +1157,10 @@
 
                     <WrapPanel Grid.Row="0" Margin="0,0,0,10" VerticalAlignment="Center">
                         <CheckBox Content="{Binding Loc[History_EnableSaving]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,0,16,0" VerticalAlignment="Center"/>
-                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
-                        <Button Content="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0"/>
-                        <Button Content="{Binding Loc[Btn_ClearHistory]}" Command="{Binding ClearAllHistoryCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                        <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                        <Button Content="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_DeleteEntry]}"/>
+                        <Button Content="{Binding Loc[Btn_ClearHistory]}" Command="{Binding ClearAllHistoryCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_ClearHistory]}"/>
                     </WrapPanel>
 
                     <Border Grid.Row="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8">
@@ -1015,9 +1181,17 @@
                                      SelectedItem="{Binding SelectedHistoryEntry, Mode=TwoWay}"
                                      BorderThickness="0"
                                      Background="Transparent"
+                                     KeyboardNavigation.TabNavigation="Once"
                                      AutomationProperties.Name="{Binding Loc[Nav_History]}"
                                      MouseDoubleClick="HistoryListBox_DoubleClick"
                                      KeyDown="HistoryListBox_KeyDown">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_DeleteEntry]}"/>
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -1106,16 +1280,30 @@
 
                 <!-- Center: Playback & Recording Transport Controls -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                    <Button Content="{Binding Loc[Btn_Play]}"
+                    <Button x:Name="PlayBarButton"
+                            Content="{Binding Loc[Btn_Play]}"
                             Command="{Binding PlaySelectedCommand}"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
-                    <Button Content="{Binding Loc[Btn_Pause]}"
+                    <Button x:Name="PauseBarButton"
                             Command="{Binding PlayPauseCommand}"
-                            Margin="0,0,6,0"
-                            AutomationProperties.Name="{Binding Loc[Btn_Pause]}"/>
-                    <Button Content="{Binding Loc[Btn_Stop]}"
+                            Margin="0,0,6,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="{Binding Loc[Btn_Pause]}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_Pause]}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                        <Setter Property="Content" Value="{Binding Loc[Btn_Resume]}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_Resume]}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="StopBarButton"
+                            Content="{Binding Loc[Btn_Stop]}"
                             Command="{Binding StopPlaybackCommand}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_Stop]}"/>

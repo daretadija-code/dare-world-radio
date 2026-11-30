@@ -173,7 +173,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             (ShortcutActionNames.OpenHistory, "Shortcut_OpenHistory"),
             (ShortcutActionNames.OpenFavorites, "Shortcut_OpenFavorites"),
             (ShortcutActionNames.ToggleRecording, "Shortcut_ToggleRecording"),
-            (ShortcutActionNames.OpenRecordings, "Shortcut_OpenRecordings")
+            (ShortcutActionNames.OpenRecordings, "Shortcut_OpenRecordings"),
+            (ShortcutActionNames.CopyStreamUrl, "Shortcut_CopyStreamUrl"),
+            (ShortcutActionNames.PlayRandomStation, "Shortcut_PlayRandomStation"),
+            (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates")
         ];
 
         var defaults = AppSettings.CreateDefaultShortcuts();

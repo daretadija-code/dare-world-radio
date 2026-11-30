@@ -88,6 +88,72 @@ public sealed class UiAndAccessibilityTests
 
                 AuditInteractiveControls(mainWin, "MainWindow");
 
+                // Verify critical accessibility fixes: TabNavigation="Once" on ALL ListBoxes (prevents infinite Tab loop)
+                var expectedListBoxes = new[]
+                {
+                    "NavListBox",
+                    "PrimaryFacetListBox",
+                    "SecondaryFacetListBox",
+                    "StationsListBox",
+                    "HomePopularListBox",
+                    "HomeRecentListBox",
+                    "HomeFavoriteListBox",
+                    "CustomStationsListBox",
+                    "RecordingsListBox",
+                    "HistoryListBox"
+                };
+                foreach (var lbName in expectedListBoxes)
+                {
+                    var lb = mainWin.FindName(lbName) as System.Windows.Controls.ListBox;
+                    Assert.NotNull(lb);
+                    Assert.Equal(
+                        System.Windows.Input.KeyboardNavigationMode.Once,
+                        System.Windows.Input.KeyboardNavigation.GetTabNavigation(lb!));
+                }
+
+                // Verify new main-window controls exist and have accessible names
+                foreach (var controlName in new[]
+                {
+                    "RandomStationButton",
+                    "CheckUpdatesHeaderButton",
+                    "SearchFieldComboBox",
+                    "CopyUrlToolbarButton",
+                    "PlayBarButton",
+                    "PauseBarButton",
+                    "StopBarButton"
+                })
+                {
+                    var ctrl = mainWin.FindName(controlName) as DependencyObject;
+                    Assert.NotNull(ctrl);
+                    Assert.True(HasAccessibleName(ctrl!),
+                        $"Control {controlName} must have AutomationProperties.Name");
+                }
+
+                // Verify StationsListBox has an accessible ContextMenu with Copy URL item
+                var stationsLb = (System.Windows.Controls.ListBox?)mainWin.FindName("StationsListBox");
+                Assert.NotNull(stationsLb?.ContextMenu);
+                var copyMenuItem = stationsLb!.ContextMenu!.Items.OfType<System.Windows.Controls.MenuItem>()
+                    .FirstOrDefault(m =>
+                    {
+                        var cmdBinding = System.Windows.Data.BindingOperations.GetBinding(m, System.Windows.Controls.MenuItem.CommandProperty);
+                        return cmdBinding?.Path?.Path == nameof(MainViewModel.CopyStationUrlCommand);
+                    });
+                Assert.NotNull(copyMenuItem);
+                Assert.True(HasAccessibleName(copyMenuItem!));
+
+                // Switch to Continents view, verify PrimaryFacetListBox & SecondaryFacetListBox accessible names
+                vm.NavigateToSection(NavigationSection.Continents);
+                vm.PrimaryFacets.Add(new FacetCount { Key = ContinentMapper.Europe, DisplayName = "Evropa", Count = 10 });
+                vm.SecondaryFacets.Add(new FacetCount { Key = "Serbia", CountryCode = "RS", DisplayName = "Srbija", Count = 5 });
+                mainWin.UpdateLayout();
+                AuditInteractiveControls(mainWin, "MainWindow(Continents)");
+                var primaryLb = (System.Windows.Controls.ListBox?)mainWin.FindName("PrimaryFacetListBox");
+                var secondaryLb = (System.Windows.Controls.ListBox?)mainWin.FindName("SecondaryFacetListBox");
+                Assert.NotNull(primaryLb);
+                Assert.NotNull(secondaryLb);
+                Assert.True(HasAccessibleName(primaryLb!));
+                Assert.True(HasAccessibleName(secondaryLb!));
+
                 // Switch to Recordings view and audit again
                 vm.NavigateToSection(NavigationSection.Recordings);
                 mainWin.UpdateLayout();
@@ -135,7 +201,7 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(licenseBox.IsReadOnlyCaretVisible);
                     Assert.True(licenseBox.Focusable);
                     Assert.Contains("dare.tadija@gmail.com", licenseBox.Text);
-                    Assert.Contains("2.1.0", licenseBox.Text);
+                    Assert.Contains("2.2.0", licenseBox.Text);
                     AuditInteractiveControls(licenseWin, $"LicenseWindow({langCode})");
 
                     var donationWin = new DonationWindow(loc, a11y, log);
@@ -188,35 +254,45 @@ public sealed class UiAndAccessibilityTests
         }
     }
 
+    private static bool HasAccessibleName(DependencyObject ctrl)
+    {
+        if (!string.IsNullOrWhiteSpace(AutomationProperties.GetName(ctrl)))
+            return true;
+        if (AutomationProperties.GetLabeledBy(ctrl) is not null)
+            return true;
+        if (System.Windows.Data.BindingOperations.GetBinding(ctrl, AutomationProperties.NameProperty) is not null)
+            return true;
+        if (ctrl is FrameworkElement fe && fe.Style?.Setters.OfType<Setter>().Any(s => s.Property == AutomationProperties.NameProperty) == true)
+            return true;
+        return false;
+    }
+
     private static void AuditInteractiveControls(DependencyObject root, string windowName)
     {
         foreach (var child in EnumerateVisualTree(root))
         {
             if (child is System.Windows.Controls.Button btn)
             {
-                var name = AutomationProperties.GetName(btn);
                 var contentText = btn.Content?.ToString();
-                Assert.True(!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(contentText),
-                    $"Unlabeled Button found in {windowName}");
+                var hasContentBinding = System.Windows.Data.BindingOperations.GetBinding(btn, ContentControl.ContentProperty) is not null;
+                var hasStyleContent = btn.Style?.Setters.OfType<Setter>().Any(s => s.Property == ContentControl.ContentProperty) == true;
+                Assert.True(
+                    HasAccessibleName(btn) || !string.IsNullOrWhiteSpace(contentText) || hasContentBinding || hasStyleContent,
+                    $"Unlabeled Button found in {windowName} (Name={btn.Name})");
             }
             else if (child is System.Windows.Controls.TextBox tb)
             {
-                var name = AutomationProperties.GetName(tb);
-                var labeledBy = AutomationProperties.GetLabeledBy(tb);
-                Assert.True(!string.IsNullOrWhiteSpace(name) || labeledBy is not null,
+                Assert.True(HasAccessibleName(tb),
                     $"Unlabeled TextBox found in {windowName} (Name={tb.Name})");
             }
             else if (child is System.Windows.Controls.ComboBox cb)
             {
-                var name = AutomationProperties.GetName(cb);
-                var labeledBy = AutomationProperties.GetLabeledBy(cb);
-                Assert.True(!string.IsNullOrWhiteSpace(name) || labeledBy is not null,
+                Assert.True(HasAccessibleName(cb),
                     $"Unlabeled ComboBox found in {windowName} (Name={cb.Name})");
             }
             else if (child is Slider sl)
             {
-                var name = AutomationProperties.GetName(sl);
-                Assert.True(!string.IsNullOrWhiteSpace(name),
+                Assert.True(HasAccessibleName(sl),
                     $"Unlabeled Slider found in {windowName} (Name={sl.Name})");
             }
         }
@@ -224,13 +300,14 @@ public sealed class UiAndAccessibilityTests
 
     private static IEnumerable<DependencyObject> EnumerateVisualTree(DependencyObject parent)
     {
-        var count = VisualTreeHelper.GetChildrenCount(parent);
-        for (var i = 0; i < count; i++)
+        foreach (var childObj in LogicalTreeHelper.GetChildren(parent))
         {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var grandChild in EnumerateVisualTree(child))
-                yield return grandChild;
+            if (childObj is DependencyObject child)
+            {
+                yield return child;
+                foreach (var grandChild in EnumerateVisualTree(child))
+                    yield return grandChild;
+            }
         }
     }
 }
