@@ -1,8 +1,10 @@
-﻿; Dare World Radio 2.2.0 — Inno Setup 6 Script
+﻿; Dare World Radio 2.3.0 — Inno Setup 6 Script
 ; Author: Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)
+; Classic interactive wizard is preserved exclusively for first-time installation.
+; Subsequent automatic updates (small and major) execute silently via /VERYSILENT /AUTOUPDATE=1.
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.3.0"
 #define MyAppPublisher "Darko Tadić"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -20,6 +22,10 @@ AppContact={#MyAppContact}
 AppCopyright=Copyright © 2026 Darko Tadić
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
+UsePreviousAppDir=yes
+UsePreviousLanguage=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
 DisableWelcomePage=no
 DisableDirPage=no
 DisableProgramGroupPage=no
@@ -27,7 +33,7 @@ AllowNoIcons=yes
 ShowLanguageDialog=yes
 LanguageDetectionMethod=uilanguage
 OutputDir=.
-OutputBaseFilename=Dare World Radio 2.2.0 Setup
+OutputBaseFilename=Dare World Radio 2.3.0 Setup
 SetupIconFile=..\Assets\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
@@ -40,7 +46,8 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0
 CloseApplications=yes
-RestartApplications=yes
+CloseApplicationsFilter=*.exe,*.dll
+RestartApplications=no
 
 [Languages]
 Name: "serbian_latin"; MessagesFile: "Languages\SerbianLatin.isl"; LicenseFile: "Licenses\License_sr-Latn.txt"
@@ -146,6 +153,9 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if WizardSilent then
+    Exit;
+
   if CurPageID = wpLicense then
   begin
     if not LicensePageVisited then
@@ -174,6 +184,9 @@ var
   Msg: string;
 begin
   Result := True;
+  if WizardSilent then
+    Exit;
+
   if CurPageID = wpLicense then
   begin
     if not WizardForm.LicenseAcceptedRadio.Checked then
@@ -190,6 +203,13 @@ procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 var
   Msg: string;
 begin
+  if WizardSilent then
+  begin
+    Cancel := True;
+    Confirm := False;
+    Exit;
+  end;
+
   if LicenseAbortWithoutConfirm then
   begin
     Cancel := True;

@@ -8,8 +8,8 @@ namespace DareWorldRadio.Services;
 /// </summary>
 public static class LicenseContentProvider
 {
-    public const string AppVersion = "2.2.0";
-    public const string ReleaseDateIso = "2026-11-30";
+    public const string AppVersion = "2.3.0";
+    public const string ReleaseDateIso = "2026-12-01";
     public const string AuthorEmail = "dare.tadija@gmail.com";
     public const string AuthorTelegramUrl = "https://t.me/Dare988";
 
@@ -51,8 +51,8 @@ public static class LicenseContentProvider
 LICENCA ZA KORIŠĆENJE PROGRAMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
-Verzija: 2.2.0
-Datum izdanja: 30.11.2026.
+Verzija: 2.3.0
+Datum izdanja: 01.12.2026.
 Autor i vlasnik programa: Darko Tadić
 Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.
 
@@ -101,8 +101,8 @@ Vaše sugestije, predlozi i prijave grešaka su dobrodošli i pomoći će u dalj
 ЛИЦЕНЦА ЗА КОРИШЋЕЊЕ ПРОГРАМА — DARE WORLD RADIO
 
 Назив програма: Dare World Radio
-Верзија: 2.2.0
-Датум издања: 30.11.2026.
+Верзија: 2.3.0
+Датум издања: 01.12.2026.
 Аутор и власник програма: Дарко Тадић
 Ауторска права: © 2026 Дарко Тадић. Сва права задржана.
 
@@ -151,8 +151,8 @@ Dare World Radio је ауторско дело Дарка Тадића. Сва 
 LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
-Verzija: 2.2.0
-Datum izdanja: 30.11.2026.
+Verzija: 2.3.0
+Datum izdanja: 01.12.2026.
 Autor i vlasnik programa: Darko Tadić
 Autorska prava: © 2026 Darko Tadić. Sva prava pridržana.
 
@@ -179,8 +179,8 @@ Ako imate primjedbu, pronađete grešku, imate prijedlog za unaprjeđenje ili ž
 LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
-Verzija: 2.2.0
-Datum izdanja: 30.11.2026.
+Verzija: 2.3.0
+Datum izdanja: 01.12.2026.
 Autor i vlasnik programa: Darko Tadić
 Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.
 
@@ -207,8 +207,8 @@ Ukoliko imate primjedbu, pronađete grešku, imate prijedlog za unapređenje ili
 END-USER SOFTWARE LICENSE AGREEMENT — DARE WORLD RADIO
 
 Application Name: Dare World Radio
-Version: 2.2.0
-Release Date: 2026-11-30
+Version: 2.3.0
+Release Date: 2026-12-01
 Author & Copyright Owner: Darko Tadić
 Copyright: © 2026 Darko Tadić. All rights reserved.
 
@@ -257,8 +257,8 @@ Your suggestions, ideas, and bug reports are welcome and help improve Dare World
 LIZENZVEREINBARUNG — DARE WORLD RADIO
 
 Programmname: Dare World Radio
-Version: 2.2.0
-Veröffentlichungsdatum: 30.11.2026
+Version: 2.3.0
+Veröffentlichungsdatum: 01.12.2026
 Autor und Rechteinhaber: Darko Tadić
 Urheberrecht: © 2026 Darko Tadić. Alle Rechte vorbehalten.
 
@@ -285,8 +285,8 @@ Wenn Sie Anmerkungen haben, einen Fehler finden oder Verbesserungsvorschläge se
 CONTRAT DE LICENCE LOGICIEL — DARE WORLD RADIO
 
 Nom du programme : Dare World Radio
-Version : 2.2.0
-Date de publication : 30/11/2026
+Version : 2.3.0
+Date de publication : 01/12/2026
 Auteur et propriétaire : Darko Tadić
 Droits d'auteur : © 2026 Darko Tadić. Tous droits réservés.
 
@@ -313,8 +313,8 @@ Si vous avez une remarque, trouvez un bogue ou souhaitez proposer une améliorat
 ЛИЦЕНЗИОННОЕ СОГЛАШЕНИЕ — DARE WORLD RADIO
 
 Название программы: Dare World Radio
-Версия: 2.2.0
-Дата выпуска: 30.11.2026
+Версия: 2.3.0
+Дата выпуска: 01.12.2026
 Автор и правообладатель: Дарко Тадич (Darko Tadić)
 Авторские права: © 2026 Darko Tadić. Все права защищены.
 

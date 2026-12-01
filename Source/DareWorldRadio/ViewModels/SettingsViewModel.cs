@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DareWorldRadio.Models;
@@ -11,9 +12,24 @@ public sealed partial class ShortcutBindingRow : ObservableObject
 {
     public string ActionKey { get; init; } = string.Empty;
     public string DisplayName { get; init; } = string.Empty;
+    public string DefaultGesture { get; init; } = string.Empty;
 
     [ObservableProperty]
     private string _gesture = string.Empty;
+
+    public bool IsCustomized => !ShortcutParser.AreEqual(Gesture, DefaultGesture);
+
+    public string AccessibleLabel => IsCustomized
+        ? $"{DisplayName}: {Gesture} ({DefaultGesture})"
+        : $"{DisplayName}: {Gesture}";
+
+    partial void OnGestureChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsCustomized));
+        OnPropertyChanged(nameof(AccessibleLabel));
+    }
+
+    public override string ToString() => AccessibleLabel;
 }
 
 public sealed partial class SettingsViewModel : ObservableObject
@@ -26,6 +42,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly int _initialDefaultVolume;
 
     public LocalizationService Loc => _loc;
+    public AccessibilityService AccessibilityService => _a11y;
     public IReadOnlyList<LanguageOption> Languages => LocalizationService.SupportedLanguages;
     public IReadOnlyList<VoiceLanguageOption> VoiceLanguages => VoiceCommandService.SupportedVoiceLanguages;
 
@@ -35,6 +52,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
+    public ObservableCollection<HelpTopicItem> HelpTopics { get; } = new();
 
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
@@ -69,12 +87,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private double _fontSize;
     [ObservableProperty] private bool _highContrastMode;
 
-    // Accessibility
+    // Accessibility & Voice Commands
     [ObservableProperty] private bool _announcePlaybackChanges;
     [ObservableProperty] private bool _announceSongChanges;
     [ObservableProperty] private bool _accessibleNotificationsEnabled;
-
-    // Voice Commands
     [ObservableProperty] private VoiceLanguageOption? _selectedVoiceLanguage;
     public string VoiceMicrophoneSummary => _main.VoiceService.HasMicrophone()
         ? _loc.Format("Voice_MicDetected", _main.VoiceService.GetDefaultMicrophoneName() ?? _loc["Voice_MicDefault"])
@@ -90,8 +106,28 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Updates
     [ObservableProperty] private bool _checkUpdatesOnStartup;
+    [ObservableProperty] private string _updateStatusMessage = string.Empty;
+    public bool HasUpdateStatusMessage => !string.IsNullOrWhiteSpace(UpdateStatusMessage);
     public string CurrentVersionDisplay => LicenseContentProvider.AppVersion;
     public string InstallModeDisplay => _main.UpdateService.IsPortableMode ? _loc["Update_Mode_Portable"] : _loc["Update_Mode_Installer"];
+
+    // Help (Tab 9)
+    [ObservableProperty] private HelpTopicItem? _selectedHelpTopic;
+    public string CurrentHelpTitle => SelectedHelpTopic?.Title ?? _loc["Help_Topic_Complete"];
+    public string CurrentHelpContent => SelectedHelpTopic?.Content ?? string.Empty;
+
+    // Keyboard Shortcuts (Tab 10)
+    [ObservableProperty] private ShortcutBindingRow? _selectedShortcutRow;
+    [ObservableProperty] private bool _isCapturingShortcut;
+    [ObservableProperty] private string _shortcutCapturePrompt = string.Empty;
+    [ObservableProperty] private string _shortcutFeedbackMessage = string.Empty;
+    [ObservableProperty] private bool _isShortcutFeedbackWarning;
+    public bool HasShortcutFeedback => !string.IsNullOrWhiteSpace(ShortcutFeedbackMessage);
+    public bool HasSelectedShortcut => SelectedShortcutRow is not null;
+
+    public string SelectedShortcutSummary => SelectedShortcutRow is null
+        ? _loc["Shortcut_SelectPrompt"]
+        : _loc.Format("Shortcut_SelectedSummary", SelectedShortcutRow.DisplayName, SelectedShortcutRow.Gesture, SelectedShortcutRow.DefaultGesture);
 
     public SettingsViewModel(MainViewModel main)
     {
@@ -104,11 +140,36 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         BuildOptions();
         LoadFromSettings(_settingsService.Current.Clone());
+        RefreshHelpTopics();
     }
 
     partial void OnSaveErrorMessageChanged(string value)
     {
         OnPropertyChanged(nameof(HasSaveError));
+    }
+
+    partial void OnUpdateStatusMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasUpdateStatusMessage));
+    }
+
+    partial void OnSelectedHelpTopicChanged(HelpTopicItem? value)
+    {
+        OnPropertyChanged(nameof(CurrentHelpTitle));
+        OnPropertyChanged(nameof(CurrentHelpContent));
+    }
+
+    partial void OnSelectedShortcutRowChanged(ShortcutBindingRow? value)
+    {
+        IsCapturingShortcut = false;
+        ShortcutCapturePrompt = value?.Gesture ?? string.Empty;
+        OnPropertyChanged(nameof(HasSelectedShortcut));
+        OnPropertyChanged(nameof(SelectedShortcutSummary));
+    }
+
+    partial void OnShortcutFeedbackMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasShortcutFeedback));
     }
 
     private void BuildOptions()
@@ -182,6 +243,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == s.RecordingBitrateKbps) ?? RecordingBitrateOptions[1];
         CheckUpdatesOnStartup = s.CheckUpdatesOnStartup;
 
+        LoadShortcutRows(s.Shortcuts);
+    }
+
+    private void LoadShortcutRows(IReadOnlyDictionary<string, string> sourceShortcuts)
+    {
+        var previousSelectedKey = SelectedShortcutRow?.ActionKey;
         ShortcutRows.Clear();
         (string Key, string LabelKey)[] actions =
         [
@@ -208,15 +275,229 @@ public sealed partial class SettingsViewModel : ObservableObject
         var defaults = AppSettings.CreateDefaultShortcuts();
         foreach (var (key, labelKey) in actions)
         {
-            var gesture = s.Shortcuts.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val)
-                ? val
-                : defaults[key];
+            var defaultGesture = defaults[key];
+            var gesture = sourceShortcuts.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val)
+                ? ShortcutParser.Normalize(val) ?? defaultGesture
+                : defaultGesture;
             ShortcutRows.Add(new ShortcutBindingRow
             {
                 ActionKey = key,
                 DisplayName = _loc[labelKey],
+                DefaultGesture = defaultGesture,
                 Gesture = gesture
             });
+        }
+
+        SelectedShortcutRow = !string.IsNullOrWhiteSpace(previousSelectedKey)
+            ? ShortcutRows.FirstOrDefault(r => r.ActionKey == previousSelectedKey) ?? ShortcutRows.FirstOrDefault()
+            : ShortcutRows.FirstOrDefault();
+    }
+
+    public void RefreshHelpTopics()
+    {
+        var previousId = SelectedHelpTopic?.Id;
+        var activeMap = ShortcutRows.ToDictionary(r => r.ActionKey, r => r.Gesture, StringComparer.OrdinalIgnoreCase);
+        var topics = HelpContentProvider.GetTopics(_loc, activeMap);
+
+        HelpTopics.Clear();
+        foreach (var t in topics)
+            HelpTopics.Add(t);
+
+        SelectedHelpTopic = !string.IsNullOrWhiteSpace(previousId)
+            ? HelpTopics.FirstOrDefault(t => t.Id == previousId) ?? HelpTopics.FirstOrDefault()
+            : HelpTopics.FirstOrDefault();
+    }
+
+    public void BeginShortcutCapture()
+    {
+        if (SelectedShortcutRow is null)
+        {
+            SetShortcutFeedback(_loc["Shortcut_SelectPrompt"], isWarning: true);
+            return;
+        }
+
+        IsCapturingShortcut = true;
+        ShortcutCapturePrompt = _loc["Shortcut_PressKeyNow"];
+        var msg = _loc.Format("Shortcut_CaptureWaiting", SelectedShortcutRow.DisplayName);
+        SetShortcutFeedback(msg, isWarning: false);
+    }
+
+    public void CancelShortcutCapture()
+    {
+        if (!IsCapturingShortcut) return;
+        IsCapturingShortcut = false;
+        ShortcutCapturePrompt = SelectedShortcutRow?.Gesture ?? string.Empty;
+        SetShortcutFeedback(_loc["Shortcut_CaptureCancelled"], isWarning: false);
+    }
+
+    /// <summary>
+    /// Validates a newly pressed key combination, checks for duplicate assignments across all functions,
+    /// auto-saves immediately to disk on success, and announces the exact result for NVDA/JAWS.
+    /// </summary>
+    public bool TryAssignShortcut(ShortcutBindingRow? row, ModifierKeys modifiers, Key key)
+    {
+        if (row is null)
+        {
+            SetShortcutFeedback(_loc["Shortcut_SelectPrompt"], isWarning: true);
+            return false;
+        }
+
+        if (!ShortcutParser.IsValidCustomizableShortcut(modifiers, key, out var rejectionKey))
+        {
+            var errMsg = _loc[rejectionKey ?? "Shortcut_Err_ModifierRequired"];
+            SetShortcutFeedback(errMsg, isWarning: true);
+            return false;
+        }
+
+        var formatted = ShortcutParser.Format(modifiers, key);
+
+        // Check if this exact key combination is already bound to another function
+        var conflict = ShortcutRows.FirstOrDefault(other =>
+            !ReferenceEquals(other, row) &&
+            !string.Equals(other.ActionKey, row.ActionKey, StringComparison.OrdinalIgnoreCase) &&
+            ShortcutParser.AreEqual(other.Gesture, formatted));
+
+        if (conflict is not null)
+        {
+            IsCapturingShortcut = false;
+            ShortcutCapturePrompt = row.Gesture;
+            var dupMsg = _loc.Format("Shortcut_Err_Duplicate", formatted, conflict.DisplayName);
+            SetShortcutFeedback(dupMsg, isWarning: true);
+            return false;
+        }
+
+        if (ShortcutParser.AreEqual(row.Gesture, formatted))
+        {
+            IsCapturingShortcut = false;
+            ShortcutCapturePrompt = row.Gesture;
+            var sameMsg = _loc.Format("Shortcut_Msg_Unchanged", row.DisplayName, formatted);
+            SetShortcutFeedback(sameMsg, isWarning: false);
+            return true;
+        }
+
+        row.Gesture = formatted;
+        IsCapturingShortcut = false;
+        ShortcutCapturePrompt = formatted;
+        OnPropertyChanged(nameof(SelectedShortcutSummary));
+
+        if (PersistShortcutsImmediately(out var saveErr))
+        {
+            RefreshHelpTopics();
+            var okMsg = _loc.Format("Shortcut_Msg_Updated", row.DisplayName, formatted);
+            SetShortcutFeedback(okMsg, isWarning: false);
+            return true;
+        }
+
+        SetShortcutFeedback(_loc.Format("Err_SettingsSaveFailed", saveErr ?? string.Empty), isWarning: true);
+        return false;
+    }
+
+    [RelayCommand]
+    public void ResetSelectedShortcut()
+    {
+        var row = SelectedShortcutRow;
+        if (row is null)
+        {
+            SetShortcutFeedback(_loc["Shortcut_SelectPrompt"], isWarning: true);
+            return;
+        }
+
+        var defaultGesture = row.DefaultGesture;
+        var conflict = ShortcutRows.FirstOrDefault(other =>
+            !ReferenceEquals(other, row) &&
+            ShortcutParser.AreEqual(other.Gesture, defaultGesture));
+
+        if (conflict is not null)
+        {
+            var dupMsg = _loc.Format("Shortcut_Err_ResetDuplicate", defaultGesture, conflict.DisplayName);
+            SetShortcutFeedback(dupMsg, isWarning: true);
+            return;
+        }
+
+        row.Gesture = defaultGesture;
+        IsCapturingShortcut = false;
+        ShortcutCapturePrompt = defaultGesture;
+        OnPropertyChanged(nameof(SelectedShortcutSummary));
+
+        if (PersistShortcutsImmediately(out var saveErr))
+        {
+            RefreshHelpTopics();
+            var msg = _loc.Format("Shortcut_Msg_ResetSingle", row.DisplayName, defaultGesture);
+            SetShortcutFeedback(msg, isWarning: false);
+        }
+        else
+        {
+            SetShortcutFeedback(_loc.Format("Err_SettingsSaveFailed", saveErr ?? string.Empty), isWarning: true);
+        }
+    }
+
+    [RelayCommand]
+    public void ResetAllShortcuts()
+    {
+        if (ConfirmRequested is not null && !ConfirmRequested(_loc["Shortcut_Confirm_ResetAll"]))
+            return;
+
+        var defaults = AppSettings.CreateDefaultShortcuts();
+        foreach (var row in ShortcutRows)
+        {
+            if (defaults.TryGetValue(row.ActionKey, out var defVal))
+            {
+                row.Gesture = defVal;
+            }
+        }
+
+        IsCapturingShortcut = false;
+        ShortcutCapturePrompt = SelectedShortcutRow?.Gesture ?? string.Empty;
+        OnPropertyChanged(nameof(SelectedShortcutSummary));
+
+        if (PersistShortcutsImmediately(out var saveErr))
+        {
+            RefreshHelpTopics();
+            SetShortcutFeedback(_loc["Shortcut_Msg_ResetAll"], isWarning: false);
+        }
+        else
+        {
+            SetShortcutFeedback(_loc.Format("Err_SettingsSaveFailed", saveErr ?? string.Empty), isWarning: true);
+        }
+    }
+
+    private bool PersistShortcutsImmediately(out string? errorMessage)
+    {
+        errorMessage = null;
+        try
+        {
+            var updated = _settingsService.Current.Clone();
+            updated.Shortcuts.Clear();
+            foreach (var row in ShortcutRows)
+            {
+                if (ShortcutParser.TryParse(row.Gesture, out _, out _))
+                {
+                    updated.Shortcuts[row.ActionKey] = ShortcutParser.Normalize(row.Gesture) ?? row.Gesture.Trim();
+                }
+            }
+            updated.EnsureValidDefaults();
+            _settingsService.Save(updated);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Failed to auto-save customized shortcuts.", ex);
+            errorMessage = ex.Message;
+            return false;
+        }
+    }
+
+    private void SetShortcutFeedback(string message, bool isWarning)
+    {
+        IsShortcutFeedbackWarning = isWarning;
+        ShortcutFeedbackMessage = message;
+        if (isWarning)
+        {
+            _a11y.AnnounceError(message);
+        }
+        else
+        {
+            _a11y.Announce(message);
         }
     }
 
@@ -283,7 +564,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 if (ShortcutParser.TryParse(row.Gesture, out _, out _))
                 {
-                    updated.Shortcuts[row.ActionKey] = row.Gesture.Trim();
+                    updated.Shortcuts[row.ActionKey] = ShortcutParser.Normalize(row.Gesture) ?? row.Gesture.Trim();
                 }
             }
             updated.EnsureValidDefaults();
@@ -328,6 +609,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         defaults.EnsureValidDefaults();
         defaults.LastDatabaseRefreshUtc = _settingsService.Current.LastDatabaseRefreshUtc;
         LoadFromSettings(defaults);
+        RefreshHelpTopics();
         _a11y.Announce(_loc["Msg_SettingsReset"]);
     }
 
@@ -408,12 +690,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckUpdatesNowAsync()
     {
+        UpdateStatusMessage = _loc["Update_Status_Checking"];
         await _main.CheckForUpdatesManualAsync();
+        if (!string.IsNullOrWhiteSpace(_main.NotificationMessage))
+        {
+            UpdateStatusMessage = _main.NotificationMessage;
+        }
     }
 
     [RelayCommand]
     private void OpenManualDownloadPage()
     {
         _main.OpenManualDownloadPage();
+        if (!string.IsNullOrWhiteSpace(_main.NotificationMessage))
+        {
+            UpdateStatusMessage = _main.NotificationMessage;
+        }
     }
 }

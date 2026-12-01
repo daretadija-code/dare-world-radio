@@ -11,6 +11,7 @@ namespace DareWorldRadio.Services;
 public sealed class AccessibilityService
 {
     private readonly SettingsService _settings;
+    private readonly Stack<(TextBlock Polite, TextBlock Assertive)> _modalRegions = new();
     private TextBlock? _politeRegion;
     private TextBlock? _assertiveRegion;
     private string _lastAnnouncement = string.Empty;
@@ -27,13 +28,30 @@ public sealed class AccessibilityService
         _assertiveRegion = assertiveRegion;
     }
 
+    /// <summary>
+    /// Temporarily routes UIA LiveRegionChanged events to a modal dialog's own live regions
+    /// so NVDA and JAWS announce messages immediately while the owner window is disabled.
+    /// </summary>
+    public void PushModalLiveRegions(TextBlock politeRegion, TextBlock assertiveRegion)
+    {
+        _modalRegions.Push((politeRegion, assertiveRegion));
+    }
+
+    public void PopModalLiveRegions(TextBlock politeRegion, TextBlock assertiveRegion)
+    {
+        if (_modalRegions.Count > 0 && _modalRegions.Peek().Polite == politeRegion && _modalRegions.Peek().Assertive == assertiveRegion)
+        {
+            _modalRegions.Pop();
+        }
+    }
+
     public void Announce(string message, bool assertive = false)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         if (!_settings.Current.AccessibleNotificationsEnabled && !assertive) return;
 
         var now = DateTime.UtcNow;
-        if (message == _lastAnnouncement && (now - _lastAnnouncementUtc).TotalMilliseconds < 800)
+        if (message == _lastAnnouncement && (now - _lastAnnouncementUtc).TotalMilliseconds < 400)
             return;
 
         _lastAnnouncement = message;
@@ -44,7 +62,16 @@ public sealed class AccessibilityService
 
         app.Dispatcher.BeginInvoke(() =>
         {
-            var target = assertive ? _assertiveRegion : _politeRegion;
+            TextBlock? target;
+            if (_modalRegions.Count > 0)
+            {
+                var top = _modalRegions.Peek();
+                target = assertive ? top.Assertive : top.Polite;
+            }
+            else
+            {
+                target = assertive ? _assertiveRegion : _politeRegion;
+            }
             if (target is null) return;
 
             // Append invisible space if identical to force screen reader re-announcement

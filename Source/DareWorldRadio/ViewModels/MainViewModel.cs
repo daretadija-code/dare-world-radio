@@ -68,6 +68,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public Action<string>? OpenExternalUrlAction { get; set; }
 
     /// <summary>
+    /// Optional previous version passed via --updated-from when automatically relaunched after an update.
+    /// </summary>
+    public string? UpdatedFromVersion { get; set; }
+
+    /// <summary>
     /// When true (used in unit tests without a running WPF message pump), RunOnUi executes inline.
     /// </summary>
     public bool ForceSynchronousUiUpdates { get; set; }
@@ -389,6 +394,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             StartAutoRefreshTimer();
             RefreshRecordings();
+
+            // Report post-update success or automatic rollback failure clearly for NVDA/JAWS & visual users
+            var updateFailure = _updater.ConsumeUpdateFailureMarker();
+            if (updateFailure is not null)
+            {
+                var failMsg = updateFailure.RolledBack
+                    ? _loc.Format("Update_Msg_FailedRolledBack", updateFailure.TargetVersion, updateFailure.PreviousVersion)
+                    : _loc["Update_Err_InstallFailed"];
+                ShowNotification(failMsg, isError: true);
+                _a11y.AnnounceError(failMsg);
+            }
+            else if (!string.IsNullOrWhiteSpace(UpdatedFromVersion))
+            {
+                var okMsg = _loc.Format("Update_Msg_CompletedSuccess", LicenseContentProvider.AppVersion);
+                ShowNotification(okMsg, isError: false);
+                _a11y.Announce(okMsg);
+            }
 
             if (_settings.Current.CheckUpdatesOnStartup)
             {

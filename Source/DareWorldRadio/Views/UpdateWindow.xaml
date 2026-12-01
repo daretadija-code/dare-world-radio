@@ -3,13 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding [Update_WindowTitle]}"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
-        Width="700" Height="600"
+        Width="720" Height="620"
         MinWidth="580" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
         ShowInTaskbar="False"
         Loaded="Window_Loaded"
+        Closed="Window_Closed"
         Closing="Window_Closing">
 
     <Grid Margin="20">
@@ -21,18 +22,36 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- Modal UIA Live Regions so NVDA/JAWS announce download/install progress immediately -->
+        <TextBlock x:Name="UpdateLivePoliteText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.Name="{Binding [A11y_StatusLiveRegion]}"/>
+        <TextBlock x:Name="UpdateLiveAssertiveText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Assertive"
+                   AutomationProperties.Name="{Binding [A11y_AlertLiveRegion]}"/>
+
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock x:Name="HeaderTitleText"
                        FontSize="{DynamicResource AppTitleFontSize}"
                        FontWeight="Bold"
                        AutomationProperties.HeadingLevel="Level1"/>
-            <TextBlock x:Name="VersionSummaryText"
+            <TextBlock x:Name="UpdateKindText"
                        Margin="0,4,0,0"
-                       FontWeight="SemiBold"
+                       FontWeight="Bold"
                        Foreground="{DynamicResource AccentBrush}"/>
+            <TextBlock x:Name="VersionSummaryText"
+                       Margin="0,3,0,0"
+                       FontWeight="SemiBold"/>
             <TextBlock x:Name="PackageInfoText"
                        Margin="0,3,0,0"
+                       FontSize="{DynamicResource AppSmallFontSize}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap"/>
+            <TextBlock x:Name="AutoInstallNoteText"
+                       Margin="0,5,0,0"
                        FontSize="{DynamicResource AppSmallFontSize}"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextWrapping="Wrap"/>
@@ -60,7 +79,7 @@
                  Margin="0,0,0,12"
                  AutomationProperties.Name="{Binding [Update_ReleaseNotesLabel]}"/>
 
-        <!-- Download / Verification Status + Progress -->
+        <!-- Download / Verification / Automatic Install Progress (0% - 100%) -->
         <Border Grid.Row="3"
                 Background="{DynamicResource CardBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrushColor}"
@@ -69,10 +88,17 @@
                 Padding="12,8"
                 Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock x:Name="StatusMessageText"
-                           TextWrapping="Wrap"
-                           FontWeight="SemiBold"
-                           AutomationProperties.LiveSetting="Polite"/>
+                <DockPanel>
+                    <TextBlock x:Name="ProgressPercentText"
+                               DockPanel.Dock="Right"
+                               FontWeight="Bold"
+                               Margin="10,0,0,0"
+                               Visibility="Collapsed"/>
+                    <TextBlock x:Name="StatusMessageText"
+                               TextWrapping="Wrap"
+                               FontWeight="SemiBold"
+                               AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
                 <ProgressBar x:Name="DownloadProgressBar"
                              Height="14"
                              Minimum="0" Maximum="100" Value="0"
@@ -110,7 +136,7 @@
                     Grid.Column="3"
                     Content="{Binding [Update_Btn_UpdateNow]}"
                     Style="{StaticResource PrimaryButtonStyle}"
-                    MinWidth="145"
+                    MinWidth="155"
                     IsDefault="True"
                     Click="UpdateNowButton_Click"
                     AutomationProperties.Name="{Binding [Update_Btn_UpdateNow]}"/>

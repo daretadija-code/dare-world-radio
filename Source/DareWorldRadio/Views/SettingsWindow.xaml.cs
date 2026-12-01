@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using DareWorldRadio.Services;
 using DareWorldRadio.ViewModels;
 
@@ -66,31 +68,255 @@ public partial class SettingsWindow : Window
         };
     }
 
-    private void ShortcutBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        // Allow Tab / Shift+Tab / Escape to work normally for keyboard accessibility
-        if (e.Key is Key.Tab or Key.Escape)
+        _vm.AccessibilityService.PushModalLiveRegions(SettingsLivePoliteText, SettingsLiveAssertiveText);
+
+        // Always open on the 1st tab with deterministic keyboard focus on its TabItem header
+        SelectAndFocusTab(0);
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        {
+            if (IsLoaded && SettingsTabControl.SelectedIndex == 0 && !IsFocusOnTabItemHeader(Keyboard.FocusedElement))
+            {
+                SelectAndFocusTab(0);
+            }
+        });
+    }
+
+    private void SettingsTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, SettingsTabControl))
             return;
+
+        SyncTabStops(SettingsTabControl.SelectedIndex);
+        if (SettingsTabControl.SelectedItem is TabItem selectedTab)
+        {
+            selectedTab.BringIntoView();
+        }
+    }
+
+    private void SyncTabStops(int selectedIndex)
+    {
+        for (var i = 0; i < SettingsTabControl.Items.Count; i++)
+        {
+            if (SettingsTabControl.Items[i] is TabItem ti)
+            {
+                ti.IsTabStop = i == selectedIndex;
+            }
+        }
+    }
+
+    private void Window_Closed(object? sender, EventArgs e)
+    {
+        _vm.AccessibilityService.PopModalLiveRegions(SettingsLivePoliteText, SettingsLiveAssertiveText);
+    }
+
+    /// <summary>
+    /// Selects a tab strictly by index (0..9), scrolls its header into view, and keeps keyboard focus
+    /// directly on the selected TabItem so no tab is ever skipped and no child control steals focus.
+    /// </summary>
+    public bool SelectAndFocusTab(int index)
+    {
+        var count = SettingsTabControl.Items.Count;
+        if (count == 0) return false;
+
+        var clamped = Math.Clamp(index, 0, count - 1);
+        SettingsTabControl.SelectedIndex = clamped;
+        SyncTabStops(clamped);
+
+        if (SettingsTabControl.Items[clamped] is TabItem tabItem)
+        {
+            tabItem.BringIntoView();
+            tabItem.Focus();
+            Keyboard.Focus(tabItem);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Moves tab selection strictly by delta (-1 for Left, +1 for Right) without ever skipping tabs.
+    /// </summary>
+    public int NavigateTabByDelta(int delta)
+    {
+        var count = SettingsTabControl.Items.Count;
+        if (count == 0) return -1;
+
+        var current = SettingsTabControl.SelectedIndex;
+        if (current < 0) current = 0;
+
+        var next = Math.Clamp(current + delta, 0, count - 1);
+        SelectAndFocusTab(next);
+        return next;
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        // Support Ctrl+Tab and Ctrl+Shift+Tab across the entire Settings window (unless capturing a shortcut)
+        if (!_vm.IsCapturingShortcut && e.Key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            var delta = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
+            var count = SettingsTabControl.Items.Count;
+            if (count > 0)
+            {
+                var current = Math.Max(0, SettingsTabControl.SelectedIndex);
+                var next = (current + delta + count) % count;
+                SelectAndFocusTab(next);
+                e.Handled = true;
+            }
+        }
+    }
+
+    private void SettingsTabControl_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (!IsFocusOnTabItemHeader(e.OriginalSource))
+            return;
+
+        if (Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        switch (e.Key)
+        {
+            case Key.Right:
+                NavigateTabByDelta(+1);
+                e.Handled = true;
+                break;
+            case Key.Left:
+                NavigateTabByDelta(-1);
+                e.Handled = true;
+                break;
+            case Key.Home:
+                SelectAndFocusTab(0);
+                e.Handled = true;
+                break;
+            case Key.End:
+                SelectAndFocusTab(SettingsTabControl.Items.Count - 1);
+                e.Handled = true;
+                break;
+            case Key.Up:
+            case Key.Down:
+                // Prevent WPF spatial navigation from jumping unexpectedly off the tab strip
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private bool IsFocusOnTabItemHeader(object? originalSource)
+    {
+        if (ReferenceEquals(originalSource, SettingsTabControl))
+        {
+            return true;
+        }
+
+        if (originalSource is TabItem directTab && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(directTab), SettingsTabControl))
+        {
+            return true;
+        }
+
+        if (Keyboard.FocusedElement is TabItem focusedTab && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(focusedTab), SettingsTabControl))
+        {
+            return true;
+        }
+
+        if (originalSource is DependencyObject dep)
+        {
+            var current = dep;
+            while (current is not null)
+            {
+                if (current is TabItem parentTab)
+                {
+                    return ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(parentTab), SettingsTabControl);
+                }
+                if (current is ContentPresenter cp && cp.Name == "PART_SelectedContentHost")
+                {
+                    return false;
+                }
+                current = VisualTreeHelper.GetParent(current);
+            }
+        }
+
+        return false;
+    }
+
+    private void HelpTopicsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            HelpContentTextBox.Focus();
+            HelpContentTextBox.CaretIndex = 0;
+        }
+    }
+
+    private void ShortcutsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _vm.SelectedShortcutRow is not null)
+        {
+            e.Handled = true;
+            StartShortcutCaptureInUi();
+        }
+    }
+
+    private void ShortcutsListBox_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm.SelectedShortcutRow is not null)
+        {
+            StartShortcutCaptureInUi();
+        }
+    }
+
+    private void ChangeShortcutButton_Click(object sender, RoutedEventArgs e)
+    {
+        StartShortcutCaptureInUi();
+    }
+
+    private void StartShortcutCaptureInUi()
+    {
+        _vm.BeginShortcutCapture();
+        ShortcutCaptureBox.Focus();
+        Keyboard.Focus(ShortcutCaptureBox);
+    }
+
+    private void ShortcutCaptureBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_vm.SelectedShortcutRow is not null && !_vm.IsCapturingShortcut)
+        {
+            _vm.BeginShortcutCapture();
+        }
+    }
+
+    private void ShortcutCaptureBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_vm.IsCapturingShortcut)
+        {
+            _vm.IsCapturingShortcut = false;
+            _vm.ShortcutCapturePrompt = _vm.SelectedShortcutRow?.Gesture ?? string.Empty;
+        }
+    }
+
+    private void ShortcutCaptureBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        // Allow Tab / Shift+Tab to leave the capture box cleanly for keyboard accessibility
+        if (e.Key == Key.Tab && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            return;
+
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _vm.CancelShortcutCapture();
+            e.Handled = true;
+            ShortcutsListBox.Focus();
+            return;
+        }
 
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        if (ShortcutParser.IsModifierKey(key))
         {
             e.Handled = true;
             return;
         }
 
-        // Require at least Ctrl or Alt so shortcuts never interfere with normal typing or screen readers
         var modifiers = Keyboard.Modifiers;
-        if (!modifiers.HasFlag(ModifierKeys.Control) && !modifiers.HasFlag(ModifierKeys.Alt))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (sender is System.Windows.Controls.TextBox tb && tb.DataContext is ShortcutBindingRow row)
-        {
-            row.Gesture = ShortcutParser.Format(modifiers, key);
-            e.Handled = true;
-        }
+        _vm.TryAssignShortcut(_vm.SelectedShortcutRow, modifiers, key);
+        e.Handled = true;
     }
 }

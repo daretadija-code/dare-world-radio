@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.2.0"
+        Title="Dare World Radio 2.3.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -154,7 +154,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Row 0: Back Button, Section Title, Random Station, Check Updates, Refresh DB -->
+                    <!-- Row 0: Back Button, Section Title, Voice Commands, Random Station, Refresh DB -->
                     <Grid Grid.Row="0" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -193,17 +193,6 @@
                                     Style="{StaticResource PrimaryButtonStyle}"
                                     Margin="0,0,6,2"
                                     AutomationProperties.Name="{Binding Loc[Btn_RandomStation]}"/>
-                            <Button x:Name="CheckUpdatesHeaderButton"
-                                    Content="{Binding Loc[Update_Btn_CheckAndInstall]}"
-                                    Command="{Binding CheckForUpdatesManualCommand}"
-                                    IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}"
-                                    Margin="0,0,6,2"
-                                    AutomationProperties.Name="{Binding Loc[Update_Btn_CheckAndInstall]}"/>
-                            <Button x:Name="ManualDownloadHeaderButton"
-                                    Content="{Binding Loc[Update_Btn_ManualDownload]}"
-                                    Command="{Binding OpenManualDownloadPageCommand}"
-                                    Margin="0,0,6,2"
-                                    AutomationProperties.Name="{Binding Loc[Update_Btn_ManualDownload]}"/>
                             <Button x:Name="RefreshDbButton"
                                     Content="{Binding Loc[Btn_RefreshDb]}"
                                     Command="{Binding RefreshDatabaseCommand}"

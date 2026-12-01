@@ -3,12 +3,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding Loc[Settings_Title]}"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
-        Width="820" Height="660"
-        MinWidth="700" MinHeight="560"
+        Width="960" Height="700"
+        MinWidth="760" MinHeight="580"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        Loaded="Window_Loaded"
+        Closed="Window_Closed"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -17,11 +20,72 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TabControl Grid.Row="0" Padding="14" AutomationProperties.Name="{Binding Loc[Settings_Title]}">
+        <!-- Modal UIA Live Regions so NVDA and JAWS announce shortcut/save feedback immediately -->
+        <TextBlock x:Name="SettingsLivePoliteText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.Name="{Binding Loc[A11y_StatusLiveRegion]}"/>
+        <TextBlock x:Name="SettingsLiveAssertiveText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Assertive"
+                   AutomationProperties.Name="{Binding Loc[A11y_AlertLiveRegion]}"/>
 
-            <!-- 1. GENERAL -->
-            <TabItem Header="{Binding Loc[Settings_Cat_General]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- Single-Row Scrollable TabControl (NEVER wraps/reorders rows; strict Left/Right 1..10 navigation) -->
+        <TabControl x:Name="SettingsTabControl"
+                    Grid.Row="0"
+                    Padding="14"
+                    AutomationProperties.Name="{Binding Loc[Settings_Title]}"
+                    PreviewKeyDown="SettingsTabControl_PreviewKeyDown"
+                    SelectionChanged="SettingsTabControl_SelectionChanged">
+            <TabControl.Resources>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <!-- Only the active tab is a Tab stop so Shift+Tab from tab content ALWAYS returns to the active tab -->
+                    <Setter Property="IsTabStop" Value="{Binding IsSelected, RelativeSource={RelativeSource Self}}"/>
+                </Style>
+            </TabControl.Resources>
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="TabHeaderScrollViewer"
+                                      Grid.Row="0"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      Focusable="False"
+                                      CanContentScroll="False"
+                                      Padding="0,0,0,2">
+                            <StackPanel x:Name="HeaderPanel"
+                                        Orientation="Horizontal"
+                                        IsItemsHost="True"
+                                        KeyboardNavigation.TabNavigation="Local"
+                                        KeyboardNavigation.DirectionalNavigation="None"/>
+                        </ScrollViewer>
+                        <Border Grid.Row="1"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="0,6,6,6"
+                                Padding="{TemplateBinding Padding}"
+                                KeyboardNavigation.TabNavigation="Local"
+                                KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              ContentSource="SelectedContent"
+                                              Focusable="False"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </TabControl.Template>
+
+            <!-- 1. OPŠTA PODEŠAVANJA (GENERAL) -->
+            <TabItem x:Name="TabGeneral"
+                     Header="{Binding Loc[Settings_Cat_General]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
+                     AutomationProperties.PositionInSet="1"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_StartMinimized]}" IsChecked="{Binding StartMinimized}" Margin="0,6"/>
@@ -39,9 +103,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 2. PLAYBACK -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Playback]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 2. REPRODUKCIJA (PLAYBACK) -->
+            <TabItem x:Name="TabPlayback"
+                     Header="{Binding Loc[Settings_Cat_Playback]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
+                     AutomationProperties.PositionInSet="2"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
@@ -70,9 +138,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 3. DATABASE -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Database]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 3. BAZA RADIO-STANICA (DATABASE) -->
+            <TabItem x:Name="TabDatabase"
+                     Header="{Binding Loc[Settings_Cat_Database]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
+                     AutomationProperties.PositionInSet="3"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_OnlyWorkingStations]}" IsChecked="{Binding OnlyWorkingStations}" Margin="0,6"/>
@@ -115,9 +187,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 4. APPEARANCE -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Appearance]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 4. IZGLED (APPEARANCE) -->
+            <TabItem x:Name="TabAppearance"
+                     Header="{Binding Loc[Settings_Cat_Appearance]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
+                     AutomationProperties.PositionInSet="4"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
                         <ComboBox x:Name="ThemeCombo"
@@ -144,42 +220,26 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 5. ACCESSIBILITY -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Accessibility]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 5. PRISTUPAČNOST I GLASOVNE KOMANDE (ACCESSIBILITY & VOICE COMMANDS) -->
+            <TabItem x:Name="TabAccessibility"
+                     Header="{Binding Loc[Settings_Cat_Accessibility]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
+                     AutomationProperties.PositionInSet="5"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
                         <CheckBox Content="{Binding Loc[Set_AnnounceSong]}" IsChecked="{Binding AnnounceSongChanges}" Margin="0,5"/>
                         <CheckBox Content="{Binding Loc[Set_AccessibleNotifications]}" IsChecked="{Binding AccessibleNotificationsEnabled}" Margin="0,5"/>
 
-                        <TextBlock Text="{Binding Loc[Set_ShortcutsHeader]}" FontWeight="SemiBold" Margin="0,14,0,8" TextWrapping="Wrap"/>
+                        <Separator Margin="0,14,0,12"/>
 
-                        <ItemsControl ItemsSource="{Binding ShortcutRows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="190"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}" VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1"
-                                                 Text="{Binding Gesture, Mode=TwoWay}"
-                                                 IsReadOnly="True"
-                                                 AutomationProperties.Name="{Binding DisplayName}"
-                                                 PreviewKeyDown="ShortcutBox_PreviewKeyDown"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+                        <TextBlock Text="{Binding Loc[Settings_Cat_Voice]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"
+                                   AutomationProperties.HeadingLevel="Level2"/>
 
-            <!-- 6. VOICE COMMANDS -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Voice]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Voice_LanguageLabel]}" Target="{Binding ElementName=SetVoiceLanguageCombo}"/>
                         <ComboBox x:Name="SetVoiceLanguageCombo"
                                   Width="280"
@@ -187,29 +247,33 @@
                                   ItemsSource="{Binding VoiceLanguages}"
                                   SelectedItem="{Binding SelectedVoiceLanguage}"
                                   DisplayMemberPath="DisplayName"
-                                  Margin="0,4,0,12"
+                                  Margin="0,4,0,10"
                                   AutomationProperties.Name="{Binding Loc[Voice_LanguageLabel]}"/>
 
                         <TextBlock Text="{Binding VoiceMicrophoneSummary}"
                                    FontWeight="SemiBold"
                                    TextWrapping="Wrap"
-                                   Margin="0,4,0,10"/>
+                                   Margin="0,4,0,8"/>
 
                         <TextBlock Text="{Binding Loc[Voice_PrivacyNote]}"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Margin="0,0,0,10"/>
+                                   Margin="0,0,0,8"/>
 
                         <TextBlock Text="{Binding Loc[Voice_SupportedCommandsList]}"
                                    TextWrapping="Wrap"
-                                   Margin="0,4,0,0"/>
+                                   Margin="0,2,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 7. PRIVACY -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Privacy]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 6. PRIVATNOST (PRIVACY) -->
+            <TabItem x:Name="TabPrivacy"
+                     Header="{Binding Loc[Settings_Cat_Privacy]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
+                     AutomationProperties.PositionInSet="6"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
 
@@ -228,9 +292,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 8. RECORDING -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Recording]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 7. SNIMANJE (RECORDING) -->
+            <TabItem x:Name="TabRecording"
+                     Header="{Binding Loc[Settings_Cat_Recording]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
+                     AutomationProperties.PositionInSet="7"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
                         <Grid Margin="0,4,0,12">
@@ -275,9 +343,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 9. UPDATES -->
-            <TabItem Header="{Binding Loc[Settings_Cat_Updates]}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <!-- 8. AŽURIRANJA (UPDATES) -->
+            <TabItem x:Name="TabUpdates"
+                     Header="{Binding Loc[Settings_Cat_Updates]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
+                     AutomationProperties.PositionInSet="8"
+                     AutomationProperties.SizeOfSet="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,14"/>
 
@@ -294,6 +366,11 @@
                         <TextBlock Text="{Binding Loc[Update_OfficialSourceNote]}"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Margin="0,0,0,10"/>
+
+                        <TextBlock Text="{Binding Loc[Update_AutoSeamlessNote]}"
+                                   TextWrapping="Wrap"
+                                   FontWeight="SemiBold"
                                    Margin="0,0,0,14"/>
 
                         <WrapPanel>
@@ -311,8 +388,256 @@
                                     Margin="0,0,0,8"
                                     AutomationProperties.Name="{Binding Loc[Update_Btn_ManualDownload]}"/>
                         </WrapPanel>
+
+                        <TextBlock x:Name="SetUpdateStatusText"
+                                   Text="{Binding UpdateStatusMessage}"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Visibility="{Binding HasUpdateStatusMessage, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- 9. POMOĆ (HELP — ACCESSIBLE USER GUIDE) -->
+            <TabItem x:Name="TabHelp"
+                     Header="{Binding Loc[Settings_Cat_Help]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
+                     AutomationProperties.PositionInSet="9"
+                     AutomationProperties.SizeOfSet="10">
+                <Grid Margin="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding Loc[Help_NavigationHint]}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10"/>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="270" MinWidth="210"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Topic selector list (TabNavigation=Once for NVDA/JAWS) -->
+                        <DockPanel Grid.Column="0">
+                            <Label DockPanel.Dock="Top"
+                                   Content="{Binding Loc[Help_TopicsLabel]}"
+                                   Target="{Binding ElementName=HelpTopicsListBox}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4"/>
+                            <ListBox x:Name="HelpTopicsListBox"
+                                     ItemsSource="{Binding HelpTopics}"
+                                     SelectedItem="{Binding SelectedHelpTopic, Mode=TwoWay}"
+                                     KeyboardNavigation.TabNavigation="Once"
+                                     KeyboardNavigation.DirectionalNavigation="Contained"
+                                     AutomationProperties.Name="{Binding Loc[Help_TopicsLabel]}"
+                                     KeyDown="HelpTopicsListBox_KeyDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                        <Setter Property="Padding" Value="8,6"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+
+                        <!-- Right: Read-only focusable TextBox with caret for line-by-line NVDA/JAWS reading -->
+                        <DockPanel Grid.Column="2">
+                            <Label DockPanel.Dock="Top"
+                                   Content="{Binding CurrentHelpTitle}"
+                                   Target="{Binding ElementName=HelpContentTextBox}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4"/>
+                            <TextBox x:Name="HelpContentTextBox"
+                                     Text="{Binding CurrentHelpContent, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     IsReadOnlyCaretVisible="True"
+                                     Focusable="True"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     VerticalContentAlignment="Top"
+                                     Padding="12,10"
+                                     AutomationProperties.Name="{Binding CurrentHelpTitle}"/>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- 10. TASTATURNE PREČICE (KEYBOARD SHORTCUTS CUSTOMIZATION) -->
+            <TabItem x:Name="TabShortcuts"
+                     Header="{Binding Loc[Settings_Cat_Shortcuts]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
+                     AutomationProperties.PositionInSet="10"
+                     AutomationProperties.SizeOfSet="10">
+                <Grid Margin="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Intro / accessibility instructions -->
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding Loc[Shortcut_TabInstructions]}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,8"/>
+
+                    <!-- List of all 18 shortcuts -->
+                    <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                        <Label DockPanel.Dock="Top"
+                               Content="{Binding Loc[Shortcut_ListLabel]}"
+                               Target="{Binding ElementName=ShortcutsListBox}"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,4"/>
+                        <ListBox x:Name="ShortcutsListBox"
+                                 ItemsSource="{Binding ShortcutRows}"
+                                 SelectedItem="{Binding SelectedShortcutRow, Mode=TwoWay}"
+                                 KeyboardNavigation.TabNavigation="Once"
+                                 KeyboardNavigation.DirectionalNavigation="Contained"
+                                 AutomationProperties.Name="{Binding Loc[Shortcut_ListLabel]}"
+                                 KeyDown="ShortcutsListBox_KeyDown"
+                                 MouseDoubleClick="ShortcutsListBox_DoubleClick">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                    <Setter Property="Padding" Value="10,7"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="180"/>
+                                            <ColumnDefinition Width="170"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Gesture}" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding DefaultGesture, StringFormat=({0})}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <!-- Selected shortcut editor panel -->
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,10"
+                            Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock x:Name="SelectedShortcutSummaryText"
+                                       Text="{Binding SelectedShortcutSummary}"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8"/>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="260"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Label Grid.Column="0"
+                                       Content="{Binding Loc[Shortcut_NewCombinationLabel]}"
+                                       Target="{Binding ElementName=ShortcutCaptureBox}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+
+                                <TextBox x:Name="ShortcutCaptureBox"
+                                         Grid.Column="1"
+                                         Text="{Binding ShortcutCapturePrompt, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         IsReadOnlyCaretVisible="False"
+                                         ToolTip="{Binding Loc[Shortcut_CaptureHint]}"
+                                         AutomationProperties.Name="{Binding Loc[Shortcut_NewCombinationLabel]}"
+                                         AutomationProperties.HelpText="{Binding Loc[Shortcut_CaptureHint]}"
+                                         GotKeyboardFocus="ShortcutCaptureBox_GotKeyboardFocus"
+                                         LostKeyboardFocus="ShortcutCaptureBox_LostKeyboardFocus"
+                                         PreviewKeyDown="ShortcutCaptureBox_PreviewKeyDown"/>
+
+                                <WrapPanel Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Button x:Name="ChangeShortcutButton"
+                                            Content="{Binding Loc[Shortcut_Btn_Change]}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Margin="0,0,8,0"
+                                            Click="ChangeShortcutButton_Click"
+                                            IsEnabled="{Binding HasSelectedShortcut}"
+                                            AutomationProperties.Name="{Binding Loc[Shortcut_Btn_Change]}"/>
+                                    <Button x:Name="ResetSingleShortcutButton"
+                                            Content="{Binding Loc[Shortcut_Btn_ResetSingle]}"
+                                            Command="{Binding ResetSelectedShortcutCommand}"
+                                            IsEnabled="{Binding HasSelectedShortcut}"
+                                            Margin="0,0,8,0"
+                                            AutomationProperties.Name="{Binding Loc[Shortcut_Btn_ResetSingle]}"/>
+                                </WrapPanel>
+                            </Grid>
+
+                            <WrapPanel>
+                                <Button x:Name="ResetAllShortcutsButton"
+                                        Content="{Binding Loc[Shortcut_Btn_ResetAll]}"
+                                        Command="{Binding ResetAllShortcutsCommand}"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        AutomationProperties.Name="{Binding Loc[Shortcut_Btn_ResetAll]}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live feedback / duplicate warning banner -->
+                    <Border Grid.Row="3"
+                            Padding="10,7"
+                            CornerRadius="6"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderThickness="1.5"
+                            Visibility="{Binding HasShortcutFeedback, Converter={StaticResource BoolToVis}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsShortcutFeedbackWarning}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock x:Name="ShortcutFeedbackText"
+                                   Text="{Binding ShortcutFeedbackMessage}"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Assertive">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShortcutFeedbackWarning}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                </Grid>
             </TabItem>
         </TabControl>
 
@@ -333,7 +658,7 @@
                        AutomationProperties.LiveSetting="Assertive"/>
         </Border>
 
-        <!-- Dialog Footer Buttons (No separate Close button; Save Changes persists and auto-closes) -->
+        <!-- Dialog Footer Buttons (Save Changes persists and auto-closes) -->
         <Grid Grid.Row="2" Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>

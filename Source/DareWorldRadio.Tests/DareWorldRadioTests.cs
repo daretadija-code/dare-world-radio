@@ -300,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.2.0", license);
+            Assert.Contains("2.3.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -359,11 +359,12 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.2.0", LicenseContentProvider.AppVersion);
-        Assert.True(UpdateService.IsNewerVersion("2.1.0", "2.2.0"));
-        Assert.True(UpdateService.IsNewerVersion("2.2.0", "v2.3.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.2.0", "v2.2.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.2.0", "v2.1.0"));
+        Assert.Equal("2.3.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.2.0", "2.3.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.3.0", "v2.3.1"));
+        Assert.True(UpdateService.IsNewerVersion("2.3.0", "v3.0.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.3.0", "v2.3.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.3.0", "v2.2.0"));
 
         // 2. Strict official GitHub repo URL validation
         Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
@@ -871,5 +872,230 @@ public sealed class DareWorldRadioTests : IDisposable
         var badExe = Path.Combine(_tempDir, "bad_setup.exe");
         await File.WriteAllTextAsync(badExe, "not a windows executable");
         Assert.False(UpdateService.IsValidWindowsExecutableHeader(badExe));
+    }
+
+    [Fact]
+    public async Task ShortcutsTab_Customize_DuplicateWarning_SingleReset_FactoryReset_And_AutoSavePersist_Work()
+    {
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+        var settings = new SettingsService(_paths, _log);
+        var loc = new LocalizationService(_paths, _log);
+        loc.SetLanguage("sr-Latn");
+        var a11y = new AccessibilityService(settings);
+        var theme = new ThemeService();
+        using var api = new RadioBrowserApiService(_log);
+        using var player = new RadioPlayerService(_log, db, settings);
+        using var recorder = new RecordingService(_paths, settings, _log);
+        using var updater = new UpdateService(_paths, _log);
+        using var voice = new VoiceCommandService(_paths, _log);
+        using var mainVm = new ViewModels.MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, _log)
+        {
+            ForceSynchronousUiUpdates = true
+        };
+
+        var settingsVm = new ViewModels.SettingsViewModel(mainVm);
+        Assert.Equal(18, settingsVm.ShortcutRows.Count);
+
+        var playPauseRow = settingsVm.ShortcutRows.Single(r => r.ActionKey == ShortcutActionNames.PlayPause);
+        var stopRow = settingsVm.ShortcutRows.Single(r => r.ActionKey == ShortcutActionNames.Stop);
+        Assert.Equal("Ctrl+P", playPauseRow.Gesture);
+        Assert.Equal("Ctrl+S", stopRow.Gesture);
+
+        // 1. Duplicate check MUST block assigning Stop's shortcut (Ctrl+S) to PlayPause and display a warning
+        var dupOk = settingsVm.TryAssignShortcut(playPauseRow, ModifierKeys.Control, Key.S);
+        Assert.False(dupOk);
+        Assert.Equal("Ctrl+P", playPauseRow.Gesture);
+        Assert.True(settingsVm.IsShortcutFeedbackWarning);
+        Assert.Contains("Ctrl+S", settingsVm.ShortcutFeedbackMessage);
+
+        // 2. Reject unmodified regular letter or reserved F6
+        Assert.False(settingsVm.TryAssignShortcut(playPauseRow, ModifierKeys.None, Key.A));
+        Assert.False(settingsVm.TryAssignShortcut(playPauseRow, ModifierKeys.None, Key.F6));
+
+        // 3. Assign valid new combination (Ctrl+Alt+P) -> auto-saves IMMEDIATELY to disk without clicking Save!
+        var ok = settingsVm.TryAssignShortcut(playPauseRow, ModifierKeys.Control | ModifierKeys.Alt, Key.P);
+        Assert.True(ok);
+        Assert.Equal("Ctrl+Alt+P", playPauseRow.Gesture);
+        Assert.False(settingsVm.IsShortcutFeedbackWarning);
+        Assert.Contains("Ctrl+Alt+P", settingsVm.ShortcutFeedbackMessage);
+
+        // 4. Function key assignment (F8) works and auto-saves immediately
+        Assert.True(settingsVm.TryAssignShortcut(stopRow, ModifierKeys.None, Key.F8));
+        Assert.Equal("F8", stopRow.Gesture);
+
+        // 5. Simulate app restart -> reload settings from disk and verify BOTH customized shortcuts persisted
+        var restarted = new SettingsService(_paths, _log);
+        Assert.Equal("Ctrl+Alt+P", restarted.Current.Shortcuts[ShortcutActionNames.PlayPause]);
+        Assert.Equal("F8", restarted.Current.Shortcuts[ShortcutActionNames.Stop]);
+
+        // 6. Reset single shortcut (PlayPause) restores Ctrl+P and auto-saves
+        settingsVm.SelectedShortcutRow = playPauseRow;
+        settingsVm.ResetSelectedShortcutCommand.Execute(null);
+        Assert.Equal("Ctrl+P", playPauseRow.Gesture);
+        var afterSingleReset = new SettingsService(_paths, _log);
+        Assert.Equal("Ctrl+P", afterSingleReset.Current.Shortcuts[ShortcutActionNames.PlayPause]);
+        Assert.Equal("F8", afterSingleReset.Current.Shortcuts[ShortcutActionNames.Stop]);
+
+        // 7. Reset all shortcuts restores all 18 factory defaults and auto-saves
+        settingsVm.ConfirmRequested += _ => true;
+        settingsVm.ResetAllShortcutsCommand.Execute(null);
+        Assert.Equal("Ctrl+S", stopRow.Gesture);
+        var afterAllReset = new SettingsService(_paths, _log);
+        Assert.Equal("Ctrl+S", afterAllReset.Current.Shortcuts[ShortcutActionNames.Stop]);
+
+        // 8. Help topics exist in all 8 languages and cover real features
+        foreach (var lang in LocalizationService.SupportedLanguages)
+        {
+            loc.SetLanguage(lang.Code);
+            var topics = HelpContentProvider.GetTopics(loc, afterAllReset.Current.Shortcuts);
+            Assert.True(topics.Count >= 12, $"Language {lang.Code} should have complete + 12 help topics");
+            Assert.Contains("Ctrl+F", topics[0].Content);
+        }
+    }
+
+    [Fact]
+    public async Task AutomaticUpdater_SmallAndMajor_WizardFreeArgs_DataBackup_Lock_PatchRollback_And_ClassicWizard_Work()
+    {
+        // 1. Small vs Major update classification
+        Assert.Equal(UpdateKind.SmallUpdate, UpdateService.ClassifyUpdateKind("2.3.0", "2.3.1"));
+        Assert.Equal(UpdateKind.SmallUpdate, UpdateService.ClassifyUpdateKind("2.3.0", "2.4.0"));
+        Assert.Equal(UpdateKind.MajorUpdate, UpdateService.ClassifyUpdateKind("2.3.0", "3.0.0"));
+
+        // 2. Wizard-free silent installer arguments preserve install path and saved language across all 8 languages
+        var silentArgs = UpdateService.BuildSilentInstallerArguments(@"C:\Users\Dare\AppData\Local\Programs\Dare World Radio", "sr-Cyrl", @"C:\Logs\upd.log");
+        Assert.Contains("/VERYSILENT", silentArgs);
+        Assert.Contains("/SUPPRESSMSGBOXES", silentArgs);
+        Assert.Contains("/NORESTART", silentArgs);
+        Assert.Contains("/SP-", silentArgs);
+        Assert.Contains("/AUTOUPDATE=1", silentArgs);
+        Assert.Contains("/CURRENTUSER", silentArgs);
+        Assert.Contains("/LANG=serbian_cyrillic", silentArgs);
+        Assert.Contains("/DIR=\"C:\\Users\\Dare\\AppData\\Local\\Programs\\Dare World Radio\"", silentArgs);
+        var elevatedArgs = UpdateService.BuildSilentInstallerArguments(@"C:\Program Files\Dare World Radio", "en", @"C:\Logs\upd.log", requiresElevation: true);
+        Assert.Contains("/ALLUSERS", elevatedArgs);
+        Assert.Contains("/LANG=english", elevatedArgs);
+        Assert.Equal("serbian_latin", UpdateService.MapLanguageCodeToInnoLang("sr-Latn"));
+        Assert.Equal("english", UpdateService.MapLanguageCodeToInnoLang("en"));
+        Assert.Equal("german", UpdateService.MapLanguageCodeToInnoLang("de"));
+
+        // Verify generated PowerShell supervisor scripts use Copy-MergeTree (never nest Resources\Resources)
+        var archiveScript = UpdateService.BuildArchiveUpdatePowerShellScript(
+            999999, _tempDir, _tempDir, _tempDir, _tempDir, _tempDir,
+            Path.Combine(_tempDir, "settings.json"), Path.Combine(_tempDir, "db.db"),
+            "DareWorldRadio.exe", Path.Combine(_tempDir, "lock"), Path.Combine(_tempDir, "fail.json"),
+            Path.Combine(_tempDir, "upd.log"), "2.3.0", "2.3.1", isOverlayPatch: true);
+        Assert.Contains("function Copy-MergeTree", archiveScript);
+        Assert.Contains("Copy-MergeTree -srcDir $payloadDir -dstDir $targetDir", archiveScript);
+
+        var silentScript = UpdateService.BuildSilentInstallerUpdateScript(
+            999999, "setup.exe", silentArgs, _tempDir, "DareWorldRadio.exe", _tempDir, _tempDir, _tempDir,
+            Path.Combine(_tempDir, "db.db"), Path.Combine(_tempDir, "settings.json"),
+            Path.Combine(_tempDir, "lock"), Path.Combine(_tempDir, "fail.json"),
+            Path.Combine(_tempDir, "upd.log"), "2.3.0", "3.0.0", requiresElevation: false);
+        Assert.Contains("function Copy-MergeTree", silentScript);
+        Assert.Contains("Copy-MergeTree -srcDir $appBackupDir -dstDir $installDir", silentScript);
+
+        // 3. Release JSON parsing selects SmallPatchZip for SmallUpdate (when writable & present) and SilentInstaller for MajorUpdate
+        var shaSetup = new string('1', 64);
+        var shaPatch = new string('2', 64);
+        var shaPortable = new string('3', 64);
+        string MakeReleaseJson(string tag) => $$"""
+            {
+              "tag_name": "{{tag}}",
+              "name": "Dare World Radio {{tag}}",
+              "html_url": "https://github.com/daretadija-code/dare-world-radio/releases/tag/{{tag}}",
+              "body": "SHA256:\nDare.World.Radio.Setup.exe {{shaSetup}}\nDare.World.Radio.Update.zip {{shaPatch}}\nDare.World.Radio.Portable.zip {{shaPortable}}",
+              "assets": [
+                { "name": "Dare.World.Radio.Setup.exe", "size": 150000000, "browser_download_url": "https://github.com/daretadija-code/dare-world-radio/releases/download/{{tag}}/Dare.World.Radio.Setup.exe" },
+                { "name": "Dare.World.Radio.Update.zip", "size": 8000000, "browser_download_url": "https://github.com/daretadija-code/dare-world-radio/releases/download/{{tag}}/Dare.World.Radio.Update.zip" },
+                { "name": "Dare.World.Radio.Portable.zip", "size": 155000000, "browser_download_url": "https://github.com/daretadija-code/dare-world-radio/releases/download/{{tag}}/Dare.World.Radio.Portable.zip" }
+              ]
+            }
+            """;
+
+        using var updater = new UpdateService(_paths, _log);
+        var smallWritable = await updater.ParseReleaseJsonAsync(MakeReleaseJson("v2.3.1"), isPortableMode: false, currentVersion: "2.3.0", allowSmallPatchZip: true);
+        Assert.NotNull(smallWritable);
+        Assert.Equal(UpdateKind.SmallUpdate, smallWritable!.UpdateKind);
+        Assert.Equal(UpdateDeliveryMode.SmallPatchZip, smallWritable.DeliveryMode);
+        Assert.Equal("Dare.World.Radio.Update.zip", smallWritable.PackageFileName);
+        Assert.Equal(shaPatch, smallWritable.ExpectedSha256);
+
+        var majorRelease = await updater.ParseReleaseJsonAsync(MakeReleaseJson("v3.0.0"), isPortableMode: false, currentVersion: "2.3.0", allowSmallPatchZip: true);
+        Assert.NotNull(majorRelease);
+        Assert.Equal(UpdateKind.MajorUpdate, majorRelease!.UpdateKind);
+        Assert.Equal(UpdateDeliveryMode.SilentInstaller, majorRelease.DeliveryMode);
+        Assert.Equal("Dare.World.Radio.Setup.exe", majorRelease.PackageFileName);
+        Assert.Equal(shaSetup, majorRelease.ExpectedSha256);
+
+        // 4. User data backup snapshot preserves settings.json + SQLite DB
+        var settingsSvc = new SettingsService(_paths, _log);
+        var s = settingsSvc.Current.Clone();
+        s.LanguageCode = "en";
+        s.Shortcuts[ShortcutActionNames.ToggleMute] = "Alt+M";
+        settingsSvc.Save(s);
+        var db = new DatabaseService(_paths, _log);
+        await db.InitializeAsync();
+        var backupDir = updater.BackupUserDataSnapshot();
+        Assert.True(File.Exists(Path.Combine(backupDir, "settings.json")));
+        Assert.True(File.Exists(Path.Combine(backupDir, "dare_world_radio.db")));
+
+        // 5. Small overlay patch preserves untouched runtime files & user data AND rolls back cleanly on failure
+        var appDir = Path.Combine(_tempDir, "InstalledApp");
+        var patchDir = Path.Combine(_tempDir, "PatchPayload");
+        var patchBackup = Path.Combine(_tempDir, "PatchBackup");
+        Directory.CreateDirectory(appDir);
+        Directory.CreateDirectory(Path.Combine(appDir, "libvlc"));
+        await File.WriteAllTextAsync(Path.Combine(appDir, "DareWorldRadio.exe"), "OLD_EXE");
+        await File.WriteAllTextAsync(Path.Combine(appDir, "DareWorldRadio.dll"), "OLD_DLL_230");
+        await File.WriteAllTextAsync(Path.Combine(appDir, "libvlc", "libvlc.dll"), "UNTAMPERED_LIBVLC");
+
+        Directory.CreateDirectory(patchDir);
+        await File.WriteAllTextAsync(Path.Combine(patchDir, "DareWorldRadio.dll"), "NEW_DLL_231");
+
+        var failOverlay = UpdateService.ApplyPortableUpdateWithRollback(appDir, patchDir, patchBackup, simulateFailureAfterCopy: true, isOverlayPatch: true);
+        Assert.False(failOverlay.Success);
+        Assert.True(failOverlay.RolledBack);
+        Assert.Equal("OLD_DLL_230", await File.ReadAllTextAsync(Path.Combine(appDir, "DareWorldRadio.dll")));
+        Assert.Equal("UNTAMPERED_LIBVLC", await File.ReadAllTextAsync(Path.Combine(appDir, "libvlc", "libvlc.dll")));
+
+        var okOverlay = UpdateService.ApplyPortableUpdateWithRollback(appDir, patchDir, patchBackup, simulateFailureAfterCopy: false, isOverlayPatch: true);
+        Assert.True(okOverlay.Success, okOverlay.ErrorMessage);
+        Assert.Equal("NEW_DLL_231", await File.ReadAllTextAsync(Path.Combine(appDir, "DareWorldRadio.dll")));
+        Assert.Equal("UNTAMPERED_LIBVLC", await File.ReadAllTextAsync(Path.Combine(appDir, "libvlc", "libvlc.dll")));
+
+        // 6. Active update lock blocks premature launch and cleans stale locks
+        Directory.CreateDirectory(_paths.UpdatesDirectory);
+        await File.WriteAllTextAsync(updater.UpdateLockFilePath, Environment.ProcessId.ToString());
+        Assert.True(UpdateService.IsUpdateInProgress(_paths));
+        await File.WriteAllTextAsync(updater.UpdateLockFilePath, "99999999");
+        Assert.False(UpdateService.IsUpdateInProgress(_paths));
+
+        // 7. Failure marker is consumed cleanly once after rollback
+        var failureJson = JsonSerializer.Serialize(new UpdateFailureRecord
+        {
+            TargetVersion = "3.0.0",
+            PreviousVersion = "2.3.0",
+            ErrorDetail = "Simulated installer error",
+            RolledBack = true,
+            TimestampUtc = DateTime.UtcNow
+        });
+        await File.WriteAllTextAsync(updater.UpdateFailureMarkerPath, failureJson);
+        var consumed = updater.ConsumeUpdateFailureMarker();
+        Assert.NotNull(consumed);
+        Assert.True(consumed!.RolledBack);
+        Assert.Equal("3.0.0", consumed.TargetVersion);
+        Assert.Null(updater.ConsumeUpdateFailureMarker());
+
+        // 8. Inno Setup script retains classic first-install wizard while gating hooks for WizardSilent
+        var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
+        Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
+        var issContent = await File.ReadAllTextAsync(issPath);
+        Assert.Contains("#define MyAppVersion \"2.3.0\"", issContent);
+        Assert.Contains("DisableWelcomePage=no", issContent);
+        Assert.Contains("ShowLanguageDialog=yes", issContent);
+        Assert.Contains("if WizardSilent then", issContent);
+        Assert.Contains("UsePreviousAppDir=yes", issContent);
     }
 }

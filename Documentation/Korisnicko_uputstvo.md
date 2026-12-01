@@ -1,7 +1,7 @@
-# Dare World Radio 2.2.0 — Korisničko uputstvo
+# Dare World Radio 2.3.0 — Korisničko uputstvo
 
 **Naziv programa:** Dare World Radio  
-**Verzija:** 2.2.0 (Datum izdanja: 30.11.2026.)  
+**Verzija:** 2.3.0 (Datum izdanja: 01.12.2026.)  
 **Autor:** Darko Tadić  
 **Kontakt / PayPal:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988 | GitHub: https://github.com/daretadija-code/dare-world-radio  
 **Platforma:** Windows 10 i Windows 11 (64-bit)  
@@ -45,10 +45,10 @@ Dare World Radio dostupan je u dve verzije:
 
 ---
 
-## 2b. Ažuriranje i ručno preuzimanje
+## 2b. Automatsko ažuriranje (bez čarobnjaka) i ručno preuzimanje
 
-- **Proveri i instaliraj ažuriranje** (`Ctrl + U`): automatski proverava zvanični GitHub Releases repozitorijum, prikazuje novu verziju i listu izmena, prikazuje napredak preuzimanja, proverava SHA-256 i integritet paketa i bezbedno zatvara i ponovo pokreće program radi instalacije.
-- **Preuzmi novu verziju**: posebno dugme za korisnike koji žele ručno da preuzmu instalacionu EXE (`Dare World Radio 2.2.0 Setup.exe`) ili Portable ZIP (`Dare World Radio 2.2.0 Portable.zip`) verziju sa zvanične GitHub stranice.
+- **Proveri i instaliraj ažuriranje** (dostupno u **Podešavanja → Ažuriranja**, prečicom `Ctrl + U` ili u **O programu**): proverava zvanični GitHub Releases repozitorijum, prikazuje tip ažuriranja (malo ili veliko) i listu izmena, preuzima paket uz napredak 0–100%, proverava SHA-256 i integritet, čuva kopiju korisničkih podataka, automatski instalira novu verziju bez otvaranja instalacionog čarobnjaka, automatski zatvara program i pokreće ažuriranu verziju.
+- **Preuzmi novu verziju** (u **Podešavanja → Ažuriranja** i **O programu**): otvara zvaničnu GitHub stranicu za ručno preuzimanje instalacione EXE (`Dare World Radio 2.3.0 Setup.exe`) ili Portable ZIP (`Dare World Radio 2.3.0 Portable.zip`) verzije. Klasični čarobnjak se koristi isključivo za prvu instalaciju programa.
 
 ---
 
@@ -67,7 +67,7 @@ Dare World Radio dostupan je u dve verzije:
 11. **Moje radio-stanice** — Ručno dodavanje, izmena, brisanje i testiranje sopstvenih internet radio-strimova nezavisno od Radio Browser baze.
 12. **Snimci** — Snimanje radio-programa u MP3 (128 / 192 / 320 kbps) ili AVI (samo kada strim zaista sadrži video), izbor foldera za snimke, automatsko imenovanje, promena naziva, reprodukcija, brisanje i otvaranje foldera sa snimcima.
 13. **Istorija slušanja** — Hronološka lista svih pokrenutih stanica sa datumom i vremenom, mogućnošću ponovnog pokretanja, brisanja pojedinačnih zapisa ili cele istorije, kao i isključivanja beleženja istorije.
-14. **Podešavanja** — Kompletna konfiguracija u 8 kategorija (Opšta podešavanja, Reprodukcija, Baza radio-stanica, Izgled, Pristupačnost, Privatnost, Snimanje, Ažuriranja).
+14. **Podešavanja** — Kompletna konfiguracija u 10 kartica sa pravilnom navigacijom strelicama Levo i Desno bez preskakanja: Opšta podešavanja, Reprodukcija, Baza radio-stanica, Izgled, Pristupačnost (uključujući glasovne komande), Privatnost, Snimanje, Ažuriranja, Pomoć i Tastaturne prečice.
 15. **Podrži razvoj** — Informacije o dobrovoljnoj podršci daljem razvoju programa putem PayPal-a (`dare.tadija@gmail.com`).
 16. **O programu** — Informacije o programu, autoru, proveri ažuriranja, podršci razvoju, korišćenim bibliotekama i licencama.
 
@@ -108,7 +108,7 @@ Dare World Radio je projektovan za potpunu upotrebu bez miša i u potpunosti pod
 | `Levo / Desno` (na klizaču zvuka) | Smanjivanje / pojačavanje zvuka |
 | `Alt + Levo` / `Escape` | Zatvaranje dijaloga / obaveštenja ili povratak na prethodni izbor |
 
-Sve prečice možete prilagoditi u **Podešavanja → Pristupačnost**.
+Sve prečice možete pregledati, prilagoditi (uz proveru duplikata i automatsko čuvanje) i vratiti na fabričke vrednosti u **Podešavanja → Tastaturne prečice** (10. kartica), a detaljno uputstvo uvek je dostupno u **Podešavanja → Pomoć** (9. kartica).
 
 ---
 

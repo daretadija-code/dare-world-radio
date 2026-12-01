@@ -116,6 +116,48 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
 public static class ShortcutParser
 {
+    public static bool IsModifierKey(Key key) =>
+        key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.System;
+
+    public static bool IsFunctionKey(Key key) =>
+        key is >= Key.F1 and <= Key.F12;
+
+    /// <summary>
+    /// Validates whether a pressed key combination is safe and allowed as a customizable application shortcut.
+    /// Allows Ctrl/Alt combinations and Function keys (F1-F12), rejecting reserved OS/accessibility keys.
+    /// </summary>
+    public static bool IsValidCustomizableShortcut(ModifierKeys modifiers, Key key, out string? rejectionKey)
+    {
+        rejectionKey = null;
+
+        if (key == Key.None || IsModifierKey(key))
+        {
+            rejectionKey = "Shortcut_Err_ModifierRequired";
+            return false;
+        }
+
+        // Reject reserved system / accessibility navigation combinations
+        if ((modifiers == ModifierKeys.Alt && key is Key.F4 or Key.Tab or Key.Space or Key.Escape or Key.Left) ||
+            (modifiers == ModifierKeys.Control && key is Key.Tab or Key.Escape) ||
+            (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.Tab) ||
+            (modifiers == ModifierKeys.Shift && key == Key.F10) ||
+            (modifiers == ModifierKeys.None && key is Key.F6 or Key.Tab or Key.Escape or Key.Enter or Key.Space))
+        {
+            rejectionKey = "Shortcut_Err_ReservedKey";
+            return false;
+        }
+
+        var hasCtrlOrAlt = modifiers.HasFlag(ModifierKeys.Control) || modifiers.HasFlag(ModifierKeys.Alt);
+        if (!hasCtrlOrAlt && !IsFunctionKey(key))
+        {
+            rejectionKey = "Shortcut_Err_ModifierRequired";
+            return false;
+        }
+
+        return true;
+    }
+
     public static bool TryParse(string? gestureText, out ModifierKeys modifiers, out Key key)
     {
         modifiers = ModifierKeys.None;
@@ -135,20 +177,19 @@ public static class ShortcutParser
         }
 
         var keyToken = parts[^1];
+        if (keyToken.Length == 1 && char.IsDigit(keyToken[0]))
+        {
+            if (Enum.TryParse<Key>("D" + keyToken, out var digitKey))
+            {
+                key = digitKey;
+                return true;
+            }
+        }
+
         if (Enum.TryParse<Key>(keyToken, true, out var parsedKey) && parsedKey != Key.None)
         {
             key = parsedKey;
             return true;
-        }
-
-        // Support single digit keys "0"-"9"
-        if (keyToken.Length == 1 && char.IsDigit(keyToken[0]))
-        {
-            if (Enum.TryParse<Key>("D" + keyToken, out parsedKey))
-            {
-                key = parsedKey;
-                return true;
-            }
         }
 
         return false;
@@ -160,8 +201,26 @@ public static class ShortcutParser
         if (modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
         if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
         if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
-        parts.Add(key.ToString());
+
+        var keyText = key is >= Key.D0 and <= Key.D9
+            ? ((int)(key - Key.D0)).ToString()
+            : key.ToString();
+        parts.Add(keyText);
         return string.Join("+", parts);
+    }
+
+    public static string? Normalize(string? gestureText)
+    {
+        return TryParse(gestureText, out var mod, out var key)
+            ? Format(mod, key)
+            : null;
+    }
+
+    public static bool AreEqual(string? first, string? second)
+    {
+        var n1 = Normalize(first);
+        var n2 = Normalize(second);
+        return n1 is not null && n2 is not null && string.Equals(n1, n2, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool Matches(System.Windows.Input.KeyEventArgs e, string? gestureText)

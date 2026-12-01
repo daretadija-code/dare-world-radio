@@ -1,0 +1,171 @@
+<#
+.SYNOPSIS
+    Builds and packages Dare World Radio (Installer EXE, Portable ZIP, Small Update ZIP, and SHA256SUMS.txt).
+    Supports both Small Updates (lightweight Update.zip + silent Setup.exe + Portable.zip)
+    and Major Releases (Setup.exe + Portable.zip + SHA256SUMS.txt).
+#>
+param(
+    [string]$Version = "2.3.0",
+    [switch]$Restore
+)
+
+$ErrorActionPreference = 'Stop'
+
+$root = $PSScriptRoot
+$csproj = Join-Path $root "Source\DareWorldRadio\DareWorldRadio.csproj"
+$stagingDir = Join-Path $root "Installer\Staging"
+$portableDir = Join-Path $root "Dare World Radio Portable"
+$installerScript = Join-Path $root "Installer\DareWorldRadio.iss"
+$setupExe = Join-Path $root "Installer\Dare World Radio $Version Setup.exe"
+$portableZip = Join-Path $root "Dare World Radio $Version Portable.zip"
+$smallUpdateZip = Join-Path $root "Dare World Radio $Version Update.zip"
+$shaFile = Join-Path $root "SHA256SUMS.txt"
+
+Write-Host "=== Building Dare World Radio $Version (Release, win-x64 self-contained) ==="
+
+# 1. Clean staging directory
+if (Test-Path $stagingDir) {
+    Remove-Item -Path $stagingDir -Recurse -Force
+}
+New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
+
+$publishArgs = @(
+    "publish", $csproj,
+    "-c", "Release",
+    "-r", "win-x64",
+    "--self-contained", "true",
+    "-o", $stagingDir,
+    "-p:DebugType=None",
+    "-p:DebugSymbols=false",
+    "-m:1",
+    "/nodeReuse:false"
+)
+if (-not $Restore) {
+    $publishArgs += "--no-restore"
+}
+
+& dotnet @publishArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed with exit code $LASTEXITCODE"
+}
+
+if (-not (Test-Path (Join-Path $stagingDir "DareWorldRadio.exe"))) {
+    throw "Expected DareWorldRadio.exe missing in staging directory."
+}
+
+# 2. Prepare Portable edition (preserving any existing user Data folder if present)
+Write-Host "=== Preparing Portable Edition ==="
+$protectedPortable = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', 'settings.json', 'portable.flag')
+if (Test-Path $portableDir) {
+    Get-ChildItem -Path $portableDir -Force | Where-Object { $protectedPortable -notcontains $_.Name } | ForEach-Object {
+        Remove-Item -Path $_.FullName -Recurse -Force
+    }
+} else {
+    New-Item -ItemType Directory -Path $portableDir -Force | Out-Null
+}
+
+Get-ChildItem -Path $stagingDir -Force | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination (Join-Path $portableDir $_.Name) -Recurse -Force
+}
+
+# Rename primary executable to Dare World Radio Portable.exe
+$portableExe = Join-Path $portableDir "Dare World Radio Portable.exe"
+if (Test-Path $portableExe) { Remove-Item $portableExe -Force }
+Move-Item -Path (Join-Path $portableDir "DareWorldRadio.exe") -Destination $portableExe -Force
+Set-Content -Path (Join-Path $portableDir "portable.flag") -Value "portable" -Encoding ASCII -Force
+
+# Copy Licenses & Documentation into Portable directory
+$portableLicenses = Join-Path $portableDir "Licenses"
+$portableDocs = Join-Path $portableDir "Documentation"
+New-Item -ItemType Directory -Path $portableLicenses -Force | Out-Null
+New-Item -ItemType Directory -Path $portableDocs -Force | Out-Null
+Copy-Item -Path (Join-Path $root "Installer\Licenses\*") -Destination $portableLicenses -Force
+Copy-Item -Path (Join-Path $root "Documentation\Korisnicko_uputstvo.md") -Destination $portableDocs -Force
+Copy-Item -Path (Join-Path $root "Documentation\Biblioteke_i_licence.md") -Destination $portableDocs -Force
+Copy-Item -Path (Join-Path $root "CHANGELOG.md") -Destination $portableDocs -Force
+
+# 3. Create Portable ZIP (excluding any local user Data/Logs/Recordings)
+Write-Host "=== Packaging Portable ZIP ==="
+if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
+$portableTemp = Join-Path $env:TEMP ("DWR_Portable_Pack_" + [Guid]::NewGuid().ToString("N"))
+$portableInner = Join-Path $portableTemp "Dare World Radio Portable"
+New-Item -ItemType Directory -Path $portableInner -Force | Out-Null
+try {
+    $excludeFromZip = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json')
+    Get-ChildItem -Path $portableDir -Force | Where-Object { $excludeFromZip -notcontains $_.Name } | ForEach-Object {
+        Copy-Item -Path $_.FullName -Destination (Join-Path $portableInner $_.Name) -Recurse -Force
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($portableTemp, $portableZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+}
+finally {
+    if (Test-Path $portableTemp) { Remove-Item $portableTemp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# 4. Create Lightweight Small-Update Overlay ZIP (app binaries + localizations + docs; skips heavy unchanged runtimes)
+Write-Host "=== Packaging Small-Update Overlay ZIP ==="
+if (Test-Path $smallUpdateZip) { Remove-Item $smallUpdateZip -Force }
+$patchTemp = Join-Path $env:TEMP ("DWR_SmallUpdate_Pack_" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $patchTemp -Force | Out-Null
+try {
+    foreach ($fileName in @('DareWorldRadio.exe', 'DareWorldRadio.dll', 'DareWorldRadio.deps.json', 'DareWorldRadio.runtimeconfig.json')) {
+        $src = Join-Path $stagingDir $fileName
+        if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $patchTemp $fileName) -Force }
+    }
+    $patchLoc = Join-Path $patchTemp "Resources\Localization"
+    New-Item -ItemType Directory -Path $patchLoc -Force | Out-Null
+    Copy-Item -Path (Join-Path $stagingDir "Resources\Localization\*.json") -Destination $patchLoc -Force
+
+    $patchDocs = Join-Path $patchTemp "Documentation"
+    $patchLic = Join-Path $patchTemp "Licenses"
+    New-Item -ItemType Directory -Path $patchDocs -Force | Out-Null
+    New-Item -ItemType Directory -Path $patchLic -Force | Out-Null
+    Copy-Item -Path (Join-Path $root "Documentation\Korisnicko_uputstvo.md") -Destination $patchDocs -Force
+    Copy-Item -Path (Join-Path $root "Documentation\Biblioteke_i_licence.md") -Destination $patchDocs -Force
+    Copy-Item -Path (Join-Path $root "CHANGELOG.md") -Destination $patchDocs -Force
+    Copy-Item -Path (Join-Path $root "Installer\Licenses\*") -Destination $patchLic -Force
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($patchTemp, $smallUpdateZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+}
+finally {
+    if (Test-Path $patchTemp) { Remove-Item $patchTemp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# 5. Compile Inno Setup Installer (classic first-install wizard + silent auto-update support)
+Write-Host "=== Compiling Inno Setup Installer ==="
+$isccCandidates = @(
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "C:\Program Files\Inno Setup 6\ISCC.exe"
+)
+$iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) {
+    throw "Inno Setup 6 compiler (ISCC.exe) not found."
+}
+
+& $iscc $installerScript
+if ($LASTEXITCODE -ne 0) {
+    throw "ISCC.exe failed with exit code $LASTEXITCODE"
+}
+if (-not (Test-Path $setupExe)) {
+    throw "Expected installer output not found: $setupExe"
+}
+
+# 6. Generate SHA256SUMS.txt for strict updater integrity verification
+Write-Host "=== Generating SHA256SUMS.txt ==="
+$artifacts = @($setupExe, $portableZip, $smallUpdateZip)
+$shaLines = foreach ($artifact in $artifacts) {
+    $hash = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToUpperInvariant()
+    $name = [System.IO.Path]::GetFileName($artifact)
+    "$hash  $name"
+}
+[System.IO.File]::WriteAllLines($shaFile, $shaLines, (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host "=== Release $Version Packaging Complete ==="
+foreach ($artifact in $artifacts) {
+    $fi = Get-Item $artifact
+    $mb = [Math]::Round($fi.Length / 1MB, 2)
+    Write-Host ("  - {0} ({1} MB)" -f $fi.Name, $mb)
+}
+Get-Content $shaFile | ForEach-Object { Write-Host "  SHA256: $_" }

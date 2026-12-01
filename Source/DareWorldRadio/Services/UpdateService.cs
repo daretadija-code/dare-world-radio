@@ -10,6 +10,21 @@ using System.Text.RegularExpressions;
 
 namespace DareWorldRadio.Services;
 
+public enum UpdateKind
+{
+    SmallUpdate,
+    MajorUpdate
+}
+
+public enum UpdateDeliveryMode
+{
+    SilentInstaller,
+    SmallPatchZip,
+    PortableZip
+}
+
+public sealed record UpdateProgressReport(double Percent, string StageKey);
+
 public sealed class UpdateReleaseInfo
 {
     public string TagName { get; init; } = string.Empty;
@@ -23,6 +38,8 @@ public sealed class UpdateReleaseInfo
     public long PackageSizeBytes { get; init; }
     public string ExpectedSha256 { get; init; } = string.Empty;
     public bool IsPortablePackage { get; init; }
+    public UpdateKind UpdateKind { get; init; } = UpdateKind.SmallUpdate;
+    public UpdateDeliveryMode DeliveryMode { get; init; } = UpdateDeliveryMode.SilentInstaller;
 }
 
 public sealed class UpdateCheckResult
@@ -53,6 +70,15 @@ public sealed class UpdateInstallResult
     public string? ErrorDetail { get; init; }
 }
 
+public sealed class UpdateFailureRecord
+{
+    public string TargetVersion { get; set; } = string.Empty;
+    public string PreviousVersion { get; set; } = string.Empty;
+    public string ErrorDetail { get; set; } = string.Empty;
+    public bool RolledBack { get; set; }
+    public DateTime TimestampUtc { get; set; }
+}
+
 public sealed class UpdateService : IDisposable
 {
     public const string RepoOwner = "daretadija-code";
@@ -60,6 +86,8 @@ public sealed class UpdateService : IDisposable
     public const string OfficialRepoUrl = "https://github.com/daretadija-code/dare-world-radio";
     public const string OfficialLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest";
     public const string OfficialLatestReleaseApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases/latest";
+    public const string ActiveUpdateMutexName = @"Local\DareWorldRadio_Updater_Active_Lock";
+    public const string InnoAppId = "{8D6B4A31-5E10-4D2B-A9A5-1F7C20260100}";
 
     private static readonly Regex Sha256HexRegex = new(@"\b[0-9a-fA-F]{64}\b", RegexOptions.Compiled);
 
@@ -85,6 +113,8 @@ public sealed class UpdateService : IDisposable
     public bool IsBusy => Volatile.Read(ref _isBusyFlag) != 0;
     public string CurrentVersion => LicenseContentProvider.AppVersion;
     public bool IsPortableMode => _paths.IsPortableMode;
+    public string UpdateLockFilePath => Path.Combine(_paths.UpdatesDirectory, "update_in_progress.lock");
+    public string UpdateFailureMarkerPath => Path.Combine(_paths.UpdatesDirectory, "update_failed.json");
 
     public UpdateService(AppPaths paths, LogService log, HttpClient? httpClient = null)
     {
@@ -164,6 +194,143 @@ public sealed class UpdateService : IDisposable
         return lat > cur;
     }
 
+    /// <summary>
+    /// Classifies an update as a MajorUpdate (major version bump, e.g. 2.x -> 3.0)
+    /// or SmallUpdate (minor/patch update, e.g. 2.3.0 -> 2.3.1 or 2.4.0).
+    /// </summary>
+    public static UpdateKind ClassifyUpdateKind(string currentVersion, string latestVersion)
+    {
+        if (TryParseVersion(currentVersion, out var cur) && TryParseVersion(latestVersion, out var lat))
+        {
+            return lat.Major > cur.Major ? UpdateKind.MajorUpdate : UpdateKind.SmallUpdate;
+        }
+        return UpdateKind.SmallUpdate;
+    }
+
+    /// <summary>
+    /// Maps Dare World Radio's saved UI language code to the corresponding Inno Setup language identifier
+    /// so automatic updates never prompt the user to re-select a language.
+    /// </summary>
+    public static string MapLanguageCodeToInnoLang(string? languageCode)
+    {
+        var code = (languageCode ?? "sr-Latn").Trim().ToLowerInvariant();
+        return code switch
+        {
+            "sr-cyrl" => "serbian_cyrillic",
+            "hr" => "croatian",
+            "bs" => "bosnian",
+            "en" => "english",
+            "de" => "german",
+            "fr" => "french",
+            "ru" => "russian",
+            _ => "serbian_latin"
+        };
+    }
+
+    /// <summary>
+    /// Builds 100% wizard-free, silent Inno Setup command-line arguments that preserve the user's
+    /// existing installation directory and saved language without displaying any setup prompts.
+    /// </summary>
+    public static string BuildSilentInstallerArguments(string installDir, string? languageCode, string logFilePath, bool requiresElevation = false)
+    {
+        var innoLang = MapLanguageCodeToInnoLang(languageCode);
+        var cleanDir = installDir.TrimEnd('\\');
+        var scopeArg = requiresElevation ? "/ALLUSERS" : "/CURRENTUSER";
+        return $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS {scopeArg} /DIR=\"{cleanDir}\" /LANG={innoLang} /AUTOUPDATE=1 /LOG=\"{logFilePath}\"";
+    }
+
+    /// <summary>
+    /// Checks whether an update installation is currently active in another process so the application
+    /// never starts before installation operations are completely finished.
+    /// </summary>
+    public static bool IsUpdateInProgress(AppPaths paths)
+    {
+        // 1. Check cross-process named mutex held by active updater supervisor
+        try
+        {
+            if (Mutex.TryOpenExisting(ActiveUpdateMutexName, out var existing))
+            {
+                using (existing)
+                {
+                    var acquired = false;
+                    try
+                    {
+                        acquired = existing.WaitOne(0);
+                        if (!acquired)
+                            return true;
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        acquired = true;
+                    }
+                    finally
+                    {
+                        if (acquired)
+                        {
+                            try { existing.ReleaseMutex(); } catch { }
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore mutex probe errors
+        }
+
+        // 2. Check lock file with PID validation (auto-cleans stale locks from dead processes)
+        var lockFile = Path.Combine(paths.UpdatesDirectory, "update_in_progress.lock");
+        if (!File.Exists(lockFile))
+            return false;
+
+        try
+        {
+            var text = File.ReadAllText(lockFile).Trim();
+            if (int.TryParse(text, out var pid) && pid > 0)
+            {
+                try
+                {
+                    using var proc = Process.GetProcessById(pid);
+                    if (!proc.HasExited)
+                        return true;
+                }
+                catch (ArgumentException)
+                {
+                    // Process already exited — lock is stale
+                }
+            }
+
+            // Stale lock file -> clean up
+            File.Delete(lockFile);
+        }
+        catch
+        {
+            // If file is exclusively locked by the running updater, update IS in progress
+            return true;
+        }
+
+        return false;
+    }
+
+    public UpdateFailureRecord? ConsumeUpdateFailureMarker()
+    {
+        try
+        {
+            if (!File.Exists(UpdateFailureMarkerPath))
+                return null;
+
+            var json = File.ReadAllText(UpdateFailureMarkerPath);
+            try { File.Delete(UpdateFailureMarkerPath); } catch { }
+            return JsonSerializer.Deserialize<UpdateFailureRecord>(json);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not read update failure marker.", ex);
+            try { File.Delete(UpdateFailureMarkerPath); } catch { }
+            return null;
+        }
+    }
+
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken ct = default)
     {
         if (Interlocked.CompareExchange(ref _isBusyFlag, 1, 0) != 0)
@@ -199,7 +366,7 @@ public sealed class UpdateService : IDisposable
             }
 
             var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
-            var release = await ParseReleaseJsonAsync(json, IsPortableMode, timeoutCts.Token);
+            var release = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, CanWriteToDirectory(_paths.BaseDirectory), timeoutCts.Token);
             if (release is null)
             {
                 return new UpdateCheckResult
@@ -211,7 +378,7 @@ public sealed class UpdateService : IDisposable
             }
 
             var isNewer = IsNewerVersion(CurrentVersion, release.Version);
-            _log.Info($"Update check complete: current={CurrentVersion}, latest={release.Version}, updateAvailable={isNewer}");
+            _log.Info($"Update check complete: current={CurrentVersion}, latest={release.Version}, kind={release.UpdateKind}, mode={release.DeliveryMode}, updateAvailable={isNewer}");
 
             return new UpdateCheckResult
             {
@@ -264,7 +431,15 @@ public sealed class UpdateService : IDisposable
         }
     }
 
-    public async Task<UpdateReleaseInfo?> ParseReleaseJsonAsync(string json, bool isPortableMode, CancellationToken ct = default)
+    public Task<UpdateReleaseInfo?> ParseReleaseJsonAsync(string json, bool isPortableMode, CancellationToken ct = default)
+        => ParseReleaseJsonAsync(json, isPortableMode, CurrentVersion, allowSmallPatchZip: false, ct);
+
+    public async Task<UpdateReleaseInfo?> ParseReleaseJsonAsync(
+        string json,
+        bool isPortableMode,
+        string currentVersion,
+        bool allowSmallPatchZip = true,
+        CancellationToken ct = default)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -273,6 +448,8 @@ public sealed class UpdateService : IDisposable
         if (!TryParseVersion(tagName, out var parsedVer))
             return null;
 
+        var versionString = $"{parsedVer.Major}.{parsedVer.Minor}.{parsedVer.Build}";
+        var updateKind = ClassifyUpdateKind(currentVersion, versionString);
         var releaseName = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() ?? tagName : tagName;
         var body = root.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() ?? string.Empty : string.Empty;
         var htmlUrl = root.TryGetProperty("html_url", out var htmlEl) ? htmlEl.GetString() ?? OfficialRepoUrl : OfficialRepoUrl;
@@ -283,10 +460,9 @@ public sealed class UpdateService : IDisposable
             publishedAt = dt;
         }
 
-        string selectedAssetName = string.Empty;
-        string selectedAssetUrl = string.Empty;
-        long selectedAssetSize = 0;
-        string selectedAssetDigest = string.Empty;
+        (string Name, string Url, long Size, string Digest)? portableAsset = null;
+        (string Name, string Url, long Size, string Digest)? setupAsset = null;
+        (string Name, string Url, long Size, string Digest)? patchAsset = null;
         string? checksumsAssetUrl = null;
 
         if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
@@ -297,6 +473,9 @@ public sealed class UpdateService : IDisposable
                 var dlUrl = asset.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() ?? string.Empty : string.Empty;
                 var size = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out var sz) ? sz : 0;
                 var digest = asset.TryGetProperty("digest", out var dEl) ? dEl.GetString() ?? string.Empty : string.Empty;
+                var sha = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                    ? digest["sha256:".Length..].Trim().ToUpperInvariant()
+                    : string.Empty;
 
                 if (!IsTrustedOfficialDownloadUrl(dlUrl))
                     continue;
@@ -307,20 +486,49 @@ public sealed class UpdateService : IDisposable
                     continue;
                 }
 
-                var isMatch = isPortableMode
-                    ? name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && name.Contains("portable", StringComparison.OrdinalIgnoreCase)
-                    : name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && name.Contains("setup", StringComparison.OrdinalIgnoreCase);
-
-                if (isMatch && string.IsNullOrEmpty(selectedAssetUrl))
+                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && name.Contains("portable", StringComparison.OrdinalIgnoreCase))
                 {
-                    selectedAssetName = name;
-                    selectedAssetUrl = dlUrl;
-                    selectedAssetSize = size;
-                    if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        selectedAssetDigest = digest["sha256:".Length..].Trim().ToUpperInvariant();
-                    }
+                    portableAsset ??= (name, dlUrl, size, sha);
                 }
+                else if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                         (name.Contains("update", StringComparison.OrdinalIgnoreCase) || name.Contains("patch", StringComparison.OrdinalIgnoreCase)))
+                {
+                    patchAsset ??= (name, dlUrl, size, sha);
+                }
+                else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && name.Contains("setup", StringComparison.OrdinalIgnoreCase))
+                {
+                    setupAsset ??= (name, dlUrl, size, sha);
+                }
+            }
+        }
+
+        string selectedAssetName = string.Empty;
+        string selectedAssetUrl = string.Empty;
+        long selectedAssetSize = 0;
+        string selectedAssetDigest = string.Empty;
+        UpdateDeliveryMode deliveryMode;
+
+        if (isPortableMode)
+        {
+            deliveryMode = UpdateDeliveryMode.PortableZip;
+            if (portableAsset is not null)
+            {
+                (selectedAssetName, selectedAssetUrl, selectedAssetSize, selectedAssetDigest) = portableAsset.Value;
+            }
+        }
+        else if (updateKind == UpdateKind.SmallUpdate && allowSmallPatchZip && patchAsset is not null)
+        {
+            // Fast, lightweight small-update ZIP package for writable installations (zero wizard)
+            deliveryMode = UpdateDeliveryMode.SmallPatchZip;
+            (selectedAssetName, selectedAssetUrl, selectedAssetSize, selectedAssetDigest) = patchAsset.Value;
+        }
+        else
+        {
+            // Complete silent wizard-free installer (handles both Major updates and Small updates seamlessly)
+            deliveryMode = UpdateDeliveryMode.SilentInstaller;
+            if (setupAsset is not null)
+            {
+                (selectedAssetName, selectedAssetUrl, selectedAssetSize, selectedAssetDigest) = setupAsset.Value;
             }
         }
 
@@ -335,10 +543,24 @@ public sealed class UpdateService : IDisposable
             expectedSha256 = ExtractSha256FromText(body, selectedAssetName) ?? string.Empty;
         }
 
+        // If SmallPatchZip lacked a checksum but Setup.exe has one, fall back safely to SilentInstaller
+        if (deliveryMode == UpdateDeliveryMode.SmallPatchZip &&
+            string.IsNullOrWhiteSpace(expectedSha256) &&
+            setupAsset is not null)
+        {
+            deliveryMode = UpdateDeliveryMode.SilentInstaller;
+            (selectedAssetName, selectedAssetUrl, selectedAssetSize, selectedAssetDigest) = setupAsset.Value;
+            expectedSha256 = selectedAssetDigest;
+            if (string.IsNullOrWhiteSpace(expectedSha256) && !string.IsNullOrWhiteSpace(checksumsAssetUrl))
+                expectedSha256 = await TryFetchSha256FromChecksumsAssetAsync(checksumsAssetUrl, selectedAssetName, ct) ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(expectedSha256))
+                expectedSha256 = ExtractSha256FromText(body, selectedAssetName) ?? string.Empty;
+        }
+
         return new UpdateReleaseInfo
         {
             TagName = tagName,
-            Version = $"{parsedVer.Major}.{parsedVer.Minor}.{parsedVer.Build}",
+            Version = versionString,
             ReleaseName = releaseName,
             ReleaseNotes = body,
             HtmlUrl = htmlUrl,
@@ -347,7 +569,9 @@ public sealed class UpdateService : IDisposable
             PackageDownloadUrl = selectedAssetUrl,
             PackageSizeBytes = selectedAssetSize,
             ExpectedSha256 = expectedSha256.ToUpperInvariant(),
-            IsPortablePackage = isPortableMode
+            IsPortablePackage = isPortableMode,
+            UpdateKind = updateKind,
+            DeliveryMode = deliveryMode
         };
     }
 
@@ -489,8 +713,12 @@ public sealed class UpdateService : IDisposable
                     };
                 }
 
-                // For Portable ZIP packages, verify archive integrity; for EXE installers, verify valid Windows PE header
-                if (release.IsPortablePackage)
+                // Verify archive integrity for ZIP packages or PE header for EXE installers
+                var isZipPackage = release.DeliveryMode is UpdateDeliveryMode.PortableZip or UpdateDeliveryMode.SmallPatchZip
+                                   || release.IsPortablePackage
+                                   || destPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+                if (isZipPackage)
                 {
                     try
                     {
@@ -500,7 +728,7 @@ public sealed class UpdateService : IDisposable
                     }
                     catch (Exception zipEx)
                     {
-                        _log.Error("Downloaded portable ZIP package is corrupted.", zipEx);
+                        _log.Error("Downloaded ZIP update package is corrupted.", zipEx);
                         try { File.Delete(tempPath); } catch { }
                         return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_InvalidPackage", ErrorDetail = zipEx.Message };
                     }
@@ -587,10 +815,15 @@ public sealed class UpdateService : IDisposable
     }
 
     /// <summary>
-    /// Installs a SHA-256-verified update package safely for either Installer or Portable mode.
-    /// Prevents concurrent update launches across processes via a named mutex.
+    /// Installs a SHA-256-verified update package completely automatically (ZERO wizard) for both
+    /// small and major updates, backing up user data and supporting full automatic rollback on failure.
     /// </summary>
-    public UpdateInstallResult LaunchVerifiedUpdate(string verifiedPackagePath, string newVersion)
+    public UpdateInstallResult LaunchVerifiedUpdate(
+        string verifiedPackagePath,
+        string newVersion,
+        UpdateDeliveryMode? deliveryModeOverride = null,
+        string? languageCode = null,
+        IProgress<UpdateProgressReport>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(verifiedPackagePath) || !File.Exists(verifiedPackagePath))
         {
@@ -615,12 +848,21 @@ public sealed class UpdateService : IDisposable
 
         try
         {
-            // Always create a safety backup of user settings before any update
-            BackupUserSettingsSnapshot();
+            progress?.Report(new UpdateProgressReport(84, "Update_Status_BackingUpData"));
+            var userBackupDir = BackupUserDataSnapshot();
 
-            return IsPortableMode
-                ? PrepareAndLaunchPortableUpdate(verifiedPackagePath, newVersion)
-                : LaunchInstallerUpdate(verifiedPackagePath);
+            var mode = deliveryModeOverride ?? (IsPortableMode
+                ? UpdateDeliveryMode.PortableZip
+                : verifiedPackagePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    ? UpdateDeliveryMode.SmallPatchZip
+                    : UpdateDeliveryMode.SilentInstaller);
+
+            return mode switch
+            {
+                UpdateDeliveryMode.PortableZip => PrepareAndLaunchArchiveUpdate(verifiedPackagePath, newVersion, isOverlayPatch: false, userBackupDir, progress),
+                UpdateDeliveryMode.SmallPatchZip => PrepareAndLaunchArchiveUpdate(verifiedPackagePath, newVersion, isOverlayPatch: true, userBackupDir, progress),
+                _ => PrepareAndLaunchSilentInstallerUpdate(verifiedPackagePath, newVersion, languageCode ?? "sr-Latn", userBackupDir, progress)
+            };
         }
         finally
         {
@@ -628,84 +870,80 @@ public sealed class UpdateService : IDisposable
         }
     }
 
-    private void BackupUserSettingsSnapshot()
+    /// <summary>
+    /// Creates a pre-update backup snapshot of user settings, shortcuts, and SQLite database
+    /// (favorites, custom stations, listening history) so no user data can ever be lost.
+    /// </summary>
+    public string BackupUserDataSnapshot()
     {
+        var backupDir = Path.Combine(_paths.UpdatesDirectory, $"UserDataBackup_v{CurrentVersion}");
         try
         {
+            Directory.CreateDirectory(backupDir);
             if (File.Exists(_paths.SettingsFilePath))
             {
-                var backupDir = Path.Combine(_paths.UpdatesDirectory, $"SettingsBackup_v{CurrentVersion}");
-                Directory.CreateDirectory(backupDir);
                 File.Copy(_paths.SettingsFilePath, Path.Combine(backupDir, "settings.json"), overwrite: true);
             }
-        }
-        catch (Exception ex)
-        {
-            _log.Warn("Could not create pre-update settings backup.", ex);
-        }
-    }
-
-    private UpdateInstallResult LaunchInstallerUpdate(string installerExePath)
-    {
-        try
-        {
-            _log.Info($"Launching verified installer update: {installerExePath}");
-            Process.Start(new ProcessStartInfo
+            if (File.Exists(_paths.DatabaseFilePath))
             {
-                FileName = installerExePath,
-                Arguments = "/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
-                UseShellExecute = true
-            });
-
-            return new UpdateInstallResult
-            {
-                Success = true,
-                ShouldExitApplication = true
-            };
-        }
-        catch (Exception ex)
-        {
-            _log.Error("Could not launch installer update.", ex);
-            return new UpdateInstallResult
-            {
-                Success = false,
-                ErrorKey = "Update_Err_InstallFailed",
-                ErrorDetail = ex.Message
-            };
-        }
-    }
-
-    private UpdateInstallResult PrepareAndLaunchPortableUpdate(string zipPath, string newVersion)
-    {
-        var stagingRoot = Path.Combine(_paths.UpdatesDirectory, $"Staging_{newVersion}_{Guid.NewGuid():N}");
-        try
-        {
-            Directory.CreateDirectory(stagingRoot);
-            ZipFile.ExtractToDirectory(zipPath, stagingRoot, overwriteFiles: true);
-
-            var payloadRoot = ResolveExtractedPortableRoot(stagingRoot);
-            if (payloadRoot is null)
-            {
-                TryDeleteDirectory(stagingRoot);
-                return new UpdateInstallResult { Success = false, ErrorKey = "Update_Err_InvalidPackage" };
+                File.Copy(_paths.DatabaseFilePath, Path.Combine(backupDir, "dare_world_radio.db"), overwrite: true);
             }
+            var walPath = _paths.DatabaseFilePath + "-wal";
+            if (File.Exists(walPath))
+            {
+                File.Copy(walPath, Path.Combine(backupDir, "dare_world_radio.db-wal"), overwrite: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not create complete pre-update user data backup.", ex);
+        }
+        return backupDir;
+    }
 
-            var backupDir = Path.Combine(_paths.BaseDirectory, "_update_backup");
-            var currentExePath = Environment.ProcessPath ?? Path.Combine(_paths.BaseDirectory, "Dare World Radio Portable.exe");
+    private UpdateInstallResult PrepareAndLaunchSilentInstallerUpdate(
+        string installerExePath,
+        string newVersion,
+        string languageCode,
+        string userBackupDir,
+        IProgress<UpdateProgressReport>? progress)
+    {
+        try
+        {
+            progress?.Report(new UpdateProgressReport(92, "Update_Status_PreparingSilentInstall"));
+
+            var installDir = _paths.BaseDirectory;
+            var currentExePath = Environment.ProcessPath ?? Path.Combine(installDir, "DareWorldRadio.exe");
             var currentExeName = Path.GetFileName(currentExePath);
-            var scriptPath = Path.Combine(_paths.UpdatesDirectory, "apply_portable_update.ps1");
-            var logPath = Path.Combine(_paths.LogsDirectory, "portable_update.log");
+            var appBackupDir = Path.Combine(_paths.UpdatesDirectory, $"AppBackup_v{CurrentVersion}");
+            var innoLogPath = Path.Combine(_paths.LogsDirectory, $"silent_update_v{newVersion}.log");
+            var supervisorLogPath = Path.Combine(_paths.LogsDirectory, "auto_update_supervisor.log");
+            var scriptPath = Path.Combine(_paths.UpdatesDirectory, "apply_installer_update.ps1");
+            var requiresElevation = !CanWriteToDirectory(installDir);
+            var installerArgs = BuildSilentInstallerArguments(installDir, languageCode, innoLogPath, requiresElevation);
 
-            var scriptContent = BuildPortableUpdatePowerShellScript(
+            var scriptContent = BuildSilentInstallerUpdateScript(
                 processId: Environment.ProcessId,
-                targetDir: _paths.BaseDirectory,
-                stagingPayloadDir: payloadRoot,
-                stagingContainerDir: stagingRoot,
-                backupDir: backupDir,
+                installerExePath: installerExePath,
+                installerArgs: installerArgs,
+                installDir: installDir,
                 exeName: currentExeName,
-                logFilePath: logPath);
+                appBackupDir: appBackupDir,
+                userBackupDir: userBackupDir,
+                dataDir: _paths.DataDirectory,
+                databasePath: _paths.DatabaseFilePath,
+                settingsPath: _paths.SettingsFilePath,
+                lockFilePath: UpdateLockFilePath,
+                failureMarkerPath: UpdateFailureMarkerPath,
+                logFilePath: supervisorLogPath,
+                previousVersion: CurrentVersion,
+                targetVersion: newVersion,
+                requiresElevation: requiresElevation);
 
+            Directory.CreateDirectory(_paths.UpdatesDirectory);
             File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            progress?.Report(new UpdateProgressReport(98, "Update_Status_LaunchingSilentInstall"));
 
             Process.Start(new ProcessStartInfo
             {
@@ -715,7 +953,101 @@ public sealed class UpdateService : IDisposable
                 CreateNoWindow = true
             });
 
-            _log.Info($"Launched portable updater script for version {newVersion} with rollback support.");
+            progress?.Report(new UpdateProgressReport(100, "Update_Status_RestartingForUpdate"));
+            _log.Info($"Launched wizard-free silent installer supervisor for version {newVersion} (dir={installDir}, lang={languageCode}, elevated={requiresElevation}).");
+
+            return new UpdateInstallResult
+            {
+                Success = true,
+                ShouldExitApplication = true
+            };
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not launch silent installer update supervisor.", ex);
+            return new UpdateInstallResult
+            {
+                Success = false,
+                ErrorKey = "Update_Err_InstallFailed",
+                ErrorDetail = ex.Message
+            };
+        }
+    }
+
+    private UpdateInstallResult PrepareAndLaunchArchiveUpdate(
+        string zipPath,
+        string newVersion,
+        bool isOverlayPatch,
+        string userBackupDir,
+        IProgress<UpdateProgressReport>? progress)
+    {
+        var stagingRoot = Path.Combine(_paths.UpdatesDirectory, $"Staging_{newVersion}_{Guid.NewGuid():N}");
+        try
+        {
+            progress?.Report(new UpdateProgressReport(88, "Update_Status_ExtractingPackage"));
+            Directory.CreateDirectory(stagingRoot);
+            ZipFile.ExtractToDirectory(zipPath, stagingRoot, overwriteFiles: true);
+
+            var payloadRoot = ResolveExtractedPortableRoot(stagingRoot);
+            if (payloadRoot is null && isOverlayPatch)
+            {
+                // Small patch archives may contain DLLs/resources without re-bundling the native host EXE
+                var topFiles = Directory.GetFiles(stagingRoot, "*", SearchOption.AllDirectories);
+                if (topFiles.Length > 0)
+                {
+                    var subDirs = Directory.GetDirectories(stagingRoot);
+                    payloadRoot = (Directory.GetFiles(stagingRoot).Length == 0 && subDirs.Length == 1)
+                        ? subDirs[0]
+                        : stagingRoot;
+                }
+            }
+
+            if (payloadRoot is null)
+            {
+                TryDeleteDirectory(stagingRoot);
+                return new UpdateInstallResult { Success = false, ErrorKey = "Update_Err_InvalidPackage" };
+            }
+
+            progress?.Report(new UpdateProgressReport(95, "Update_Status_PreparingSilentInstall"));
+
+            var backupDir = Path.Combine(_paths.UpdatesDirectory, $"AppBackup_v{CurrentVersion}");
+            var currentExePath = Environment.ProcessPath ?? Path.Combine(_paths.BaseDirectory, IsPortableMode ? "Dare World Radio Portable.exe" : "DareWorldRadio.exe");
+            var currentExeName = Path.GetFileName(currentExePath);
+            var scriptPath = Path.Combine(_paths.UpdatesDirectory, isOverlayPatch ? "apply_patch_update.ps1" : "apply_portable_update.ps1");
+            var logPath = Path.Combine(_paths.LogsDirectory, isOverlayPatch ? "patch_update.log" : "portable_update.log");
+
+            var scriptContent = BuildArchiveUpdatePowerShellScript(
+                processId: Environment.ProcessId,
+                targetDir: _paths.BaseDirectory,
+                stagingPayloadDir: payloadRoot,
+                stagingContainerDir: stagingRoot,
+                backupDir: backupDir,
+                userBackupDir: userBackupDir,
+                settingsPath: _paths.SettingsFilePath,
+                databasePath: _paths.DatabaseFilePath,
+                exeName: currentExeName,
+                lockFilePath: UpdateLockFilePath,
+                failureMarkerPath: UpdateFailureMarkerPath,
+                logFilePath: logPath,
+                previousVersion: CurrentVersion,
+                targetVersion: newVersion,
+                isOverlayPatch: isOverlayPatch);
+
+            File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            progress?.Report(new UpdateProgressReport(98, "Update_Status_LaunchingSilentInstall"));
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+
+            progress?.Report(new UpdateProgressReport(100, "Update_Status_RestartingForUpdate"));
+            _log.Info($"Launched automatic archive updater script (overlay={isOverlayPatch}) for version {newVersion} with full rollback support.");
+
             return new UpdateInstallResult
             {
                 Success = true,
@@ -725,13 +1057,30 @@ public sealed class UpdateService : IDisposable
         catch (Exception ex)
         {
             TryDeleteDirectory(stagingRoot);
-            _log.Error("Failed to prepare portable update.", ex);
+            _log.Error("Failed to prepare archive update.", ex);
             return new UpdateInstallResult
             {
                 Success = false,
                 ErrorKey = "Update_Err_InstallFailed",
                 ErrorDetail = ex.Message
             };
+        }
+    }
+
+    public static bool CanWriteToDirectory(string dir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+                return false;
+            var probe = Path.Combine(dir, $".dwr_write_probe_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -754,14 +1103,15 @@ public sealed class UpdateService : IDisposable
     }
 
     /// <summary>
-    /// Core portable file replacement + automatic rollback logic (used for direct verification in automated tests).
-    /// Preserves all user data folders (Data, Database, Logs, Recordings, settings.json, portable.flag).
+    /// Core atomic file replacement + automatic rollback logic (supports both full replacement and
+    /// overlay small-update patching while preserving all user data folders).
     /// </summary>
     public static (bool Success, bool RolledBack, string? ErrorMessage) ApplyPortableUpdateWithRollback(
         string targetDir,
         string stagingPayloadDir,
         string backupDir,
-        bool simulateFailureAfterCopy = false)
+        bool simulateFailureAfterCopy = false,
+        bool isOverlayPatch = false)
     {
         try
         {
@@ -774,15 +1124,18 @@ public sealed class UpdateService : IDisposable
 
             try
             {
-                // 2. Replace program files from staging payload (never touching protected user data)
-                DeleteNonProtectedEntries(targetDir);
+                // 2. Replace or overlay program files from staging payload (never touching protected user data)
+                if (!isOverlayPatch)
+                {
+                    DeleteNonProtectedEntries(targetDir);
+                }
                 CopyNonProtectedEntries(stagingPayloadDir, targetDir);
 
                 if (simulateFailureAfterCopy)
-                    throw new IOException("Simulated failure during portable update verification.");
+                    throw new IOException("Simulated failure during update verification.");
 
                 if (!ContainsPortableExecutable(targetDir))
-                    throw new FileNotFoundException("Updated portable executable not found after copy.");
+                    throw new FileNotFoundException("Updated executable not found after copy.");
 
                 return (true, false, null);
             }
@@ -856,25 +1209,43 @@ public sealed class UpdateService : IDisposable
         }
     }
 
-    private static string BuildPortableUpdatePowerShellScript(
+    public static string BuildSilentInstallerUpdateScript(
         int processId,
-        string targetDir,
-        string stagingPayloadDir,
-        string stagingContainerDir,
-        string backupDir,
+        string installerExePath,
+        string installerArgs,
+        string installDir,
         string exeName,
-        string logFilePath)
+        string appBackupDir,
+        string userBackupDir,
+        string dataDir,
+        string databasePath,
+        string settingsPath,
+        string lockFilePath,
+        string failureMarkerPath,
+        string logFilePath,
+        string previousVersion,
+        string targetVersion,
+        bool requiresElevation)
     {
         static string Esc(string s) => s.Replace("'", "''");
+        var verbClause = requiresElevation ? "-Verb RunAs" : "";
+
         return $$"""
             $ErrorActionPreference = 'Stop'
             $pidToWait = {{processId}}
-            $targetDir = '{{Esc(targetDir)}}'
-            $payloadDir = '{{Esc(stagingPayloadDir)}}'
-            $stagingContainer = '{{Esc(stagingContainerDir)}}'
-            $backupDir = '{{Esc(backupDir)}}'
+            $installerExe = '{{Esc(installerExePath)}}'
+            $installerArgs = '{{Esc(installerArgs)}}'
+            $installDir = '{{Esc(installDir)}}'
             $exeName = '{{Esc(exeName)}}'
+            $appBackupDir = '{{Esc(appBackupDir)}}'
+            $userBackupDir = '{{Esc(userBackupDir)}}'
+            $databasePath = '{{Esc(databasePath)}}'
+            $settingsPath = '{{Esc(settingsPath)}}'
+            $lockFile = '{{Esc(lockFilePath)}}'
+            $failureMarker = '{{Esc(failureMarkerPath)}}'
             $logFile = '{{Esc(logFilePath)}}'
+            $prevVer = '{{Esc(previousVersion)}}'
+            $newVer = '{{Esc(targetVersion)}}'
             $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag')
 
             function Write-Log($msg) {
@@ -882,61 +1253,276 @@ public sealed class UpdateService : IDisposable
                 Add-Content -Path $logFile -Value "[$ts] $msg" -Encoding UTF8 -ErrorAction SilentlyContinue
             }
 
-            Write-Log "Starting Portable update for PID $pidToWait..."
-            for ($i = 0; $i -lt 40; $i++) {
-                if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }
-                Start-Sleep -Milliseconds 500
+            function Copy-MergeTree($srcDir, $dstDir, $excludeTop) {
+                if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
+                Get-ChildItem -Path $srcDir -Force | ForEach-Object {
+                    if ($excludeTop -and ($excludeTop -contains $_.Name)) { return }
+                    $destPath = Join-Path $dstDir $_.Name
+                    if ($_.PSIsContainer) {
+                        Copy-MergeTree -srcDir $_.FullName -dstDir $destPath -excludeTop $null
+                    } else {
+                        Copy-Item -Path $_.FullName -Destination $destPath -Force
+                    }
+                }
             }
-            Start-Sleep -Milliseconds 500
+
+            $mutex = New-Object System.Threading.Mutex($false, '{{ActiveUpdateMutexName}}')
+            $hasMutex = $false
+            try { $hasMutex = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $hasMutex = $true }
+            Set-Content -Path $lockFile -Value $PID -Encoding ASCII -Force
 
             try {
-                if (Test-Path $backupDir) { Remove-Item -Path $backupDir -Recurse -Force }
-                New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+                Write-Log "Starting silent wizard-free update $prevVer -> $newVer (waiting for PID $pidToWait)..."
+                for ($i = 0; $i -lt 60; $i++) {
+                    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }
+                    Start-Sleep -Milliseconds 500
+                }
+                Start-Sleep -Milliseconds 400
 
-                Write-Log "Creating backup of current program files..."
-                Get-ChildItem -Path $targetDir -Force | Where-Object { $protected -notcontains $_.Name } | ForEach-Object {
-                    Copy-Item -Path $_.FullName -Destination (Join-Path $backupDir $_.Name) -Recurse -Force
+                # Backup current binaries for automatic rollback if silent installer fails
+                try {
+                    if (Test-Path $appBackupDir) { Remove-Item -Path $appBackupDir -Recurse -Force -ErrorAction SilentlyContinue }
+                    Copy-MergeTree -srcDir $installDir -dstDir $appBackupDir -excludeTop $protected
+                    Write-Log "Pre-update application backup completed."
+                } catch {
+                    Write-Log "Warning: non-fatal backup issue: $($_.Exception.Message)"
                 }
 
-                Write-Log "Applying new portable files while preserving user data..."
+                Write-Log "Executing silent installer: $installerExe $installerArgs"
+                $proc = Start-Process -FilePath $installerExe -ArgumentList $installerArgs {{verbClause}} -Wait -PassThru
+                $exitCode = $proc.ExitCode
+                Write-Log "Silent installer exited with code $exitCode."
+
+                $exeToRun = Join-Path $installDir $exeName
+                if (-not (Test-Path $exeToRun)) {
+                    $exeToRun = Join-Path $installDir 'DareWorldRadio.exe'
+                }
+
+                if ($exitCode -ne 0 -or -not (Test-Path $exeToRun)) {
+                    throw "Silent installer returned exit code $exitCode or executable missing."
+                }
+
+                # Ensure user data survived untouched
+                if (-not (Test-Path $settingsPath) -and (Test-Path (Join-Path $userBackupDir 'settings.json'))) {
+                    Copy-Item -Path (Join-Path $userBackupDir 'settings.json') -Destination $settingsPath -Force
+                }
+                if (-not (Test-Path $databasePath) -and (Test-Path (Join-Path $userBackupDir 'dare_world_radio.db'))) {
+                    Copy-Item -Path (Join-Path $userBackupDir 'dare_world_radio.db') -Destination $databasePath -Force
+                }
+
+                Write-Log "Silent update succeeded! Cleaning backup and relaunching $exeToRun"
+                Remove-Item -Path $appBackupDir -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
+
+                Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`"" -WorkingDirectory $installDir
+            }
+            catch {
+                $errText = $_.Exception.Message
+                Write-Log "Silent update FAILED: $errText. Attempting rollback..."
+                $rolledBack = $false
+                try {
+                    if (Test-Path $appBackupDir) {
+                        Copy-MergeTree -srcDir $appBackupDir -dstDir $installDir -excludeTop $protected
+                        $rolledBack = $true
+                        Write-Log "Rollback restored previous application files."
+                    }
+                    if (-not (Test-Path $settingsPath) -and (Test-Path (Join-Path $userBackupDir 'settings.json'))) {
+                        Copy-Item -Path (Join-Path $userBackupDir 'settings.json') -Destination $settingsPath -Force
+                    }
+                    if (-not (Test-Path $databasePath) -and (Test-Path (Join-Path $userBackupDir 'dare_world_radio.db'))) {
+                        Copy-Item -Path (Join-Path $userBackupDir 'dare_world_radio.db') -Destination $databasePath -Force
+                    }
+                }
+                catch {
+                    Write-Log "Rollback error: $($_.Exception.Message)"
+                }
+
+                $record = @{
+                    TargetVersion = $newVer
+                    PreviousVersion = $prevVer
+                    ErrorDetail = $errText
+                    RolledBack = $rolledBack
+                    TimestampUtc = (Get-Date).ToUniversalTime().ToString('o')
+                } | ConvertTo-Json
+                Set-Content -Path $failureMarker -Value $record -Encoding UTF8 -Force -ErrorAction SilentlyContinue
+
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
+
+                $fallbackExe = Join-Path $installDir $exeName
+                if (-not (Test-Path $fallbackExe)) { $fallbackExe = Join-Path $installDir 'DareWorldRadio.exe' }
+                if (Test-Path $fallbackExe) {
+                    Start-Process -FilePath $fallbackExe -WorkingDirectory $installDir
+                }
+            }
+            finally {
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { try { $mutex.ReleaseMutex() } catch {} }
+                $mutex.Dispose()
+            }
+            """;
+    }
+
+    public static string BuildArchiveUpdatePowerShellScript(
+        int processId,
+        string targetDir,
+        string stagingPayloadDir,
+        string stagingContainerDir,
+        string backupDir,
+        string userBackupDir,
+        string settingsPath,
+        string databasePath,
+        string exeName,
+        string lockFilePath,
+        string failureMarkerPath,
+        string logFilePath,
+        string previousVersion,
+        string targetVersion,
+        bool isOverlayPatch)
+    {
+        static string Esc(string s) => s.Replace("'", "''");
+        var deleteExistingBlock = isOverlayPatch
+            ? "# Overlay small-update patch: preserve untouched runtime binaries while replacing updated files"
+            : """
                 Get-ChildItem -Path $targetDir -Force | Where-Object { $protected -notcontains $_.Name } | ForEach-Object {
                     Remove-Item -Path $_.FullName -Recurse -Force
                 }
-                Get-ChildItem -Path $payloadDir -Force | Where-Object { $protected -notcontains $_.Name } | ForEach-Object {
-                    Copy-Item -Path $_.FullName -Destination (Join-Path $targetDir $_.Name) -Recurse -Force
+              """;
+        var updateRegistryBlock = isOverlayPatch
+            ? $$"""
+                # Keep Windows Apps & Features version synchronized after small patch update
+                $uninstKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{{InnoAppId}}_is1'
+                if (Test-Path $uninstKey) {
+                    Set-ItemProperty -Path $uninstKey -Name 'DisplayVersion' -Value $newVer -ErrorAction SilentlyContinue
+                    Set-ItemProperty -Path $uninstKey -Name 'DisplayName' -Value "Dare World Radio $newVer" -ErrorAction SilentlyContinue
                 }
+              """
+            : "";
+
+        return $$"""
+            $ErrorActionPreference = 'Stop'
+            $pidToWait = {{processId}}
+            $targetDir = '{{Esc(targetDir)}}'
+            $payloadDir = '{{Esc(stagingPayloadDir)}}'
+            $stagingContainer = '{{Esc(stagingContainerDir)}}'
+            $backupDir = '{{Esc(backupDir)}}'
+            $userBackupDir = '{{Esc(userBackupDir)}}'
+            $settingsPath = '{{Esc(settingsPath)}}'
+            $databasePath = '{{Esc(databasePath)}}'
+            $exeName = '{{Esc(exeName)}}'
+            $lockFile = '{{Esc(lockFilePath)}}'
+            $failureMarker = '{{Esc(failureMarkerPath)}}'
+            $logFile = '{{Esc(logFilePath)}}'
+            $prevVer = '{{Esc(previousVersion)}}'
+            $newVer = '{{Esc(targetVersion)}}'
+            $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag')
+
+            function Write-Log($msg) {
+                $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+                Add-Content -Path $logFile -Value "[$ts] $msg" -Encoding UTF8 -ErrorAction SilentlyContinue
+            }
+
+            function Copy-MergeTree($srcDir, $dstDir, $excludeTop) {
+                if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
+                Get-ChildItem -Path $srcDir -Force | ForEach-Object {
+                    if ($excludeTop -and ($excludeTop -contains $_.Name)) { return }
+                    $destPath = Join-Path $dstDir $_.Name
+                    if ($_.PSIsContainer) {
+                        Copy-MergeTree -srcDir $_.FullName -dstDir $destPath -excludeTop $null
+                    } else {
+                        Copy-Item -Path $_.FullName -Destination $destPath -Force
+                    }
+                }
+            }
+
+            $mutex = New-Object System.Threading.Mutex($false, '{{ActiveUpdateMutexName}}')
+            $hasMutex = $false
+            try { $hasMutex = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $hasMutex = $true }
+            Set-Content -Path $lockFile -Value $PID -Encoding ASCII -Force
+
+            try {
+                Write-Log "Starting automatic archive update $prevVer -> $newVer (waiting for PID $pidToWait)..."
+                for ($i = 0; $i -lt 60; $i++) {
+                    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }
+                    Start-Sleep -Milliseconds 500
+                }
+                Start-Sleep -Milliseconds 400
+
+                if (Test-Path $backupDir) { Remove-Item -Path $backupDir -Recurse -Force }
+                Write-Log "Creating backup of current program files..."
+                Copy-MergeTree -srcDir $targetDir -dstDir $backupDir -excludeTop $protected
+
+                Write-Log "Applying new program files while preserving all user data..."
+                {{deleteExistingBlock}}
+                Copy-MergeTree -srcDir $payloadDir -dstDir $targetDir -excludeTop $protected
 
                 $exeToRun = Join-Path $targetDir $exeName
                 if (-not (Test-Path $exeToRun)) {
                     $exeToRun = Join-Path $targetDir 'Dare World Radio Portable.exe'
                 }
                 if (-not (Test-Path $exeToRun)) {
+                    $exeToRun = Join-Path $targetDir 'DareWorldRadio.exe'
+                }
+                if (-not (Test-Path $exeToRun)) {
                     throw "Updated executable not found in $targetDir"
                 }
 
-                Write-Log "Portable update succeeded. Relaunching $exeToRun"
+                {{updateRegistryBlock}}
+
+                Write-Log "Archive update succeeded. Cleaning temporary files and relaunching $exeToRun"
                 Remove-Item -Path $stagingContainer -Recurse -Force -ErrorAction SilentlyContinue
-                Start-Process -FilePath $exeToRun -WorkingDirectory $targetDir
+                Remove-Item -Path $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
+
+                Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`"" -WorkingDirectory $targetDir
             }
             catch {
-                Write-Log "Update FAILED: $($_.Exception.Message). Rolling back to previous version..."
+                $errText = $_.Exception.Message
+                Write-Log "Update FAILED: $errText. Rolling back to previous version..."
+                $rolledBack = $false
                 try {
                     Get-ChildItem -Path $targetDir -Force | Where-Object { $protected -notcontains $_.Name } | ForEach-Object {
                         Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
                     }
-                    Get-ChildItem -Path $backupDir -Force | ForEach-Object {
-                        Copy-Item -Path $_.FullName -Destination (Join-Path $targetDir $_.Name) -Recurse -Force
+                    Copy-MergeTree -srcDir $backupDir -dstDir $targetDir -excludeTop $protected
+                    if (-not (Test-Path $settingsPath) -and (Test-Path (Join-Path $userBackupDir 'settings.json'))) {
+                        Copy-Item -Path (Join-Path $userBackupDir 'settings.json') -Destination $settingsPath -Force
                     }
+                    if (-not (Test-Path $databasePath) -and (Test-Path (Join-Path $userBackupDir 'dare_world_radio.db'))) {
+                        Copy-Item -Path (Join-Path $userBackupDir 'dare_world_radio.db') -Destination $databasePath -Force
+                    }
+                    $rolledBack = $true
                     Write-Log "Rollback completed successfully."
                 }
                 catch {
                     Write-Log "Rollback encountered error: $($_.Exception.Message)"
                 }
 
+                $record = @{
+                    TargetVersion = $newVer
+                    PreviousVersion = $prevVer
+                    ErrorDetail = $errText
+                    RolledBack = $rolledBack
+                    TimestampUtc = (Get-Date).ToUniversalTime().ToString('o')
+                } | ConvertTo-Json
+                Set-Content -Path $failureMarker -Value $record -Encoding UTF8 -Force -ErrorAction SilentlyContinue
+
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
+
                 $fallbackExe = Join-Path $targetDir $exeName
+                if (-not (Test-Path $fallbackExe)) { $fallbackExe = Join-Path $targetDir 'Dare World Radio Portable.exe' }
+                if (-not (Test-Path $fallbackExe)) { $fallbackExe = Join-Path $targetDir 'DareWorldRadio.exe' }
                 if (Test-Path $fallbackExe) {
                     Start-Process -FilePath $fallbackExe -WorkingDirectory $targetDir
                 }
+            }
+            finally {
+                Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+                if ($hasMutex) { try { $mutex.ReleaseMutex() } catch {} }
+                $mutex.Dispose()
             }
             """;
     }

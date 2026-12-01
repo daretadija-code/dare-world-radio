@@ -1,13 +1,23 @@
-# Dare World Radio 2.2.0
+# Dare World Radio 2.3.0
 
-**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It enables fast browsing, reliable streaming, independent radio recording, automatic GitHub updates, and full keyboard navigation with screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
+**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It enables fast browsing, reliable streaming, independent radio recording, automatic wizard-free GitHub updates, customizable keyboard shortcuts, built-in accessible help, and full keyboard navigation with screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.2.0
+- **Version:** 2.3.0
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.3.0
+
+- **Cleaner Main Header:** Removed only the two update buttons from the main screen header while keeping all radio station features intact and update controls accessible in **Settings → Updates** (`Ctrl+U`).
+- **Fixed 10-Tab Settings Navigation (NVDA / JAWS):** Replaced multi-row wrapping with a deterministic single-row scrollable tab strip and strict index-based Left/Right navigation (`1..10`) with zero skipped tabs and UIA `PositionInSet`/`SizeOfSet`.
+- **Tab 9 — Help (`Pomoć`):** Built-in accessible user guide organized by topic (plus complete guide view) across all 8 languages, matching all real implemented features.
+- **Tab 10 — Keyboard Shortcuts (`Tastaturne prečice`):** Full interactive shortcut customization with live keyboard capture announcements, duplicate detection & warnings, single/all factory reset, and instant auto-save persisted across restarts.
+- **Fully Automatic Wizard-Free Updates (Small & Major):** Both small updates and major new versions download with 0–100% progress, verify SHA-256 & integrity, back up user data, install silently without reopening the setup wizard (preserving install path, language, favorites, custom stations, shortcuts, and settings), close the running instance automatically, and relaunch the updated version with automatic rollback on failure and single-instance enforcement. The classic installer wizard remains exclusively for first-time installation.
 
 ---
 
@@ -78,15 +88,17 @@
 
 ## Accessibility (NVDA, JAWS & Windows Narrator)
 
-Dare World Radio 2.2.0 is designed for complete mouse-free operation and full compatibility with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
+Dare World Radio 2.3.0 is designed for complete mouse-free operation and full compatibility with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl + F` | Focus search bar |
 | `Ctrl + P` | Play or pause |
 | `Ctrl + S` | Stop playback |
+| `Ctrl + Right` / `Ctrl + Left` | Next / previous radio station |
 | `Ctrl + Shift + C` | Copy direct stream URL of selected/current station |
 | `Ctrl + L` | Listen to a random station |
+| `Ctrl + Shift + V` | Open or close Voice Commands panel |
 | `Ctrl + U` | Check for updates on GitHub Releases |
 | `Ctrl + Shift + R` | Start or stop recording |
 | `Ctrl + E` | Open recordings |
@@ -101,7 +113,7 @@ Dare World Radio 2.2.0 is designed for complete mouse-free operation and full co
 | `F6` | Move focus between main panels (Navigation → Search → Facets → Station List → Player) |
 | `Alt + Left` / `Escape` | Close notification or return to previous selection |
 
-All keyboard shortcuts can be customized in **Settings → Accessibility**.
+All keyboard shortcuts can be customized in **Settings → Keyboard Shortcuts** (Tab 10), and the complete accessible user guide is built into **Settings → Help** (Tab 9).
 
 ---
 

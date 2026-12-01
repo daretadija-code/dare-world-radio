@@ -112,13 +112,16 @@ public sealed class UiAndAccessibilityTests
                         System.Windows.Input.KeyboardNavigation.GetTabNavigation(lb!));
                 }
 
-                // Verify new main-window controls exist and have accessible names
+                // Verify the two update buttons were removed from MainWindow header (update remains in Settings)
+                Assert.Null(mainWin.FindName("CheckUpdatesHeaderButton"));
+                Assert.Null(mainWin.FindName("ManualDownloadHeaderButton"));
+
+                // Verify all remaining main-window radio controls exist and have accessible names
                 foreach (var controlName in new[]
                 {
                     "VoiceCommandsHeaderButton",
                     "RandomStationButton",
-                    "CheckUpdatesHeaderButton",
-                    "ManualDownloadHeaderButton",
+                    "RefreshDbButton",
                     "VoiceStartStopButton",
                     "VoiceLanguageComboBox",
                     "VoiceManualInputBox",
@@ -173,17 +176,98 @@ public sealed class UiAndAccessibilityTests
                 mainWin.UpdateLayout();
                 AuditInteractiveControls(mainWin, "MainWindow(Recordings)");
 
-                // Audit SettingsWindow (all 9 categories including Voice Commands, Recording & Updates)
+                // Audit SettingsWindow (exact 10 tabs in fixed order including Help [9] and Keyboard Shortcuts [10])
                 var settingsWin = new SettingsWindow(vm);
-                settingsWin.Measure(new System.Windows.Size(820, 660));
-                settingsWin.Arrange(new Rect(0, 0, 820, 660));
+                settingsWin.Measure(new System.Windows.Size(960, 700));
+                settingsWin.Arrange(new Rect(0, 0, 960, 700));
                 settingsWin.UpdateLayout();
                 AuditInteractiveControls(settingsWin, "SettingsWindow");
+
+                var tabCtrl = settingsWin.FindName("SettingsTabControl") as TabControl;
+                Assert.NotNull(tabCtrl);
+                Assert.Equal(10, tabCtrl!.Items.Count);
+
+                // Verify exact tab names, PositionInSet (1..10), SizeOfSet (10), and ZERO skipping on Right/Left navigation
+                var expectedTabNames = new[]
+                {
+                    "TabGeneral", "TabPlayback", "TabDatabase", "TabAppearance", "TabAccessibility",
+                    "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts"
+                };
+                for (var i = 0; i < 10; i++)
+                {
+                    var ti = tabCtrl.Items[i] as TabItem;
+                    Assert.NotNull(ti);
+                    Assert.Equal(expectedTabNames[i], ti!.Name);
+                    Assert.Equal(i + 1, AutomationProperties.GetPositionInSet(ti));
+                    Assert.Equal(10, AutomationProperties.GetSizeOfSet(ti));
+                    Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
+                }
+
+                // Walk forward 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 without skipping any tab
+                // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)
+                settingsWin.SelectAndFocusTab(0);
+                Assert.Equal(0, tabCtrl.SelectedIndex);
+                for (var expected = 1; expected < 10; expected++)
+                {
+                    var actual = settingsWin.NavigateTabByDelta(+1);
+                    Assert.Equal(expected, actual);
+                    Assert.Equal(expected, tabCtrl.SelectedIndex);
+                    for (var k = 0; k < 10; k++)
+                    {
+                        var item = (TabItem)tabCtrl.Items[k];
+                        Assert.Equal(k == expected, item.IsTabStop);
+                    }
+                }
+                // Clamping at end (tab 10)
+                Assert.Equal(9, settingsWin.NavigateTabByDelta(+1));
+
+                // Walk backward 9 -> 8 -> 7 -> 6 -> 5 -> 4 -> 3 -> 2 -> 1 -> 0 without skipping any tab
+                for (var expected = 8; expected >= 0; expected--)
+                {
+                    var actual = settingsWin.NavigateTabByDelta(-1);
+                    Assert.Equal(expected, actual);
+                    Assert.Equal(expected, tabCtrl.SelectedIndex);
+                }
+                // Clamping at start (tab 1)
+                Assert.Equal(0, settingsWin.NavigateTabByDelta(-1));
+
+                // Verify Tab 9 (Pomoć / Help) controls & accessible content
+                var helpTopicsLb = settingsWin.FindName("HelpTopicsListBox") as System.Windows.Controls.ListBox;
+                var helpContentBox = settingsWin.FindName("HelpContentTextBox") as System.Windows.Controls.TextBox;
+                Assert.NotNull(helpTopicsLb);
+                Assert.NotNull(helpContentBox);
+                Assert.Equal(System.Windows.Input.KeyboardNavigationMode.Once, System.Windows.Input.KeyboardNavigation.GetTabNavigation(helpTopicsLb!));
+                Assert.True(helpContentBox!.IsReadOnly);
+                Assert.True(helpContentBox.IsReadOnlyCaretVisible);
+                Assert.True(helpContentBox.Focusable);
+                Assert.True(settingsWin.ViewModel.HelpTopics.Count >= 12);
+                Assert.False(string.IsNullOrWhiteSpace(settingsWin.ViewModel.CurrentHelpContent));
+
+                // Verify Tab 10 (Tastaturne prečice / Keyboard Shortcuts) controls & accessibility
+                var shortcutsLb = settingsWin.FindName("ShortcutsListBox") as System.Windows.Controls.ListBox;
+                var captureBox = settingsWin.FindName("ShortcutCaptureBox") as System.Windows.Controls.TextBox;
+                var changeBtn = settingsWin.FindName("ChangeShortcutButton") as System.Windows.Controls.Button;
+                var resetSingleBtn = settingsWin.FindName("ResetSingleShortcutButton") as System.Windows.Controls.Button;
+                var resetAllBtn = settingsWin.FindName("ResetAllShortcutsButton") as System.Windows.Controls.Button;
+                Assert.NotNull(shortcutsLb);
+                Assert.NotNull(captureBox);
+                Assert.NotNull(changeBtn);
+                Assert.NotNull(resetSingleBtn);
+                Assert.NotNull(resetAllBtn);
+                Assert.Equal(System.Windows.Input.KeyboardNavigationMode.Once, System.Windows.Input.KeyboardNavigation.GetTabNavigation(shortcutsLb!));
+                Assert.True(HasAccessibleName(captureBox!));
+                Assert.True(HasAccessibleName(changeBtn!));
+                Assert.True(HasAccessibleName(resetSingleBtn!));
+                Assert.True(HasAccessibleName(resetAllBtn!));
+
                 var saveBtn = settingsWin.FindName("SaveChangesButton") as System.Windows.Controls.Button;
                 Assert.NotNull(saveBtn);
                 Assert.True(HasAccessibleName(saveBtn!));
+                var autoUpdateBtn = settingsWin.FindName("SetAutoUpdateButton") as System.Windows.Controls.Button;
                 var manualDlBtn = settingsWin.FindName("SetManualDownloadButton") as System.Windows.Controls.Button;
+                Assert.NotNull(autoUpdateBtn);
                 Assert.NotNull(manualDlBtn);
+                Assert.True(HasAccessibleName(autoUpdateBtn!));
                 Assert.True(HasAccessibleName(manualDlBtn!));
 
                 // Verify SettingsWindow closes automatically upon successful SaveChanges without extra close button
@@ -197,16 +281,18 @@ public sealed class UiAndAccessibilityTests
                 // Audit AboutWindow, LicenseWindow, DonationWindow, and UpdateWindow in Serbian Latin and Cyrillic
                 var sampleRelease = new UpdateReleaseInfo
                 {
-                    TagName = "v2.2.0",
-                    Version = "2.2.0",
-                    ReleaseName = "Dare World Radio 2.2.0",
+                    TagName = "v2.3.0",
+                    Version = "2.3.0",
+                    ReleaseName = "Dare World Radio 2.3.0",
                     ReleaseNotes = "Test release notes for accessibility audit.",
-                    HtmlUrl = UpdateService.OfficialRepoUrl + "/releases/tag/v2.2.0",
-                    PackageFileName = "Dare.World.Radio.Portable.zip",
-                    PackageDownloadUrl = UpdateService.OfficialRepoUrl + "/releases/download/v2.2.0/Dare.World.Radio.Portable.zip",
+                    HtmlUrl = UpdateService.OfficialRepoUrl + "/releases/tag/v2.3.0",
+                    PackageFileName = "Dare.World.Radio.2.3.0.Portable.zip",
+                    PackageDownloadUrl = UpdateService.OfficialRepoUrl + "/releases/download/v2.3.0/Dare.World.Radio.2.3.0.Portable.zip",
                     PackageSizeBytes = 115_000_000,
                     ExpectedSha256 = new string('A', 64),
-                    IsPortablePackage = true
+                    IsPortablePackage = true,
+                    UpdateKind = UpdateKind.SmallUpdate,
+                    DeliveryMode = UpdateDeliveryMode.PortableZip
                 };
 
                 foreach (var langCode in new[] { "sr-Latn", "sr-Cyrl" })
@@ -229,7 +315,7 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(licenseBox.IsReadOnlyCaretVisible);
                     Assert.True(licenseBox.Focusable);
                     Assert.Contains("dare.tadija@gmail.com", licenseBox.Text);
-                    Assert.Contains("2.2.0", licenseBox.Text);
+                    Assert.Contains("2.3.0", licenseBox.Text);
                     AuditInteractiveControls(licenseWin, $"LicenseWindow({langCode})");
 
                     var donationWin = new DonationWindow(loc, a11y, log);

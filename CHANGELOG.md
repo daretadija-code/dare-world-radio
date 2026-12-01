@@ -4,6 +4,32 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.3.0] — 2026-12-01
+
+### Unapređenja i ispravke
+
+#### 1. Čistiji početni ekran
+- Sa gornje trake glavnog prozora uklonjena su isključivo dva dugmeta za ažuriranje (**Proveri i instaliraj ažuriranje** i **Preuzmi novu verziju**).
+- Kompletan interfejs za radio-stanice (pretraga, filteri, kontinenti, države, omiljene, nasumična stanica, glasovne komande, plejer i snimanje) ostao je nepromenjen, dok su funkcije ažuriranja i dalje u potpunosti dostupne u **Podešavanja → Ažuriranja** (i prečicom `Ctrl+U`).
+
+#### 2. Ispravka navigacije i fokusa kroz 10 kartica u Podešavanjima
+- Otklonjen uzrok preskakanja kartica pri kretanju strelicama Levo i Desno (višeredno prelamanje i preuređivanje `TabPanel`-a u WPF-u zamenjeno je jednorednom kliznom trakom kartica sa determinističkom navigacijom po indeksu 1–10).
+- Svih 10 kartica sada imaju stalan i nepromenljiv redosled (`Opšta podešavanja`, `Reprodukcija`, `Baza radio-stanica`, `Izgled`, `Pristupačnost`, `Privatnost`, `Snimanje`, `Ažuriranja`, `Pomoć`, `Tastaturne prečice`), fokus uvek ostaje na izabranoj kartici, a NVDA i JAWS najavljuju naziv i redni broj (`X od 10`).
+
+#### 3. Deveta kartica — Pomoć
+- Dodata deveta kartica **Pomoć** sa detaljnim, preglednim i potpuno pristupačnim uputstvom za korišćenje svih stvarno implementiranih funkcija programa na svih 8 jezika (tematska lista + fokusabilno polje za čitanje liniju po liniju u NVDA i JAWS).
+
+#### 4. Deseta kartica — Tastaturne prečice
+- Dodata deseta kartica **Tastaturne prečice** sa pregledom svih 18 prečica, izmenom kombinacije tastera tastaturom (sa trenutnom vizuelnom i govornom potvrdom), proverom zauzetosti i upozorenjem u slučaju dupliranja, vraćanjem pojedinačne ili svih prečica na fabrička podešavanja i automatskim čuvanjem koje se pamti posle ponovnog pokretanja programa.
+
+#### 5. Potpuno automatski sistem ažuriranja bez instalacionog čarobnjaka
+- Unapređen sistem ažuriranja za **mala** i **velika** ažuriranja: prikaz tipa ažuriranja i spiska novina, napredak 0–100%, SHA-256 i PE/ZIP provera integriteta, bezbednosna kopija korisničkih podataka (`settings.json` i SQLite baza), automatska tiha instalacija bez ponovnog pokretanja čarobnjaka (čuva postojeću putanju, jezik, omiljene, prilagođene prečice i sva podešavanja), automatsko zatvaranje stare instance i automatsko pokretanje ažurirane verzije.
+- Dodata zaštita od istovremenog pokretanja dve instance programa (`SingleInstance` mutex + aktivacija postojećeg prozora) i zabrana pokretanja programa dok instalacija ažuriranja nije u potpunosti završena.
+- Dodat oporavak prethodne verzije (**rollback**) i jasno pristupačno obaveštenje ukoliko instalacija ne uspe, kao i mogućnost ponovnog pokušaja preuzimanja.
+- Klasični instalacioni čarobnjak sačuvan je isključivo za prvu instalaciju programa.
+
+---
+
 ## [2.2.0] — 2026-11-30
 
 ### Popravke i unapređenja

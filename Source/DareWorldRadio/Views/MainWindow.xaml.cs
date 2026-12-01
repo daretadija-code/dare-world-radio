@@ -75,16 +75,28 @@ public partial class MainWindow : Window
         _vm.StopRecordingSafelyForShutdown();
     }
 
+    public void RestoreAndActivate()
+    {
+        RestoreFromTray();
+    }
+
     private void RestoreFromTray()
     {
         Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
         Activate();
     }
 
     private void ForceExit()
     {
         _forceClose = true;
+        foreach (Window owned in OwnedWindows.Cast<Window>().ToList())
+        {
+            try { owned.Close(); } catch { }
+        }
         Close();
     }
 
@@ -181,9 +193,10 @@ public partial class MainWindow : Window
 
         var shortcuts = _vm.SettingsService.Current.Shortcuts;
         var inTextInput = Keyboard.FocusedElement is System.Windows.Controls.TextBox;
+        var pressedKey = e.Key == Key.System ? e.SystemKey : e.Key;
 
-        // Avoid intercepting unmodified typing or standard copy/paste/select-all inside TextBoxes
-        if (inTextInput && Keyboard.Modifiers == ModifierKeys.None)
+        // Avoid intercepting unmodified typing inside TextBoxes (still allow Function keys F1-F12)
+        if (inTextInput && Keyboard.Modifiers == ModifierKeys.None && !ShortcutParser.IsFunctionKey(pressedKey))
             return;
 
         if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.FocusSearch)))
@@ -615,7 +628,8 @@ public partial class MainWindow : Window
 
     private bool OpenUpdateWindow(UpdateReleaseInfo release)
     {
-        var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = this };
+        var activeOwner = OwnedWindows.Cast<Window>().LastOrDefault(w => w.IsVisible) ?? this;
+        var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = activeOwner };
         dialog.ShowDialog();
         return dialog.ExitApplicationForUpdate;
     }
