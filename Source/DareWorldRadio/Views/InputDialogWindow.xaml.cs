@@ -10,6 +10,8 @@ public partial class InputDialogWindow : Window
     public InputDialogWindow(string title, string prompt, LocalizationService loc, string initialValue = "")
     {
         InitializeComponent();
+        FlowDirection = loc.CurrentFlowDirection;
+        Language = loc.CurrentXmlLanguage;
         Title = title;
         PromptLabel.Content = prompt;
         ValueTextBox.Text = initialValue;

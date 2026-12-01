@@ -22,6 +22,8 @@ public partial class AboutWindow : Window
         _a11y = a11y;
         _checkUpdatesAction = checkUpdatesAction;
         DataContext = loc;
+        FlowDirection = loc.CurrentFlowDirection;
+        Language = loc.CurrentXmlLanguage;
     }
 
     private void ViewLicenseButton_Click(object sender, RoutedEventArgs e)

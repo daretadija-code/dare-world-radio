@@ -20,6 +20,7 @@ public sealed class SettingsService
     private readonly LogService _log;
 
     public AppSettings Current { get; private set; } = new();
+    public bool SettingsFileExistedOnLoad { get; private set; }
 
     public SettingsService(AppPaths paths, LogService log)
     {
@@ -32,7 +33,8 @@ public sealed class SettingsService
     {
         try
         {
-            if (File.Exists(_paths.SettingsFilePath))
+            SettingsFileExistedOnLoad = File.Exists(_paths.SettingsFilePath);
+            if (SettingsFileExistedOnLoad)
             {
                 var json = File.ReadAllText(_paths.SettingsFilePath);
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);

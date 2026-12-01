@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data;
 using DareWorldRadio.Models;
 using Microsoft.Data.Sqlite;
@@ -9,6 +10,26 @@ public sealed class DatabaseService
     private readonly string _connectionString;
     private readonly LogService _log;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    // High-speed in-memory caches for facets & stats (automatically invalidated on any DB write)
+    private volatile List<FacetCount>? _continentCache;
+    private volatile DatabaseStats? _statsCache;
+    private readonly ConcurrentDictionary<string, List<(string RawCode, string RawName, string NormalizedCode, int Count)>> _countriesCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, List<(string RawCity, int Count)>> _citiesCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<int, List<FacetCount>> _genresCache = new();
+    private readonly ConcurrentDictionary<int, List<FacetCount>> _languagesCache = new();
+    private readonly ConcurrentDictionary<bool, List<FacetCount>> _categoriesCache = new();
+
+    public void InvalidateReadCaches()
+    {
+        _continentCache = null;
+        _statsCache = null;
+        _countriesCache.Clear();
+        _citiesCache.Clear();
+        _genresCache.Clear();
+        _languagesCache.Clear();
+        _categoriesCache.Clear();
+    }
 
     public DatabaseService(AppPaths paths, LogService log)
     {
@@ -32,6 +53,8 @@ public sealed class DatabaseService
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
             PRAGMA temp_store = MEMORY;
+            PRAGMA cache_size = -16000;
+            PRAGMA mmap_size = 67108864;
             PRAGMA foreign_keys = ON;
             PRAGMA busy_timeout = 5000;
             """;
@@ -88,6 +111,11 @@ public sealed class DatabaseService
                     CREATE INDEX IF NOT EXISTS idx_stations_clicks ON stations(click_count DESC);
                     CREATE INDEX IF NOT EXISTS idx_stations_changed ON stations(last_change_time DESC);
                     CREATE INDEX IF NOT EXISTS idx_stations_custom ON stations(is_custom);
+                    CREATE INDEX IF NOT EXISTS idx_stations_continent_country ON stations(continent, country_code, country);
+                    CREATE INDEX IF NOT EXISTS idx_stations_continent_working_votes ON stations(continent, last_check_ok, votes DESC, click_count DESC);
+                    CREATE INDEX IF NOT EXISTS idx_stations_countrycode_working_votes ON stations(country_code, last_check_ok, votes DESC, click_count DESC);
+                    CREATE INDEX IF NOT EXISTS idx_stations_countrycode_city ON stations(country_code, city);
+                    CREATE INDEX IF NOT EXISTS idx_stations_working_votes ON stations(last_check_ok, votes DESC, click_count DESC);
 
                     CREATE TABLE IF NOT EXISTS favorite_categories (
                         id TEXT PRIMARY KEY,
@@ -212,6 +240,21 @@ public sealed class DatabaseService
 
     public async Task<DatabaseStats> GetStatsAsync(CancellationToken ct = default)
     {
+        var cached = _statsCache;
+        if (cached is not null)
+        {
+            return new DatabaseStats
+            {
+                TotalStations = cached.TotalStations,
+                TotalCountries = cached.TotalCountries,
+                TotalCities = cached.TotalCities,
+                TotalLanguages = cached.TotalLanguages,
+                TotalFavorites = cached.TotalFavorites,
+                TotalCustomStations = cached.TotalCustomStations,
+                LastSyncUtc = cached.LastSyncUtc
+            };
+        }
+
         return await Task.Run(() =>
         {
             using var conn = CreateConnection();
@@ -245,6 +288,7 @@ public sealed class DatabaseService
                 }
             }
 
+            _statsCache = stats;
             return stats;
         }, ct);
     }
@@ -390,6 +434,7 @@ public sealed class DatabaseService
                 }
 
                 tx.Commit();
+                InvalidateReadCaches();
                 _log.Info($"SQLite sync complete: {processed} upserted, {removed} stale removed.");
                 return (processed, removed);
             }, ct);
@@ -763,6 +808,12 @@ public sealed class DatabaseService
 
     public async Task<List<FacetCount>> GetContinentCountsAsync(CancellationToken ct = default)
     {
+        var cached = _continentCache;
+        if (cached is not null)
+        {
+            return cached.Select(f => new FacetCount { Key = f.Key, DisplayName = f.DisplayName, Count = f.Count }).ToList();
+        }
+
         return await Task.Run(() =>
         {
             using var conn = CreateConnection();
@@ -785,7 +836,8 @@ public sealed class DatabaseService
                     Count = map.TryGetValue(c, out var cnt) ? cnt : 0
                 });
             }
-            return list;
+            _continentCache = list;
+            return list.Select(f => new FacetCount { Key = f.Key, DisplayName = f.DisplayName, Count = f.Count }).ToList();
         }, ct);
     }
 
@@ -912,6 +964,7 @@ public sealed class DatabaseService
                 }
 
                 tx.Commit();
+                InvalidateReadCaches();
                 return count;
             }, ct);
         }
@@ -923,123 +976,151 @@ public sealed class DatabaseService
 
     public async Task<List<FacetCount>> GetCountriesAsync(string? continent = null, CancellationToken ct = default)
     {
-        return await Task.Run(() =>
+        var cacheKey = string.IsNullOrWhiteSpace(continent) ? "__ALL__" : continent.Trim();
+        if (!_countriesCache.TryGetValue(cacheKey, out var rawRows))
         {
-            using var conn = CreateConnection();
-            using var cmd = conn.CreateCommand();
-            if (string.IsNullOrWhiteSpace(continent))
+            rawRows = await Task.Run(() =>
             {
-                cmd.CommandText = """
-                    SELECT
-                        CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
-                        MAX(country) AS sample_name,
-                        COUNT(*) AS cnt
-                    FROM stations
-                    WHERE country <> '' OR country_code <> ''
-                    GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
-                    ORDER BY cnt DESC, sample_name ASC;
-                    """;
-            }
-            else
-            {
-                cmd.CommandText = """
-                    SELECT
-                        CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
-                        MAX(country) AS sample_name,
-                        COUNT(*) AS cnt
-                    FROM stations
-                    WHERE (country <> '' OR country_code <> '') AND continent = $continent
-                    GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
-                    ORDER BY cnt DESC, sample_name ASC;
-                    """;
-                cmd.Parameters.AddWithValue("$continent", continent);
-            }
-
-            var list = new List<FacetCount>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                var cc = reader.GetString(0);
-                var rawName = reader.GetString(1);
-                var cnt = reader.GetInt32(2);
-                var normalizedCc = CountryLocalizationService.NormalizeCountryCode(cc, rawName);
-                var localizedName = CountryLocalizationService.GetLocalizedCountryName(normalizedCc, rawName);
-                if (string.IsNullOrWhiteSpace(localizedName)) localizedName = rawName;
-
-                list.Add(new FacetCount
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                if (string.IsNullOrWhiteSpace(continent))
                 {
-                    Key = string.IsNullOrWhiteSpace(rawName) ? localizedName : rawName,
-                    CountryCode = normalizedCc,
-                    DisplayName = localizedName,
-                    Count = cnt
-                });
-            }
-            return list;
-        }, ct);
+                    cmd.CommandText = """
+                        SELECT
+                            CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
+                            MAX(country) AS sample_name,
+                            COUNT(*) AS cnt
+                        FROM stations
+                        WHERE country <> '' OR country_code <> ''
+                        GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
+                        ORDER BY cnt DESC, sample_name ASC;
+                        """;
+                }
+                else
+                {
+                    cmd.CommandText = """
+                        SELECT
+                            CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE '' END AS cc,
+                            MAX(country) AS sample_name,
+                            COUNT(*) AS cnt
+                        FROM stations
+                        WHERE continent = $continent AND (country <> '' OR country_code <> '')
+                        GROUP BY CASE WHEN country_code <> '' THEN UPPER(country_code) ELSE LOWER(country) END
+                        ORDER BY cnt DESC, sample_name ASC;
+                        """;
+                    cmd.Parameters.AddWithValue("$continent", continent.Trim());
+                }
+
+                var rows = new List<(string RawCode, string RawName, string NormalizedCode, int Count)>();
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    var cc = reader.GetString(0);
+                    var rawName = reader.GetString(1);
+                    var cnt = reader.GetInt32(2);
+                    var normalizedCc = CountryLocalizationService.NormalizeCountryCode(cc, rawName);
+                    rows.Add((cc, rawName, normalizedCc, cnt));
+                }
+                return rows;
+            }, ct);
+
+            _countriesCache[cacheKey] = rawRows;
+        }
+
+        // Localize on-the-fly from cached rows (sub-millisecond, always matches active UI language!)
+        var list = new List<FacetCount>(rawRows.Count);
+        foreach (var (_, rawName, normalizedCc, cnt) in rawRows)
+        {
+            var localizedName = CountryLocalizationService.GetLocalizedCountryName(normalizedCc, rawName);
+            if (string.IsNullOrWhiteSpace(localizedName)) localizedName = rawName;
+            list.Add(new FacetCount
+            {
+                Key = string.IsNullOrWhiteSpace(rawName) ? localizedName : rawName,
+                CountryCode = normalizedCc,
+                DisplayName = localizedName,
+                Count = cnt
+            });
+        }
+        return list;
     }
 
     public async Task<List<FacetCount>> GetCitiesAsync(string? country = null, int limit = 2000, string? countryCode = null, CancellationToken ct = default)
     {
-        return await Task.Run(() =>
+        var cacheKey = $"{(countryCode ?? string.Empty).Trim().ToUpperInvariant()}|{(country ?? string.Empty).Trim().ToLowerInvariant()}|{limit}";
+        if (!_citiesCache.TryGetValue(cacheKey, out var rawRows))
         {
-            using var conn = CreateConnection();
-            using var cmd = conn.CreateCommand();
-            if (!string.IsNullOrWhiteSpace(countryCode))
+            rawRows = await Task.Run(() =>
             {
-                cmd.CommandText = """
-                    SELECT city, COUNT(*) AS cnt
-                    FROM stations
-                    WHERE city <> '' AND UPPER(country_code) = UPPER($countryCode)
-                    GROUP BY city
-                    ORDER BY cnt DESC, city ASC
-                    LIMIT $limit;
-                    """;
-                cmd.Parameters.AddWithValue("$countryCode", countryCode.Trim());
-            }
-            else if (string.IsNullOrWhiteSpace(country))
-            {
-                cmd.CommandText = """
-                    SELECT city, COUNT(*) AS cnt
-                    FROM stations
-                    WHERE city <> ''
-                    GROUP BY city
-                    ORDER BY cnt DESC, city ASC
-                    LIMIT $limit;
-                    """;
-            }
-            else
-            {
-                cmd.CommandText = """
-                    SELECT city, COUNT(*) AS cnt
-                    FROM stations
-                    WHERE city <> '' AND LOWER(country) = LOWER($country)
-                    GROUP BY city
-                    ORDER BY cnt DESC, city ASC
-                    LIMIT $limit;
-                    """;
-                cmd.Parameters.AddWithValue("$country", country);
-            }
-            cmd.Parameters.AddWithValue("$limit", limit);
-
-            var list = new List<FacetCount>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                var rawCity = reader.GetString(0);
-                list.Add(new FacetCount
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                if (!string.IsNullOrWhiteSpace(countryCode))
                 {
-                    Key = rawCity,
-                    DisplayName = CountryLocalizationService.GetLocalizedCityName(rawCity),
-                    Count = reader.GetInt32(1)
-                });
-            }
-            return list;
-        }, ct);
+                    cmd.CommandText = """
+                        SELECT city, COUNT(*) AS cnt
+                        FROM stations
+                        WHERE city <> '' AND UPPER(country_code) = UPPER($countryCode)
+                        GROUP BY city
+                        ORDER BY cnt DESC, city ASC
+                        LIMIT $limit;
+                        """;
+                    cmd.Parameters.AddWithValue("$countryCode", countryCode.Trim());
+                }
+                else if (string.IsNullOrWhiteSpace(country))
+                {
+                    cmd.CommandText = """
+                        SELECT city, COUNT(*) AS cnt
+                        FROM stations
+                        WHERE city <> ''
+                        GROUP BY city
+                        ORDER BY cnt DESC, city ASC
+                        LIMIT $limit;
+                        """;
+                }
+                else
+                {
+                    cmd.CommandText = """
+                        SELECT city, COUNT(*) AS cnt
+                        FROM stations
+                        WHERE city <> '' AND LOWER(country) = LOWER($country)
+                        GROUP BY city
+                        ORDER BY cnt DESC, city ASC
+                        LIMIT $limit;
+                        """;
+                    cmd.Parameters.AddWithValue("$country", country);
+                }
+                cmd.Parameters.AddWithValue("$limit", limit);
+
+                var rows = new List<(string RawCity, int Count)>();
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    rows.Add((reader.GetString(0), reader.GetInt32(1)));
+                }
+                return rows;
+            }, ct);
+
+            _citiesCache[cacheKey] = rawRows;
+        }
+
+        var list = new List<FacetCount>(rawRows.Count);
+        foreach (var (rawCity, cnt) in rawRows)
+        {
+            list.Add(new FacetCount
+            {
+                Key = rawCity,
+                DisplayName = CountryLocalizationService.GetLocalizedCityName(rawCity),
+                Count = cnt
+            });
+        }
+        return list;
     }
 
     public async Task<List<FacetCount>> GetLanguagesAsync(int limit = 250, CancellationToken ct = default)
     {
-        return await Task.Run(() =>
+        if (_languagesCache.TryGetValue(limit, out var cached))
+            return cached.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
+
+        var result = await Task.Run(() =>
         {
             using var conn = CreateConnection();
             using var cmd = conn.CreateCommand();
@@ -1065,11 +1146,17 @@ public sealed class DatabaseService
                 .Select(kv => new FacetCount { Key = kv.Key, DisplayName = kv.Key, Count = kv.Value })
                 .ToList();
         }, ct);
+
+        _languagesCache[limit] = result;
+        return result.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
     }
 
     public async Task<List<FacetCount>> GetGenresAsync(int limit = 300, CancellationToken ct = default)
     {
-        return await Task.Run(() =>
+        if (_genresCache.TryGetValue(limit, out var cached))
+            return cached.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
+
+        var result = await Task.Run(() =>
         {
             using var conn = CreateConnection();
             using var cmd = conn.CreateCommand();
@@ -1095,6 +1182,9 @@ public sealed class DatabaseService
                 .Select(kv => new FacetCount { Key = kv.Key, DisplayName = kv.Key, Count = kv.Value })
                 .ToList();
         }, ct);
+
+        _genresCache[limit] = result;
+        return result.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
     }
 
     // ==================== FAVORITES & CATEGORIES ====================
@@ -1320,6 +1410,7 @@ public sealed class DatabaseService
                 cmd.Parameters.AddWithValue("$codec", station.Codec);
                 cmd.Parameters.AddWithValue("$bitrate", station.Bitrate);
                 cmd.ExecuteNonQuery();
+                _statsCache = null;
             }, ct);
         }
         finally
@@ -1340,6 +1431,7 @@ public sealed class DatabaseService
                 cmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
                 cmd.Parameters.AddWithValue("$uuid", stationUuid);
                 cmd.ExecuteNonQuery();
+                _statsCache = null;
             }, ct);
         }
         finally
@@ -1473,6 +1565,7 @@ public sealed class DatabaseService
                 cmd.Parameters.AddWithValue("$categories", StationCategoryClassifier.Classify(
                     station.Name.Trim(), station.Tags?.Trim() ?? string.Empty, station.City?.Trim() ?? string.Empty, normalizedCc));
                 cmd.ExecuteNonQuery();
+                InvalidateReadCaches();
             }, ct);
         }
         finally
@@ -1493,6 +1586,7 @@ public sealed class DatabaseService
                 cmd.CommandText = "DELETE FROM stations WHERE station_uuid = $uuid AND is_custom = 1;";
                 cmd.Parameters.AddWithValue("$uuid", stationUuid);
                 cmd.ExecuteNonQuery();
+                InvalidateReadCaches();
             }, ct);
         }
         finally
@@ -1672,7 +1766,10 @@ public sealed class DatabaseService
 
     public async Task<List<FacetCount>> GetCategoryCountsAsync(bool onlyWorking = true, CancellationToken ct = default)
     {
-        return await Task.Run(() =>
+        if (_categoriesCache.TryGetValue(onlyWorking, out var cached))
+            return cached.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
+
+        var result = await Task.Run(() =>
         {
             using var conn = CreateConnection();
             var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1704,6 +1801,9 @@ public sealed class DatabaseService
                 })
                 .ToList();
         }, ct);
+
+        _categoriesCache[onlyWorking] = result;
+        return result.Select(x => new FacetCount { Key = x.Key, DisplayName = x.DisplayName, Count = x.Count }).ToList();
     }
 
     public async Task<int> UpsertNewStationsAsync(IReadOnlyList<RadioStation> incomingStations, CancellationToken ct = default)
@@ -1823,6 +1923,7 @@ public sealed class DatabaseService
                 }
 
                 tx.Commit();
+                InvalidateReadCaches();
                 return count;
             }, ct);
         }
@@ -1846,6 +1947,7 @@ public sealed class DatabaseService
                 cmd.Parameters.AddWithValue("$ok", isWorking ? 1 : 0);
                 cmd.Parameters.AddWithValue("$uuid", stationUuid);
                 cmd.ExecuteNonQuery();
+                InvalidateReadCaches();
             }, ct);
         }
         finally
@@ -1940,6 +2042,7 @@ public sealed class DatabaseService
                 }
 
                 tx.Commit();
+                InvalidateReadCaches();
                 _log.Info($"Database cleanup complete: {duplicatesToRemove.Count} duplicates removed, {brokenToRemove.Count} inactive/broken removed.");
                 return (duplicatesToRemove.Count, brokenToRemove.Count);
             }, ct);
@@ -2035,6 +2138,7 @@ public sealed class DatabaseService
                     VACUUM;
                     """;
                 cmd.ExecuteNonQuery();
+                InvalidateReadCaches();
             }, ct);
         }
         finally
@@ -2061,6 +2165,7 @@ public sealed class DatabaseService
                     VACUUM;
                     """;
                 cmd.ExecuteNonQuery();
+                InvalidateReadCaches();
             }, ct);
         }
         finally

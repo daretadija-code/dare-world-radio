@@ -20,6 +20,8 @@ public partial class DonationWindow : Window
         _a11y = a11y;
         _log = log;
         DataContext = loc;
+        FlowDirection = loc.CurrentFlowDirection;
+        Language = loc.CurrentXmlLanguage;
 
         SupportMessageTextBox.Text = _loc["Support_BodyText"];
     }

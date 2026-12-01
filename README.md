@@ -1,13 +1,27 @@
-# Dare World Radio 2.3.0
+# Dare World Radio 2.4.0
 
-**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It enables fast browsing, reliable streaming, independent radio recording, automatic wizard-free GitHub updates, customizable keyboard shortcuts, built-in accessible help, and full keyboard navigation with screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
+**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It offers fast browsing, reliable streaming, independent radio recording, fully automatic wizard-free GitHub updates with post-update verification & cleanup, downloadable accessible TXT/PDF manuals, local cursor position memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.3.0
+- **Version:** 2.4.0
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.4.0
+
+- **Fully Automatic Close, Safe Replacement, Restart & Verification (Small & Major Updates):** Both small updates and major versions close the running instance cleanly, replace files via an external updater process with crash-detection rollback, relaunch the new version automatically with zero setup wizard, and display a localized accessible confirmation dialog (auto-focused on OK) **only after** verifying the new version is running.
+- **Automatic Cleanup of Old Auto-Downloaded Installer Files:** After the updated version confirms startup, old auto-downloaded setup/update packages and temporary backup folders inside `Updates` are automatically removed while strictly preserving user settings, favorites, database, recordings, and user-saved downloads.
+- **Automatic Startup Focus on Navigation Tabs:** Immediately focuses the first navigation tab (**Home / Početna**, or the last remembered tab) on startup so arrow keys work right away without pressing `Tab`.
+- **Downloadable Complete User Manual (TXT & PDF) in Settings → Help:** Dedicated download button inside **Settings → Help** (Tab 9) exporting an accessible UTF-8 TXT or searchable Unicode PDF manual (with embedded TrueType fonts, `ToUnicode` CMap, bookmarks, CJK and Arabic RTL support) in all 17 languages.
+- **Faster Continent, Country & Station Loading:** Added composite SQLite indexes, in-memory facet caching with write invalidation, bulk UI collection updates, parallel filter loading, Brotli API compression, and non-blocking loading indicators.
+- **Local Cursor & Navigation Position Memory:** Remembers last tab, continent, country, city, and station cursor strictly locally on disk (never in OneDrive/cloud folders) using language-independent canonical IDs with graceful nearest-item fallback.
+- **Improved Installer License Decline Confirmation:** Selecting "I do not accept" during setup no longer exits immediately; it shows an accessible confirmation dialog offering **Return to License Terms** and **Cancel Installation**.
+- **17 Languages (18 Locales), Windows OS Auto-Detection, Arabic RTL & CJK Support:** Full UI, licenses, help manuals, and installer support for **Serbian (Latin & Cyrillic)**, **English**, **German**, **French**, **Spanish**, **Italian**, **Russian**, **Croatian**, **Bosnian**, **Slovenian**, **Macedonian**, **Chinese (Simplified)**, **Arabic (RTL)**, **Japanese**, **Portuguese**, **Polish**, and **Turkish**, with automatic Windows OS language detection (English fallback for unsupported OS locales) and manual native-script switching.
+- **Unified Mouse, Keyboard & Screen Reader Experience:** Enhanced hover feedback, clickable targets, context menus (including Recordings), visible focus cues, and RTL-aware arrow navigation in a single unified app.
 
 ---
 
@@ -82,13 +96,13 @@
 - **Themes & Multilingual Interface:**
   - 5 built-in themes: **Light**, **Dark**, **Blue**, **Green**, and **High Contrast**, plus real-time font scaling.
   - System Tray minimization support and optional launch at Windows startup.
-  - 8 UI languages: **Serbian (Latin)**, **Serbian (Cyrillic)**, **Croatian**, **Bosnian**, **English**, **German**, **French**, and **Russian**.
+  - 17 UI languages (18 locale variants including both Serbian scripts): **Serbian (Latin & Cyrillic)**, **English**, **German**, **French**, **Spanish**, **Italian**, **Russian**, **Croatian**, **Bosnian**, **Slovenian**, **Macedonian**, **Chinese (Simplified)**, **Arabic (RTL)**, **Japanese**, **Portuguese**, **Polish**, and **Turkish**.
 
 ---
 
 ## Accessibility (NVDA, JAWS & Windows Narrator)
 
-Dare World Radio 2.3.0 is designed for complete mouse-free operation and full compatibility with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
+Dare World Radio 2.4.0 is designed for seamless mouse, keyboard, and screen reader operation with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
 
 | Shortcut | Action |
 |---|---|
@@ -121,18 +135,18 @@ All keyboard shortcuts can be customized in **Settings → Keyboard Shortcuts** 
 
 Official builds are published on [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases). Both packages are self-contained for **Windows 10 / Windows 11 (64-bit / x64)** and do not require installing .NET or VLC separately.
 
-### 1. Installer Version (`Dare World Radio 2.2.0 Setup.exe`)
-1. Download **`Dare World Radio 2.2.0 Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
-2. Run the installer, choose the installation folder, and optionally create Desktop and Start Menu shortcuts.
+### 1. Installer Version (`Dare World Radio 2.4.0 Setup.exe`)
+1. Download **`Dare World Radio 2.4.0 Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+2. Run the installer (it automatically detects your Windows OS language with manual switching available on the Welcome page), choose the installation folder, and optionally create Desktop and Start Menu shortcuts.
 3. Launch **Dare World Radio** from the Start Menu or Desktop shortcut.
-4. User data (local SQLite database, settings, recordings, and logs) is stored in `%LOCALAPPDATA%\Dare World Radio`.
+4. User data (local SQLite database, settings, recordings, navigation cursor state, and logs) is stored strictly locally in `%LOCALAPPDATA%\Dare World Radio`.
 5. You can uninstall the program at any time via **Windows Settings → Apps**.
 
-### 2. Portable Version (`Dare World Radio 2.2.0 Portable.zip`)
-1. Download **`Dare World Radio 2.2.0 Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+### 2. Portable Version (`Dare World Radio 2.4.0 Portable.zip`)
+1. Download **`Dare World Radio 2.4.0 Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
 2. Extract the entire `Dare World Radio Portable` folder to any directory or USB flash drive (keep all files and subfolders together, including `portable.flag`, `libvlc`, and `Resources`).
 3. Run **`Dare World Radio Portable.exe`**.
-4. All application data (station database, favorites, history, recordings, settings, and logs) is stored locally inside the portable folder's `Data` directory.
+4. All application data (station database, favorites, history, recordings, settings, and logs) is stored locally inside the portable folder's `Data` directory (cursor state automatically stays on local disk if the portable folder is inside OneDrive or another cloud-synced folder).
 
 ---
 
@@ -155,7 +169,7 @@ If you would like to support further development by **Darko Tadić**, recommende
 
 ## Third-Party Libraries & Licenses
 
-Dare World Radio 2.2.0 is free for personal and non-commercial use. The full end-user license agreement is available inside the installer (`Installer/Licenses/`) and within the application.
+Dare World Radio 2.4.0 is free for personal and non-commercial use. The full end-user license agreement is available in all 17 languages inside the installer (`Installer/Licenses/`) and within the application.
 
 Third-party open-source components used:
 - **.NET 8 & WPF** (Microsoft) — MIT License

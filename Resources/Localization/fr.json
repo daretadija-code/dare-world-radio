@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Stations de radio Internet de Serbie et du monde entier",
-    "App_Version":  "Version : 2.3.0",
+    "App_Version":  "Version : 2.4.0",
     "App_ReleaseDate":  "Date de publication : 01/12/2026",
     "App_Author":  "Auteur : Darko Tadić",
     "App_Copyright":  "Droits d\u0027auteur : © 2026 Darko Tadić. Tous droits réservés.",
@@ -472,5 +472,20 @@
     "Shortcut_Err_ModifierRequired":  "Combinaison invalide : utilisez Ctrl ou Alt avec une touche, ou une touche de fonction (F1–F12).",
     "Shortcut_Err_Duplicate":  "Avertissement : {0} est déjà attribué à « {1} ». Choisissez une autre combinaison.",
     "Update_Status_BackingUpData":  "Sauvegarde des paramètres et données utilisateur...",
-    "Update_AutoSeamlessNote":  "Les petites et grandes mises à jour s\u0027installent automatiquement sans assistant, en conservant votre dossier, langue, favoris, raccourcis et paramètres, puis redémarrent le programme."
+    "Update_AutoSeamlessNote":  "Les petites et grandes mises à jour s\u0027installent automatiquement sans assistant, en conservant votre dossier, langue, favoris, raccourcis et paramètres, puis redémarrent le programme.",
+    "Status_LoadingData":  "Chargement des données...",
+    "Status_LoadingCountries":  "Chargement des pays...",
+    "Help_SaveDialogTitle":  "Enregistrer le manuel d\u0027utilisation complet",
+    "Update_SuccessDialogMessage":  "La mise à jour a été effectuée avec succès.",
+    "Help_Format_Pdf":  "PDF accessible (.pdf)",
+    "Help_Err_ManualSaveFailed":  "Impossible d\u0027enregistrer le manuel : {0}",
+    "Set_RememberNavPosition":  "Mémoriser la dernière position de navigation (onglet, continent, pays, ville et curseur)",
+    "Help_Format_Txt":  "Texte brut accessible (.txt)",
+    "Status_LoadingStations":  "Chargement des stations de radio...",
+    "Help_Msg_ManualSaved":  "Le manuel complet a été enregistré avec succès : {0}",
+    "Btn_Ok":  "OK",
+    "Update_ErrorDialogTitle":  "Erreur de mise à jour",
+    "Update_SuccessDialogTitle":  "Mise à jour terminée",
+    "Help_FormatLabel":  "Format :",
+    "Help_Btn_DownloadManual":  "Télécharger le manuel complet"
 }

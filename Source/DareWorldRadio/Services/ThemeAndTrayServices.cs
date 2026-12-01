@@ -42,6 +42,17 @@ public sealed class ThemeService
         app.Resources["AppLargeFontSize"] = clampedSize + 3;
         app.Resources["AppHeaderFontSize"] = clampedSize + 6;
         app.Resources["AppTitleFontSize"] = clampedSize + 10;
+
+        ApplyLanguageFont(LocalizationService.Instance?.CurrentLanguageCode);
+    }
+
+    public void ApplyLanguageFont(string? languageCode)
+    {
+        var app = System.Windows.Application.Current;
+        if (app is null) return;
+
+        var fontName = LocalizationService.GetPreferredFontFamilyName(languageCode);
+        app.Resources["AppFontFamily"] = new System.Windows.Media.FontFamily(fontName);
     }
 }
 

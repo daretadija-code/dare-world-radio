@@ -14,20 +14,21 @@ public sealed class HelpTopicItem
 
 /// <summary>
 /// Provides a structured, screen-reader-friendly user guide covering all real, implemented features
-/// of Dare World Radio across all 8 supported UI languages.
+/// of Dare World Radio across all 17 supported UI languages (18 locale variants).
 /// </summary>
-public static class HelpContentProvider
+public static partial class HelpContentProvider
 {
     public static List<HelpTopicItem> GetTopics(
         LocalizationService loc,
         IReadOnlyDictionary<string, string>? activeShortcuts = null)
     {
         var shortcuts = activeShortcuts ?? AppSettings.CreateDefaultShortcuts();
-        var lang = (loc.CurrentLanguageCode ?? "sr-Latn").Trim().ToLowerInvariant();
+        var lang = LocalizationService.NormalizeLanguageCode(loc.CurrentLanguageCode).ToLowerInvariant();
         var shortcutBlock = BuildActiveShortcutsSummary(loc, shortcuts);
 
         var sections = lang switch
         {
+            "sr-latn" => BuildSerbianLatinSections(shortcutBlock),
             "sr-cyrl" => BuildSerbianCyrillicSections(shortcutBlock),
             "hr" => BuildCroatianSections(shortcutBlock),
             "bs" => BuildBosnianSections(shortcutBlock),
@@ -35,7 +36,17 @@ public static class HelpContentProvider
             "de" => BuildGermanSections(shortcutBlock),
             "fr" => BuildFrenchSections(shortcutBlock),
             "ru" => BuildRussianSections(shortcutBlock),
-            _ => BuildSerbianLatinSections(shortcutBlock)
+            "es" => BuildSpanishSections(shortcutBlock),
+            "it" => BuildItalianSections(shortcutBlock),
+            "pt" => BuildPortugueseSections(shortcutBlock),
+            "sl" => BuildSlovenianSections(shortcutBlock),
+            "mk" => BuildMacedonianSections(shortcutBlock),
+            "pl" => BuildPolishSections(shortcutBlock),
+            "tr" => BuildTurkishSections(shortcutBlock),
+            "zh-cn" => BuildChineseSimplifiedSections(shortcutBlock),
+            "ar" => BuildArabicSections(shortcutBlock),
+            "ja" => BuildJapaneseSections(shortcutBlock),
+            _ => BuildEnglishSections(shortcutBlock)
         };
 
         var completeBuilder = new StringBuilder();
@@ -260,7 +271,7 @@ Podržane komande (srpski i engleski):
             Content = """
 Prozor Podešavanja otvarate iz leve navigacije (stavka Podešavanja + Enter). Sadrži 10 jasno organizovanih kartica kroz koje se krećete strelicama Levo i Desno bez preskakanja:
 
-1. Opšta podešavanja: pokretanje sa Windowsom, pokretanje u minimizovanom stanju, pamćenje veličine i položaja prozora i izbor jednog od 8 jezika programa.
+1. Opšta podešavanja: pokretanje sa Windowsom, pokretanje u minimizovanom stanju, pamćenje veličine i položaja prozora, pamćenje poslednje pozicije u navigaciji (kartica, kontinent, država, grad i kursor u listi stanica — sačuvano lokalno na računaru, bez OneDrive-a) i izbor jednog od 17 jezika programa (Srpski latinica/ćirilica, Engleski, Nemački, Francuski, Španski, Italijanski, Ruski, Hrvatski, Bosanski, Slovenački, Makedonski, Kineski, Arapski RTL, Japanski, Portugalski, Poljski i Turski). Promena jezika primenjuje se odmah, bez ponovne instalacije.
 2. Reprodukcija: podrazumevana jačina zvuka, automatsko povezivanje poslednje stanice, automatsko ponovno povezivanje, prelazak na alternativni strim, prikaz informacija o pesmi i ponašanje pri zatvaranju (izlaz ili minimizovanje u sistemsku traku).
 3. Baza radio-stanica: automatsko osvežavanje i interval, filter samo aktivnih stanica, ručno osvežavanje, učitavanje novih stanica, uklanjanje duplikata i brisanje keširane baze.
 4. Izgled: izbor teme (Svetla, Tamna, Plava, Zelena, Visok kontrast), veličina fonta (11–22 pt) i režim visokog kontrasta.
@@ -268,8 +279,17 @@ Prozor Podešavanja otvarate iz leve navigacije (stavka Podešavanja + Enter). S
 6. Privatnost: uključivanje/isključivanje čuvanja istorije slušanja, brisanje istorije i brisanje lokalnih podataka.
 7. Snimanje: folder za snimke, format (MP3/AVI) i MP3 bitrate (128/192/320 kbps).
 8. Ažuriranja: automatska provera pri pokretanju, pregled trenutne verzije i režima instalacije, provera i automatska instalacija ažuriranja i ručno preuzimanje.
-9. Pomoć: ovo uputstvo podeljeno po temama.
+9. Pomoć: ovo uputstvo podeljeno po temama, sa dugmetom „Preuzmi kompletno uputstvo“ za čuvanje kompletnog uputstva u pristupačnom PDF i TXT formatu.
 10. Tastaturne prečice: pregled, promena, provera duplikata i vraćanje prečica na podrazumevane vrednosti uz automatsko čuvanje.
+
+Korišćenje programa pomoću miša:
+• Kliknite levim tasterom miša na bilo koju navigacionu karticu sa leve strane (Početna, Države, Kontinenti, Gradovi, Omiljene, Podešavanja itd.).
+• Jednim klikom birate kontinent, državu, grad ili radio stanicu, a dvoklikom ili dugmetom Reprodukuj pokrećete reprodukciju.
+• Desnim klikom na stanicu ili snimak otvarate kontekstni meni (Reprodukuj, Kopiraj URL, Omiljene, Glasaj, Proveri dostupnost).
+• Sva dugmad, padajuće liste, klizači i kartice podešavanja imaju jasnu vizuelnu reakciju na prelazak mišem i pokazivač fokusa.
+
+Automatski fokus pri pokretanju:
+• Čim se Dare World Radio pokrene, fokus se automatski postavlja na prvu karticu (Početna), tako da odmah možete koristiti strelice Gore/Dole bez dodatnog pritiskanja tastera Tab.
 
 Klikom na Sačuvaj promene sva izmenjena podešavanja se bezbedno upisuju na disk i prozor se automatski zatvara. Dugme Vrati podrazumevana podešavanja vraća fabričke vrednosti.
 """
@@ -833,7 +853,7 @@ Stations are fetched from the Radio Browser API and cached locally in SQLite for
             Title = "9. Using Settings (All 10 Tabs)",
             Content = """
 Settings contains 10 tabs navigated strictly in order using Left and Right arrow keys without skipping:
-1. General — Windows startup, minimized start, window bounds, and 8 UI languages.
+1. General — Windows startup, minimized start, window bounds, remember last navigation position (tab, continent, country, city, and station cursor saved locally — never on OneDrive), and 17 UI languages (Serbian Latin/Cyrillic, English, German, French, Spanish, Italian, Russian, Croatian, Bosnian, Slovenian, Macedonian, Simplified Chinese, Arabic RTL, Japanese, Portuguese, Polish, and Turkish). Language changes apply immediately.
 2. Playback — Default volume, auto-connect, auto-reconnect, stream fallback, track metadata, close behavior.
 3. Radio Database — Auto-refresh interval, active stations only, manual refresh, load new stations, cleanup, clear cache.
 4. Appearance — 5 themes (Light, Dark, Blue, Green, High Contrast), font size, high-contrast toggle.
@@ -841,8 +861,14 @@ Settings contains 10 tabs navigated strictly in order using Left and Right arrow
 6. Privacy — Enable/disable listening history, clear history, clear local data.
 7. Recording — Recordings folder, format (MP3/AVI), and MP3 bitrate.
 8. Updates — Startup update check, current version & install mode, automatic update installer, manual download.
-9. Help — This complete accessible user guide.
+9. Help — This complete accessible user guide, plus the Download Complete Manual button (accessible PDF and TXT formats).
 10. Keyboard Shortcuts — View, customize, detect conflicts, reset single or all shortcuts with instant auto-save.
+
+Using the Program with a Mouse:
+• Click any left navigation tab directly with the mouse.
+• Single-click selects continents, countries, cities, and stations; double-click or the Play button starts playback immediately.
+• Right-click any station or recording to open the context menu.
+• Automatic startup focus places keyboard focus directly on the Home tab upon launch so arrow keys work immediately without pressing Tab, without interfering with mouse usage.
 """
         },
         new()
@@ -868,7 +894,8 @@ Check for updates in Settings → Updates (or press Ctrl+U, or open About).
 • Supports both small updates and major new versions completely automatically — with NO installation wizard (no language picker, license clicks, Next steps, or directory prompt).
 • Review the new version and changelog, confirm installation, monitor 0–100% progress, SHA-256 and file integrity verification, and automatic data backup.
 • The running app closes automatically, completes installation preserving your install path, language, favorites, custom stations, shortcuts, and settings, and automatically launches the updated version.
-• Interrupted downloads can be retried, failed installations roll back safely to the previous version, and the classic wizard remains only for first-time installation.
+• Once the new version is verified running, old auto-downloaded installer files are cleaned up automatically and a localized completion confirmation dialog appears with focus on the OK button.
+• Interrupted downloads can be retried, failed installations roll back safely to the previous working version with an error dialog, and the classic wizard remains only for first-time installation (with automatic Windows OS language detection).
 """
         },
         new()

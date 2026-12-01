@@ -37,6 +37,7 @@ Updates/
 *.log
 Data/
 settings.json
+navigation_state.json
 Database/*.db
 Database/*.db-wal
 Database/*.db-shm

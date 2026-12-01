@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding CurrentFlowDirection}"
         ShowInTaskbar="False"
         Loaded="Window_Loaded"
         Closed="Window_Closed"

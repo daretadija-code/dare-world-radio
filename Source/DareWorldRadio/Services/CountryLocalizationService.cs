@@ -321,6 +321,166 @@ public static class CountryLocalizationService
         ["AR"] = "Аргентина", ["JP"] = "Япония", ["CN"] = "Китай", ["IN"] = "Индия"
     };
 
+    private static readonly Dictionary<string, string> SpanishCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbia", ["HR"] = "Croacia", ["BA"] = "Bosnia y Herzegovina",
+        ["ME"] = "Montenegro", ["SI"] = "Eslovenia", ["MK"] = "Macedonia del Norte",
+        ["ES"] = "España", ["US"] = "Estados Unidos", ["GB"] = "Reino Unido", ["DE"] = "Alemania",
+        ["FR"] = "Francia", ["IT"] = "Italia", ["RU"] = "Rusia", ["AT"] = "Austria",
+        ["CH"] = "Suiza", ["NL"] = "Países Bajos", ["BE"] = "Bélgica", ["PL"] = "Polonia",
+        ["CZ"] = "Chequia", ["SK"] = "Eslovaquia", ["HU"] = "Hungría", ["RO"] = "Rumania",
+        ["BG"] = "Bulgaria", ["GR"] = "Grecia", ["TR"] = "Turquía", ["UA"] = "Ucrania",
+        ["SE"] = "Suecia", ["NO"] = "Noruega", ["DK"] = "Dinamarca", ["FI"] = "Finlandia",
+        ["PT"] = "Portugal", ["IE"] = "Irlanda", ["AU"] = "Australia", ["NZ"] = "Nueva Zelanda",
+        ["CA"] = "Canadá", ["MX"] = "México", ["BR"] = "Brasil", ["AR"] = "Argentina",
+        ["JP"] = "Japón", ["CN"] = "China", ["KR"] = "Corea del Sur", ["IN"] = "India",
+        ["EG"] = "Egipto", ["SA"] = "Arabia Saudita", ["AE"] = "Emiratos Árabes Unidos", ["ZA"] = "Sudáfrica"
+    };
+
+    private static readonly Dictionary<string, string> ItalianCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbia", ["HR"] = "Croazia", ["BA"] = "Bosnia ed Erzegovina",
+        ["ME"] = "Montenegro", ["SI"] = "Slovenia", ["MK"] = "Macedonia del Nord",
+        ["IT"] = "Italia", ["US"] = "Stati Uniti", ["GB"] = "Regno Unito", ["DE"] = "Germania",
+        ["FR"] = "Francia", ["ES"] = "Spagna", ["RU"] = "Russia", ["AT"] = "Austria",
+        ["CH"] = "Svizzera", ["NL"] = "Paesi Bassi", ["BE"] = "Belgio", ["PL"] = "Polonia",
+        ["CZ"] = "Cechia", ["SK"] = "Slovacchia", ["HU"] = "Ungheria", ["RO"] = "Romania",
+        ["BG"] = "Bulgaria", ["GR"] = "Grecia", ["TR"] = "Turchia", ["UA"] = "Ucraina",
+        ["SE"] = "Svezia", ["NO"] = "Norvegia", ["DK"] = "Danimarca", ["FI"] = "Finlandia",
+        ["PT"] = "Portogallo", ["IE"] = "Irlanda", ["AU"] = "Australia", ["NZ"] = "Nuova Zelanda",
+        ["CA"] = "Canada", ["MX"] = "Messico", ["BR"] = "Brasile", ["AR"] = "Argentina",
+        ["JP"] = "Giappone", ["CN"] = "Cina", ["KR"] = "Corea del Sud", ["IN"] = "India",
+        ["EG"] = "Egitto", ["SA"] = "Arabia Saudita", ["AE"] = "Emirati Arabi Uniti", ["ZA"] = "Sudafrica"
+    };
+
+    private static readonly Dictionary<string, string> SlovenianCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Srbija", ["HR"] = "Hrvaška", ["BA"] = "Bosna in Hercegovina",
+        ["ME"] = "Črna gora", ["SI"] = "Slovenija", ["MK"] = "Severna Makedonija",
+        ["US"] = "Združene države Amerike", ["GB"] = "Združeno kraljestvo", ["DE"] = "Nemčija",
+        ["FR"] = "Francija", ["IT"] = "Italija", ["ES"] = "Španija", ["RU"] = "Rusija",
+        ["AT"] = "Avstrija", ["CH"] = "Švica", ["NL"] = "Nizozemska", ["BE"] = "Belgija",
+        ["PL"] = "Poljska", ["CZ"] = "Češka", ["SK"] = "Slovaška", ["HU"] = "Madžarska",
+        ["RO"] = "Romunija", ["BG"] = "Bolgarija", ["GR"] = "Grčija", ["TR"] = "Turčija",
+        ["UA"] = "Ukrajina", ["SE"] = "Švedska", ["NO"] = "Norveška", ["DK"] = "Danska",
+        ["FI"] = "Finska", ["PT"] = "Portugalska", ["IE"] = "Irska", ["AU"] = "Avstralija",
+        ["NZ"] = "Nova Zelandija", ["CA"] = "Kanada", ["MX"] = "Mehika", ["BR"] = "Brazilija",
+        ["AR"] = "Argentina", ["JP"] = "Japonska", ["CN"] = "Kitajska", ["KR"] = "Južna Koreja", ["IN"] = "Indija"
+    };
+
+    private static readonly Dictionary<string, string> MacedonianCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Србија", ["HR"] = "Хрватска", ["BA"] = "Босна и Херцеговина",
+        ["ME"] = "Црна Гора", ["SI"] = "Словенија", ["MK"] = "Северна Македонија",
+        ["US"] = "Соединети Американски Држави", ["GB"] = "Обединето Кралство", ["DE"] = "Германија",
+        ["FR"] = "Франција", ["IT"] = "Италија", ["ES"] = "Шпанија", ["RU"] = "Русија",
+        ["AT"] = "Австрија", ["CH"] = "Швајцарија", ["NL"] = "Холандија", ["BE"] = "Белгија",
+        ["PL"] = "Полска", ["CZ"] = "Чешка", ["SK"] = "Словачка", ["HU"] = "Унгарија",
+        ["RO"] = "Романија", ["BG"] = "Бугарија", ["GR"] = "Грција", ["TR"] = "Турција",
+        ["UA"] = "Украина", ["SE"] = "Шведска", ["NO"] = "Норвешка", ["DK"] = "Данска",
+        ["FI"] = "Финска", ["PT"] = "Португалија", ["IE"] = "Ирска", ["AU"] = "Австралија",
+        ["NZ"] = "Нов Зеланд", ["CA"] = "Канада", ["MX"] = "Мексико", ["BR"] = "Бразил",
+        ["AR"] = "Аргентина", ["JP"] = "Јапонија", ["CN"] = "Кина", ["KR"] = "Јужна Кореја", ["IN"] = "Индија"
+    };
+
+    private static readonly Dictionary<string, string> ChineseSimplifiedCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "塞尔维亚", ["HR"] = "克罗地亚", ["BA"] = "波斯尼亚和黑塞哥维那",
+        ["ME"] = "黑山", ["SI"] = "斯洛文尼亚", ["MK"] = "北马其顿",
+        ["CN"] = "中国", ["US"] = "美国", ["GB"] = "英国", ["DE"] = "德国",
+        ["FR"] = "法国", ["IT"] = "意大利", ["ES"] = "西班牙", ["RU"] = "俄罗斯",
+        ["AT"] = "奥地利", ["CH"] = "瑞士", ["NL"] = "荷兰", ["BE"] = "比利时",
+        ["PL"] = "波兰", ["CZ"] = "捷克", ["SK"] = "斯洛伐克", ["HU"] = "匈牙利",
+        ["RO"] = "罗马尼亚", ["BG"] = "保加利亚", ["GR"] = "希腊", ["TR"] = "土耳其",
+        ["UA"] = "乌克兰", ["SE"] = "瑞典", ["NO"] = "挪威", ["DK"] = "丹麦",
+        ["FI"] = "芬兰", ["PT"] = "葡萄牙", ["IE"] = "爱尔兰", ["AU"] = "澳大利亚",
+        ["NZ"] = "新西兰", ["CA"] = "加拿大", ["MX"] = "墨西哥", ["BR"] = "巴西",
+        ["AR"] = "阿根廷", ["JP"] = "日本", ["KR"] = "韩国", ["IN"] = "印度",
+        ["EG"] = "埃及", ["SA"] = "沙特阿拉伯", ["AE"] = "阿联酋", ["ZA"] = "南非",
+        ["HK"] = "中国香港", ["TW"] = "中国台湾", ["SG"] = "新加坡"
+    };
+
+    private static readonly Dictionary<string, string> ArabicCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "صربيا", ["HR"] = "كرواتيا", ["BA"] = "البوسنة والهرسك",
+        ["ME"] = "الجبل الأسود", ["SI"] = "سلوفينيا", ["MK"] = "مقدونيا الشمالية",
+        ["SA"] = "المملكة العربية السعودية", ["EG"] = "مصر", ["AE"] = "الإمارات العربية المتحدة",
+        ["MA"] = "المغرب", ["DZ"] = "الجزائر", ["TN"] = "تونس", ["IQ"] = "العراق",
+        ["JO"] = "الأردن", ["LB"] = "لبنان", ["KW"] = "الكويت", ["QA"] = "قطر",
+        ["OM"] = "عُمان", ["BH"] = "البحرين", ["SY"] = "سوريا", ["YE"] = "اليمن", ["PS"] = "فلسطين",
+        ["US"] = "الولايات المتحدة", ["GB"] = "المملكة المتحدة", ["DE"] = "ألمانيا",
+        ["FR"] = "فرنسا", ["IT"] = "إيطاليا", ["ES"] = "إسبانيا", ["RU"] = "روسيا",
+        ["AT"] = "النمسا", ["CH"] = "سويسرا", ["NL"] = "هولندا", ["BE"] = "بلجيكا",
+        ["PL"] = "بولندا", ["CZ"] = "التشيك", ["SK"] = "سلوفاكيا", ["HU"] = "المجر",
+        ["RO"] = "رومانيا", ["BG"] = "بلغاريا", ["GR"] = "اليونان", ["TR"] = "تركيا",
+        ["UA"] = "أوكرانيا", ["SE"] = "السويد", ["NO"] = "النرويج", ["DK"] = "الدنمارك",
+        ["FI"] = "فنلندا", ["PT"] = "البرتغال", ["IE"] = "أيرلندا", ["AU"] = "أستراليا",
+        ["NZ"] = "نيوزيلندا", ["CA"] = "كندا", ["MX"] = "المكسيك", ["BR"] = "البرازيل",
+        ["AR"] = "الأرجنتين", ["JP"] = "اليابان", ["CN"] = "الصين", ["KR"] = "كوريا الجنوبية", ["IN"] = "الهند"
+    };
+
+    private static readonly Dictionary<string, string> JapaneseCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "セルビア", ["HR"] = "クロアチア", ["BA"] = "ボスニア・ヘルツェゴビナ",
+        ["ME"] = "モンテネグロ", ["SI"] = "スロベニア", ["MK"] = "北マケドニア",
+        ["JP"] = "日本", ["US"] = "アメリカ合衆国", ["GB"] = "イギリス", ["DE"] = "ドイツ",
+        ["FR"] = "フランス", ["IT"] = "イタリア", ["ES"] = "スペイン", ["RU"] = "ロシア",
+        ["AT"] = "オーストリア", ["CH"] = "スイス", ["NL"] = "オランダ", ["BE"] = "ベルギー",
+        ["PL"] = "ポーランド", ["CZ"] = "チェコ", ["SK"] = "スロバキア", ["HU"] = "ハンガリー",
+        ["RO"] = "ルーマニア", ["BG"] = "ブルガリア", ["GR"] = "ギリシャ", ["TR"] = "トルコ",
+        ["UA"] = "ウクライナ", ["SE"] = "スウェーデン", ["NO"] = "ノルウェー", ["DK"] = "デンマーク",
+        ["FI"] = "フィンランド", ["PT"] = "ポルトガル", ["IE"] = "アイルランド", ["AU"] = "オーストラリア",
+        ["NZ"] = "ニュージーランド", ["CA"] = "カナダ", ["MX"] = "メキシコ", ["BR"] = "ブラジル",
+        ["AR"] = "アルゼンチン", ["CN"] = "中国", ["KR"] = "韓国", ["IN"] = "インド",
+        ["EG"] = "エジプト", ["SA"] = "サウジアラビア", ["AE"] = "アラブ首長国連邦"
+    };
+
+    private static readonly Dictionary<string, string> PortugueseCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Sérvia", ["HR"] = "Croácia", ["BA"] = "Bósnia e Herzegovina",
+        ["ME"] = "Montenegro", ["SI"] = "Eslovênia", ["MK"] = "Macedônia do Norte",
+        ["PT"] = "Portugal", ["BR"] = "Brasil", ["US"] = "Estados Unidos", ["GB"] = "Reino Unido",
+        ["DE"] = "Alemanha", ["FR"] = "França", ["IT"] = "Itália", ["ES"] = "Espanha",
+        ["RU"] = "Rússia", ["AT"] = "Áustria", ["CH"] = "Suíça", ["NL"] = "Países Baixos",
+        ["BE"] = "Bélgica", ["PL"] = "Polônia", ["CZ"] = "Tchéquia", ["SK"] = "Eslováquia",
+        ["HU"] = "Hungria", ["RO"] = "Romênia", ["BG"] = "Bulgária", ["GR"] = "Grécia",
+        ["TR"] = "Turquia", ["UA"] = "Ucrânia", ["SE"] = "Suécia", ["NO"] = "Noruega",
+        ["DK"] = "Dinamarca", ["FI"] = "Finlândia", ["IE"] = "Irlanda", ["AU"] = "Austrália",
+        ["NZ"] = "Nova Zelândia", ["CA"] = "Canadá", ["MX"] = "México", ["AR"] = "Argentina",
+        ["JP"] = "Japão", ["CN"] = "China", ["KR"] = "Coreia do Sul", ["IN"] = "Índia"
+    };
+
+    private static readonly Dictionary<string, string> PolishCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Serbia", ["HR"] = "Chorwacja", ["BA"] = "Bośnia i Hercegowina",
+        ["ME"] = "Czarnogóra", ["SI"] = "Słowenia", ["MK"] = "Macedonia Północna",
+        ["PL"] = "Polska", ["US"] = "Stany Zjednoczone", ["GB"] = "Wielka Brytania", ["DE"] = "Niemcy",
+        ["FR"] = "Francja", ["IT"] = "Włochy", ["ES"] = "Hiszpania", ["RU"] = "Rosja",
+        ["AT"] = "Austria", ["CH"] = "Szwajcaria", ["NL"] = "Holandia", ["BE"] = "Belgia",
+        ["CZ"] = "Czechy", ["SK"] = "Słowacja", ["HU"] = "Węgry", ["RO"] = "Rumunia",
+        ["BG"] = "Bułgaria", ["GR"] = "Grecja", ["TR"] = "Turcja", ["UA"] = "Ukraina",
+        ["BY"] = "Białoruś", ["SE"] = "Szwecja", ["NO"] = "Norwegia", ["DK"] = "Dania",
+        ["FI"] = "Finlandia", ["PT"] = "Portugalia", ["IE"] = "Irlandia", ["AU"] = "Australia",
+        ["NZ"] = "Nowa Zelandia", ["CA"] = "Kanada", ["MX"] = "Meksyk", ["BR"] = "Brazylia",
+        ["AR"] = "Argentyna", ["JP"] = "Japonia", ["CN"] = "Chiny", ["KR"] = "Korea Południowa", ["IN"] = "Indie"
+    };
+
+    private static readonly Dictionary<string, string> TurkishCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RS"] = "Sırbistan", ["HR"] = "Hırvatistan", ["BA"] = "Bosna-Hersek",
+        ["ME"] = "Karadağ", ["SI"] = "Slovenya", ["MK"] = "Kuzey Makedonya",
+        ["TR"] = "Türkiye", ["US"] = "Amerika Birleşik Devletleri", ["GB"] = "Birleşik Krallık", ["DE"] = "Almanya",
+        ["FR"] = "Fransa", ["IT"] = "İtalya", ["ES"] = "İspanya", ["RU"] = "Rusya",
+        ["AT"] = "Avusturya", ["CH"] = "İsviçre", ["NL"] = "Hollanda", ["BE"] = "Belçika",
+        ["PL"] = "Polonya", ["CZ"] = "Çekya", ["SK"] = "Slovakya", ["HU"] = "Macaristan",
+        ["RO"] = "Romanya", ["BG"] = "Bulgaristan", ["GR"] = "Yunanistan", ["UA"] = "Ukrayna",
+        ["SE"] = "İsveç", ["NO"] = "Norveç", ["DK"] = "Danimarka", ["FI"] = "Finlandiya",
+        ["PT"] = "Portekiz", ["IE"] = "İrlanda", ["AU"] = "Avustralya", ["NZ"] = "Yeni Zelanda",
+        ["CA"] = "Kanada", ["MX"] = "Meksika", ["BR"] = "Brezilya", ["AR"] = "Arjantin",
+        ["JP"] = "Japonya", ["CN"] = "Çin", ["KR"] = "Güney Kore", ["IN"] = "Hindistan",
+        ["AZ"] = "Azerbaycan", ["EG"] = "Mısır", ["SA"] = "Suudi Arabistan"
+    };
+
     private static readonly Dictionary<string, string> RawCountryNameToCode = new(StringComparer.OrdinalIgnoreCase)
     {
         ["serbia"] = "RS", ["republic of serbia"] = "RS", ["srbija"] = "RS",
@@ -633,6 +793,46 @@ public static class CountryLocalizationService
             {
                 if (RussianCountries.TryGetValue(code, out var ru)) return ru;
             }
+            else if (lang.Equals("es", StringComparison.OrdinalIgnoreCase))
+            {
+                if (SpanishCountries.TryGetValue(code, out var es)) return es;
+            }
+            else if (lang.Equals("it", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ItalianCountries.TryGetValue(code, out var it)) return it;
+            }
+            else if (lang.Equals("sl", StringComparison.OrdinalIgnoreCase))
+            {
+                if (SlovenianCountries.TryGetValue(code, out var sl)) return sl;
+            }
+            else if (lang.Equals("mk", StringComparison.OrdinalIgnoreCase))
+            {
+                if (MacedonianCountries.TryGetValue(code, out var mk)) return mk;
+            }
+            else if (lang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ChineseSimplifiedCountries.TryGetValue(code, out var zh)) return zh;
+            }
+            else if (lang.Equals("ar", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ArabicCountries.TryGetValue(code, out var ar)) return ar;
+            }
+            else if (lang.Equals("ja", StringComparison.OrdinalIgnoreCase))
+            {
+                if (JapaneseCountries.TryGetValue(code, out var ja)) return ja;
+            }
+            else if (lang.Equals("pt", StringComparison.OrdinalIgnoreCase))
+            {
+                if (PortugueseCountries.TryGetValue(code, out var pt)) return pt;
+            }
+            else if (lang.Equals("pl", StringComparison.OrdinalIgnoreCase))
+            {
+                if (PolishCountries.TryGetValue(code, out var pl)) return pl;
+            }
+            else if (lang.Equals("tr", StringComparison.OrdinalIgnoreCase))
+            {
+                if (TurkishCountries.TryGetValue(code, out var tr)) return tr;
+            }
             else if (lang.Equals("en", StringComparison.OrdinalIgnoreCase))
             {
                 if (EnglishCountries.TryGetValue(code, out var en)) return en;
@@ -701,6 +901,16 @@ public static class CountryLocalizationService
         CheckDict(GermanCountries);
         CheckDict(FrenchCountries);
         CheckDict(RussianCountries);
+        CheckDict(SpanishCountries);
+        CheckDict(ItalianCountries);
+        CheckDict(SlovenianCountries);
+        CheckDict(MacedonianCountries);
+        CheckDict(ChineseSimplifiedCountries);
+        CheckDict(ArabicCountries);
+        CheckDict(JapaneseCountries);
+        CheckDict(PortugueseCountries);
+        CheckDict(PolishCountries);
+        CheckDict(TurkishCountries);
 
         foreach (var (raw, code) in RawCountryNameToCode)
         {

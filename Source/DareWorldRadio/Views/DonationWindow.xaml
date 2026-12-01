@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding CurrentFlowDirection}"
         ShowInTaskbar="False"
         Loaded="Window_Loaded">
 
@@ -109,6 +110,7 @@
                             <TextBlock Text="{Binding [Support_PayPalEmailLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBox x:Name="PayPalEmailBox"
                                      Text="dare.tadija@gmail.com"
+                                     FlowDirection="LeftToRight"
                                      IsReadOnly="True"
                                      IsReadOnlyCaretVisible="True"
                                      Width="260"

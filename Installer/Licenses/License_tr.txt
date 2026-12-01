@@ -1,0 +1,26 @@
+SON KULLANICI YAZILIM LİSANS SÖZLEŞMESİ — DARE WORLD RADIO
+
+Uygulama Adı: Dare World Radio
+Sürüm: 2.4.0
+Yayın Tarihi: 2026-12-01
+Geliştirici ve Telif Hakkı Sahibi: Darko Tadić
+Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.
+
+1. Dare World Radio, Darko Tadić'in telif hakkıyla korunan özgün eseridir.
+2. Program, kişisel ve ticari olmayan amaçlarla ücretsiz olarak kullanılabilir.
+3. İzinsiz kopyalama, değiştirme, yeniden paketleme veya başka bir ad altında yeniden dağıtım kesinlikle yasaktır.
+4. Telif hakkı bildirimlerinin, geliştirici adının (Darko Tadić) veya mülkiyet işaretlerinin kaldırılması yasaktır.
+5. Geliştiricinin önceden yazılı izni olmadan programın veya herhangi bir bölümünün satılması yasaktır.
+6. Kullanıcı, programın kullanım biçiminden ve radyo akışlarını dinlerken telif haklarına uymaktan sorumludur.
+7. Radyo istasyonları ve akışları, ilgili sahiplerinin içeriği ve mülkiyetindedir. Geliştirici, radyo istasyonlarının sahibi değildir.
+8. Radyo istasyonlarının çalışması üçüncü taraflara bağlı olduğundan geliştirici tüm radyo istasyonlarının kesintisiz erişilebilirliğini garanti etmez.
+9. Geliştirici, programı geliştirme, iyileştirme ve yeni sürümler yayınlama hakkını saklı tutar.
+10. Kullanıcı, Dare World Radio'yu kurarak veya kullanarak bu lisansın tüm şartlarını okuduğunu ve kabul ettiğini onaylar.
+
+GELİŞTİRİCİ İLETİŞİM:
+Geliştirici: Darko Tadić
+E-posta: dare.tadija@gmail.com
+Telegram: https://t.me/Dare988
+
+Geri bildiriminiz varsa, bir hata bulduysanız, özellik öneriniz varsa veya programla ilgili bir sorun bildirmek istiyorsanız geliştiriciyle e-posta veya Telegram üzerinden iletişime geçebilirsiniz.
+Önerileriniz, fikirleriniz ve hata bildirimleriniz memnuniyetle karşılanır ve Dare World Radio'yu geliştirmeye yardımcı olur.

@@ -295,12 +295,12 @@ public sealed class DareWorldRadioTests : IDisposable
             RadioBrowserApiService.NormalizeStreamUrlKey("HTTP://Stream.Example.COM:80/live/"),
             RadioBrowserApiService.NormalizeStreamUrlKey("http://stream.example.com/live"));
 
-        // 5. License text present in all 8 languages with author and contact info
+        // 5. License text present in all 18 locales (17 languages) with author and contact info
         foreach (var lang in LocalizationService.SupportedLanguages)
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.3.0", license);
+            Assert.Contains("2.4.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -359,12 +359,12 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.3.0", LicenseContentProvider.AppVersion);
-        Assert.True(UpdateService.IsNewerVersion("2.2.0", "2.3.0"));
-        Assert.True(UpdateService.IsNewerVersion("2.3.0", "v2.3.1"));
-        Assert.True(UpdateService.IsNewerVersion("2.3.0", "v3.0.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.3.0", "v2.3.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.3.0", "v2.2.0"));
+        Assert.Equal("2.4.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.3.0", "2.4.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.4.0", "v2.4.1"));
+        Assert.True(UpdateService.IsNewerVersion("2.4.0", "v3.0.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.4.0", "v2.4.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.4.0", "v2.3.0"));
 
         // 2. Strict official GitHub repo URL validation
         Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
@@ -1088,13 +1088,13 @@ public sealed class DareWorldRadioTests : IDisposable
         Assert.Equal("3.0.0", consumed.TargetVersion);
         Assert.Null(updater.ConsumeUpdateFailureMarker());
 
-        // 8. Inno Setup script retains classic first-install wizard while gating hooks for WizardSilent
+        // 8. Inno Setup script retains classic first-install wizard, auto-detects OS language, and gates hooks for WizardSilent
         var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
         Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
         var issContent = await File.ReadAllTextAsync(issPath);
-        Assert.Contains("#define MyAppVersion \"2.3.0\"", issContent);
+        Assert.Contains("#define MyAppVersion \"2.4.0\"", issContent);
         Assert.Contains("DisableWelcomePage=no", issContent);
-        Assert.Contains("ShowLanguageDialog=yes", issContent);
+        Assert.Contains("ShowLanguageDialog=no", issContent);
         Assert.Contains("if WizardSilent then", issContent);
         Assert.Contains("UsePreviousAppDir=yes", issContent);
     }

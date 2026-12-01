@@ -12,6 +12,8 @@ public sealed class AppPaths
     public string DefaultRecordingsDirectory { get; }
     public string UpdatesDirectory { get; }
     public string SettingsFilePath { get; }
+    public string LocalStateDirectory { get; }
+    public string NavigationStateFilePath { get; }
     public string LocalizationDirectory { get; }
     public string VoiceModelsDirectory { get; }
     public string BundledVoiceModelsDirectory { get; }
@@ -64,6 +66,23 @@ public sealed class AppPaths
         VoiceModelsDirectory = Path.Combine(DataDirectory, "VoiceModels");
         DatabaseFilePath = Path.Combine(DatabaseDirectory, "dare_world_radio.db");
         SettingsFilePath = Path.Combine(DataDirectory, "settings.json");
+
+        // Navigation / cursor state MUST be stored strictly locally on disk, never inside OneDrive or cloud folders
+        if (!string.IsNullOrWhiteSpace(overrideDataDirectory))
+        {
+            LocalStateDirectory = overrideDataDirectory;
+        }
+        else if (IsPortableMode && !IsCloudSyncedPath(DataDirectory))
+        {
+            LocalStateDirectory = DataDirectory;
+        }
+        else
+        {
+            LocalStateDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Dare World Radio");
+        }
+        NavigationStateFilePath = Path.Combine(LocalStateDirectory, "navigation_state.json");
 
         var localVoiceModels = Path.Combine(BaseDirectory, "Resources", "VoiceModels");
         var appCtxVoiceModels = Path.Combine(AppContext.BaseDirectory, "Resources", "VoiceModels");
@@ -125,9 +144,20 @@ public sealed class AppPaths
     public void EnsureDirectoriesExist()
     {
         Directory.CreateDirectory(DataDirectory);
+        Directory.CreateDirectory(LocalStateDirectory);
         Directory.CreateDirectory(DatabaseDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(DefaultRecordingsDirectory);
+    }
+
+    public static bool IsCloudSyncedPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var norm = path.Replace('/', '\\');
+        return norm.Contains(@"\OneDrive", StringComparison.OrdinalIgnoreCase)
+            || norm.Contains(@"\Dropbox", StringComparison.OrdinalIgnoreCase)
+            || norm.Contains(@"\Google Drive", StringComparison.OrdinalIgnoreCase)
+            || norm.Contains(@"\iCloudDrive", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? TryFindProjectRoot(string startDir)

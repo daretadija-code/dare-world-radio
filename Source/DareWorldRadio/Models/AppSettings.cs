@@ -28,6 +28,7 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; }
     public bool RememberWindowBounds { get; set; } = true;
+    public bool RememberNavigationPosition { get; set; } = true;
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 820;
     public double? WindowLeft { get; set; }
@@ -106,6 +107,7 @@ public sealed class AppSettings
             StartWithWindows = StartWithWindows,
             StartMinimized = StartMinimized,
             RememberWindowBounds = RememberWindowBounds,
+            RememberNavigationPosition = RememberNavigationPosition,
             WindowWidth = WindowWidth,
             WindowHeight = WindowHeight,
             WindowLeft = WindowLeft,

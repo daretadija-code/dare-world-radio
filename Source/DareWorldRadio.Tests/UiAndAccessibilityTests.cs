@@ -231,11 +231,17 @@ public sealed class UiAndAccessibilityTests
                 // Clamping at start (tab 1)
                 Assert.Equal(0, settingsWin.NavigateTabByDelta(-1));
 
-                // Verify Tab 9 (Pomoć / Help) controls & accessible content
+                // Verify Tab 9 (Pomoć / Help) controls & accessible content + 2.4.0 TXT/PDF download controls
                 var helpTopicsLb = settingsWin.FindName("HelpTopicsListBox") as System.Windows.Controls.ListBox;
                 var helpContentBox = settingsWin.FindName("HelpContentTextBox") as System.Windows.Controls.TextBox;
+                var helpFormatCombo = settingsWin.FindName("HelpDownloadFormatCombo") as System.Windows.Controls.ComboBox;
+                var helpDownloadBtn = settingsWin.FindName("DownloadCompleteManualButton") as System.Windows.Controls.Button;
                 Assert.NotNull(helpTopicsLb);
                 Assert.NotNull(helpContentBox);
+                Assert.NotNull(helpFormatCombo);
+                Assert.NotNull(helpDownloadBtn);
+                Assert.True(HasAccessibleName(helpFormatCombo!));
+                Assert.True(HasAccessibleName(helpDownloadBtn!));
                 Assert.Equal(System.Windows.Input.KeyboardNavigationMode.Once, System.Windows.Input.KeyboardNavigation.GetTabNavigation(helpTopicsLb!));
                 Assert.True(helpContentBox!.IsReadOnly);
                 Assert.True(helpContentBox.IsReadOnlyCaretVisible);
@@ -278,16 +284,16 @@ public sealed class UiAndAccessibilityTests
                 Assert.True(settingsWin.ViewModel.SaveSucceeded);
                 Assert.True(settingsClosedEventFired);
 
-                // Audit AboutWindow, LicenseWindow, DonationWindow, and UpdateWindow in Serbian Latin and Cyrillic
+                // Audit AboutWindow, LicenseWindow, DonationWindow, UpdateWindow, and UpdateResultWindow across Latin, Cyrillic, English, Arabic (RTL), Chinese, and Japanese
                 var sampleRelease = new UpdateReleaseInfo
                 {
-                    TagName = "v2.3.0",
-                    Version = "2.3.0",
-                    ReleaseName = "Dare World Radio 2.3.0",
+                    TagName = "v2.4.0",
+                    Version = "2.4.0",
+                    ReleaseName = "Dare World Radio 2.4.0",
                     ReleaseNotes = "Test release notes for accessibility audit.",
-                    HtmlUrl = UpdateService.OfficialRepoUrl + "/releases/tag/v2.3.0",
-                    PackageFileName = "Dare.World.Radio.2.3.0.Portable.zip",
-                    PackageDownloadUrl = UpdateService.OfficialRepoUrl + "/releases/download/v2.3.0/Dare.World.Radio.2.3.0.Portable.zip",
+                    HtmlUrl = UpdateService.OfficialRepoUrl + "/releases/tag/v2.4.0",
+                    PackageFileName = "Dare.World.Radio.2.4.0.Portable.zip",
+                    PackageDownloadUrl = UpdateService.OfficialRepoUrl + "/releases/download/v2.4.0/Dare.World.Radio.2.4.0.Portable.zip",
                     PackageSizeBytes = 115_000_000,
                     ExpectedSha256 = new string('A', 64),
                     IsPortablePackage = true,
@@ -295,33 +301,38 @@ public sealed class UiAndAccessibilityTests
                     DeliveryMode = UpdateDeliveryMode.PortableZip
                 };
 
-                foreach (var langCode in new[] { "sr-Latn", "sr-Cyrl" })
+                foreach (var langCode in new[] { "sr-Latn", "sr-Cyrl", "en", "ar", "zh-CN", "ja" })
                 {
                     loc.SetLanguage(langCode);
+                    theme.ApplyLanguageFont(loc.CurrentFontFamilyName);
+                    var expectedFlow = langCode == "ar" ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
 
                     var aboutWin = new AboutWindow(loc, log, a11y);
                     aboutWin.Measure(new System.Windows.Size(720, 660));
                     aboutWin.Arrange(new Rect(0, 0, 720, 660));
                     aboutWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, aboutWin.FlowDirection);
                     AuditInteractiveControls(aboutWin, $"AboutWindow({langCode})");
 
                     var licenseWin = new LicenseWindow(loc, log);
                     licenseWin.Measure(new System.Windows.Size(740, 620));
                     licenseWin.Arrange(new Rect(0, 0, 740, 620));
                     licenseWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, licenseWin.FlowDirection);
                     var licenseBox = (System.Windows.Controls.TextBox?)licenseWin.FindName("LicenseTextBox");
                     Assert.NotNull(licenseBox);
                     Assert.True(licenseBox!.IsReadOnly);
                     Assert.True(licenseBox.IsReadOnlyCaretVisible);
                     Assert.True(licenseBox.Focusable);
                     Assert.Contains("dare.tadija@gmail.com", licenseBox.Text);
-                    Assert.Contains("2.3.0", licenseBox.Text);
+                    Assert.Contains("2.4.0", licenseBox.Text);
                     AuditInteractiveControls(licenseWin, $"LicenseWindow({langCode})");
 
                     var donationWin = new DonationWindow(loc, a11y, log);
                     donationWin.Measure(new System.Windows.Size(700, 620));
                     donationWin.Arrange(new Rect(0, 0, 700, 620));
                     donationWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, donationWin.FlowDirection);
                     var supportBox = (System.Windows.Controls.TextBox?)donationWin.FindName("SupportMessageTextBox");
                     var paypalBox = (System.Windows.Controls.TextBox?)donationWin.FindName("PayPalEmailBox");
                     Assert.NotNull(supportBox);
@@ -329,18 +340,35 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(supportBox!.IsReadOnly);
                     Assert.True(supportBox.Focusable);
                     Assert.Equal("dare.tadija@gmail.com", paypalBox!.Text);
+                    Assert.Equal(System.Windows.FlowDirection.LeftToRight, paypalBox.FlowDirection);
                     AuditInteractiveControls(donationWin, $"DonationWindow({langCode})");
 
                     var updateWin = new UpdateWindow(updater, sampleRelease, loc, a11y, log);
                     updateWin.Measure(new System.Windows.Size(700, 600));
                     updateWin.Arrange(new Rect(0, 0, 700, 600));
                     updateWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, updateWin.FlowDirection);
                     var notesBox = (System.Windows.Controls.TextBox?)updateWin.FindName("ReleaseNotesTextBox");
                     Assert.NotNull(notesBox);
                     Assert.True(notesBox!.IsReadOnly);
                     Assert.True(notesBox.IsReadOnlyCaretVisible);
                     Assert.True(notesBox.Focusable);
                     AuditInteractiveControls(updateWin, $"UpdateWindow({langCode})");
+
+                    var resultWin = new UpdateResultWindow(loc, a11y, loc["Update_SuccessDialogMessage"], detailMessage: "2.3.0 -> 2.4.0", isError: false);
+                    resultWin.Measure(new System.Windows.Size(560, 280));
+                    resultWin.Arrange(new Rect(0, 0, 560, 280));
+                    resultWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, resultWin.FlowDirection);
+                    var msgBlock = (TextBlock?)resultWin.FindName("ResultMessageText");
+                    var okBtn = (System.Windows.Controls.Button?)resultWin.FindName("ConfirmButton");
+                    Assert.NotNull(msgBlock);
+                    Assert.NotNull(okBtn);
+                    Assert.Equal(loc["Update_SuccessDialogMessage"], msgBlock!.Text);
+                    Assert.Equal(loc["Btn_Ok"], okBtn!.Content?.ToString());
+                    Assert.True(okBtn.IsDefault);
+                    Assert.True(okBtn.IsCancel);
+                    AuditInteractiveControls(resultWin, $"UpdateResultWindow({langCode})");
                 }
             }
             catch (Exception ex)

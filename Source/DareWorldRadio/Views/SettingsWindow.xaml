@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding Loc.CurrentFlowDirection}"
         ShowInTaskbar="False"
         Loaded="Window_Loaded"
         Closed="Window_Closed"
@@ -90,6 +91,7 @@
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_StartMinimized]}" IsChecked="{Binding StartMinimized}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_RememberWindow]}" IsChecked="{Binding RememberWindowBounds}" Margin="0,6"/>
+                        <CheckBox Content="{Binding Loc[Set_RememberNavPosition]}" IsChecked="{Binding RememberNavigationPosition}" Margin="0,6"/>
 
                         <Label Content="{Binding Loc[Set_Language]}" Target="{Binding ElementName=LanguageCombo}" Margin="0,14,0,4"/>
                         <ComboBox x:Name="LanguageCombo"
@@ -309,6 +311,7 @@
                             <TextBox x:Name="SetRecordingDirBox"
                                      Grid.Column="0"
                                      Text="{Binding RecordingDirectory, UpdateSourceTrigger=PropertyChanged}"
+                                     FlowDirection="LeftToRight"
                                      Margin="0,0,8,0"
                                      AutomationProperties.Name="{Binding Loc[Rec_FolderLabel]}"/>
                             <Button Grid.Column="1"
@@ -408,6 +411,7 @@
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
@@ -415,9 +419,47 @@
                                Text="{Binding Loc[Help_NavigationHint]}"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap"
-                               Margin="0,0,0,10"/>
+                               Margin="0,0,0,8"/>
 
-                    <Grid Grid.Row="1">
+                    <!-- Download Complete Manual Bar (Accessible TXT & PDF) -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="10,8"
+                            Margin="0,0,0,10">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <Label Content="{Binding Loc[Help_FormatLabel]}"
+                                       Target="{Binding ElementName=HelpDownloadFormatCombo}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                                <ComboBox x:Name="HelpDownloadFormatCombo"
+                                          Width="230"
+                                          ItemsSource="{Binding ManualFormatOptions}"
+                                          SelectedItem="{Binding SelectedManualFormat}"
+                                          Margin="0,0,12,0"
+                                          AutomationProperties.Name="{Binding Loc[Help_FormatLabel]}"/>
+                                <Button x:Name="DownloadCompleteManualButton"
+                                        Content="{Binding Loc[Help_Btn_DownloadManual]}"
+                                        Command="{Binding DownloadCompleteManualCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        MinWidth="210"
+                                        AutomationProperties.Name="{Binding Loc[Help_Btn_DownloadManual]}"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="HelpManualStatusText"
+                                       Text="{Binding ManualExportStatusMessage}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"
+                                       Visibility="{Binding HasManualExportStatus, Converter={StaticResource BoolToVis}}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="270" MinWidth="210"/>
                             <ColumnDefinition Width="12"/>
@@ -529,8 +571,8 @@
                                             <ColumnDefinition Width="170"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Gesture}" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding DefaultGesture, StringFormat=({0})}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Gesture}" FlowDirection="LeftToRight" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding DefaultGesture, StringFormat=({0})}" FlowDirection="LeftToRight" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

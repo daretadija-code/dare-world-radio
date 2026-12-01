@@ -4,6 +4,42 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.4.0] — 2026-12-01
+
+### Unapređenja i nove funkcionalnosti
+
+#### 1. Potpuno automatsko zatvaranje, zamena fajlova, ponovno pokretanje i provera nakon ažuriranja
+- Unapređen spoljašnji proces ažuriranja i za **mala** i za **velika** ažuriranja bez ikakvog instalacionog čarobnjaka: program proverava SHA-256 integritet, čeka bezbedno zatvaranje stare instance (izbegavajući zaključane fajlove), zamenjuje programske datoteke, automatski pokreće novu verziju i proverava da li se nova verzija zaista uspešno pokrenula.
+- Ukoliko nova verzija ne uspe da se pokrene ili dođe do greške, automatski se aktivira bezbedni **rollback** na prethodnu funkcionalnu verziju, uz potpuno očuvanje podešavanja, omiljenih, Mojih stanica, prečica, baze i snimaka.
+
+#### 2. Završno obaveštenje nakon uspešnog ažuriranja i čišćenje starih instalacionih datoteka
+- Dodat pristupačan modalni dijalog (`UpdateResultWindow`) koji se prikazuje **tek nakon potvrde da je nova verzija uspešno pokrenuta**, sa tačno prevedenim tekstom i dugmetom za potvrdu na svih 17 jezika, automatskim fokusom na dugme za potvrdu, podrškom za `Enter`, `Space`, `Escape` i klik mišem, kao i potpunom pristupačnošću za NVDA i JAWS. U slučaju greške ili povratka na staru verziju prikazuje se prevedena poruka o grešci.
+- Tek nakon potvrđenog pokretanja nove verzije automatski se brišu stari automatski preuzeti instalacioni paketi i privremene/bekap datoteke iz foldera `Updates`, bez diranja korisničkih podataka ili fajlova koje je korisnik samostalno preuzeo.
+
+#### 3. Automatski fokus na navigacione kartice pri pokretanju
+- Odmah pri pokretanju programa fokus se automatski postavlja na aktivnu navigacionu karticu (**Početna** ili poslednju zapamćenu karticu), tako da kretanje strelicama radi momentalno bez dodatnog pritiskanja `Tab` tastera, uz očuvanje punog korišćenja mišem i potpunu kompatibilnost sa NVDA i JAWS.
+
+#### 4. Preuzimanje kompletnog korisničkog uputstva (TXT i PDF) u Podešavanja → Pomoć
+- U devetoj kartici **Podešavanja → Pomoć** dodato je posebno dugme za preuzimanje kompletnog korisničkog uputstva u pristupačnom **TXT** (UTF-8 sa BOM) i **PDF** (Unicode sa ugrađenim TrueType fontom, `ToUnicode` CMap-om, `/Lang` metapodacima, obeleživačima poglavlja, CJK i arapskim RTL oblikovanjem) formatu na svih 17 jezika.
+
+#### 5. Ubrzavanje učitavanja kontinenata, država i radio-stanica
+- Dodati kompozitni SQLite indeksi, veći memorijski keš (`cache_size`, `mmap_size`), memorijsko keširanje brojača/država/gradova sa automatskom invalidacijom pri izmenama, grupno ažuriranje UI kolekcija (`BulkObservableCollection`), paralelno učitavanje filtera i Brotli kompresija + paralelno ispitivanje Radio Browser API ogledala uz neblokirajući indikator učitavanja.
+
+#### 6. Lokalno pamćenje pozicije kursora i poslednje navigacije
+- Program lokalno čuva poslednju otvorenu karticu, kontinent, državu, grad i poziciju kursora u listi radio-stanica (`navigation_state.json`, strogo lokalno na disku — nikada na OneDrive ili drugim cloud servisima), koristeći kanonske identifikatore nezavisne od jezika programa, uz bezbedan povratak na najbližu dostupnu stavku ukoliko neka stanica ili država više ne postoji.
+
+#### 7. Izmena odbijanja uslova korišćenja u instaleru
+- Izbor opcije „Ne prihvatam“ tokom instalacije više ne zatvara instaler odmah, već prikazuje pristupačan dijalog potvrde sa opcijama **„Vrati se na uslove korišćenja“** i **„Odustani od instalacije“**.
+
+#### 8. Potpuna međunarodna podrška — 17 jezika (18 jezičkih varijanti), arapski RTL, CJK fontovi i automatsko prepoznavanje jezika Windows-a
+- Dodato 10 novih jezika uz očuvanje svih postojećih (uključujući srpsku latinicu i ćirilicu): **Srpski (latinica i ćirilica)**, **Engleski**, **Nemački**, **Francuski**, **Španski**, **Italijanski**, **Ruski**, **Hrvatski**, **Bosanski**, **Slovenački**, **Makedonski**, **Kineski (pojednostavljeni)**, **Arapski (sa punim RTL rasporedom)**, **Japanski**, **Portugalski**, **Poljski** i **Turski**.
+- Instaler i program pri prvom pokretanju automatski prepoznaju jezik Windows sistema (uključujući regionalne varijante) bez početnog blokirajućeg prozora za izbor jezika, uz automatski prelazak na engleski za nepodržane jezike i mogućnost ručne promene jezika na uvodnoj strani instalera i u Podešavanjima.
+
+#### 9. Unapređena podrška za miš, tastaturu i čitače ekrana u jednoj jedinstvenoj aplikaciji
+- Dodati vidljivi hover efekti, `Hand` kursor na stavkama listi/kartica/polja, pristupačan kontekstni meni i za listu snimaka, jasni pokazivači fokusa i prilagođena RTL navigacija strelicama.
+
+---
+
 ## [2.3.0] — 2026-12-01
 
 ### Unapređenja i ispravke

@@ -32,6 +32,8 @@ public partial class UpdateWindow : Window
         _log = log;
         _languageCode = loc.CurrentLanguageCode;
         DataContext = loc;
+        FlowDirection = loc.CurrentFlowDirection;
+        Language = loc.CurrentXmlLanguage;
 
         HeaderTitleText.Text = _loc.Format("Update_NewVersionTitle", release.Version);
         UpdateKindText.Text = release.UpdateKind == UpdateKind.MajorUpdate

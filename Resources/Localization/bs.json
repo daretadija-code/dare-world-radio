@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet radio-stanice iz Srbije i cijelog svijeta",
-    "App_Version":  "Verzija: 2.3.0",
+    "App_Version":  "Verzija: 2.4.0",
     "App_ReleaseDate":  "Datum izdanja: 01.12.2026.",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -472,5 +472,20 @@
     "Shortcut_Err_ModifierRequired":  "Neispravna kombinacija: koristite Ctrl ili Alt uz tipku, ili funkcijsku tipku (F1–F12).",
     "Shortcut_Err_Duplicate":  "Upozorenje: kombinacija {0} je već zauzeta za funkciju „{1}“. Izaberite drugu kombinaciju.",
     "Update_Status_BackingUpData":  "Čuvanje sigurnosne kopije korisničkih podataka...",
-    "Update_AutoSeamlessNote":  "Ažuriranje (malo ili veliko) instalira se potpuno automatski bez instalacionog čarobnjaka, čuva vašu putanju, jezik, omiljene, prečice i podešavanja, automatski zatvara program i pokreće novu verziju."
+    "Update_AutoSeamlessNote":  "Ažuriranje (malo ili veliko) instalira se potpuno automatski bez instalacionog čarobnjaka, čuva vašu putanju, jezik, omiljene, prečice i podešavanja, automatski zatvara program i pokreće novu verziju.",
+    "Status_LoadingData":  "Učitavanje podataka...",
+    "Status_LoadingCountries":  "Učitavanje država...",
+    "Help_SaveDialogTitle":  "Sačuvaj kompletno korisničko uputstvo",
+    "Update_SuccessDialogMessage":  "Ažuriranje je uspješno završeno.",
+    "Help_Format_Pdf":  "Pristupačan PDF (.pdf)",
+    "Help_Err_ManualSaveFailed":  "Nije moguće sačuvati uputstvo: {0}",
+    "Set_RememberNavPosition":  "Zapamti posljednju poziciju u navigaciji (karticu, kontinent, državu, grad i poziciju kursora)",
+    "Help_Format_Txt":  "Pristupačan tekst (.txt)",
+    "Status_LoadingStations":  "Učitavanje radio-stanica...",
+    "Help_Msg_ManualSaved":  "Kompletno uputstvo je uspješno sačuvano: {0}",
+    "Btn_Ok":  "U redu",
+    "Update_ErrorDialogTitle":  "Greška pri ažuriranju",
+    "Update_SuccessDialogTitle":  "Ažuriranje završeno",
+    "Help_FormatLabel":  "Format:",
+    "Help_Btn_DownloadManual":  "Preuzmi kompletno uputstvo"
 }

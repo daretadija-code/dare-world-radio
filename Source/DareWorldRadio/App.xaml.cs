@@ -28,6 +28,7 @@ public partial class App : System.Windows.Application
     private RecordingService? _recorder;
     private UpdateService? _updater;
     private VoiceCommandService? _voice;
+    private NavigationStateService? _navState;
     private TrayIconService? _tray;
     private MainViewModel? _mainViewModel;
 
@@ -41,9 +42,15 @@ public partial class App : System.Windows.Application
             _log = new LogService(_paths);
             _settings = new SettingsService(_paths, _log);
             _loc = new LocalizationService(_paths, _log);
+            if (!_settings.SettingsFileExistedOnLoad)
+            {
+                var detectedLang = LocalizationService.DetectSystemLanguageCode();
+                _settings.Current.LanguageCode = detectedLang;
+            }
             _loc.SetLanguage(_settings.Current.LanguageCode);
 
-            var updatedFromVersion = ExtractUpdatedFromArg(e.Args);
+            var updatedFromVersion = ExtractNamedArg(e.Args, "--updated-from");
+            var updatedToVersion = ExtractNamedArg(e.Args, "--updated-to");
 
             // 1. Never allow launching the application while an automatic update installation is actively running
             if (WaitIfUpdateInProgress(_paths, maxWaitMs: 3000))
@@ -84,13 +91,19 @@ public partial class App : System.Windows.Application
             _updater = new UpdateService(_paths, _log);
             _voice = new VoiceCommandService(_paths, _log);
             _voice.SetLanguage(_settings.Current.VoiceRecognitionLanguage);
+            _navState = new NavigationStateService(_paths, _log);
             _tray = new TrayIconService(_log);
             _tray.Initialize(_loc);
-            _loc.LanguageChanged += (_, _) => _tray.UpdateLanguage(_loc);
-
-            _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _voice, _settings, _loc, _a11y, _theme, _log)
+            _loc.LanguageChanged += (_, _) =>
             {
-                UpdatedFromVersion = updatedFromVersion
+                _tray.UpdateLanguage(_loc);
+                _theme.ApplyLanguageFont(_loc.CurrentLanguageCode);
+            };
+
+            _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _voice, _settings, _loc, _a11y, _theme, _log, _navState)
+            {
+                UpdatedFromVersion = updatedFromVersion,
+                UpdatedToVersion = updatedToVersion
             };
 
             var startMinimized = _settings.Current.StartMinimized ||
@@ -123,17 +136,18 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private static string? ExtractUpdatedFromArg(string[] args)
+    private static string? ExtractNamedArg(string[] args, string argName)
     {
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i].Equals("--updated-from", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            if (args[i].Equals(argName, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
                 return args[i + 1].Trim().Trim('"');
             }
-            if (args[i].StartsWith("--updated-from=", StringComparison.OrdinalIgnoreCase))
+            var prefix = argName + "=";
+            if (args[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
-                return args[i]["--updated-from=".Length..].Trim().Trim('"');
+                return args[i][prefix.Length..].Trim().Trim('"');
             }
         }
         return null;

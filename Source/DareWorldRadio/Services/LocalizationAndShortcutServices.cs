@@ -1,11 +1,14 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Input;
+using System.Windows.Markup;
 
 namespace DareWorldRadio.Services;
 
-public sealed record LanguageOption(string Code, string NativeName)
+public sealed record LanguageOption(string Code, string NativeName, bool IsRightToLeft = false)
 {
     public override string ToString() => NativeName;
 }
@@ -18,41 +21,156 @@ public sealed class LocalizationService : INotifyPropertyChanged
     [
         new("sr-Latn", "Srpski (latinica)"),
         new("sr-Cyrl", "Српски (ћирилица)"),
-        new("hr", "Hrvatski"),
-        new("bs", "Bosanski"),
         new("en", "English"),
         new("de", "Deutsch"),
         new("fr", "Français"),
-        new("ru", "Русский")
+        new("es", "Español"),
+        new("it", "Italiano"),
+        new("ru", "Русский"),
+        new("hr", "Hrvatski"),
+        new("bs", "Bosanski"),
+        new("sl", "Slovenščina"),
+        new("mk", "Македонски"),
+        new("zh-CN", "中文"),
+        new("ar", "العربية", IsRightToLeft: true),
+        new("ja", "日本語"),
+        new("pt", "Português"),
+        new("pl", "Polski"),
+        new("tr", "Türkçe")
     ];
 
     private readonly string _localizationDir;
     private readonly LogService _log;
-    private Dictionary<string, string> _fallbackStrings = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _englishFallbackStrings = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _secondaryFallbackStrings = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _currentStrings = new(StringComparer.OrdinalIgnoreCase);
 
     public string CurrentLanguageCode { get; private set; } = "sr-Latn";
+    public bool IsRightToLeft => IsRightToLeftLanguage(CurrentLanguageCode);
+    public System.Windows.FlowDirection CurrentFlowDirection =>
+        IsRightToLeft ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+    public string CurrentFontFamilyName => GetPreferredFontFamilyName(CurrentLanguageCode);
+    public XmlLanguage CurrentXmlLanguage => ResolveXmlLanguage(CurrentLanguageCode);
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? LanguageChanged;
 
-    public LocalizationService(AppPaths paths, LogService log)
+    public LocalizationService(AppPaths paths, LogService log, string? localizationDirectoryOverride = null)
     {
-        _localizationDir = paths.LocalizationDirectory;
+        _localizationDir = !string.IsNullOrWhiteSpace(localizationDirectoryOverride)
+            ? localizationDirectoryOverride
+            : paths.LocalizationDirectory;
         _log = log;
         Instance = this;
-        _fallbackStrings = LoadFile("sr-Latn");
-        _currentStrings = new Dictionary<string, string>(_fallbackStrings, StringComparer.OrdinalIgnoreCase);
+        _englishFallbackStrings = LoadFile("en");
+        _secondaryFallbackStrings = LoadFile("sr-Latn");
+        _currentStrings = _secondaryFallbackStrings.Count > 0
+            ? new Dictionary<string, string>(_secondaryFallbackStrings, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(_englishFallbackStrings, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static bool IsRightToLeftLanguage(string? languageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode)) return false;
+        var norm = languageCode.Trim().ToLowerInvariant();
+        return norm == "ar" || norm.StartsWith("ar-", StringComparison.Ordinal);
+    }
+
+    public static string GetPreferredFontFamilyName(string? languageCode)
+    {
+        var norm = (languageCode ?? "en").Trim().ToLowerInvariant();
+        if (norm.StartsWith("zh", StringComparison.Ordinal))
+            return "Microsoft YaHei UI, Microsoft YaHei, SimHei, Segoe UI";
+        if (norm.StartsWith("ja", StringComparison.Ordinal))
+            return "Yu Gothic UI, Meiryo UI, Meiryo, MS UI Gothic, Segoe UI";
+        if (norm.StartsWith("ar", StringComparison.Ordinal))
+            return "Segoe UI, Tahoma, Arial";
+        return "Segoe UI, Tahoma, Arial";
+    }
+
+    public static XmlLanguage ResolveXmlLanguage(string? languageCode)
+    {
+        try
+        {
+            return XmlLanguage.GetLanguage(string.IsNullOrWhiteSpace(languageCode) ? "en" : languageCode);
+        }
+        catch
+        {
+            return XmlLanguage.GetLanguage("en");
+        }
+    }
+
+    /// <summary>
+    /// Detects the best matching Dare World Radio UI language from the Windows OS UI culture,
+    /// handling regional variants (e.g. sr-Cyrl-RS, sr-Latn-BA, zh-Hans-CN, ar-SA, pt-BR, es-MX).
+    /// Falls back to English ("en") when Windows is configured in an unsupported language.
+    /// </summary>
+    public static string DetectSystemLanguageCode(CultureInfo? uiCulture = null)
+    {
+        var culture = uiCulture ?? CultureInfo.CurrentUICulture;
+        if (culture is null) return "en";
+
+        var name = culture.Name.Trim().ToLowerInvariant();
+        var twoLetter = culture.TwoLetterISOLanguageName.Trim().ToLowerInvariant();
+
+        if (twoLetter == "sr" || name.StartsWith("sr-", StringComparison.Ordinal))
+        {
+            if (name.Contains("cyrl", StringComparison.Ordinal))
+                return "sr-Cyrl";
+            return "sr-Latn";
+        }
+
+        if (twoLetter == "zh" || name.StartsWith("zh-", StringComparison.Ordinal))
+            return "zh-CN";
+
+        return twoLetter switch
+        {
+            "en" => "en",
+            "de" => "de",
+            "fr" => "fr",
+            "es" => "es",
+            "it" => "it",
+            "ru" => "ru",
+            "hr" => "hr",
+            "bs" => "bs",
+            "sl" => "sl",
+            "mk" => "mk",
+            "ar" => "ar",
+            "ja" => "ja",
+            "pt" => "pt",
+            "pl" => "pl",
+            "tr" => "tr",
+            _ => "en"
+        };
+    }
+
+    public static string NormalizeLanguageCode(string? languageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode)) return "en";
+        var trimmed = languageCode.Trim();
+        var exact = SupportedLanguages.FirstOrDefault(l => l.Code.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null) return exact.Code;
+
+        try
+        {
+            return DetectSystemLanguageCode(CultureInfo.GetCultureInfo(trimmed));
+        }
+        catch
+        {
+            return "en";
+        }
     }
 
     public string this[string key]
     {
         get
         {
-            if (_currentStrings.TryGetValue(key, out var val) && !string.IsNullOrEmpty(val))
+            if (_currentStrings.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val))
                 return val;
-            if (_fallbackStrings.TryGetValue(key, out var fb) && !string.IsNullOrEmpty(fb))
-                return fb;
+            if (_englishFallbackStrings.TryGetValue(key, out var enFb) && !string.IsNullOrWhiteSpace(enFb))
+                return enFb;
+            if (_secondaryFallbackStrings.TryGetValue(key, out var secFb) && !string.IsNullOrWhiteSpace(secFb))
+                return secFb;
             return key;
         }
     }
@@ -72,20 +190,23 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     public void SetLanguage(string languageCode)
     {
-        if (string.IsNullOrWhiteSpace(languageCode))
-            languageCode = "sr-Latn";
+        var normalized = NormalizeLanguageCode(languageCode);
 
-        var loaded = LoadFile(languageCode);
-        if (loaded.Count == 0 && !languageCode.Equals("sr-Latn", StringComparison.OrdinalIgnoreCase))
+        var loaded = LoadFile(normalized);
+        if (loaded.Count == 0 && !normalized.Equals("en", StringComparison.OrdinalIgnoreCase))
         {
-            loaded = new Dictionary<string, string>(_fallbackStrings, StringComparer.OrdinalIgnoreCase);
+            loaded = new Dictionary<string, string>(_englishFallbackStrings, StringComparer.OrdinalIgnoreCase);
         }
 
-        CurrentLanguageCode = languageCode;
+        CurrentLanguageCode = normalized;
         _currentStrings = loaded;
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentLanguageCode)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRightToLeft)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentFlowDirection)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentFontFamilyName)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentXmlLanguage)));
         LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 

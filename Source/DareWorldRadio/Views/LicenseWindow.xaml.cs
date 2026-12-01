@@ -14,6 +14,8 @@ public partial class LicenseWindow : Window
         _loc = loc;
         _log = log;
         DataContext = loc;
+        FlowDirection = loc.CurrentFlowDirection;
+        Language = loc.CurrentXmlLanguage;
         LicenseTextBox.Text = LicenseContentProvider.GetLicenseText(loc.CurrentLanguageCode);
     }
 

@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet-Radiosender aus Serbien und aller Welt",
-    "App_Version":  "Version: 2.3.0",
+    "App_Version":  "Version: 2.4.0",
     "App_ReleaseDate":  "Veröffentlichungsdatum: 01.12.2026",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Urheberrecht: © 2026 Darko Tadić. Alle Rechte vorbehalten.",
@@ -472,5 +472,20 @@
     "Shortcut_Err_ModifierRequired":  "Ungültige Kombination: verwenden Sie Ctrl oder Alt mit einer Taste, oder eine Funktionstaste (F1–F12).",
     "Shortcut_Err_Duplicate":  "Warnung: {0} ist bereits „{1}“ zugewiesen. Bitte wählen Sie eine andere Kombination.",
     "Update_Status_BackingUpData":  "Benutzerdaten und Einstellungen werden gesichert...",
-    "Update_AutoSeamlessNote":  "Kleine und große Updates werden vollautomatisch ohne Installationsassistent installiert; Pfad, Sprache, Favoriten, Kürzel und Einstellungen bleiben erhalten."
+    "Update_AutoSeamlessNote":  "Kleine und große Updates werden vollautomatisch ohne Installationsassistent installiert; Pfad, Sprache, Favoriten, Kürzel und Einstellungen bleiben erhalten.",
+    "Status_LoadingData":  "Daten werden geladen...",
+    "Status_LoadingCountries":  "Länder werden geladen...",
+    "Help_SaveDialogTitle":  "Vollständiges Benutzerhandbuch speichern",
+    "Update_SuccessDialogMessage":  "Das Update wurde erfolgreich abgeschlossen.",
+    "Help_Format_Pdf":  "Barrierefreies PDF (.pdf)",
+    "Help_Err_ManualSaveFailed":  "Das Handbuch konnte nicht gespeichert werden: {0}",
+    "Set_RememberNavPosition":  "Letzte Navigationsposition merken (Tab, Kontinent, Land, Stadt und Senderposition)",
+    "Help_Format_Txt":  "Barrierefreier Text (.txt)",
+    "Status_LoadingStations":  "Radiosender werden geladen...",
+    "Help_Msg_ManualSaved":  "Das vollständige Handbuch wurde erfolgreich gespeichert: {0}",
+    "Btn_Ok":  "OK",
+    "Update_ErrorDialogTitle":  "Update-Fehler",
+    "Update_SuccessDialogTitle":  "Update abgeschlossen",
+    "Help_FormatLabel":  "Format:",
+    "Help_Btn_DownloadManual":  "Vollständiges Handbuch herunterladen"
 }

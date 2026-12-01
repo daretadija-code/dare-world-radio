@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _vm = new SettingsViewModel(mainViewModel);
         DataContext = _vm;
+        Language = _vm.Loc.CurrentXmlLanguage;
 
         _vm.CloseRequested += (_, saved) =>
         {
@@ -65,6 +66,29 @@ public partial class SettingsWindow : Window
             return dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK
                 ? dialog.SelectedPath
                 : null;
+        };
+
+        _vm.SaveManualDialogRequested += (suggestedFileName, preferredFormat) =>
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = _vm.Loc["Help_SaveDialogTitle"],
+                FileName = suggestedFileName,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AddExtension = true,
+                OverwritePrompt = true,
+                Filter = $"{_vm.Loc["Help_Format_Pdf"]}|*.pdf|{_vm.Loc["Help_Format_Txt"]}|*.txt",
+                FilterIndex = preferredFormat == ManualExportFormat.Txt ? 2 : 1,
+                DefaultExt = preferredFormat == ManualExportFormat.Txt ? ".txt" : ".pdf"
+            };
+            if (dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName))
+            {
+                var chosenFmt = dlg.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || dlg.FilterIndex == 2
+                    ? ManualExportFormat.Txt
+                    : ManualExportFormat.Pdf;
+                return (dlg.FileName, chosenFmt);
+            }
+            return (null, preferredFormat);
         };
     }
 
@@ -175,14 +199,15 @@ public partial class SettingsWindow : Window
         if (Keyboard.Modifiers != ModifierKeys.None)
             return;
 
+        var rtlFactor = FlowDirection == System.Windows.FlowDirection.RightToLeft ? -1 : 1;
         switch (e.Key)
         {
             case Key.Right:
-                NavigateTabByDelta(+1);
+                NavigateTabByDelta(+1 * rtlFactor);
                 e.Handled = true;
                 break;
             case Key.Left:
-                NavigateTabByDelta(-1);
+                NavigateTabByDelta(-1 * rtlFactor);
                 e.Handled = true;
                 break;
             case Key.Home:

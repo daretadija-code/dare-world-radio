@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding CurrentFlowDirection}"
         ShowInTaskbar="False"
         Loaded="Window_Loaded">
 
@@ -44,7 +45,7 @@
                  HorizontalScrollBarVisibility="Disabled"
                  VerticalContentAlignment="Top"
                  Padding="14"
-                 FontFamily="Segoe UI"
+                 FontFamily="{DynamicResource AppFontFamily}"
                  AutomationProperties.Name="{Binding [License_TextLabel]}"
                  AutomationProperties.HelpText="{Binding [License_KeyboardHint]}"/>
 

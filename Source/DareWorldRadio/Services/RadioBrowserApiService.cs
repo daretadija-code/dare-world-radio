@@ -50,15 +50,18 @@ public sealed class RadioBrowserApiService : IDisposable
     private readonly HttpClient _http;
     private readonly LogService _log;
     private string? _activeBaseUrl;
+    private List<ApiCountryInfo>? _cachedCountries;
+    private DateTime _cachedCountriesUtc = DateTime.MinValue;
 
     public RadioBrowserApiService(LogService log)
     {
         _log = log;
         var handler = new SocketsHttpHandler
         {
-            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            ConnectTimeout = TimeSpan.FromSeconds(12)
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+            MaxConnectionsPerServer = 8
         };
         _http = new HttpClient(handler)
         {
@@ -106,23 +109,41 @@ public sealed class RadioBrowserApiService : IDisposable
                 candidates.Add(fb);
         }
 
-        foreach (var baseUrl in candidates)
+        // Probe up to 3 candidate mirrors in parallel to pick the fastest healthy server immediately
+        for (var i = 0; i < candidates.Count; i += 3)
         {
-            try
+            ct.ThrowIfCancellationRequested();
+            var batch = candidates.Skip(i).Take(3).ToList();
+            using var batchCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            batchCts.CancelAfter(TimeSpan.FromSeconds(6));
+
+            var probeTasks = batch.Select(async baseUrl =>
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromSeconds(8));
-                using var probe = await _http.GetAsync($"{baseUrl}/json/stats", cts.Token);
-                if (probe.IsSuccessStatusCode)
+                try
                 {
-                    _activeBaseUrl = baseUrl;
-                    _log.Info($"Selected Radio Browser API server: {baseUrl}");
-                    return baseUrl;
+                    using var probe = await _http.GetAsync($"{baseUrl}/json/stats", HttpCompletionOption.ResponseHeadersRead, batchCts.Token);
+                    if (probe.IsSuccessStatusCode)
+                        return baseUrl;
                 }
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    _log.Warn($"Radio Browser server probe failed for {baseUrl}.", ex);
+                }
+                return null;
+            }).ToList();
+
+            while (probeTasks.Count > 0)
             {
-                _log.Warn($"Radio Browser server probe failed for {baseUrl}.", ex);
+                var finished = await Task.WhenAny(probeTasks);
+                probeTasks.Remove(finished);
+                var winner = await finished;
+                if (!string.IsNullOrWhiteSpace(winner))
+                {
+                    batchCts.Cancel();
+                    _activeBaseUrl = winner;
+                    _log.Info($"Selected Radio Browser API server: {winner}");
+                    return winner;
+                }
             }
         }
 
@@ -130,19 +151,23 @@ public sealed class RadioBrowserApiService : IDisposable
     }
 
     /// <summary>
-    /// Fetches the complete list of available countries from Radio Browser API.
+    /// Fetches the complete list of available countries from Radio Browser API with in-memory TTL caching
+    /// to avoid redundant network requests.
     /// </summary>
     public async Task<List<ApiCountryInfo>> FetchCountriesAsync(CancellationToken ct = default)
     {
-        var baseUrl = await ResolveActiveServerAsync(ct);
-        var endpoint = $"{baseUrl}/json/countries?hidebroken=true&order=stationcount&reverse=true";
+        if (_cachedCountries is not null && (DateTime.UtcNow - _cachedCountriesUtc) < TimeSpan.FromMinutes(15))
+        {
+            return _cachedCountries.ToList();
+        }
+
         var dtos = await GetJsonWithMirrorFailoverAsync<List<CountryDto>>(
             b => $"{b}/json/countries?hidebroken=true&order=stationcount&reverse=true",
             ct);
 
         if (dtos is null) return [];
 
-        return dtos
+        var list = dtos
             .Where(c => !string.IsNullOrWhiteSpace(c.Name) && c.StationCount > 0)
             .Select(c => new ApiCountryInfo
             {
@@ -151,6 +176,10 @@ public sealed class RadioBrowserApiService : IDisposable
                 StationCount = c.StationCount
             })
             .ToList();
+
+        _cachedCountries = list;
+        _cachedCountriesUtc = DateTime.UtcNow;
+        return list.ToList();
     }
 
     /// <summary>
@@ -284,28 +313,45 @@ public sealed class RadioBrowserApiService : IDisposable
         }
 
         // Dedicated supplemental pass for Serbia, all former Yugoslav countries, and priority worldwide markets
-        // (RS, BA, HR, ME, MK, SI, DE, AT, CH, FR, IT, GB, US, CA, AU) to guarantee rich, complete coverage.
+        // with bounded parallelism (4 concurrent requests) for fast, non-redundant completion.
+        var codesToFetch = new List<string>();
         foreach (var priorityCode in CountryLocalizationService.PriorityWorldCountryCodes)
         {
-            ct.ThrowIfCancellationRequested();
-            try
-            {
-                var existingCount = dedupByUuid.Values.Count(s => s.CountryCode.Equals(priorityCode, StringComparison.OrdinalIgnoreCase));
-                // Always run full country query for Ex-Yu; for larger global countries supplement if under-represented
-                var isExYu = CountryLocalizationService.ExYuCountryCodes.Contains(priorityCode, StringComparer.OrdinalIgnoreCase);
-                if (!isExYu && existingCount >= 250)
-                    continue;
+            var existingCount = dedupByUuid.Values.Count(s => s.CountryCode.Equals(priorityCode, StringComparison.OrdinalIgnoreCase));
+            var isExYu = CountryLocalizationService.ExYuCountryCodes.Contains(priorityCode, StringComparer.OrdinalIgnoreCase);
+            if (!isExYu && existingCount >= 250)
+                continue;
+            codesToFetch.Add(priorityCode);
+        }
 
-                var countryStations = await FetchStationsByCountryAsync(priorityCode, null, null, ct);
-                foreach (var st in countryStations)
-                {
-                    AddOrMergeBestStation(st, dedupByUuid, dedupByUrl);
-                }
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+        if (codesToFetch.Count > 0)
+        {
+            using var gate = new SemaphoreSlim(4, 4);
+            var mergeLock = new object();
+            var tasks = codesToFetch.Select(async priorityCode =>
             {
-                _log.Warn($"Supplemental fetch for {priorityCode} skipped due to transient error.", ex);
-            }
+                await gate.WaitAsync(ct);
+                try
+                {
+                    var countryStations = await FetchStationsByCountryAsync(priorityCode, null, null, ct);
+                    lock (mergeLock)
+                    {
+                        foreach (var st in countryStations)
+                        {
+                            AddOrMergeBestStation(st, dedupByUuid, dedupByUrl);
+                        }
+                    }
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    _log.Warn($"Supplemental fetch for {priorityCode} skipped due to transient error.", ex);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+            await Task.WhenAll(tasks);
         }
 
         progress?.Report(new SyncProgress

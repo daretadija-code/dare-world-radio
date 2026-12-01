@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding CurrentFlowDirection}"
         ShowInTaskbar="False">
 
     <Grid Margin="20">
@@ -77,6 +78,7 @@
                             <TextBlock Text="{Binding [Contact_EmailLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button x:Name="EmailLinkButton"
                                     Content="dare.tadija@gmail.com"
+                                    FlowDirection="LeftToRight"
                                     Click="EmailButton_Click"
                                     Padding="10,4"
                                     AutomationProperties.Name="{Binding [Contact_EmailButton]}"/>
@@ -86,6 +88,7 @@
                             <TextBlock Text="{Binding [Contact_TelegramLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button x:Name="TelegramLinkButton"
                                     Content="https://t.me/Dare988"
+                                    FlowDirection="LeftToRight"
                                     Click="TelegramButton_Click"
                                     Padding="10,4"
                                     AutomationProperties.Name="{Binding [Contact_TelegramButton]}"/>
@@ -95,6 +98,7 @@
                             <TextBlock Text="GitHub:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button x:Name="GitHubLinkButton"
                                     Content="https://github.com/daretadija-code/dare-world-radio"
+                                    FlowDirection="LeftToRight"
                                     Click="GitHubButton_Click"
                                     Padding="10,4"
                                     AutomationProperties.Name="{Binding [About_GitHubButton]}"/>

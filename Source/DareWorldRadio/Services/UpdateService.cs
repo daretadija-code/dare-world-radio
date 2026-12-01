@@ -79,6 +79,29 @@ public sealed class UpdateFailureRecord
     public DateTime TimestampUtc { get; set; }
 }
 
+public sealed class UpdateCompletedRecord
+{
+    public string PreviousVersion { get; set; } = string.Empty;
+    public string TargetVersion { get; set; } = string.Empty;
+    public string DownloadedPackagePath { get; set; } = string.Empty;
+    public string AppBackupDir { get; set; } = string.Empty;
+    public string UserBackupDir { get; set; } = string.Empty;
+    public string InstallerScriptPath { get; set; } = string.Empty;
+    public DateTime TimestampUtc { get; set; }
+}
+
+public sealed class PostUpdateVerificationResult
+{
+    public bool HasPostUpdateEvent { get; init; }
+    public bool IsSuccess { get; init; }
+    public string PreviousVersion { get; init; } = string.Empty;
+    public string RunningVersion { get; init; } = string.Empty;
+    public string TargetVersion { get; init; } = string.Empty;
+    public bool RolledBack { get; init; }
+    public string ErrorDetail { get; init; } = string.Empty;
+    public int CleanedArtifactCount { get; init; }
+}
+
 public sealed class UpdateService : IDisposable
 {
     public const string RepoOwner = "daretadija-code";
@@ -101,7 +124,8 @@ public sealed class UpdateService : IDisposable
         "_update_backup",
         "_update_staging",
         "settings.json",
-        "portable.flag"
+        "portable.flag",
+        "navigation_state.json"
     };
 
     private readonly AppPaths _paths;
@@ -115,6 +139,7 @@ public sealed class UpdateService : IDisposable
     public bool IsPortableMode => _paths.IsPortableMode;
     public string UpdateLockFilePath => Path.Combine(_paths.UpdatesDirectory, "update_in_progress.lock");
     public string UpdateFailureMarkerPath => Path.Combine(_paths.UpdatesDirectory, "update_failed.json");
+    public string UpdateCompletedMarkerPath => Path.Combine(_paths.UpdatesDirectory, "update_completed.json");
 
     public UpdateService(AppPaths paths, LogService log, HttpClient? httpClient = null)
     {
@@ -213,17 +238,28 @@ public sealed class UpdateService : IDisposable
     /// </summary>
     public static string MapLanguageCodeToInnoLang(string? languageCode)
     {
-        var code = (languageCode ?? "sr-Latn").Trim().ToLowerInvariant();
+        var code = (languageCode ?? "en").Trim().ToLowerInvariant();
         return code switch
         {
+            "sr-latn" => "serbian_latin",
             "sr-cyrl" => "serbian_cyrillic",
-            "hr" => "croatian",
-            "bs" => "bosnian",
             "en" => "english",
             "de" => "german",
             "fr" => "french",
+            "es" => "spanish",
+            "it" => "italian",
             "ru" => "russian",
-            _ => "serbian_latin"
+            "hr" => "croatian",
+            "bs" => "bosnian",
+            "sl" => "slovenian",
+            "mk" => "macedonian",
+            "zh-cn" or "zh-hans" or "zh" => "chinese_simplified",
+            "ar" => "arabic",
+            "ja" => "japanese",
+            "pt" or "pt-br" or "pt-pt" => "portuguese",
+            "pl" => "polish",
+            "tr" => "turkish",
+            _ => "english"
         };
     }
 
@@ -329,6 +365,223 @@ public sealed class UpdateService : IDisposable
             try { File.Delete(UpdateFailureMarkerPath); } catch { }
             return null;
         }
+    }
+
+    public UpdateCompletedRecord? ReadUpdateCompletedMarker()
+    {
+        try
+        {
+            if (!File.Exists(UpdateCompletedMarkerPath))
+                return null;
+
+            var json = File.ReadAllText(UpdateCompletedMarkerPath);
+            return JsonSerializer.Deserialize<UpdateCompletedRecord>(json);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not read update completed marker.", ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Confirms whether a pending update truly succeeded after the new version launched,
+    /// cleans up old auto-downloaded installer packages ONLY after confirmation,
+    /// or reports failure/rollback cleanly without ever falsely showing a success message.
+    /// </summary>
+    public PostUpdateVerificationResult VerifyAndFinalizePostUpdate(
+        string? updatedFromArg = null,
+        string? updatedToArg = null,
+        string? runningVersionOverride = null)
+    {
+        var runningVersion = string.IsNullOrWhiteSpace(runningVersionOverride)
+            ? CurrentVersion
+            : runningVersionOverride.Trim();
+
+        // 1. Always check failure marker first — never display success if update failed
+        var failure = ConsumeUpdateFailureMarker();
+        if (failure is not null)
+        {
+            try { if (File.Exists(UpdateCompletedMarkerPath)) File.Delete(UpdateCompletedMarkerPath); } catch { }
+            _log.Warn($"Post-update verification detected failure: target={failure.TargetVersion}, prev={failure.PreviousVersion}, rolledBack={failure.RolledBack}, detail={failure.ErrorDetail}");
+            return new PostUpdateVerificationResult
+            {
+                HasPostUpdateEvent = true,
+                IsSuccess = false,
+                PreviousVersion = failure.PreviousVersion,
+                TargetVersion = failure.TargetVersion,
+                RunningVersion = runningVersion,
+                RolledBack = failure.RolledBack,
+                ErrorDetail = failure.ErrorDetail
+            };
+        }
+
+        // 2. Check update_completed.json marker and/or --updated-from launch parameter
+        var completed = ReadUpdateCompletedMarker();
+        var prevVer = !string.IsNullOrWhiteSpace(completed?.PreviousVersion)
+            ? completed!.PreviousVersion
+            : updatedFromArg?.Trim() ?? string.Empty;
+        var targetVer = !string.IsNullOrWhiteSpace(completed?.TargetVersion)
+            ? completed!.TargetVersion
+            : updatedToArg?.Trim() ?? string.Empty;
+
+        if (completed is null && string.IsNullOrWhiteSpace(prevVer))
+        {
+            return new PostUpdateVerificationResult
+            {
+                HasPostUpdateEvent = false,
+                RunningVersion = runningVersion
+            };
+        }
+
+        // 3. Strictly verify that the running application really is the updated version
+        var versionConfirmed = false;
+        if (!string.IsNullOrWhiteSpace(targetVer) &&
+            TryParseVersion(targetVer, out var parsedTarget) &&
+            TryParseVersion(runningVersion, out var parsedRunning))
+        {
+            versionConfirmed = parsedRunning >= parsedTarget;
+        }
+        else if (!string.IsNullOrWhiteSpace(prevVer))
+        {
+            versionConfirmed = IsNewerVersion(prevVer, runningVersion);
+        }
+
+        if (!versionConfirmed)
+        {
+            _log.Warn($"Post-update version verification FAILED: expected target='{targetVer}' (from '{prevVer}'), actual running='{runningVersion}'. Keeping backups intact.");
+            try { if (File.Exists(UpdateCompletedMarkerPath)) File.Delete(UpdateCompletedMarkerPath); } catch { }
+            return new PostUpdateVerificationResult
+            {
+                HasPostUpdateEvent = true,
+                IsSuccess = false,
+                PreviousVersion = prevVer,
+                TargetVersion = targetVer,
+                RunningVersion = runningVersion,
+                RolledBack = true,
+                ErrorDetail = $"Expected version {targetVer}, running {runningVersion}."
+            };
+        }
+
+        // 4. New version is verified running! Safely remove old auto-downloaded installer packages & temp update artifacts
+        var cleaned = CleanupOldUpdateArtifacts(completed);
+        _log.Info($"Post-update verified successfully ({prevVer} -> {runningVersion}). Cleaned {cleaned} temporary/old installer artifact(s) in Updates directory.");
+
+        return new PostUpdateVerificationResult
+        {
+            HasPostUpdateEvent = true,
+            IsSuccess = true,
+            PreviousVersion = prevVer,
+            TargetVersion = string.IsNullOrWhiteSpace(targetVer) ? runningVersion : targetVer,
+            RunningVersion = runningVersion,
+            CleanedArtifactCount = cleaned
+        };
+    }
+
+    /// <summary>
+    /// Removes previously downloaded update installer packages (.exe / .zip) and temporary staging/backup/script
+    /// artifacts strictly inside the application's Updates directory AFTER a successful update is confirmed.
+    /// NEVER deletes settings, favorites, database, recordings, or user-downloaded files outside UpdatesDirectory.
+    /// </summary>
+    public int CleanupOldUpdateArtifacts(UpdateCompletedRecord? completedRecord = null)
+    {
+        var cleanedCount = 0;
+        if (!Directory.Exists(_paths.UpdatesDirectory))
+            return 0;
+
+        var updatesRootFull = Path.GetFullPath(_paths.UpdatesDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+        bool IsStrictlyInsideUpdatesDir(string candidatePath)
+        {
+            if (string.IsNullOrWhiteSpace(candidatePath)) return false;
+            try
+            {
+                var full = Path.GetFullPath(candidatePath);
+                return full.StartsWith(updatesRootFull, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // Remove marker file first
+        try
+        {
+            if (File.Exists(UpdateCompletedMarkerPath))
+            {
+                File.Delete(UpdateCompletedMarkerPath);
+                cleanedCount++;
+            }
+        }
+        catch { }
+
+        // Remove specific downloaded package and backup directories recorded for this update (only if inside UpdatesDirectory)
+        if (completedRecord is not null)
+        {
+            if (IsStrictlyInsideUpdatesDir(completedRecord.DownloadedPackagePath) && File.Exists(completedRecord.DownloadedPackagePath))
+            {
+                try { File.Delete(completedRecord.DownloadedPackagePath); cleanedCount++; } catch { }
+            }
+            if (IsStrictlyInsideUpdatesDir(completedRecord.InstallerScriptPath) && File.Exists(completedRecord.InstallerScriptPath))
+            {
+                try { File.Delete(completedRecord.InstallerScriptPath); cleanedCount++; } catch { }
+            }
+            if (IsStrictlyInsideUpdatesDir(completedRecord.AppBackupDir) && Directory.Exists(completedRecord.AppBackupDir))
+            {
+                TryDeleteDirectory(completedRecord.AppBackupDir);
+                if (!Directory.Exists(completedRecord.AppBackupDir)) cleanedCount++;
+            }
+            if (IsStrictlyInsideUpdatesDir(completedRecord.UserBackupDir) && Directory.Exists(completedRecord.UserBackupDir))
+            {
+                TryDeleteDirectory(completedRecord.UserBackupDir);
+                if (!Directory.Exists(completedRecord.UserBackupDir)) cleanedCount++;
+            }
+        }
+
+        // Remove any remaining old auto-downloaded installer packages and temporary update files inside UpdatesDirectory
+        try
+        {
+            foreach (var file in Directory.GetFiles(_paths.UpdatesDirectory))
+            {
+                var ext = Path.GetExtension(file);
+                var name = Path.GetFileName(file);
+                if (ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+                    ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+                    ext.Equals(".download", StringComparison.OrdinalIgnoreCase) ||
+                    ext.Equals(".ps1", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("update_completed.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        File.Delete(file);
+                        cleanedCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.Warn($"Could not delete old update file '{file}'.", ex);
+                    }
+                }
+            }
+
+            foreach (var dir in Directory.GetDirectories(_paths.UpdatesDirectory))
+            {
+                var name = Path.GetFileName(dir);
+                if (name.StartsWith("Staging_", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("AppBackup_", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("UserDataBackup_", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDeleteDirectory(dir);
+                    if (!Directory.Exists(dir)) cleanedCount++;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Non-fatal error while cleaning old update artifacts.", ex);
+        }
+
+        return cleanedCount;
     }
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken ct = default)
@@ -938,7 +1191,9 @@ public sealed class UpdateService : IDisposable
                 logFilePath: supervisorLogPath,
                 previousVersion: CurrentVersion,
                 targetVersion: newVersion,
-                requiresElevation: requiresElevation);
+                requiresElevation: requiresElevation,
+                completedMarkerPath: UpdateCompletedMarkerPath,
+                scriptFilePath: scriptPath);
 
             Directory.CreateDirectory(_paths.UpdatesDirectory);
             File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
@@ -1031,7 +1286,10 @@ public sealed class UpdateService : IDisposable
                 logFilePath: logPath,
                 previousVersion: CurrentVersion,
                 targetVersion: newVersion,
-                isOverlayPatch: isOverlayPatch);
+                isOverlayPatch: isOverlayPatch,
+                completedMarkerPath: UpdateCompletedMarkerPath,
+                downloadedPackagePath: zipPath,
+                scriptFilePath: scriptPath);
 
             File.WriteAllText(scriptPath, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
@@ -1225,10 +1483,16 @@ public sealed class UpdateService : IDisposable
         string logFilePath,
         string previousVersion,
         string targetVersion,
-        bool requiresElevation)
+        bool requiresElevation,
+        string? completedMarkerPath = null,
+        string? scriptFilePath = null)
     {
         static string Esc(string s) => s.Replace("'", "''");
         var verbClause = requiresElevation ? "-Verb RunAs" : "";
+        var effectiveCompletedMarker = string.IsNullOrWhiteSpace(completedMarkerPath)
+            ? Path.Combine(Path.GetDirectoryName(failureMarkerPath) ?? string.Empty, "update_completed.json")
+            : completedMarkerPath;
+        var effectiveScriptPath = scriptFilePath ?? string.Empty;
 
         return $$"""
             $ErrorActionPreference = 'Stop'
@@ -1243,10 +1507,12 @@ public sealed class UpdateService : IDisposable
             $settingsPath = '{{Esc(settingsPath)}}'
             $lockFile = '{{Esc(lockFilePath)}}'
             $failureMarker = '{{Esc(failureMarkerPath)}}'
+            $completedMarker = '{{Esc(effectiveCompletedMarker)}}'
+            $scriptSelf = '{{Esc(effectiveScriptPath)}}'
             $logFile = '{{Esc(logFilePath)}}'
             $prevVer = '{{Esc(previousVersion)}}'
             $newVer = '{{Esc(targetVersion)}}'
-            $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag')
+            $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag', 'navigation_state.json')
 
             function Write-Log($msg) {
                 $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
@@ -1266,6 +1532,24 @@ public sealed class UpdateService : IDisposable
                 }
             }
 
+            function Wait-ForAppProcessesToExit($targetPid, $dirPath) {
+                for ($i = 0; $i -lt 60; $i++) {
+                    if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { break }
+                    Start-Sleep -Milliseconds 500
+                }
+                $normDir = $dirPath.TrimEnd('\').ToLowerInvariant()
+                for ($j = 0; $j -lt 20; $j++) {
+                    $running = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                        $_.Id -ne $PID -and ($_.ProcessName -like 'Dare*World*Radio*' -or $_.ProcessName -eq 'DareWorldRadio')
+                    } | Where-Object {
+                        try { $_.MainModule.FileName.ToLowerInvariant().StartsWith($normDir) } catch { $false }
+                    }
+                    if (-not $running) { break }
+                    Start-Sleep -Milliseconds 300
+                }
+                Start-Sleep -Milliseconds 400
+            }
+
             $mutex = New-Object System.Threading.Mutex($false, '{{ActiveUpdateMutexName}}')
             $hasMutex = $false
             try { $hasMutex = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $hasMutex = $true }
@@ -1273,13 +1557,9 @@ public sealed class UpdateService : IDisposable
 
             try {
                 Write-Log "Starting silent wizard-free update $prevVer -> $newVer (waiting for PID $pidToWait)..."
-                for ($i = 0; $i -lt 60; $i++) {
-                    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }
-                    Start-Sleep -Milliseconds 500
-                }
-                Start-Sleep -Milliseconds 400
+                Wait-ForAppProcessesToExit -targetPid $pidToWait -dirPath $installDir
 
-                # Backup current binaries for automatic rollback if silent installer fails
+                # Backup current binaries for automatic rollback if silent installer fails or new version fails to launch
                 try {
                     if (Test-Path $appBackupDir) { Remove-Item -Path $appBackupDir -Recurse -Force -ErrorAction SilentlyContinue }
                     Copy-MergeTree -srcDir $installDir -dstDir $appBackupDir -excludeTop $protected
@@ -1310,16 +1590,33 @@ public sealed class UpdateService : IDisposable
                     Copy-Item -Path (Join-Path $userBackupDir 'dare_world_radio.db') -Destination $databasePath -Force
                 }
 
-                Write-Log "Silent update succeeded! Cleaning backup and relaunching $exeToRun"
-                Remove-Item -Path $appBackupDir -Recurse -Force -ErrorAction SilentlyContinue
+                # Write completion marker BEFORE launching new version; old installer & backup are deleted ONLY AFTER new version confirms startup
+                $completed = @{
+                    PreviousVersion = $prevVer
+                    TargetVersion = $newVer
+                    DownloadedPackagePath = $installerExe
+                    AppBackupDir = $appBackupDir
+                    UserBackupDir = $userBackupDir
+                    InstallerScriptPath = $scriptSelf
+                    TimestampUtc = (Get-Date).ToUniversalTime().ToString('o')
+                } | ConvertTo-Json
+                Set-Content -Path $completedMarker -Value $completed -Encoding UTF8 -Force
+
+                Write-Log "Silent update installed. Releasing lock and launching updated $exeToRun..."
                 Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
                 if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
 
-                Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`"" -WorkingDirectory $installDir
+                $launched = Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`" --updated-to `"$newVer`"" -WorkingDirectory $installDir -PassThru
+                Start-Sleep -Milliseconds 1800
+                if ($launched -and $launched.HasExited -and $launched.ExitCode -ne 0) {
+                    throw "Updated application exited abnormally immediately after launch (exit code $($launched.ExitCode))."
+                }
+                Write-Log "New version process confirmed running (PID=$($launched.Id))."
             }
             catch {
                 $errText = $_.Exception.Message
                 Write-Log "Silent update FAILED: $errText. Attempting rollback..."
+                Remove-Item -Path $completedMarker -Force -ErrorAction SilentlyContinue
                 $rolledBack = $false
                 try {
                     if (Test-Path $appBackupDir) {
@@ -1379,9 +1676,18 @@ public sealed class UpdateService : IDisposable
         string logFilePath,
         string previousVersion,
         string targetVersion,
-        bool isOverlayPatch)
+        bool isOverlayPatch,
+        string? completedMarkerPath = null,
+        string? downloadedPackagePath = null,
+        string? scriptFilePath = null)
     {
         static string Esc(string s) => s.Replace("'", "''");
+        var effectiveCompletedMarker = string.IsNullOrWhiteSpace(completedMarkerPath)
+            ? Path.Combine(Path.GetDirectoryName(failureMarkerPath) ?? string.Empty, "update_completed.json")
+            : completedMarkerPath;
+        var effectivePackagePath = downloadedPackagePath ?? string.Empty;
+        var effectiveScriptPath = scriptFilePath ?? string.Empty;
+
         var deleteExistingBlock = isOverlayPatch
             ? "# Overlay small-update patch: preserve untouched runtime binaries while replacing updated files"
             : """
@@ -1413,10 +1719,13 @@ public sealed class UpdateService : IDisposable
             $exeName = '{{Esc(exeName)}}'
             $lockFile = '{{Esc(lockFilePath)}}'
             $failureMarker = '{{Esc(failureMarkerPath)}}'
+            $completedMarker = '{{Esc(effectiveCompletedMarker)}}'
+            $downloadedPkg = '{{Esc(effectivePackagePath)}}'
+            $scriptSelf = '{{Esc(effectiveScriptPath)}}'
             $logFile = '{{Esc(logFilePath)}}'
             $prevVer = '{{Esc(previousVersion)}}'
             $newVer = '{{Esc(targetVersion)}}'
-            $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag')
+            $protected = @('Data', 'Database', 'Logs', 'Recordings', 'Updates', '_update_backup', '_update_staging', 'settings.json', 'portable.flag', 'navigation_state.json')
 
             function Write-Log($msg) {
                 $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
@@ -1436,6 +1745,24 @@ public sealed class UpdateService : IDisposable
                 }
             }
 
+            function Wait-ForAppProcessesToExit($targetPid, $dirPath) {
+                for ($i = 0; $i -lt 60; $i++) {
+                    if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { break }
+                    Start-Sleep -Milliseconds 500
+                }
+                $normDir = $dirPath.TrimEnd('\').ToLowerInvariant()
+                for ($j = 0; $j -lt 20; $j++) {
+                    $running = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                        $_.Id -ne $PID -and ($_.ProcessName -like 'Dare*World*Radio*' -or $_.ProcessName -eq 'DareWorldRadio')
+                    } | Where-Object {
+                        try { $_.MainModule.FileName.ToLowerInvariant().StartsWith($normDir) } catch { $false }
+                    }
+                    if (-not $running) { break }
+                    Start-Sleep -Milliseconds 300
+                }
+                Start-Sleep -Milliseconds 400
+            }
+
             $mutex = New-Object System.Threading.Mutex($false, '{{ActiveUpdateMutexName}}')
             $hasMutex = $false
             try { $hasMutex = $mutex.WaitOne(5000) } catch [System.Threading.AbandonedMutexException] { $hasMutex = $true }
@@ -1443,11 +1770,7 @@ public sealed class UpdateService : IDisposable
 
             try {
                 Write-Log "Starting automatic archive update $prevVer -> $newVer (waiting for PID $pidToWait)..."
-                for ($i = 0; $i -lt 60; $i++) {
-                    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }
-                    Start-Sleep -Milliseconds 500
-                }
-                Start-Sleep -Milliseconds 400
+                Wait-ForAppProcessesToExit -targetPid $pidToWait -dirPath $targetDir
 
                 if (Test-Path $backupDir) { Remove-Item -Path $backupDir -Recurse -Force }
                 Write-Log "Creating backup of current program files..."
@@ -1470,17 +1793,34 @@ public sealed class UpdateService : IDisposable
 
                 {{updateRegistryBlock}}
 
-                Write-Log "Archive update succeeded. Cleaning temporary files and relaunching $exeToRun"
+                # Write completion marker BEFORE launching; backup and downloaded package are deleted ONLY AFTER new version confirms startup
+                $completed = @{
+                    PreviousVersion = $prevVer
+                    TargetVersion = $newVer
+                    DownloadedPackagePath = $downloadedPkg
+                    AppBackupDir = $backupDir
+                    UserBackupDir = $userBackupDir
+                    InstallerScriptPath = $scriptSelf
+                    TimestampUtc = (Get-Date).ToUniversalTime().ToString('o')
+                } | ConvertTo-Json
+                Set-Content -Path $completedMarker -Value $completed -Encoding UTF8 -Force
+
+                Write-Log "Archive update applied. Cleaning staging and relaunching $exeToRun..."
                 Remove-Item -Path $stagingContainer -Recurse -Force -ErrorAction SilentlyContinue
-                Remove-Item -Path $backupDir -Recurse -Force -ErrorAction SilentlyContinue
                 Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
                 if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
 
-                Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`"" -WorkingDirectory $targetDir
+                $launched = Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`" --updated-to `"$newVer`"" -WorkingDirectory $targetDir -PassThru
+                Start-Sleep -Milliseconds 1800
+                if ($launched -and $launched.HasExited -and $launched.ExitCode -ne 0) {
+                    throw "Updated application exited abnormally immediately after launch (exit code $($launched.ExitCode))."
+                }
+                Write-Log "New version process confirmed running (PID=$($launched.Id))."
             }
             catch {
                 $errText = $_.Exception.Message
                 Write-Log "Update FAILED: $errText. Rolling back to previous version..."
+                Remove-Item -Path $completedMarker -Force -ErrorAction SilentlyContinue
                 $rolledBack = $false
                 try {
                     Get-ChildItem -Path $targetDir -Force | Where-Object { $protected -notcontains $_.Name } | ForEach-Object {

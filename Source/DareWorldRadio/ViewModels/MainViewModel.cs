@@ -44,18 +44,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AccessibilityService _a11y;
     private readonly ThemeService _theme;
     private readonly LogService _log;
+    private readonly NavigationStateService? _navState;
 
     private CancellationTokenSource? _syncCts;
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _facetLoadCts;
     private CancellationTokenSource? _queryCts;
     private System.Threading.Timer? _autoRefreshTimer;
+    private System.Threading.Timer? _navStateSaveTimer;
     private readonly Stack<NavigationSnapshot> _navHistory = new();
     private bool _suppressFilterReload;
     private bool _suppressFacetReload;
     private bool _isInitializing = true;
+    private bool _isRestoringNavigationState;
     private bool _isUpdateDialogOpen;
     private bool _wasPausedBeforeResume;
+    private string? _pendingRestoreStationUuid;
+    private int _pendingRestoreStationIndex;
+    private int _pendingRestoreCountryIndex;
+    private int _pendingRestorePrimaryIndex;
 
     /// <summary>
     /// Optional clipboard hook (defaults to WPF Clipboard.SetText). Overridable in automated tests.
@@ -71,6 +78,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Optional previous version passed via --updated-from when automatically relaunched after an update.
     /// </summary>
     public string? UpdatedFromVersion { get; set; }
+
+    /// <summary>
+    /// Optional target version passed via --updated-to when automatically relaunched after an update.
+    /// </summary>
+    public string? UpdatedToVersion { get; set; }
 
     /// <summary>
     /// When true (used in unit tests without a running WPF message pump), RunOnUi executes inline.
@@ -95,6 +107,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenLicenseDialogRequested;
     public event EventHandler? OpenDonationDialogRequested;
     public event Func<UpdateReleaseInfo, bool>? OpenUpdateDialogRequested;
+    public event Action<string, string?, bool>? PostUpdateDialogRequested;
     public event EventHandler? ExitApplicationRequested;
     public event Func<string, string, string?>? TextPromptRequested;
     public event Func<string, string, string, string?>? TextPromptWithDefaultRequested;
@@ -102,9 +115,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string, bool>? ConfirmRequested;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
-    public ObservableCollection<RadioStation> Stations { get; } = new();
-    public ObservableCollection<FacetCount> PrimaryFacets { get; } = new();
-    public ObservableCollection<FacetCount> SecondaryFacets { get; } = new();
+    public BulkObservableCollection<RadioStation> Stations { get; } = new();
+    public BulkObservableCollection<FacetCount> PrimaryFacets { get; } = new();
+    public BulkObservableCollection<FacetCount> SecondaryFacets { get; } = new();
 
     // Home dashboard quick collections
     public ObservableCollection<RadioStation> HomePopularStations { get; } = new();
@@ -113,12 +126,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // Filter dropdown sources
     public ObservableCollection<OptionItem<SearchField>> SearchFieldOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> ContinentFilterOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> CountryFilterOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> CityFilterOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> GenreFilterOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> LanguageFilterOptions { get; } = new();
-    public ObservableCollection<OptionItem<string>> CategoryFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> ContinentFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> CountryFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> CityFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> GenreFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> LanguageFilterOptions { get; } = new();
+    public BulkObservableCollection<OptionItem<string>> CategoryFilterOptions { get; } = new();
     public ObservableCollection<OptionItem<StationSortBy>> SortOptions { get; } = new();
     public ObservableCollection<int> PageSizeOptions { get; } = new([100, 250, 500, 1000]);
     public IReadOnlyList<VoiceLanguageOption> VoiceLanguageOptions => VoiceCommandService.SupportedVoiceLanguages;
@@ -179,9 +192,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private int _totalFavoritesCount;
     [ObservableProperty] private string _lastSyncDisplay = string.Empty;
 
-    // Sync / Status / Banner
+    // Sync / Loading / Status / Banner
     [ObservableProperty] private bool _isSyncing;
     [ObservableProperty] private string _syncProgressText = string.Empty;
+    [ObservableProperty] private bool _isLoadingContent;
+    [ObservableProperty] private string _loadingStatusText = string.Empty;
     [ObservableProperty] private string _notificationMessage = string.Empty;
     [ObservableProperty] private bool _isNotificationError;
     [ObservableProperty] private bool _hasNotification;
@@ -320,7 +335,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LocalizationService loc,
         AccessibilityService a11y,
         ThemeService theme,
-        LogService log)
+        LogService log,
+        NavigationStateService? navState = null)
     {
         _db = db;
         _api = api;
@@ -333,6 +349,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _a11y = a11y;
         _theme = theme;
         _log = log;
+        _navState = navState;
 
         _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
@@ -395,21 +412,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             StartAutoRefreshTimer();
             RefreshRecordings();
 
-            // Report post-update success or automatic rollback failure clearly for NVDA/JAWS & visual users
-            var updateFailure = _updater.ConsumeUpdateFailureMarker();
-            if (updateFailure is not null)
+            // Restore saved navigation position (tab, continent, country, city, station cursor) using language-independent IDs
+            if (_settings.Current.RememberNavigationPosition && _navState is not null && _navState.HasSavedState)
             {
-                var failMsg = updateFailure.RolledBack
-                    ? _loc.Format("Update_Msg_FailedRolledBack", updateFailure.TargetVersion, updateFailure.PreviousVersion)
-                    : _loc["Update_Err_InstallFailed"];
-                ShowNotification(failMsg, isError: true);
-                _a11y.AnnounceError(failMsg);
+                await RestoreSavedNavigationStateAsync(_navState.Current);
             }
-            else if (!string.IsNullOrWhiteSpace(UpdatedFromVersion))
+
+            // Strictly verify post-update startup, clean old auto-downloaded installer packages ONLY after confirmation,
+            // and show the accessible localized post-update confirmation (or failure/rollback) dialog.
+            var postUpdate = _updater.VerifyAndFinalizePostUpdate(UpdatedFromVersion, UpdatedToVersion);
+            if (postUpdate.HasPostUpdateEvent)
             {
-                var okMsg = _loc.Format("Update_Msg_CompletedSuccess", LicenseContentProvider.AppVersion);
-                ShowNotification(okMsg, isError: false);
-                _a11y.Announce(okMsg);
+                if (postUpdate.IsSuccess)
+                {
+                    var primaryMsg = _loc["Update_SuccessDialogMessage"];
+                    var detailMsg = _loc.Format("Update_Msg_CompletedSuccess", postUpdate.RunningVersion);
+                    ShowNotification(detailMsg, isError: false);
+                    _a11y.Announce(primaryMsg);
+                    RunOnUi(() => PostUpdateDialogRequested?.Invoke(primaryMsg, detailMsg, false));
+                }
+                else
+                {
+                    var failMsg = postUpdate.RolledBack && !string.IsNullOrWhiteSpace(postUpdate.TargetVersion) && !string.IsNullOrWhiteSpace(postUpdate.PreviousVersion)
+                        ? _loc.Format("Update_Msg_FailedRolledBack", postUpdate.TargetVersion, postUpdate.PreviousVersion)
+                        : _loc["Update_Err_InstallFailed"];
+                    ShowNotification(failMsg, isError: true);
+                    _a11y.AnnounceError(failMsg);
+                    RunOnUi(() => PostUpdateDialogRequested?.Invoke(failMsg, postUpdate.ErrorDetail, true));
+                }
             }
 
             if (_settings.Current.CheckUpdatesOnStartup)
@@ -656,9 +686,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SectionHeaderTitle = value.Title;
         NotifySectionVisibilities();
 
-        if (!_isInitializing)
+        if (!_isInitializing && !_isRestoringNavigationState)
         {
+            ScheduleSaveNavigationState();
             _ = LoadActiveSectionAsync();
+        }
+    }
+
+    partial void OnSelectedStationChanged(RadioStation? value)
+    {
+        if (!_isInitializing && !_isRestoringNavigationState && value is not null)
+        {
+            ScheduleSaveNavigationState();
         }
     }
 
@@ -1151,24 +1190,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task OnContinentFilterChangedAsync()
     {
-        var continentCode = SelectedContinentFilter?.Value;
-        var countries = await _db.GetCountriesAsync(string.IsNullOrEmpty(continentCode) ? null : continentCode);
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingCountries"]);
+        try
         {
-            _suppressFilterReload = true;
-            CountryFilterOptions.Clear();
-            CountryFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var continentCode = SelectedContinentFilter?.Value;
+            var countries = await _db.GetCountriesAsync(string.IsNullOrEmpty(continentCode) ? null : continentCode);
+            var countryItems = new List<OptionItem<string>>(countries.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var c in countries)
             {
                 var filterVal = !string.IsNullOrWhiteSpace(c.CountryCode) ? c.CountryCode : c.Key;
-                CountryFilterOptions.Add(new OptionItem<string>(filterVal, $"{c.DisplayName} ({c.Count:N0})"));
+                countryItems.Add(new OptionItem<string>(filterVal, $"{c.DisplayName} ({c.Count:N0})"));
             }
-            SelectedCountryFilter = CountryFilterOptions[0];
-            _suppressFilterReload = false;
-        });
 
-        CurrentPage = 1;
-        await ExecuteSearchInternalAsync(focusResults: false);
+            RunOnUi(() =>
+            {
+                _suppressFilterReload = true;
+                CountryFilterOptions.ReplaceRange(countryItems);
+                SelectedCountryFilter = CountryFilterOptions[0];
+                _suppressFilterReload = false;
+            });
+
+            CurrentPage = 1;
+            ScheduleSaveNavigationState();
+            await ExecuteSearchInternalAsync(focusResults: false);
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     partial void OnSelectedCountryFilterChanged(OptionItem<string>? value)
@@ -1179,34 +1231,48 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task OnCountryFilterChangedAsync()
     {
-        var countryVal = SelectedCountryFilter?.Value;
-        var cc = string.IsNullOrWhiteSpace(countryVal)
-            ? null
-            : CountryLocalizationService.NormalizeCountryCode(countryVal, countryVal);
-        var cities = await _db.GetCitiesAsync(
-            country: string.IsNullOrEmpty(cc) ? countryVal : null,
-            limit: 600,
-            countryCode: cc);
-
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
         {
-            _suppressFilterReload = true;
-            CityFilterOptions.Clear();
-            CityFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
-            foreach (var c in cities)
-                CityFilterOptions.Add(new OptionItem<string>(c.Key, $"{c.DisplayName} ({c.Count:N0})"));
-            SelectedCityFilter = CityFilterOptions[0];
-            _suppressFilterReload = false;
-        });
+            var countryVal = SelectedCountryFilter?.Value;
+            var cc = string.IsNullOrWhiteSpace(countryVal)
+                ? null
+                : CountryLocalizationService.NormalizeCountryCode(countryVal, countryVal);
+            var cities = await _db.GetCitiesAsync(
+                country: string.IsNullOrEmpty(cc) ? countryVal : null,
+                limit: 600,
+                countryCode: cc);
 
-        CurrentPage = 1;
-        await ExecuteSearchInternalAsync(focusResults: false);
+            var cityItems = new List<OptionItem<string>>(cities.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
+            foreach (var c in cities)
+                cityItems.Add(new OptionItem<string>(c.Key, $"{c.DisplayName} ({c.Count:N0})"));
+
+            RunOnUi(() =>
+            {
+                _suppressFilterReload = true;
+                CityFilterOptions.ReplaceRange(cityItems);
+                SelectedCityFilter = CityFilterOptions[0];
+                _suppressFilterReload = false;
+            });
+
+            CurrentPage = 1;
+            ScheduleSaveNavigationState();
+            await ExecuteSearchInternalAsync(focusResults: false);
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     partial void OnSelectedCityFilterChanged(OptionItem<string>? value)
     {
         if (_suppressFilterReload) return;
         CurrentPage = 1;
+        ScheduleSaveNavigationState();
         _ = ExecuteSearchInternalAsync(focusResults: false);
     }
 
@@ -1351,11 +1417,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task LoadFilterDropdownsAsync()
     {
-        var countries = await _db.GetCountriesAsync();
-        var cities = await _db.GetCitiesAsync(limit: 500);
-        var genres = await _db.GetGenresAsync(200);
-        var languages = await _db.GetLanguagesAsync(150);
-        var categories = await _db.GetCategoryCountsAsync(OnlyWorkingStations);
+        var countriesTask = _db.GetCountriesAsync();
+        var citiesTask = _db.GetCitiesAsync(limit: 500);
+        var genresTask = _db.GetGenresAsync(200);
+        var languagesTask = _db.GetLanguagesAsync(150);
+        var categoriesTask = _db.GetCategoryCountsAsync(OnlyWorkingStations);
+
+        await Task.WhenAll(countriesTask, citiesTask, genresTask, languagesTask, categoriesTask);
+
+        var countries = await countriesTask;
+        var cities = await citiesTask;
+        var genres = await genresTask;
+        var languages = await languagesTask;
+        var categories = await categoriesTask;
 
         RunOnUi(() =>
         {
@@ -1368,48 +1442,64 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var prevLang = SelectedLanguageFilter?.Value ?? string.Empty;
             var prevCat = SelectedCategoryFilter?.Value ?? string.Empty;
 
-            ContinentFilterOptions.Clear();
-            ContinentFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
-            foreach (var c in ContinentMapper.OrderedContinents)
+            var contItems = new List<OptionItem<string>>(ContinentMapper.OrderedContinents.Length + 1)
             {
-                ContinentFilterOptions.Add(new OptionItem<string>(c, _loc[ContinentMapper.GetLocalizationKey(c)]));
-            }
+                new(string.Empty, _loc["Filter_All"])
+            };
+            foreach (var c in ContinentMapper.OrderedContinents)
+                contItems.Add(new OptionItem<string>(c, _loc[ContinentMapper.GetLocalizationKey(c)]));
+            ContinentFilterOptions.ReplaceRange(contItems);
             SelectedContinentFilter = ContinentFilterOptions.FirstOrDefault(x => x.Value == prevCont) ?? ContinentFilterOptions[0];
 
-            CountryFilterOptions.Clear();
-            CountryFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var countryItems = new List<OptionItem<string>>(countries.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var c in countries)
             {
                 var filterVal = !string.IsNullOrWhiteSpace(c.CountryCode) ? c.CountryCode : c.Key;
-                CountryFilterOptions.Add(new OptionItem<string>(filterVal, $"{c.DisplayName} ({c.Count:N0})"));
+                countryItems.Add(new OptionItem<string>(filterVal, $"{c.DisplayName} ({c.Count:N0})"));
             }
+            CountryFilterOptions.ReplaceRange(countryItems);
             SelectedCountryFilter = CountryFilterOptions.FirstOrDefault(x => x.Value == prevCountry) ?? CountryFilterOptions[0];
 
-            CityFilterOptions.Clear();
-            CityFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var cityItems = new List<OptionItem<string>>(cities.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var c in cities)
-                CityFilterOptions.Add(new OptionItem<string>(c.Key, $"{c.DisplayName} ({c.Count:N0})"));
+                cityItems.Add(new OptionItem<string>(c.Key, $"{c.DisplayName} ({c.Count:N0})"));
+            CityFilterOptions.ReplaceRange(cityItems);
             SelectedCityFilter = CityFilterOptions.FirstOrDefault(x => x.Value == prevCity) ?? CityFilterOptions[0];
 
-            GenreFilterOptions.Clear();
-            GenreFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var genreItems = new List<OptionItem<string>>(genres.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var g in genres)
-                GenreFilterOptions.Add(new OptionItem<string>(g.Key, $"{g.DisplayName} ({g.Count:N0})"));
+                genreItems.Add(new OptionItem<string>(g.Key, $"{g.DisplayName} ({g.Count:N0})"));
+            GenreFilterOptions.ReplaceRange(genreItems);
             SelectedGenreFilter = GenreFilterOptions.FirstOrDefault(x => x.Value == prevGenre) ?? GenreFilterOptions[0];
 
-            LanguageFilterOptions.Clear();
-            LanguageFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var langItems = new List<OptionItem<string>>(languages.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var l in languages)
-                LanguageFilterOptions.Add(new OptionItem<string>(l.Key, $"{l.DisplayName} ({l.Count:N0})"));
+                langItems.Add(new OptionItem<string>(l.Key, $"{l.DisplayName} ({l.Count:N0})"));
+            LanguageFilterOptions.ReplaceRange(langItems);
             SelectedLanguageFilter = LanguageFilterOptions.FirstOrDefault(x => x.Value == prevLang) ?? LanguageFilterOptions[0];
 
-            CategoryFilterOptions.Clear();
-            CategoryFilterOptions.Add(new OptionItem<string>(string.Empty, _loc["Filter_All"]));
+            var catItems = new List<OptionItem<string>>(categories.Count + 1)
+            {
+                new(string.Empty, _loc["Filter_All"])
+            };
             foreach (var cat in categories)
             {
                 var label = _loc[StationCategoryClassifier.GetLocalizationKey(cat.Key)];
-                CategoryFilterOptions.Add(new OptionItem<string>(cat.Key, $"{label} ({cat.Count:N0})"));
+                catItems.Add(new OptionItem<string>(cat.Key, $"{label} ({cat.Count:N0})"));
             }
+            CategoryFilterOptions.ReplaceRange(catItems);
             SelectedCategoryFilter = CategoryFilterOptions.FirstOrDefault(x => x.Value == prevCat) ?? CategoryFilterOptions[0];
 
             _suppressFilterReload = false;
@@ -1420,125 +1510,180 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task LoadCountriesFacetAsync(string? restoreKey = null)
     {
-        var list = await _db.GetCountriesAsync();
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingCountries"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
-            foreach (var item in list) PrimaryFacets.Add(item);
-            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
-        await QueryStationsCurrentViewAsync();
+            var list = await _db.GetCountriesAsync();
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     private async Task LoadContinentsFacetAsync(string? restoreContinentKey = null, string? restoreCountryKey = null)
     {
-        var list = await _db.GetContinentCountsAsync();
-        FacetCount? selected = null;
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingCountries"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
+            var list = await _db.GetContinentCountsAsync();
             foreach (var item in list)
             {
                 item.DisplayName = _loc[ContinentMapper.GetLocalizationKey(item.Key)];
-                PrimaryFacets.Add(item);
             }
-            selected = !string.IsNullOrWhiteSpace(restoreContinentKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreContinentKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            SelectedPrimaryFacet = selected;
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(SecondaryFacetHeader));
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
 
-        if (selected is not null)
+            FacetCount? selected = null;
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                selected = ResolveFacetByCanonicalKey(PrimaryFacets, restoreContinentKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                SelectedPrimaryFacet = selected;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(SecondaryFacetHeader));
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+
+            if (selected is not null)
+            {
+                await LoadCountriesForContinentAsync(selected.Key, restoreCountryKey, announce: false);
+            }
+        }
+        finally
         {
-            await LoadCountriesForContinentAsync(selected.Key, restoreCountryKey, announce: false);
+            SetLoadingIndicator(false);
         }
     }
 
     private async Task LoadCitiesFacetAsync(string? restoreKey = null)
     {
-        var list = await _db.GetCitiesAsync(limit: 2000);
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
-            foreach (var item in list) PrimaryFacets.Add(item);
-            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
-        await QueryStationsCurrentViewAsync();
+            var list = await _db.GetCitiesAsync(limit: 2000);
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     private async Task LoadGenresFacetAsync(string? restoreKey = null)
     {
-        var list = await _db.GetGenresAsync(300);
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
-            foreach (var item in list) PrimaryFacets.Add(item);
-            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
-        await QueryStationsCurrentViewAsync();
+            var list = await _db.GetGenresAsync(300);
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     private async Task LoadLanguagesFacetAsync(string? restoreKey = null)
     {
-        var list = await _db.GetLanguagesAsync(250);
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
-            foreach (var item in list) PrimaryFacets.Add(item);
-            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
-        await QueryStationsCurrentViewAsync();
+            var list = await _db.GetLanguagesAsync(250);
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     private async Task LoadCategoriesFacetAsync(string? restoreKey = null)
     {
-        var list = await _db.GetCategoryCountsAsync(OnlyWorkingStations);
-        RunOnUi(() =>
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
         {
-            _suppressFacetReload = true;
-            PrimaryFacets.Clear();
-            SecondaryFacets.Clear();
+            var list = await _db.GetCategoryCountsAsync(OnlyWorkingStations);
             foreach (var item in list)
             {
                 item.DisplayName = _loc[StationCategoryClassifier.GetLocalizationKey(item.Key)];
-                PrimaryFacets.Add(item);
             }
-            SelectedPrimaryFacet = !string.IsNullOrWhiteSpace(restoreKey)
-                ? PrimaryFacets.FirstOrDefault(f => f.Key.Equals(restoreKey, StringComparison.OrdinalIgnoreCase)) ?? PrimaryFacets.FirstOrDefault()
-                : PrimaryFacets.FirstOrDefault();
-            _suppressFacetReload = false;
-            OnPropertyChanged(nameof(StationListAccessibleName));
-        });
-        await QueryStationsCurrentViewAsync();
+
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
+    }
+
+    private static FacetCount? ResolveFacetByCanonicalKey(IReadOnlyList<FacetCount> facets, string? canonicalKey, int fallbackIndex)
+    {
+        if (facets.Count == 0) return null;
+        if (canonicalKey is null) return facets[0];
+        if (canonicalKey.Length == 0)
+        {
+            // Explicit "All" selection (Key == "")
+            return facets.FirstOrDefault(f => string.IsNullOrEmpty(f.Key)) ?? facets[0];
+        }
+
+        return NavigationStateService.ResolveItemWithNearestFallback(
+            facets,
+            f => (!string.IsNullOrWhiteSpace(f.CountryCode) && f.CountryCode.Equals(canonicalKey, StringComparison.OrdinalIgnoreCase)) ||
+                 f.Key.Equals(canonicalKey, StringComparison.OrdinalIgnoreCase),
+            fallbackIndex);
     }
 
     partial void OnSelectedPrimaryFacetChanged(FacetCount? value)
@@ -1547,6 +1692,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(StationListAccessibleName));
         if (_suppressFacetReload || value is null) return;
         CurrentPage = 1;
+        ScheduleSaveNavigationState();
 
         if (ActiveSection == NavigationSection.Continents)
         {
@@ -1566,26 +1712,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _facetLoadCts = cts;
         var ct = cts.Token;
 
+        SetLoadingIndicator(true, _loc["Status_LoadingCountries"]);
         try
         {
             var countries = await _db.GetCountriesAsync(continentKey, ct);
             if (ct.IsCancellationRequested) return;
 
-            RunOnUi(() =>
+            var secondaryItems = new List<FacetCount>(countries.Count + 1)
             {
-                if (ct.IsCancellationRequested) return;
-                _suppressFacetReload = true;
-                SecondaryFacets.Clear();
-                SecondaryFacets.Add(new FacetCount
+                new()
                 {
                     Key = string.Empty,
                     DisplayName = _loc["Filter_All"],
                     Count = countries.Sum(c => c.Count)
-                });
-                foreach (var c in countries) SecondaryFacets.Add(c);
-                SelectedSecondaryFacet = !string.IsNullOrWhiteSpace(restoreCountryKey)
-                    ? SecondaryFacets.FirstOrDefault(f => f.Key.Equals(restoreCountryKey, StringComparison.OrdinalIgnoreCase)) ?? SecondaryFacets.FirstOrDefault()
-                    : SecondaryFacets.FirstOrDefault();
+                }
+            };
+            secondaryItems.AddRange(countries);
+
+            RunOnUi(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange(secondaryItems);
+                SelectedSecondaryFacet = ResolveFacetByCanonicalKey(SecondaryFacets, restoreCountryKey, _pendingRestoreCountryIndex);
+                _pendingRestoreCountryIndex = 0;
                 _suppressFacetReload = false;
                 OnPropertyChanged(nameof(SecondaryFacetHeader));
                 OnPropertyChanged(nameof(StationListAccessibleName));
@@ -1599,6 +1749,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_facetLoadCts, cts))
+            {
+                SetLoadingIndicator(false);
+            }
+        }
     }
 
     partial void OnSelectedSecondaryFacetChanged(FacetCount? value)
@@ -1606,6 +1763,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(StationListAccessibleName));
         if (_suppressFacetReload || ActiveSection != NavigationSection.Continents || value is null) return;
         CurrentPage = 1;
+        ScheduleSaveNavigationState();
         _ = QueryStationsCurrentViewAsync(announceCount: true);
     }
 
@@ -1721,20 +1879,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _queryCts = cts;
         var ct = cts.Token;
 
+        SetLoadingIndicator(true, _loc["Status_LoadingStations"]);
         try
         {
             var result = await _db.QueryStationsAsync(query, ct);
             if (ct.IsCancellationRequested) return;
 
+            foreach (var st in result.Items)
+            {
+                SyncStationPlayingState(st);
+            }
+
             RunOnUi(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                Stations.Clear();
-                foreach (var st in result.Items)
-                {
-                    SyncStationPlayingState(st);
-                    Stations.Add(st);
-                }
+                Stations.ReplaceRange(result.Items);
 
                 CurrentPage = result.Page;
                 TotalPages = result.TotalPages;
@@ -1742,7 +1901,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 CanGoPreviousPage = CurrentPage > 1;
                 CanGoNextPage = CurrentPage < TotalPages;
                 PageSummaryText = _loc.Format("Page_Format", CurrentPage, TotalPages, $"{TotalMatchingStations:N0}");
-                SelectedStation = Stations.FirstOrDefault();
+
+                if (!string.IsNullOrWhiteSpace(_pendingRestoreStationUuid) || _pendingRestoreStationIndex > 0)
+                {
+                    var uuid = _pendingRestoreStationUuid;
+                    var idx = _pendingRestoreStationIndex;
+                    _pendingRestoreStationUuid = null;
+                    _pendingRestoreStationIndex = 0;
+                    SelectedStation = NavigationStateService.ResolveItemWithNearestFallback(
+                        Stations,
+                        s => !string.IsNullOrWhiteSpace(uuid) && s.StationUuid.Equals(uuid, StringComparison.OrdinalIgnoreCase),
+                        idx);
+                }
+                else
+                {
+                    SelectedStation = Stations.FirstOrDefault();
+                }
             });
 
             if (announceCount && !ct.IsCancellationRequested)
@@ -1754,6 +1928,223 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_queryCts, cts))
+            {
+                SetLoadingIndicator(false);
+            }
+        }
+    }
+
+    private void SetLoadingIndicator(bool isLoading, string? statusText = null)
+    {
+        RunOnUi(() =>
+        {
+            IsLoadingContent = isLoading;
+            LoadingStatusText = isLoading ? (statusText ?? _loc["Status_LoadingData"]) : string.Empty;
+        });
+    }
+
+    public NavigationState CaptureNavigationState()
+    {
+        var state = _navState?.Current.Clone() ?? new NavigationState();
+        if (!IsDialogSection(ActiveSection))
+        {
+            state.LastSection = ActiveSection;
+        }
+        state.LastPage = Math.Max(1, CurrentPage);
+
+        if (ActiveSection == NavigationSection.Continents)
+        {
+            state.LastContinentId = SelectedPrimaryFacet?.Key ?? string.Empty;
+            state.LastPrimaryFacetKey = state.LastContinentId;
+            state.LastPrimaryFacetIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
+
+            state.LastCountryCode = SelectedSecondaryFacet?.CountryCode ?? string.Empty;
+            state.LastCountryKey = SelectedSecondaryFacet?.Key ?? string.Empty;
+            state.LastCountryIndex = SelectedSecondaryFacet is not null ? Math.Max(0, SecondaryFacets.IndexOf(SelectedSecondaryFacet)) : 0;
+        }
+        else if (ActiveSection == NavigationSection.Countries)
+        {
+            state.LastCountryCode = SelectedPrimaryFacet?.CountryCode ?? string.Empty;
+            state.LastCountryKey = SelectedPrimaryFacet?.Key ?? string.Empty;
+            state.LastCountryIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
+            state.LastPrimaryFacetKey = !string.IsNullOrWhiteSpace(state.LastCountryCode) ? state.LastCountryCode : state.LastCountryKey;
+            state.LastPrimaryFacetIndex = state.LastCountryIndex;
+        }
+        else if (ActiveSection == NavigationSection.Cities)
+        {
+            state.LastCityKey = SelectedPrimaryFacet?.Key ?? string.Empty;
+            state.LastCityIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
+            state.LastPrimaryFacetKey = state.LastCityKey;
+            state.LastPrimaryFacetIndex = state.LastCityIndex;
+        }
+        else if (IsFacetPaneVisible)
+        {
+            state.LastPrimaryFacetKey = SelectedPrimaryFacet?.Key ?? string.Empty;
+            state.LastPrimaryFacetIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
+        }
+
+        if (SelectedStation is not null)
+        {
+            state.LastStationUuid = SelectedStation.StationUuid;
+            state.LastStationIndex = Math.Max(0, Stations.IndexOf(SelectedStation));
+        }
+
+        state.FilterContinentId = SelectedContinentFilter?.Value ?? string.Empty;
+        state.FilterCountryCode = SelectedCountryFilter?.Value ?? string.Empty;
+        state.FilterCityKey = SelectedCityFilter?.Value ?? string.Empty;
+        return state;
+    }
+
+    public void SaveNavigationStateNow(bool force = false)
+    {
+        if (_navState is null || !_settings.Current.RememberNavigationPosition)
+            return;
+        if (!force && (_isInitializing || _isRestoringNavigationState))
+            return;
+        _navState.Save(CaptureNavigationState());
+    }
+
+    private void ScheduleSaveNavigationState()
+    {
+        if (_navState is null || !_settings.Current.RememberNavigationPosition || _isInitializing || _isRestoringNavigationState)
+            return;
+
+        _navStateSaveTimer ??= new System.Threading.Timer(_ =>
+        {
+            try { SaveNavigationStateNow(); } catch { }
+        }, null, Timeout.Infinite, Timeout.Infinite);
+        _navStateSaveTimer.Change(350, Timeout.Infinite);
+    }
+
+    public async Task RestoreSavedNavigationStateAsync(NavigationState state)
+    {
+        if (state is null || IsDialogSection(state.LastSection))
+            return;
+
+        _isRestoringNavigationState = true;
+        try
+        {
+            // Restore filter bar canonical selections first
+            if (!string.IsNullOrWhiteSpace(state.FilterContinentId) ||
+                !string.IsNullOrWhiteSpace(state.FilterCountryCode) ||
+                !string.IsNullOrWhiteSpace(state.FilterCityKey))
+            {
+                if (!string.IsNullOrWhiteSpace(state.FilterContinentId))
+                {
+                    var countriesForCont = await _db.GetCountriesAsync(state.FilterContinentId);
+                    RunOnUi(() =>
+                    {
+                        _suppressFilterReload = true;
+                        SelectedContinentFilter = ContinentFilterOptions.FirstOrDefault(x => x.Value.Equals(state.FilterContinentId, StringComparison.OrdinalIgnoreCase)) ?? ContinentFilterOptions.FirstOrDefault();
+                        var countryItems = new List<OptionItem<string>>(countriesForCont.Count + 1)
+                        {
+                            new(string.Empty, _loc["Filter_All"])
+                        };
+                        foreach (var c in countriesForCont)
+                        {
+                            var val = !string.IsNullOrWhiteSpace(c.CountryCode) ? c.CountryCode : c.Key;
+                            countryItems.Add(new OptionItem<string>(val, $"{c.DisplayName} ({c.Count:N0})"));
+                        }
+                        CountryFilterOptions.ReplaceRange(countryItems);
+                        SelectedCountryFilter = CountryFilterOptions.FirstOrDefault(x => x.Value.Equals(state.FilterCountryCode, StringComparison.OrdinalIgnoreCase)) ?? CountryFilterOptions.FirstOrDefault();
+                        _suppressFilterReload = false;
+                    });
+                }
+                else if (!string.IsNullOrWhiteSpace(state.FilterCountryCode))
+                {
+                    RunOnUi(() =>
+                    {
+                        _suppressFilterReload = true;
+                        SelectedCountryFilter = CountryFilterOptions.FirstOrDefault(x => x.Value.Equals(state.FilterCountryCode, StringComparison.OrdinalIgnoreCase)) ?? CountryFilterOptions.FirstOrDefault();
+                        _suppressFilterReload = false;
+                    });
+                }
+
+                if (!string.IsNullOrWhiteSpace(state.FilterCityKey))
+                {
+                    var cc = string.IsNullOrWhiteSpace(state.FilterCountryCode) ? null : CountryLocalizationService.NormalizeCountryCode(state.FilterCountryCode, state.FilterCountryCode);
+                    var citiesForCountry = await _db.GetCitiesAsync(country: string.IsNullOrEmpty(cc) ? state.FilterCountryCode : null, limit: 600, countryCode: cc);
+                    RunOnUi(() =>
+                    {
+                        _suppressFilterReload = true;
+                        var cityItems = new List<OptionItem<string>>(citiesForCountry.Count + 1)
+                        {
+                            new(string.Empty, _loc["Filter_All"])
+                        };
+                        foreach (var c in citiesForCountry)
+                            cityItems.Add(new OptionItem<string>(c.Key, $"{c.DisplayName} ({c.Count:N0})"));
+                        CityFilterOptions.ReplaceRange(cityItems);
+                        SelectedCityFilter = CityFilterOptions.FirstOrDefault(x => x.Value.Equals(state.FilterCityKey, StringComparison.OrdinalIgnoreCase)) ?? CityFilterOptions.FirstOrDefault();
+                        _suppressFilterReload = false;
+                    });
+                }
+            }
+
+            if (state.LastSection == NavigationSection.Home)
+            {
+                return;
+            }
+
+            var navItem = NavigationItems.FirstOrDefault(n => n.Section == state.LastSection);
+            if (navItem is null)
+                return;
+
+            _pendingRestoreStationUuid = state.LastStationUuid;
+            _pendingRestoreStationIndex = Math.Max(0, state.LastStationIndex);
+            _pendingRestoreCountryIndex = Math.Max(0, state.LastCountryIndex);
+            _pendingRestorePrimaryIndex = state.LastSection switch
+            {
+                NavigationSection.Countries => Math.Max(0, state.LastCountryIndex),
+                NavigationSection.Cities => Math.Max(0, state.LastCityIndex),
+                _ => Math.Max(0, state.LastPrimaryFacetIndex)
+            };
+
+            string? restorePrimary = state.LastSection switch
+            {
+                NavigationSection.Continents => state.LastContinentId,
+                NavigationSection.Countries => !string.IsNullOrWhiteSpace(state.LastCountryCode) ? state.LastCountryCode : state.LastCountryKey,
+                NavigationSection.Cities => state.LastCityKey,
+                _ => state.LastPrimaryFacetKey
+            };
+
+            string? restoreSecondary = state.LastSection == NavigationSection.Continents
+                ? (!string.IsNullOrWhiteSpace(state.LastCountryCode) ? state.LastCountryCode : state.LastCountryKey)
+                : null;
+
+            RunOnUi(() =>
+            {
+                ActiveSection = state.LastSection;
+                _suppressFacetReload = true;
+                SelectedNavItem = navItem;
+                SectionHeaderTitle = navItem.Title;
+                _suppressFacetReload = false;
+                NotifySectionVisibilities();
+            });
+
+            await LoadActiveSectionAsync(restorePrimary, restoreSecondary);
+
+            if (state.LastPage > 1 && state.LastPage <= TotalPages && IsPaginationVisible)
+            {
+                _pendingRestoreStationUuid = state.LastStationUuid;
+                _pendingRestoreStationIndex = Math.Max(0, state.LastStationIndex);
+                CurrentPage = state.LastPage;
+                if (ActiveSection == NavigationSection.Popular)
+                    await QueryPopularStationsAsync();
+                else
+                    await QueryStationsCurrentViewAsync(announceCount: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not restore saved navigation state; staying on default section.", ex);
+        }
+        finally
+        {
+            _isRestoringNavigationState = false;
+        }
     }
 
     [RelayCommand]
@@ -3375,6 +3766,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        try { SaveNavigationStateNow(); } catch { }
+        _navStateSaveTimer?.Dispose();
         _syncCts?.Cancel();
         _syncCts?.Dispose();
         _searchDebounceCts?.Cancel();

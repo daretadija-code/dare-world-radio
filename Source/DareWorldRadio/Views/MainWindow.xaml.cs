@@ -22,6 +22,12 @@ public partial class MainWindow : Window
         _tray = tray;
         _startMinimized = startMinimized;
         DataContext = _vm;
+        Language = _vm.Loc.CurrentXmlLanguage;
+        _vm.Loc.LanguageChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            Language = _vm.Loc.CurrentXmlLanguage;
+            FlowDirection = _vm.Loc.CurrentFlowDirection;
+        });
 
         RestoreWindowBounds();
 
@@ -32,6 +38,7 @@ public partial class MainWindow : Window
         _vm.OpenLicenseDialogRequested += (_, _) => OpenLicenseWindow();
         _vm.OpenDonationDialogRequested += (_, _) => OpenDonationWindow();
         _vm.OpenUpdateDialogRequested += OpenUpdateWindow;
+        _vm.PostUpdateDialogRequested += ShowPostUpdateResultDialog;
         _vm.ExitApplicationRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
         _vm.TextPromptRequested += ShowTextPrompt;
         _vm.TextPromptWithDefaultRequested += ShowTextPromptWithDefault;
@@ -52,12 +59,49 @@ public partial class MainWindow : Window
         {
             Hide();
         }
+        else
+        {
+            // Immediately place keyboard focus on the first navigation tab (Početna / Home) so arrow keys work right away without pressing Tab
+            FocusActiveNavigationTab();
+        }
 
         await _vm.InitializeAsync();
+
+        if (!_startMinimized && IsVisible)
+        {
+            ScrollRestoredSelectionsIntoView();
+            FocusActiveNavigationTab();
+        }
+    }
+
+    public void FocusActiveNavigationTab()
+    {
+        if (NavListBox.Items.Count > 0 && NavListBox.SelectedIndex < 0)
+        {
+            if (_vm.SelectedNavItem is not null)
+                NavListBox.SelectedItem = _vm.SelectedNavItem;
+            if (NavListBox.SelectedIndex < 0)
+                NavListBox.SelectedIndex = 0;
+        }
+        FocusListBoxSelectedItem(NavListBox);
+    }
+
+    private void ScrollRestoredSelectionsIntoView()
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (PrimaryFacetListBox.SelectedItem is not null)
+                PrimaryFacetListBox.ScrollIntoView(PrimaryFacetListBox.SelectedItem);
+            if (SecondaryFacetListBox.SelectedItem is not null)
+                SecondaryFacetListBox.ScrollIntoView(SecondaryFacetListBox.SelectedItem);
+            if (StationsListBox.SelectedItem is not null)
+                StationsListBox.ScrollIntoView(StationsListBox.SelectedItem);
+        });
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        _vm.SaveNavigationStateNow();
         SaveWindowBounds();
 
         if (!_forceClose && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.MinimizeToTray)
@@ -324,8 +368,9 @@ public partial class MainWindow : Window
 
     private void NavListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (NavListBox.SelectedItem is NavigationItem navItem && MainViewModel.IsDialogSection(navItem.Section))
+        if (NavListBox.SelectedItem is NavigationItem navItem && MainViewModel.IsDialogSection(navItem.Section) && !_vm.SuppressAutoOpenDialogNav)
         {
+            // Only activate here if the item was already selected (e.g. after keyboard arrow exploration)
             _vm.ActivateNavigationItem(navItem);
         }
     }
@@ -573,7 +618,8 @@ public partial class MainWindow : Window
 
     private void PrimaryFacetListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Right)
+        var forwardKey = FlowDirection == System.Windows.FlowDirection.RightToLeft ? Key.Left : Key.Right;
+        if (e.Key == Key.Enter || e.Key == forwardKey)
         {
             e.Handled = true;
             if (_vm.IsSecondaryFacetPaneVisible && SecondaryFacetListBox.Items.Count > 0)
@@ -589,12 +635,14 @@ public partial class MainWindow : Window
 
     private void SecondaryFacetListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Right)
+        var forwardKey = FlowDirection == System.Windows.FlowDirection.RightToLeft ? Key.Left : Key.Right;
+        var backKey = FlowDirection == System.Windows.FlowDirection.RightToLeft ? Key.Right : Key.Left;
+        if (e.Key == Key.Enter || e.Key == forwardKey)
         {
             e.Handled = true;
             FocusStationList();
         }
-        else if (e.Key is Key.Back or Key.Left)
+        else if (e.Key == Key.Back || e.Key == backKey)
         {
             e.Handled = true;
             FocusListBoxSelectedItem(PrimaryFacetListBox);
@@ -632,6 +680,16 @@ public partial class MainWindow : Window
         var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = activeOwner };
         dialog.ShowDialog();
         return dialog.ExitApplicationForUpdate;
+    }
+
+    private void ShowPostUpdateResultDialog(string primaryMessage, string? detailMessage, bool isError)
+    {
+        var dialog = new UpdateResultWindow(_vm.Loc, _vm.AccessibilityService, primaryMessage, detailMessage, isError)
+        {
+            Owner = IsVisible ? this : null
+        };
+        dialog.ShowDialog();
+        Activate();
     }
 
     private string? ShowTextPrompt(string title, string prompt)

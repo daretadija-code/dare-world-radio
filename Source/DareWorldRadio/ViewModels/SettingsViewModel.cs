@@ -51,12 +51,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<OptionItem<AutoRefreshInterval>> RefreshIntervalOptions { get; } = new();
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
+    public ObservableCollection<OptionItem<ManualExportFormat>> ManualFormatOptions { get; } = new();
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
     public ObservableCollection<HelpTopicItem> HelpTopics { get; } = new();
 
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? BrowseFolderRequested;
+    public event Func<string, ManualExportFormat, (string? FilePath, ManualExportFormat Format)>? SaveManualDialogRequested;
 
     [ObservableProperty] private string _saveErrorMessage = string.Empty;
     public bool HasSaveError => !string.IsNullOrWhiteSpace(SaveErrorMessage);
@@ -66,6 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _startMinimized;
     [ObservableProperty] private bool _rememberWindowBounds;
+    [ObservableProperty] private bool _rememberNavigationPosition;
     [ObservableProperty] private LanguageOption? _selectedLanguage;
 
     // Playback
@@ -113,6 +116,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Help (Tab 9)
     [ObservableProperty] private HelpTopicItem? _selectedHelpTopic;
+    [ObservableProperty] private OptionItem<ManualExportFormat>? _selectedManualFormat;
+    [ObservableProperty] private string _manualExportStatusMessage = string.Empty;
+    public bool HasManualExportStatus => !string.IsNullOrWhiteSpace(ManualExportStatusMessage);
     public string CurrentHelpTitle => SelectedHelpTopic?.Title ?? _loc["Help_Topic_Complete"];
     public string CurrentHelpContent => SelectedHelpTopic?.Content ?? string.Empty;
 
@@ -159,6 +165,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentHelpContent));
     }
 
+    partial void OnManualExportStatusMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasManualExportStatus));
+    }
+
     partial void OnSelectedShortcutRowChanged(ShortcutBindingRow? value)
     {
         IsCapturingShortcut = false;
@@ -201,6 +212,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
         RecordingBitrateOptions.Add(new OptionItem<int>(192, "192 kbps"));
         RecordingBitrateOptions.Add(new OptionItem<int>(320, _loc["Rec_Bitrate_320"]));
+
+        ManualFormatOptions.Clear();
+        ManualFormatOptions.Add(new OptionItem<ManualExportFormat>(ManualExportFormat.Pdf, _loc["Help_Format_Pdf"]));
+        ManualFormatOptions.Add(new OptionItem<ManualExportFormat>(ManualExportFormat.Txt, _loc["Help_Format_Txt"]));
+        SelectedManualFormat = ManualFormatOptions[0];
     }
 
     private void LoadFromSettings(AppSettings s)
@@ -208,6 +224,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         StartWithWindows = s.StartWithWindows;
         StartMinimized = s.StartMinimized;
         RememberWindowBounds = s.RememberWindowBounds;
+        RememberNavigationPosition = s.RememberNavigationPosition;
         SelectedLanguage = Languages.FirstOrDefault(l => l.Code.Equals(s.LanguageCode, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
 
         DefaultVolume = s.DefaultVolume;
@@ -524,6 +541,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.StartWithWindows = StartWithWindows;
             updated.StartMinimized = StartMinimized;
             updated.RememberWindowBounds = RememberWindowBounds;
+            updated.RememberNavigationPosition = RememberNavigationPosition;
             updated.LanguageCode = SelectedLanguage?.Code ?? "sr-Latn";
 
             var clampedDefaultVol = Math.Clamp(DefaultVolume, 0, 100);
@@ -705,6 +723,45 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(_main.NotificationMessage))
         {
             UpdateStatusMessage = _main.NotificationMessage;
+        }
+    }
+
+    [RelayCommand]
+    public void DownloadCompleteManual()
+    {
+        var preferredFormat = SelectedManualFormat?.Value ?? ManualExportFormat.Pdf;
+        var suggestedFileName = ManualExportService.BuildSuggestedFileName(_loc.CurrentLanguageCode, preferredFormat);
+        var dialogResult = SaveManualDialogRequested?.Invoke(suggestedFileName, preferredFormat);
+        if (dialogResult is null || string.IsNullOrWhiteSpace(dialogResult.Value.FilePath))
+            return;
+
+        var targetPath = dialogResult.Value.FilePath!;
+        var chosenFormat = targetPath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+            ? ManualExportFormat.Txt
+            : targetPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                ? ManualExportFormat.Pdf
+                : dialogResult.Value.Format;
+
+        try
+        {
+            var activeMap = ShortcutRows.ToDictionary(r => r.ActionKey, r => r.Gesture, StringComparer.OrdinalIgnoreCase);
+            if (chosenFormat == ManualExportFormat.Txt)
+            {
+                ManualExportService.ExportTxt(targetPath, _loc, activeMap);
+            }
+            else
+            {
+                ManualExportService.ExportPdf(targetPath, _loc, activeMap);
+            }
+
+            ManualExportStatusMessage = _loc.Format("Help_Msg_ManualSaved", targetPath);
+            _a11y.Announce(ManualExportStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Failed to export complete user manual.", ex);
+            ManualExportStatusMessage = _loc.Format("Help_Err_ManualSaveFailed", ex.Message);
+            _a11y.AnnounceError(ManualExportStatusMessage);
         }
     }
 }

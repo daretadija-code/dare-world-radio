@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet radio stations from Serbia and around the world",
-    "App_Version":  "Version: 2.3.0",
+    "App_Version":  "Version: 2.4.0",
     "App_ReleaseDate":  "Release Date: 2026-12-01",
     "App_Author":  "Author: Darko Tadić",
     "App_Copyright":  "Copyright: © 2026 Darko Tadić. All rights reserved.",
@@ -472,5 +472,20 @@
     "Shortcut_Err_ModifierRequired":  "Invalid combination: use Ctrl or Alt with a key, or a function key (F1–F12).",
     "Shortcut_Err_Duplicate":  "Warning: {0} is already assigned to \"{1}\". Please choose a different key combination.",
     "Update_Status_BackingUpData":  "Backing up user settings, shortcuts, and radio database...",
-    "Update_AutoSeamlessNote":  "Updates (small and major) install completely automatically with no setup wizard, preserving your install path, language, favorites, shortcuts, and settings, then closing and restarting automatically."
+    "Update_AutoSeamlessNote":  "Updates (small and major) install completely automatically with no setup wizard, preserving your install path, language, favorites, shortcuts, and settings, then closing and restarting automatically.",
+    "Status_LoadingData":  "Loading data...",
+    "Status_LoadingCountries":  "Loading countries...",
+    "Help_SaveDialogTitle":  "Save Complete User Manual",
+    "Update_SuccessDialogMessage":  "The update has been completed successfully.",
+    "Help_Format_Pdf":  "Accessible PDF (.pdf)",
+    "Help_Err_ManualSaveFailed":  "Could not save the user manual: {0}",
+    "Set_RememberNavPosition":  "Remember last navigation position (tab, continent, country, city, and station cursor)",
+    "Help_Format_Txt":  "Accessible Plain Text (.txt)",
+    "Status_LoadingStations":  "Loading radio stations...",
+    "Help_Msg_ManualSaved":  "Complete user manual saved successfully: {0}",
+    "Btn_Ok":  "OK",
+    "Update_ErrorDialogTitle":  "Update Error",
+    "Update_SuccessDialogTitle":  "Update Completed",
+    "Help_FormatLabel":  "Format:",
+    "Help_Btn_DownloadManual":  "Download Complete Manual"
 }

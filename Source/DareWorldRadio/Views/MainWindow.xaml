@@ -4,13 +4,14 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.3.0"
+        Title="Dare World Radio 2.4.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding Loc.CurrentFlowDirection}"
         PreviewKeyDown="Window_PreviewKeyDown"
         Loaded="Window_Loaded"
         Closing="Window_Closing">
@@ -94,6 +95,7 @@
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                 <Setter Property="Padding" Value="12,9"/>
                                 <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="Cursor" Value="Hand"/>
                                 <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
@@ -470,6 +472,30 @@
                             <TextBlock Grid.Column="0" Text="{Binding SyncProgressText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <ProgressBar Grid.Column="1" IsIndeterminate="True" Height="12" VerticalAlignment="Center"
                                          AutomationProperties.Name="{Binding Loc[Status_Syncing]}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="ContentLoadingBanner"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="10,6"
+                            Margin="0,0,0,6"
+                            Visibility="{Binding IsLoadingContent, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="140"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding LoadingStatusText}"
+                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <ProgressBar Grid.Column="1" IsIndeterminate="True" Height="8" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding LoadingStatusText}"/>
                         </Grid>
                     </Border>
 
@@ -893,6 +919,7 @@
                                             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                             <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Cursor" Value="Hand"/>
                                             <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
                                             <Setter Property="Template">
                                                 <Setter.Value>
@@ -951,7 +978,7 @@
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                                 <TextBlock Grid.Column="2" Text="{Binding DisplayGenre}" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                                <TextBlock Grid.Column="3" Text="{Binding DisplayFormat}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                <TextBlock Grid.Column="3" Text="{Binding DisplayFormat}" FlowDirection="LeftToRight" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                                 <TextBlock Grid.Column="4" HorizontalAlignment="Center"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
@@ -1033,7 +1060,7 @@
                                     <DataTemplate>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Url}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Url}" FlowDirection="LeftToRight" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                         </StackPanel>
                                     </DataTemplate>
@@ -1050,7 +1077,7 @@
                                 <TextBox x:Name="CustomNameBox" Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StationName]}"/>
 
                                 <Label Content="{Binding Loc[Field_StreamUrl]}" Target="{Binding ElementName=CustomUrlBox}"/>
-                                <TextBox x:Name="CustomUrlBox" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StreamUrl]}"/>
+                                <TextBox x:Name="CustomUrlBox" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StreamUrl]}"/>
 
                                 <Label Content="{Binding Loc[Field_Country]}" Target="{Binding ElementName=CustomCountryBox}"/>
                                 <TextBox x:Name="CustomCountryBox" Text="{Binding CustomCountry, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_Country]}"/>
@@ -1107,8 +1134,9 @@
                                     <TextBlock Text="{Binding RecordingStatusText}" FontWeight="Bold"/>
                                 </Border>
                                 <TextBlock Text="{Binding Loc[Rec_DurationLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding RecordingDurationText}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <TextBlock Text="{Binding RecordingDurationText}" FlowDirection="LeftToRight" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
                                 <TextBlock Text="{Binding RecordingFileSizeText}"
+                                           FlowDirection="LeftToRight"
                                            Foreground="{DynamicResource SecondaryTextBrush}"
                                            VerticalAlignment="Center"
                                            Visibility="{Binding RecordingFileSizeText, Converter={StaticResource StrToVis}}"/>
@@ -1159,6 +1187,7 @@
                                 <TextBox x:Name="RecFolderTextBox"
                                          Grid.Column="1"
                                          Text="{Binding RecordingDirectory}"
+                                         FlowDirection="LeftToRight"
                                          IsReadOnly="True"
                                          IsReadOnlyCaretVisible="True"
                                          Margin="0,0,8,0"
@@ -1248,6 +1277,13 @@
                                      AutomationProperties.Name="{Binding Loc[Nav_Recordings]}"
                                      MouseDoubleClick="RecordingsListBox_DoubleClick"
                                      KeyDown="RecordingsListBox_KeyDown">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{Binding Loc[Rec_Btn_PlayRecording]}" Command="{Binding PlaySelectedRecordingCommand}" CommandParameter="{Binding SelectedRecording}" AutomationProperties.Name="{Binding Loc[Rec_Btn_PlayRecording]}"/>
+                                        <MenuItem Header="{Binding Loc[Rec_Btn_Rename]}" Command="{Binding RenameSelectedRecordingCommand}" CommandParameter="{Binding SelectedRecording}" AutomationProperties.Name="{Binding Loc[Rec_Btn_Rename]}"/>
+                                        <MenuItem Header="{Binding Loc[Rec_Btn_Delete]}" Command="{Binding DeleteSelectedRecordingCommand}" CommandParameter="{Binding SelectedRecording}" AutomationProperties.Name="{Binding Loc[Rec_Btn_Delete]}"/>
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
@@ -1385,8 +1421,8 @@
                     <WrapPanel Margin="0,3,0,0">
                         <TextBlock Text="{Binding CurrentStationLocation}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
                         <TextBlock Text="{Binding CurrentStationGenre}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding CurrentStationFormat}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
-                        <TextBlock Text="{Binding ElapsedTimeText}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding CurrentStationFormat}" FlowDirection="LeftToRight" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding ElapsedTimeText}" FlowDirection="LeftToRight" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" FontWeight="SemiBold"/>
                     </WrapPanel>
 
                     <TextBlock Text="{Binding NowPlayingText}"
@@ -1401,8 +1437,8 @@
                     <WrapPanel Margin="0,3,0,0" Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="⏺ " Foreground="{DynamicResource DangerBrush}" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}"/>
                         <TextBlock Text="{Binding RecordingStatusText}" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,10,0"/>
-                        <TextBlock Text="{Binding RecordingDurationText}" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{Binding RecordingFileSizeText}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
+                        <TextBlock Text="{Binding RecordingDurationText}" FlowDirection="LeftToRight" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding RecordingFileSizeText}" FlowDirection="LeftToRight" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}"/>
                     </WrapPanel>
                 </StackPanel>
 
