@@ -8,6 +8,7 @@ public sealed class AppPaths
     public string DataDirectory { get; }
     public string DatabaseDirectory { get; }
     public string DatabaseFilePath { get; }
+    public string? BundledDatabaseFilePath { get; }
     public string LogsDirectory { get; }
     public string DefaultRecordingsDirectory { get; }
     public string UpdatesDirectory { get; }
@@ -20,7 +21,7 @@ public sealed class AppPaths
     public string? LibVlcDirectory { get; }
     public bool IsPortableMode { get; }
 
-    public AppPaths(string? overrideDataDirectory = null)
+    public AppPaths(string? overrideDataDirectory = null, string? bundledDatabasePathOverride = null)
     {
         var processDir = Path.GetDirectoryName(Environment.ProcessPath);
         BaseDirectory = !string.IsNullOrWhiteSpace(processDir) && Directory.Exists(processDir)
@@ -121,8 +122,50 @@ public sealed class AppPaths
         }
 
         LibVlcDirectory = ResolveLibVlcDirectory(BaseDirectory);
+        BundledDatabaseFilePath = ResolveBundledDatabaseFilePath(overrideDataDirectory, bundledDatabasePathOverride);
 
         EnsureDirectoriesExist();
+    }
+
+    private string? ResolveBundledDatabaseFilePath(string? overrideDataDirectory, string? bundledDatabasePathOverride)
+    {
+        if (!string.IsNullOrWhiteSpace(bundledDatabasePathOverride))
+        {
+            return File.Exists(bundledDatabasePathOverride) ? bundledDatabasePathOverride : null;
+        }
+
+        // Isolated test directories start empty unless a bundled database override is explicitly provided
+        if (!string.IsNullOrWhiteSpace(overrideDataDirectory))
+            return null;
+
+        string[] candidates =
+        [
+            Path.Combine(BaseDirectory, "Resources", "Database", "dare_world_radio.db"),
+            Path.Combine(AppContext.BaseDirectory, "Resources", "Database", "dare_world_radio.db")
+        ];
+
+        var targetFull = Path.GetFullPath(DatabaseFilePath);
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate) &&
+                !string.Equals(Path.GetFullPath(candidate), targetFull, StringComparison.OrdinalIgnoreCase))
+            {
+                return candidate;
+            }
+        }
+
+        var devRoot = TryFindProjectRoot(BaseDirectory) ?? TryFindProjectRoot(AppContext.BaseDirectory);
+        if (devRoot is not null)
+        {
+            var devDb = Path.Combine(devRoot, "Database", "dare_world_radio.db");
+            if (File.Exists(devDb) &&
+                !string.Equals(Path.GetFullPath(devDb), targetFull, StringComparison.OrdinalIgnoreCase))
+            {
+                return devDb;
+            }
+        }
+
+        return null;
     }
 
     private static string? ResolveLibVlcDirectory(string baseDir)

@@ -1,13 +1,31 @@
-# Dare World Radio 2.4.0
+# Dare World Radio 2.5.0
 
-**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It offers fast browsing, reliable streaming, independent radio recording, fully automatic wizard-free GitHub updates with post-update verification & cleanup, downloadable accessible TXT/PDF manuals, local cursor position memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
+**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It ships with a pre-built international SQLite catalog of **60,432** curated & deduplicated radio stations across **234 countries**, one-key `Enter` playback toggle (start / stop / switch), independent radio recording, fully automatic wizard-free GitHub updates, downloadable accessible TXT/PDF manuals, local cursor memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.4.0
+- **Version:** 2.5.0
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.5.0
+
+- **Greatly Expanded & Deduplicated International SQLite Radio Database (Bundled Offline):**
+  - Ships with an updated, verified SQLite database (`Database/dare_world_radio.db`) containing **60,432** unique radio stations across **234 countries** and all continents — bundled directly in both the Installer (`Setup.exe`), Portable (`Portable.zip`), and Small Update (`Update.zip`) packages so fresh installations and upgrades have the full worldwide catalog immediately.
+  - Removed 4,653 true duplicate entries while preserving all distinct programs of the same broadcaster and all existing stream links (zero stations deleted for inactive links).
+  - Complete Serbia coverage including all **8 Radio Beograd / RTS programs** (*Radio Beograd 1, 2, 3, 202, RTS Pletenica, Rokenroler, Džuboks, Vrteška*), **Sputnik Srbija**, **Radio Kula Medija (Q Radio)** alongside existing **Radio Kulska Komuna**, and newly added regional/local stations (*Radio Antena Bor, Radio Antena Novi Sad, Radio Biser Plus Požarevac, Radio Bravo Požarevac, Radio Diskos Aleksandrovac, Radio Duki BG, Romski Radio Novi Svet, Romski Radio Nena*, etc.).
+  - Expanded **Montenegro** coverage (**62 stations across 11 cities**, including *Radio Crne Gore 1 (RCG 1)*, *Radio Bar*, *Radio Herceg Novi*, *Radio Jadran*, *Radio D*, *Radio Titograd*, *Radio Podgorica*, *Radio Elita Ulcinj*, *Radio Dux*, *Radio Tivat*, etc.) plus expanded catalogs across Ex-YU, Europe, Americas, Asia, Africa, and Oceania.
+  - Automatic first-run seeding and safe upgrade migration that preserves 100% of user favorites, custom stations, and listening history.
+- **Enter Key Playback Control (Start / Stop / Switch Station):**
+  - Pressing `Enter` on a selected station starts playback.
+  - Pressing `Enter` again on the currently active station cleanly stops playback.
+  - Selecting a different station and pressing `Enter` stops the previous station and starts the newly selected one.
+  - Safe no-op when no station is selected, protected against double-execution and key-repeat triggers, and scoped strictly to radio station lists so `Enter` never interferes with search boxes, buttons, dropdowns, menus, or dialogs.
+- **NVDA & JAWS Screen Reader Enhancements:**
+  - Immediate, localized UIA LiveRegion playback announcements when connecting/starting, switching stations, and stopping playback via `Enter` or existing shortcuts, without stealing focus or disrupting existing navigation.
 
 ---
 
@@ -102,10 +120,11 @@
 
 ## Accessibility (NVDA, JAWS & Windows Narrator)
 
-Dare World Radio 2.4.0 is designed for seamless mouse, keyboard, and screen reader operation with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
+Dare World Radio 2.5.0 is designed for seamless mouse, keyboard, and screen reader operation with **NVDA**, **JAWS**, and **Windows Narrator** via Windows UI Automation (`AutomationProperties`, `HeadingLevel`, and polite/assertive `LiveRegion` announcements that never steal keyboard focus).
 
 | Shortcut | Action |
 |---|---|
+| `Enter` (in station lists) | Start selected station / stop if already active / switch to newly selected station |
 | `Ctrl + F` | Focus search bar |
 | `Ctrl + P` | Play or pause |
 | `Ctrl + S` | Stop playback |
@@ -122,7 +141,6 @@ Dare World Radio 2.4.0 is designed for seamless mouse, keyboard, and screen read
 | `Ctrl + R` | Refresh radio station database |
 | `Ctrl + H` | Open listening history |
 | `Ctrl + O` | Open favorite stations |
-| `Enter` | Play selected station or recording / advance facet list |
 | `Shift + F10` / `Menu` | Open station context menu (Play, Copy Stream URL, Favorite, etc.) |
 | `F6` | Move focus between main panels (Navigation → Search → Facets → Station List → Player) |
 | `Alt + Left` / `Escape` | Close notification or return to previous selection |
@@ -135,15 +153,15 @@ All keyboard shortcuts can be customized in **Settings → Keyboard Shortcuts** 
 
 Official builds are published on [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases). Both packages are self-contained for **Windows 10 / Windows 11 (64-bit / x64)** and do not require installing .NET or VLC separately.
 
-### 1. Installer Version (`Dare World Radio 2.4.0 Setup.exe`)
-1. Download **`Dare World Radio 2.4.0 Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+### 1. Installer Version (`Dare World Radio 2.5.0 Setup.exe`)
+1. Download **`Dare World Radio 2.5.0 Setup.exe`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
 2. Run the installer (it automatically detects your Windows OS language with manual switching available on the Welcome page), choose the installation folder, and optionally create Desktop and Start Menu shortcuts.
 3. Launch **Dare World Radio** from the Start Menu or Desktop shortcut.
 4. User data (local SQLite database, settings, recordings, navigation cursor state, and logs) is stored strictly locally in `%LOCALAPPDATA%\Dare World Radio`.
 5. You can uninstall the program at any time via **Windows Settings → Apps**.
 
-### 2. Portable Version (`Dare World Radio 2.4.0 Portable.zip`)
-1. Download **`Dare World Radio 2.4.0 Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
+### 2. Portable Version (`Dare World Radio 2.5.0 Portable.zip`)
+1. Download **`Dare World Radio 2.5.0 Portable.zip`** from the [latest release](https://github.com/daretadija-code/dare-world-radio/releases/latest).
 2. Extract the entire `Dare World Radio Portable` folder to any directory or USB flash drive (keep all files and subfolders together, including `portable.flag`, `libvlc`, and `Resources`).
 3. Run **`Dare World Radio Portable.exe`**.
 4. All application data (station database, favorites, history, recordings, settings, and logs) is stored locally inside the portable folder's `Data` directory (cursor state automatically stays on local disk if the portable folder is inside OneDrive or another cloud-synced folder).
@@ -169,7 +187,7 @@ If you would like to support further development by **Darko Tadić**, recommende
 
 ## Third-Party Libraries & Licenses
 
-Dare World Radio 2.4.0 is free for personal and non-commercial use. The full end-user license agreement is available in all 17 languages inside the installer (`Installer/Licenses/`) and within the application.
+Dare World Radio 2.5.0 is free for personal and non-commercial use. The full end-user license agreement is available in all 17 languages inside the installer (`Installer/Licenses/`) and within the application.
 
 Third-party open-source components used:
 - **.NET 8 & WPF** (Microsoft) — MIT License

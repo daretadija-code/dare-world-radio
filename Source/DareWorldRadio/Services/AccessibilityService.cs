@@ -17,6 +17,9 @@ public sealed class AccessibilityService
     private string _lastAnnouncement = string.Empty;
     private DateTime _lastAnnouncementUtc = DateTime.MinValue;
 
+    public string LastAnnouncement => _lastAnnouncement;
+    public event Action<string, bool>? Announced;
+
     public AccessibilityService(SettingsService settings)
     {
         _settings = settings;
@@ -56,6 +59,7 @@ public sealed class AccessibilityService
 
         _lastAnnouncement = message;
         _lastAnnouncementUtc = now;
+        Announced?.Invoke(message, assertive);
 
         var app = System.Windows.Application.Current;
         if (app is null) return;

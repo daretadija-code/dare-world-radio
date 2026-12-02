@@ -39,9 +39,11 @@ Data/
 settings.json
 navigation_state.json
 Database/*.db
+!Database/dare_world_radio.db
 Database/*.db-wal
 Database/*.db-shm
 *.db
+!Database/dare_world_radio.db
 *.db-wal
 *.db-shm
 

@@ -1,5 +1,5 @@
 ﻿; *** Inno Setup 6 — 简体中文翻译 ***
-; Dare World Radio 2.4.0 — 作者：Darko Tadić
+; Dare World Radio 2.5.0 — 作者：Darko Tadić
 
 [LangOptions]
 LanguageName=中文

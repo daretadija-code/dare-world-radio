@@ -13,6 +13,7 @@ using Xunit;
 
 namespace DareWorldRadio.Tests;
 
+[Collection("WpfUi")]
 public sealed class Version240UpgradeTests : IDisposable
 {
     private readonly string _tempDir;
@@ -614,7 +615,7 @@ public sealed class Version240UpgradeTests : IDisposable
             ManualExportService.ExportTxt(txtPath, loc, shortcuts);
             ManualExportService.ExportPdf(pdfPath, loc, shortcuts);
 
-            // Verify TXT (UTF-8 with BOM, version 2.4.0, shortcuts, author)
+            // Verify TXT (UTF-8 with BOM, current version, shortcuts, author)
             Assert.True(File.Exists(txtPath));
             var txtBytes = File.ReadAllBytes(txtPath);
             Assert.True(txtBytes.Length > 3000, $"TXT manual too short for {langCode}");
@@ -622,7 +623,7 @@ public sealed class Version240UpgradeTests : IDisposable
             Assert.Equal(0xBB, txtBytes[1]);
             Assert.Equal(0xBF, txtBytes[2]);
             var txtContent = File.ReadAllText(txtPath, Encoding.UTF8);
-            Assert.Contains("2.4.0", txtContent);
+            Assert.Contains(LicenseContentProvider.AppVersion, txtContent);
             Assert.Contains("Ctrl+F", txtContent);
             Assert.Contains("dare.tadija@gmail.com", txtContent);
 
@@ -651,7 +652,7 @@ public sealed class Version240UpgradeTests : IDisposable
         var issPath = Path.Combine(repoRoot, "Installer", "DareWorldRadio.iss");
         var iss = File.ReadAllText(issPath, Encoding.UTF8);
 
-        Assert.Contains("#define MyAppVersion \"2.4.0\"", iss);
+        Assert.Contains($"#define MyAppVersion \"{LicenseContentProvider.AppVersion}\"", iss);
         Assert.Contains("ShowLanguageDialog=no", iss);
         Assert.Contains("LanguageDetectionMethod=uilanguage", iss);
         Assert.Contains("DetectOptimalInnoLanguageFromWindowsUI", iss);
@@ -678,7 +679,7 @@ public sealed class Version240UpgradeTests : IDisposable
             var licenseFile = Path.Combine(repoRoot, "Installer", "Licenses", $"License_{lang.Code}.txt");
             Assert.True(File.Exists(licenseFile), $"Missing installer license file: {licenseFile}");
             var licText = File.ReadAllText(licenseFile, Encoding.UTF8);
-            Assert.Contains("2.4.0", licText);
+            Assert.Contains(LicenseContentProvider.AppVersion, licText);
             Assert.Contains("dare.tadija@gmail.com", licText);
         }
 

@@ -18,10 +18,11 @@
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić</Copyright>
-    <Version>2.4.0</Version>
-    <AssemblyVersion>2.4.0.0</AssemblyVersion>
-    <FileVersion>2.4.0.0</FileVersion>
-    <InformationalVersion>2.4.0</InformationalVersion>
+    <Version>2.5.0</Version>
+    <PackageVersion>2.5.0</PackageVersion>
+    <AssemblyVersion>2.5.0.0</AssemblyVersion>
+    <FileVersion>2.5.0.0</FileVersion>
+    <InformationalVersion>2.5.0</InformationalVersion>
     <NeutralLanguage>sr-Latn</NeutralLanguage>
   </PropertyGroup>
 
@@ -46,6 +47,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\..\Resources\VoiceModels\*.bin" Link="Resources\VoiceModels\%(Filename)%(Extension)" Condition="Exists('..\..\Resources\VoiceModels')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\Database\dare_world_radio.db" Link="Resources\Database\dare_world_radio.db" Condition="Exists('..\..\Database\dare_world_radio.db')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

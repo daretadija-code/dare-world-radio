@@ -5,7 +5,7 @@
     and Major Releases (Setup.exe + Portable.zip + SHA256SUMS.txt).
 #>
 param(
-    [string]$Version = "2.4.0",
+    [string]$Version = "2.5.0",
     [switch]$Restore
 )
 
@@ -115,6 +115,13 @@ try {
     $patchLoc = Join-Path $patchTemp "Resources\Localization"
     New-Item -ItemType Directory -Path $patchLoc -Force | Out-Null
     Copy-Item -Path (Join-Path $stagingDir "Resources\Localization\*.json") -Destination $patchLoc -Force
+
+    $stagedBundledDb = Join-Path $stagingDir "Resources\Database\dare_world_radio.db"
+    if (Test-Path $stagedBundledDb) {
+        $patchDb = Join-Path $patchTemp "Resources\Database"
+        New-Item -ItemType Directory -Path $patchDb -Force | Out-Null
+        Copy-Item -Path $stagedBundledDb -Destination (Join-Path $patchDb "dare_world_radio.db") -Force
+    }
 
     $patchDocs = Join-Path $patchTemp "Documentation"
     $patchLic = Join-Path $patchTemp "Licenses"

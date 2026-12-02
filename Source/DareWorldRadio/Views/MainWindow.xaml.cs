@@ -503,12 +503,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private static bool ShouldHandleStationListEnter(System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None)
+            return false;
+
+        // Do not intercept Enter from buttons, text inputs, dropdowns, or context menus
+        if (e.OriginalSource is System.Windows.Controls.MenuItem
+            or System.Windows.Controls.Primitives.ButtonBase
+            or System.Windows.Controls.TextBox
+            or System.Windows.Controls.ComboBox)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     private async void StationsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && _vm.SelectedStation is not null)
+        if (ShouldHandleStationListEnter(e))
         {
             e.Handled = true;
-            await _vm.PlayStationAsync(_vm.SelectedStation);
+            if (e.IsRepeat || _vm.SelectedStation is null) return;
+            await _vm.ToggleOrPlayStationAsync(_vm.SelectedStation);
         }
         else if (e.Key == Key.Back && _vm.IsFacetPaneVisible)
         {
@@ -543,11 +561,15 @@ public partial class MainWindow : Window
 
     private async void QuickStationList_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
+        if (ShouldHandleStationListEnter(e))
         {
             e.Handled = true;
-            _vm.SelectedStation = st;
-            await _vm.PlayStationAsync(st);
+            if (e.IsRepeat) return;
+            if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
+            {
+                _vm.SelectedStation = st;
+                await _vm.ToggleOrPlayStationAsync(st);
+            }
         }
     }
 
@@ -561,10 +583,11 @@ public partial class MainWindow : Window
 
     private async void CustomStationsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && _vm.SelectedCustomStation is not null)
+        if (ShouldHandleStationListEnter(e))
         {
             e.Handled = true;
-            await _vm.PlayStationAsync(_vm.SelectedCustomStation);
+            if (e.IsRepeat || _vm.SelectedCustomStation is null) return;
+            await _vm.ToggleOrPlayStationAsync(_vm.SelectedCustomStation);
         }
     }
 
@@ -578,10 +601,11 @@ public partial class MainWindow : Window
 
     private async void HistoryListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && _vm.SelectedHistoryEntry is not null)
+        if (ShouldHandleStationListEnter(e))
         {
             e.Handled = true;
-            await _vm.PlayHistoryEntryCommand.ExecuteAsync(_vm.SelectedHistoryEntry);
+            if (e.IsRepeat || _vm.SelectedHistoryEntry is null) return;
+            await _vm.ToggleOrPlayHistoryEntryAsync(_vm.SelectedHistoryEntry);
         }
     }
 

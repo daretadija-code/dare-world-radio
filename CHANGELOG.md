@@ -4,6 +4,28 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.5.0] — 2026-12-02
+
+### Unapređenja i nove funkcionalnosti
+
+#### 1. Značajno proširena i deduplikovana međunarodna SQLite baza radio-stanica (ugrađena u paket)
+- U projekat i instalacione pakete (`Setup.exe`, `Portable.zip` i `Update.zip`) ugrađena je ažurirana SQLite baza ([Database/dare_world_radio.db](Database/dare_world_radio.db)) sa **60.432** jedinstvene radio-stanice iz svih **234** države podržane u Radio Browser katalogu.
+- Uklonjeno je **4.653** stvarnih duplikata (po kanonizovanom stream URL-u i dupliranim zapisima istih stanica), uz potpuno očuvanje svih različitih programa iste radio-kuće i svih postojećih stream adresa (nijedna stanica nije brisana zbog neaktivnog linka).
+- **Srbija (354 aktivne stanice):** kompletni programi Radio Beograda (*Radio Beograd 1, 2, 3, 202, RTS Pletenica, Rokenroler, Džuboks, Vrteška*), *Sputnik Srbija*, zaseban unos *Radio Kula Medija (Q Radio)* uz očuvanu postojeću *Radio Kulsku Komunu*, kao i nove regionalne i lokalne stanice (*Radio Antena Bor, Radio Antena Novi Sad, Radio Biser Plus Požarevac, Radio Bravo Požarevac, Radio Diskos Aleksandrovac, Radio Duki BG, Romski Radio Novi Svet, Romski Radio Nena* i dr.).
+- **Crna Gora (62 stanice u 11 gradova):** dodati *Radio Crne Gore 1 (RCG 1)*, *Radio Bar*, *Radio Herceg Novi*, *Radio Jadran*, *Radio D*, *Radio Titograd*, *Radio Podgorica*, *Radio Elita Ulcinj*, *Radio Dux*, *Radio Tivat* i brojne druge nacionalne i lokalne stanice.
+- **Automatska primena baze pri prvoj instalaciji i nadogradnji:** nova instalacija odmah dobija kompletnu bazu od 60.432 stanice, dok postojeća instalacija pri nadogradnji na 2.5.0 automatski osvežava katalog uz potpuno očuvanje omiljenih stanica, Mojih radio-stanica i istorije slušanja.
+
+#### 2. Taster `Enter` — pokretanje, zaustavljanje i promena radio-stanice
+- Pritisak na `Enter` kada je izabrana radio-stanica pokreće reprodukciju.
+- Ponovni pritisak na `Enter` kada je izabrana stanica već aktivna čisto zaustavlja reprodukciju.
+- Izbor druge radio-stanice i pritisak na `Enter` zaustavlja prethodnu i pokreće novu stanicu.
+- Zaštita od greške kada nijedna stanica nije izabrana, zaštita od dvostrukog izvršavanja i ponavljanja tastera (`IsRepeat`), bez ometanja tastera `Enter` u poljima za pretragu, dugmadima, padajućim listama, menijima i dijalozima.
+
+#### 3. NVDA i JAWS pristupačnost
+- Jasno, trenutno govorno najavljivanje pokretanja/povezivanja, promene radio-stanice i zaustavljanja reprodukcije preko UIA `LiveRegion` mehanizma bez krađe fokusa i bez narušavanja postojećih prečica.
+
+---
+
 ## [2.4.0] — 2026-12-01
 
 ### Unapređenja i nove funkcionalnosti

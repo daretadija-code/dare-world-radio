@@ -59,6 +59,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _isRestoringNavigationState;
     private bool _isUpdateDialogOpen;
     private bool _wasPausedBeforeResume;
+    private int _enterToggleInFlight;
+    private DateTime _lastEnterToggleUtc = DateTime.MinValue;
+    private string _lastEnterToggleKey = string.Empty;
     private string? _pendingRestoreStationUuid;
     private int _pendingRestoreStationIndex;
     private int _pendingRestoreCountryIndex;
@@ -2762,6 +2765,102 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return false;
     }
 
+    public static bool IsSameStation(RadioStation? a, RadioStation? b)
+    {
+        if (a is null || b is null) return false;
+        if (!string.IsNullOrWhiteSpace(a.StationUuid) &&
+            !string.IsNullOrWhiteSpace(b.StationUuid) &&
+            string.Equals(a.StationUuid, b.StationUuid, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var urlA = RadioBrowserApiService.NormalizeStreamUrlKey(a.EffectiveStreamUrl);
+        var urlB = RadioBrowserApiService.NormalizeStreamUrlKey(b.EffectiveStreamUrl);
+        return !string.IsNullOrEmpty(urlA) && string.Equals(urlA, urlB, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool IsStationCurrentlyActive(RadioStation? station)
+    {
+        if (station is null || CurrentStation is null) return false;
+        if (!IsSameStation(CurrentStation, station)) return false;
+
+        return IsPlaying || _player.Status is PlaybackStatus.Playing
+            or PlaybackStatus.Connecting
+            or PlaybackStatus.Buffering
+            or PlaybackStatus.Reconnecting;
+    }
+
+    /// <summary>
+    /// Handles Enter key playback toggle on a selected radio station:
+    /// - If the selected station is already active, stops playback.
+    /// - If another station is active, stops it and starts the newly selected station.
+    /// - If no station is active, starts playback of the selected station.
+    /// - Safely ignores null selection, concurrent calls, and rapid double-triggers.
+    /// </summary>
+    [RelayCommand]
+    public async Task ToggleOrPlayStationAsync(RadioStation? station)
+    {
+        if (station is null) return;
+
+        var key = !string.IsNullOrWhiteSpace(station.StationUuid)
+            ? station.StationUuid
+            : RadioBrowserApiService.NormalizeStreamUrlKey(station.EffectiveStreamUrl);
+
+        if (Interlocked.CompareExchange(ref _enterToggleInFlight, 1, 0) != 0)
+            return;
+
+        try
+        {
+            var now = DateTime.UtcNow;
+            if (!string.IsNullOrEmpty(key) &&
+                string.Equals(key, _lastEnterToggleKey, StringComparison.OrdinalIgnoreCase) &&
+                (now - _lastEnterToggleUtc).TotalMilliseconds < 250)
+            {
+                return;
+            }
+
+            _lastEnterToggleKey = key;
+            _lastEnterToggleUtc = now;
+
+            if (IsStationCurrentlyActive(station))
+            {
+                await StopPlaybackAsync();
+                _lastEnterToggleUtc = DateTime.UtcNow;
+                return;
+            }
+
+            await PlayStationAsync(station);
+            _lastEnterToggleUtc = DateTime.UtcNow;
+        }
+        finally
+        {
+            Volatile.Write(ref _enterToggleInFlight, 0);
+        }
+    }
+
+    [RelayCommand]
+    public async Task ToggleOrPlayHistoryEntryAsync(ListeningHistoryEntry? entry)
+    {
+        var target = entry ?? SelectedHistoryEntry;
+        if (target is null) return;
+
+        var station = await _db.GetStationByUuidAsync(target.StationUuid) ?? new RadioStation
+        {
+            StationUuid = target.StationUuid,
+            Name = target.StationName,
+            Country = target.Country,
+            City = target.City,
+            Url = target.StreamUrl,
+            UrlResolved = target.StreamUrl,
+            Tags = target.Tags,
+            Codec = target.Codec,
+            Bitrate = target.Bitrate
+        };
+
+        await ToggleOrPlayStationAsync(station);
+    }
+
     [RelayCommand]
     public async Task PlayStationAsync(RadioStation? station)
     {
@@ -3629,6 +3728,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             else if (e.Status == PlaybackStatus.Connecting)
             {
                 _wasPausedBeforeResume = false;
+                if (e.Station is not null)
+                {
+                    var locCountry = e.Station.LocalizedCountry;
+                    var displayTarget = string.IsNullOrWhiteSpace(locCountry)
+                        ? e.Station.Name
+                        : $"{e.Station.Name}, {locCountry}";
+                    _a11y.AnnouncePlayback($"{_loc["Status_Connecting"]} {displayTarget}");
+                }
             }
             else if (e.Status == PlaybackStatus.Reconnecting)
             {

@@ -300,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.4.0", license);
+            Assert.Contains("2.5.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -359,12 +359,12 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.4.0", LicenseContentProvider.AppVersion);
-        Assert.True(UpdateService.IsNewerVersion("2.3.0", "2.4.0"));
-        Assert.True(UpdateService.IsNewerVersion("2.4.0", "v2.4.1"));
-        Assert.True(UpdateService.IsNewerVersion("2.4.0", "v3.0.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.4.0", "v2.4.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.4.0", "v2.3.0"));
+        Assert.Equal("2.5.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.4.0", "2.5.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.5.0", "v2.5.1"));
+        Assert.True(UpdateService.IsNewerVersion("2.5.0", "v3.0.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.5.0", "v2.5.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.5.0", "v2.4.0"));
 
         // 2. Strict official GitHub repo URL validation
         Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
@@ -1092,7 +1092,7 @@ public sealed class DareWorldRadioTests : IDisposable
         var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
         Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
         var issContent = await File.ReadAllTextAsync(issPath);
-        Assert.Contains("#define MyAppVersion \"2.4.0\"", issContent);
+        Assert.Contains("#define MyAppVersion \"2.5.0\"", issContent);
         Assert.Contains("DisableWelcomePage=no", issContent);
         Assert.Contains("ShowLanguageDialog=no", issContent);
         Assert.Contains("if WizardSilent then", issContent);

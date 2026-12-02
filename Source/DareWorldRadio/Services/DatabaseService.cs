@@ -7,6 +7,7 @@ namespace DareWorldRadio.Services;
 
 public sealed class DatabaseService
 {
+    private readonly AppPaths _paths;
     private readonly string _connectionString;
     private readonly LogService _log;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -33,6 +34,7 @@ public sealed class DatabaseService
 
     public DatabaseService(AppPaths paths, LogService log)
     {
+        _paths = paths;
         _log = log;
         paths.EnsureDirectoriesExist();
         var builder = new SqliteConnectionStringBuilder
@@ -69,6 +71,9 @@ public sealed class DatabaseService
         {
             await Task.Run(() =>
             {
+                // Fast-path fresh install: copy pre-built bundled catalog directly before opening SQLite
+                TryCopyBundledDatabaseForFreshInstall();
+
                 using var conn = CreateConnection();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = """
@@ -169,12 +174,201 @@ public sealed class DatabaseService
                 // Schema migration for databases created by earlier versions
                 EnsureColumnExists(conn, "stations", "search_blob", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "categories", "TEXT NOT NULL DEFAULT ''");
+                TrySeedOrUpgradeFromBundledDatabase(conn);
                 BackfillMissingCategories(conn);
+                InvalidateReadCaches();
             }, ct);
         }
         finally
         {
             _writeLock.Release();
+        }
+    }
+
+    private void TryCopyBundledDatabaseForFreshInstall()
+    {
+        var bundledPath = _paths.BundledDatabaseFilePath;
+        if (string.IsNullOrWhiteSpace(bundledPath) || !System.IO.File.Exists(bundledPath))
+            return;
+
+        try
+        {
+            var targetPath = _paths.DatabaseFilePath;
+            if (System.IO.File.Exists(targetPath) && new System.IO.FileInfo(targetPath).Length > 0)
+                return;
+
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
+            System.IO.File.Copy(bundledPath, targetPath, overwrite: true);
+            _log.Info($"Initialized local database from bundled catalog: {bundledPath}");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not copy bundled database for fresh install; falling back to SQLite initialization.", ex);
+        }
+    }
+
+    private void TrySeedOrUpgradeFromBundledDatabase(SqliteConnection conn)
+    {
+        var bundledPath = _paths.BundledDatabaseFilePath;
+        if (string.IsNullOrWhiteSpace(bundledPath) || !System.IO.File.Exists(bundledPath))
+            return;
+
+        try
+        {
+            if (string.Equals(
+                    System.IO.Path.GetFullPath(bundledPath),
+                    System.IO.Path.GetFullPath(_paths.DatabaseFilePath),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Read bundled database version from the shipped seed database
+            string bundledVersion;
+            string bundledSyncUtc;
+            using (var srcConn = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = bundledPath,
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString()))
+            {
+                srcConn.Open();
+                using var verCmd = srcConn.CreateCommand();
+                verCmd.CommandText = """
+                    SELECT
+                        COALESCE((SELECT value FROM app_metadata WHERE key = 'bundled_db_version'), ''),
+                        COALESCE((SELECT value FROM app_metadata WHERE key = 'last_sync_utc'), '');
+                    """;
+                using var r = verCmd.ExecuteReader();
+                if (!r.Read()) return;
+                bundledVersion = r.GetString(0).Trim();
+                bundledSyncUtc = r.GetString(1).Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(bundledVersion))
+                bundledVersion = LicenseContentProvider.AppVersion;
+
+            int currentStationCount;
+            string currentBundledVersion;
+            using (var curCmd = conn.CreateCommand())
+            {
+                curCmd.CommandText = """
+                    SELECT
+                        (SELECT COUNT(*) FROM stations),
+                        COALESCE((SELECT value FROM app_metadata WHERE key = 'bundled_db_version'), '');
+                    """;
+                using var r = curCmd.ExecuteReader();
+                r.Read();
+                currentStationCount = r.GetInt32(0);
+                currentBundledVersion = r.GetString(1).Trim();
+            }
+
+            var needsSeed = currentStationCount == 0;
+            var needsUpgrade = !needsSeed &&
+                               (string.IsNullOrWhiteSpace(currentBundledVersion) ||
+                                UpdateService.IsNewerVersion(currentBundledVersion, bundledVersion));
+
+            if (!needsSeed && !needsUpgrade)
+                return;
+
+            using (var attach = conn.CreateCommand())
+            {
+                attach.CommandText = "ATTACH DATABASE $bundledPath AS bundled_db;";
+                attach.Parameters.AddWithValue("$bundledPath", bundledPath);
+                attach.ExecuteNonQuery();
+            }
+
+            try
+            {
+                using var tx = conn.BeginTransaction();
+
+                if (needsUpgrade)
+                {
+                    // Replace obsolete non-custom records while strictly preserving ALL custom stations, favorites, and history
+                    using var del = conn.CreateCommand();
+                    del.Transaction = tx;
+                    del.CommandText = """
+                        DELETE FROM stations
+                        WHERE is_custom = 0
+                          AND station_uuid NOT IN (SELECT station_uuid FROM favorites);
+                        """;
+                    del.ExecuteNonQuery();
+                }
+
+                using (var ins = conn.CreateCommand())
+                {
+                    ins.Transaction = tx;
+                    ins.CommandText = """
+                        INSERT INTO stations (
+                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                            tags, country, country_code, continent, state, city, language,
+                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                        )
+                        SELECT
+                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                            tags, country, country_code, continent, state, city, language,
+                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                            last_change_time, is_hls, 0, sync_token, search_blob, categories
+                        FROM bundled_db.stations
+                        WHERE is_custom = 0
+                        ON CONFLICT(station_uuid) DO UPDATE SET
+                            name = excluded.name,
+                            name_lower = excluded.name_lower,
+                            url = excluded.url,
+                            url_resolved = excluded.url_resolved,
+                            homepage = excluded.homepage,
+                            favicon = excluded.favicon,
+                            tags = excluded.tags,
+                            country = excluded.country,
+                            country_code = excluded.country_code,
+                            continent = excluded.continent,
+                            state = excluded.state,
+                            city = excluded.city,
+                            language = excluded.language,
+                            codec = excluded.codec,
+                            bitrate = excluded.bitrate,
+                            votes = excluded.votes,
+                            click_count = excluded.click_count,
+                            click_trend = excluded.click_trend,
+                            last_check_ok = excluded.last_check_ok,
+                            last_change_time = excluded.last_change_time,
+                            is_hls = excluded.is_hls,
+                            sync_token = excluded.sync_token,
+                            search_blob = excluded.search_blob,
+                            categories = excluded.categories
+                        WHERE stations.is_custom = 0;
+                        """;
+                    ins.ExecuteNonQuery();
+                }
+
+                using (var meta = conn.CreateCommand())
+                {
+                    meta.Transaction = tx;
+                    meta.CommandText = """
+                        INSERT INTO app_metadata (key, value) VALUES ('bundled_db_version', $ver)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('last_sync_utc', $utc)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        """;
+                    meta.Parameters.AddWithValue("$ver", bundledVersion);
+                    meta.Parameters.AddWithValue("$utc", string.IsNullOrWhiteSpace(bundledSyncUtc) ? DateTime.UtcNow.ToString("O") : bundledSyncUtc);
+                    meta.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                _log.Info($"Applied bundled radio catalog v{bundledVersion} (mode={(needsSeed ? "seed" : "upgrade")}).");
+            }
+            finally
+            {
+                using var detach = conn.CreateCommand();
+                detach.CommandText = "DETACH DATABASE bundled_db;";
+                try { detach.ExecuteNonQuery(); } catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not seed/upgrade from bundled database.", ex);
         }
     }
 
