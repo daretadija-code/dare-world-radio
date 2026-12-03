@@ -282,7 +282,10 @@ public sealed class Version261Tests : IDisposable
             Directory.CreateDirectory(uiDir);
             try
             {
-                var app = System.Windows.Application.Current ?? new System.Windows.Application();
+                var app = System.Windows.Application.Current ?? new System.Windows.Application
+                {
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown
+                };
                 app.Resources.MergedDictionaries.Clear();
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
