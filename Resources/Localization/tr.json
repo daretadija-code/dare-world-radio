@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Sırbistan'dan ve dünyanın dört bir yanından internet radyo istasyonları",
-  "App_Version": "Sürüm: 2.6.0",
+  "App_Version": "Sürüm: 2.6.1",
   "App_ReleaseDate": "Yayın Tarihi: 2026-12-03",
   "App_Author": "Geliştirici: Darko Tadić",
   "App_Copyright": "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
@@ -494,6 +494,6 @@
   "Cat_RecentlyAdded": "En Son Eklenen Radyo İstasyonları",
   "Btn_Yes": "Evet",
   "Btn_No": "Hayır",
-  "Update_StartupPromptMessage": "Dare World Radio uygulamasının yeni sürümü mevcut. Uygulamayı şimdi güncellemek ister misiniz?",
+  "Update_StartupPromptMessage": "Dare World Radio uygulamasının yeni sürümü mevcut. En son güncellemeyi indirip yüklemek ister misiniz?",
   "Update_Status_ReadyToApply": "Güncelleme indirildi (%100) ve kuruluma hazır. Programı kapatıp güncellemeyi uygulamak için Tamam düğmesine basın."
 }

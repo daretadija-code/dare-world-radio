@@ -98,6 +98,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public RadioBrowserApiService ApiService => _api;
     public RecordingService RecordingService => _recorder;
     public UpdateService UpdateService => _updater;
+    public bool IsUpdateDialogOpen => _isUpdateDialogOpen;
     public VoiceCommandService VoiceService => _voice;
     public AccessibilityService AccessibilityService => _a11y;
     public ThemeService ThemeService => _theme;
@@ -390,6 +391,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
+            // Kick off non-blocking GitHub version check immediately in parallel with startup loading
+            Task<UpdateCheckResult>? prefetchedUpdateTask = _settings.Current.CheckUpdatesOnStartup
+                ? SafePrefetchStartupUpdateCheckAsync()
+                : null;
+
             await _db.InitializeAsync();
             _ = Task.Run(async () =>
             {
@@ -447,9 +453,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
             }
 
-            if (_settings.Current.CheckUpdatesOnStartup)
+            if (_settings.Current.CheckUpdatesOnStartup && !postUpdate.HasPostUpdateEvent)
             {
-                _ = CheckForUpdatesStartupAsync();
+                _ = CheckForUpdatesStartupAsync(prefetchedUpdateTask);
             }
 
             if (_settings.Current.AutoConnectLastStation &&
@@ -3730,34 +3736,40 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ==================== AUTO-UPDATE (GITHUB RELEASES) ====================
 
-    public async Task CheckForUpdatesStartupAsync()
+    private async Task<UpdateCheckResult> SafePrefetchStartupUpdateCheckAsync()
     {
-        if (IsCheckingUpdates || _isUpdateDialogOpen) return;
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            if (IsCheckingUpdates || _isUpdateDialogOpen) return;
-            IsCheckingUpdates = true;
-            var result = await _updater.CheckForUpdatesAsync();
+            return await _updater.CheckForUpdatesAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Startup update prefetch skipped due to error.", ex);
+            return new UpdateCheckResult
+            {
+                Success = false,
+                CurrentVersion = _updater.CurrentVersion,
+                ErrorKey = "Update_Err_CheckFailed",
+                ErrorDetail = ex.Message
+            };
+        }
+    }
+
+    public Task CheckForUpdatesStartupAsync() => CheckForUpdatesStartupAsync(prefetchedTask: null);
+
+    public async Task CheckForUpdatesStartupAsync(Task<UpdateCheckResult>? prefetchedTask)
+    {
+        if (IsCheckingUpdates || _isUpdateDialogOpen) return;
+        IsCheckingUpdates = true;
+        try
+        {
+            var result = prefetchedTask is not null
+                ? await prefetchedTask
+                : await _updater.CheckForUpdatesAsync();
+
             if (result.Success && result.IsUpdateAvailable && result.LatestRelease is not null)
             {
-                RunOnUi(() =>
-                {
-                    _availableUpdateRelease = result.LatestRelease;
-                    UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", result.LatestRelease.Version);
-                    HasUpdateAvailable = true;
-                    _a11y.Announce(_loc.Format("Update_A11y_Available", result.LatestRelease.Version));
-
-                    // Prompt user with accessible Yes/No dialog without interrupting radio playback
-                    if (!_isUpdateDialogOpen && PromptUpdateAvailableRequested is not null)
-                    {
-                        var wantsUpdateNow = PromptUpdateAvailableRequested.Invoke(result.LatestRelease);
-                        if (wantsUpdateNow)
-                        {
-                            OpenUpdateDialogInternal(autoStartDownload: true);
-                        }
-                    }
-                });
+                RunOnUi(() => PresentStartupUpdatePrompt(result.LatestRelease));
             }
         }
         catch (Exception ex)
@@ -3767,6 +3779,47 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         finally
         {
             IsCheckingUpdates = false;
+        }
+    }
+
+    public void PromptPendingStartupUpdate(UpdateReleaseInfo release)
+    {
+        RunOnUi(() => PresentStartupUpdatePrompt(release));
+    }
+
+    private void PresentStartupUpdatePrompt(UpdateReleaseInfo release)
+    {
+        _availableUpdateRelease = release;
+        UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", release.Version);
+
+        // Immediately show accessible modal Yes/No popup over MainWindow (no Tab hunting required)
+        if (!_isUpdateDialogOpen && PromptUpdateAvailableRequested is not null)
+        {
+            _isUpdateDialogOpen = true;
+            bool wantsUpdateNow;
+            try
+            {
+                wantsUpdateNow = PromptUpdateAvailableRequested.Invoke(release);
+            }
+            finally
+            {
+                _isUpdateDialogOpen = false;
+            }
+
+            if (wantsUpdateNow)
+            {
+                HasUpdateAvailable = true;
+                OpenUpdateDialogInternal(autoStartDownload: true);
+            }
+            else
+            {
+                HasUpdateAvailable = false;
+            }
+        }
+        else if (!_isUpdateDialogOpen)
+        {
+            HasUpdateAvailable = true;
+            _a11y.Announce(_loc.Format("Update_A11y_Available", release.Version));
         }
     }
 

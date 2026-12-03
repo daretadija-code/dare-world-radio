@@ -1,8 +1,18 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Input;
+using System.Windows.Threading;
 using DareWorldRadio.Services;
 
 namespace DareWorldRadio.Views;
 
+/// <summary>
+/// Accessible modal dialog shown immediately upon startup when a newer version is available.
+/// Exposes true UIA Dialog semantics (IsDialog=true) for NVDA, JAWS, and Windows Narrator,
+/// automatically places keyboard focus on "Yes" ("Da") so Enter confirms immediately,
+/// and supports Tab / Shift+Tab cycling, Enter confirmation, and Escape dismissal.
+/// </summary>
 public partial class UpdatePromptWindow : Window
 {
     private readonly LocalizationService _loc;
@@ -26,37 +36,102 @@ public partial class UpdatePromptWindow : Window
         FlowDirection = loc.CurrentFlowDirection;
         Language = loc.CurrentXmlLanguage;
 
-        PromptMessageText.Text = _loc["Update_StartupPromptMessage"];
-        VersionDetailText.Text = _loc.Format("Update_VersionCompare", currentVersion, release.Version);
-        YesButton.Content = _loc["Btn_Yes"];
-        System.Windows.Automation.AutomationProperties.SetName(YesButton, _loc["Btn_Yes"]);
-        NoButton.Content = _loc["Btn_No"];
-        System.Windows.Automation.AutomationProperties.SetName(NoButton, _loc["Btn_No"]);
+        var title = _loc["Update_WindowTitle"];
+        Title = title;
+        AutomationProperties.SetName(this, title);
+
+        var promptMessage = _loc["Update_StartupPromptMessage"];
+        PromptMessageText.Text = promptMessage;
+        AutomationProperties.SetName(PromptMessageText, promptMessage);
+
+        var versionDetail = _loc.Format("Update_VersionCompare", currentVersion, release.Version);
+        VersionDetailText.Text = versionDetail;
+        AutomationProperties.SetName(VersionDetailText, versionDetail);
+
+        var yesText = _loc["Btn_Yes"];
+        YesButton.Content = yesText;
+        AutomationProperties.SetName(YesButton, yesText);
+
+        var noText = _loc["Btn_No"];
+        NoButton.Content = noText;
+        AutomationProperties.SetName(NoButton, noText);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer()
+        => new UpdatePromptWindowAutomationPeer(this);
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        _a11y.PushModalLiveRegions(PromptLivePoliteText, PromptLiveAssertiveText);
-        YesButton.Focus();
-        _a11y.Announce($"{PromptMessageText.Text} {VersionDetailText.Text}", assertive: true);
+        FocusYesButton();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusYesButton);
     }
 
-    private void Window_Closed(object? sender, EventArgs e)
+    private void Window_ContentRendered(object? sender, EventArgs e)
     {
-        _a11y.PopModalLiveRegions(PromptLivePoliteText, PromptLiveAssertiveText);
+        // Ensure keyboard focus is guaranteed on "Da" / "Yes" once the window HWND is active and rendered
+        if (!YesButton.IsKeyboardFocused && !NoButton.IsKeyboardFocused)
+        {
+            FocusYesButton();
+        }
+    }
+
+    public void FocusYesButton()
+    {
+        Activate();
+        FocusManager.SetFocusedElement(this, YesButton);
+        YesButton.Focus();
+        Keyboard.Focus(YesButton);
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            DeclineAndClose();
+        }
     }
 
     private void YesButton_Click(object sender, RoutedEventArgs e)
     {
-        UserConfirmedUpdate = true;
-        DialogResult = true;
-        Close();
+        ConfirmAndClose();
     }
 
     private void NoButton_Click(object sender, RoutedEventArgs e)
     {
+        DeclineAndClose();
+    }
+
+    private void ConfirmAndClose()
+    {
+        UserConfirmedUpdate = true;
+        try
+        {
+            DialogResult = true;
+        }
+        catch (InvalidOperationException)
+        {
+            Close();
+        }
+    }
+
+    private void DeclineAndClose()
+    {
         UserConfirmedUpdate = false;
-        DialogResult = false;
-        Close();
+        try
+        {
+            DialogResult = false;
+        }
+        catch (InvalidOperationException)
+        {
+            Close();
+        }
+    }
+
+    private sealed class UpdatePromptWindowAutomationPeer : WindowAutomationPeer
+    {
+        public UpdatePromptWindowAutomationPeer(Window owner) : base(owner) { }
+
+        protected override bool IsDialogCore() => true;
     }
 }

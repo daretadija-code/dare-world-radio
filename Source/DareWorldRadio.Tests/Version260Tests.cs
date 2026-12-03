@@ -317,7 +317,7 @@ public sealed class Version260Tests : IDisposable
 
                 // Verify exact Serbian startup prompt message & Yes/No buttons
                 Assert.Equal(
-                    "Dostupna je nova verzija Dare World Radio. Da li želite da ažurirate aplikaciju sada?",
+                    "Dostupna je nova verzija Dare World Radio. Da li želite da preuzmete i instalirate najnovije ažuriranje?",
                     loc["Update_StartupPromptMessage"]);
                 Assert.Equal("Da", loc["Btn_Yes"]);
                 Assert.Equal("Ne", loc["Btn_No"]);

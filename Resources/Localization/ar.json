@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "محطات راديو عبر الإنترنت من صربيا ومن جميع أنحاء العالم",
-  "App_Version": "الإصدار: 2.6.0",
+  "App_Version": "الإصدار: 2.6.1",
   "App_ReleaseDate": "تاريخ الإصدار: 2026-12-03",
   "App_Author": "المؤلف: Darko Tadić",
   "App_Copyright": "حقوق النشر: © 2026 Darko Tadić. جميع الحقوق محفوظة.",
@@ -494,6 +494,6 @@
   "Cat_RecentlyAdded": "المحطات المضافة حديثاً",
   "Btn_Yes": "نعم",
   "Btn_No": "لا",
-  "Update_StartupPromptMessage": "يتوفر إصدار جديد من Dare World Radio. هل تريد تحديث التطبيق الآن؟",
+  "Update_StartupPromptMessage": "يتوفر إصدار جديد من Dare World Radio. هل تريد تنزيل أحدث تحديث وتثبيته؟",
   "Update_Status_ReadyToApply": "تم تنزيل التحديث (100%) وهو جاهز للتثبيت. اضغط على موافق لإغلاق البرنامج وتطبيق التحديث."
 }

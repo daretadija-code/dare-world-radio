@@ -184,7 +184,9 @@ public partial class UpdateWindow : Window
             AutomationProperties.SetName(UpdateNowButton, _loc["Btn_Ok"]);
             UpdateNowButton.IsEnabled = true;
             UpdateNowButton.IsDefault = true;
+            Activate();
             UpdateNowButton.Focus();
+            System.Windows.Input.Keyboard.Focus(UpdateNowButton);
 
             _a11y.Announce(readyMessage, assertive: true);
         }

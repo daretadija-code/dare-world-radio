@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Stations de radio Internet de Serbie et du monde entier",
-  "App_Version": "Version : 2.6.0",
+  "App_Version": "Version : 2.6.1",
   "App_ReleaseDate": "Date de publication : 01/12/2026",
   "App_Author": "Auteur : Darko Tadić",
   "App_Copyright": "Droits d'auteur : © 2026 Darko Tadić. Tous droits réservés.",
@@ -494,6 +494,6 @@
   "Cat_RecentlyAdded": "Stations ajoutées récemment",
   "Btn_Yes": "Oui",
   "Btn_No": "Non",
-  "Update_StartupPromptMessage": "Une nouvelle version de Dare World Radio est disponible. Voulez-vous mettre à jour l'application maintenant ?",
+  "Update_StartupPromptMessage": "Une nouvelle version de Dare World Radio est disponible. Voulez-vous télécharger et installer la dernière mise à jour ?",
   "Update_Status_ReadyToApply": "La mise à jour est téléchargée (100 %) et prête à être installée. Appuyez sur OK pour fermer l'application et appliquer la mise à jour."
 }

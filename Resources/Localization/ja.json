@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "セルビアおよび世界中のインターネットラジオ局",
-  "App_Version": "バージョン: 2.6.0",
+  "App_Version": "バージョン: 2.6.1",
   "App_ReleaseDate": "リリース日: 2026-12-03",
   "App_Author": "作者: Darko Tadić",
   "App_Copyright": "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -494,6 +494,6 @@
   "Cat_RecentlyAdded": "最近追加されたラジオ局",
   "Btn_Yes": "はい",
   "Btn_No": "いいえ",
-  "Update_StartupPromptMessage": "Dare World Radio の新しいバージョンが利用可能です。今すぐアップデートしますか？",
+  "Update_StartupPromptMessage": "Dare World Radio の新しいバージョンが利用可能です。最新のアップデートをダウンロードしてインストールしますか？",
   "Update_Status_ReadyToApply": "アップデートのダウンロードが完了しました（100%）。OKを押してアプリを終了し、アップデートを適用します。"
 }

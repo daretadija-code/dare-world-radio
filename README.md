@@ -1,13 +1,24 @@
-# Dare World Radio 2.6.0
+# Dare World Radio 2.6.1
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and multi-source verified station catalogs. It ships with a pre-built international SQLite catalog of **65,377** verified & deduplicated radio stations across **234 countries** and **3,877 cities**, synchronized mouse **Play / Stop (`Pusti` / `Zaustavi`)** button and `Enter` playback toggle, instant Cyrillic/Latin/diacritic-insensitive FTS5 search, independent radio recording, accessible GitHub auto-updates with SHA-256 verification and rollback, downloadable accessible TXT/PDF manuals, local cursor memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.6.0
+- **Version:** 2.6.1
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.6.1
+
+- **Targeted Auto-Update Startup Popup Fix:**
+  - Non-blocking background update check begins immediately on startup without delaying app launch or interrupting playback.
+  - When a new version is available, an accessible modal **Yes / No (`Da` / `Ne`)** popup appears immediately over the main window with the exact prompt message (*„Dostupna je nova verzija Dare World Radio. Da li želite da preuzmete i instalirate najnovije ažuriranje?“*), eliminating the need to press `Tab` or open Settings to confirm updates.
+  - Keyboard focus is automatically guaranteed on **Yes (`Da`)** so pressing `Enter` immediately begins download and installation; `Tab` / `Shift+Tab` cycle cleanly between buttons, and `Escape` closes the dialog cleanly.
+  - Native UIA Dialog semantics (`IsDialog=true`) ensure **NVDA**, **JAWS**, and **Windows Narrator** accurately announce the dialog title, message, version details, and focused button.
+  - Completely silent when up-to-date or offline, and fully backward-compatible for users updating from `2.1.0`–`2.6.0`.
 
 ---
 

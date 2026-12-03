@@ -4,6 +4,17 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.6.1] — 2026-12-03
+
+### Ciljana ispravka sistema za automatsko ažuriranje
+- **Trenutni iskačući dijalog pri pokretanju:** čim korisnik pokrene **Dare World Radio** i uđe u glavni prozor aplikacije, provera nove verzije se pokreće automatski u pozadini bez blokiranja pokretanja i bez veštačkog odlaganja. Ako je dostupna nova verzija, odmah se prikazuje modalni dijalog (*„Dostupna je nova verzija Dare World Radio. Da li želite da preuzmete i instalirate najnovije ažuriranje?“*) sa opcijama **Da** i **Ne**, bez potrebe da korisnik traži obaveštenje tasterom `Tab` ili ulazi u podešavanja.
+- **Automatski fokus tastature na „Da“:** pri otvaranju dijaloga fokus tastature je odmah i pouzdano postavljen na dugme **Da**, tako da pritisak na `Enter` odmah pokreće preuzimanje i instalaciju, `Tab` / `Shift+Tab` ciklično menjaju fokus između **Da** i **Ne**, a `Escape` zatvara dijalog i vraća fokus na glavni prozor.
+- **Potpuna UIA pristupačnost za NVDA, JAWS i Windows Narator:** dijalog koristi nativna UI Automation Dialog svojstva (`IsDialog=true`), jasne nazive naslova, poruke i dugmadi bez skrivenih suvišnih elemenata, kako bi čitači ekrana odmah i pravilno pročitali naslov, poruku i fokusirano dugme **Da**.
+- **Tiho ponašanje kada nema ažuriranja ili interneta:** kada nova verzija nije dostupna ili internet veza nije aktivna, ne prikazuje se nikakav dijalog niti greška koja ometa korišćenje radija.
+- **Puna kompatibilnost sa prethodnim verzijama:** izdanje `v2.6.1` je u potpunosti kompatibilno sa sistemom ažuriranja u verzijama `2.1.0`–`2.6.0` (Setup.exe, Portable.zip, Update.zip i `SHA256SUMS.txt`).
+
+---
+
 ## [2.6.0] — 2026-12-03
 
 ### Unapređenja, ispravke i nove funkcionalnosti

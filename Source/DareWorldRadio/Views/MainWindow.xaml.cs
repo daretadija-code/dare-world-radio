@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly TrayIconService _tray;
     private readonly bool _startMinimized;
     private bool _forceClose;
+    private UpdateReleaseInfo? _pendingStartupUpdateRelease;
 
     public MainWindow(MainViewModel vm, TrayIconService tray, bool startMinimized)
     {
@@ -72,7 +73,10 @@ public partial class MainWindow : Window
         if (!_startMinimized && IsVisible)
         {
             ScrollRestoredSelectionsIntoView();
-            FocusActiveNavigationTab();
+            if (!_vm.IsUpdateDialogOpen)
+            {
+                FocusActiveNavigationTab();
+            }
         }
     }
 
@@ -134,6 +138,13 @@ public partial class MainWindow : Window
             WindowState = WindowState.Normal;
         }
         Activate();
+
+        if (_pendingStartupUpdateRelease is not null)
+        {
+            var pending = _pendingStartupUpdateRelease;
+            _pendingStartupUpdateRelease = null;
+            Dispatcher.BeginInvoke(() => _vm.PromptPendingStartupUpdate(pending));
+        }
     }
 
     private void ForceExit()
@@ -451,6 +462,8 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
+            if (_vm.IsUpdateDialogOpen) return;
+
             if (listBox.Items.Count > 0 && listBox.SelectedIndex < 0)
             {
                 listBox.SelectedIndex = 0;
@@ -716,13 +729,25 @@ public partial class MainWindow : Window
 
     private bool ShowUpdatePromptDialog(UpdateReleaseInfo release)
     {
-        if (!IsVisible) return false;
+        if (!IsVisible)
+        {
+            _pendingStartupUpdateRelease = release;
+            return false;
+        }
+
+        _pendingStartupUpdateRelease = null;
         var activeOwner = OwnedWindows.Cast<Window>().LastOrDefault(w => w.IsVisible) ?? this;
         var dialog = new UpdatePromptWindow(release, _vm.UpdateService.CurrentVersion, _vm.Loc, _vm.AccessibilityService)
         {
             Owner = activeOwner
         };
         dialog.ShowDialog();
+
+        if (!dialog.UserConfirmedUpdate)
+        {
+            Activate();
+        }
+
         return dialog.UserConfirmedUpdate;
     }
 

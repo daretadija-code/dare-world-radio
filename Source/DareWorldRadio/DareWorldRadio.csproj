@@ -18,11 +18,11 @@
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić</Copyright>
-    <Version>2.6.0</Version>
-    <PackageVersion>2.6.0</PackageVersion>
-    <AssemblyVersion>2.6.0.0</AssemblyVersion>
-    <FileVersion>2.6.0.0</FileVersion>
-    <InformationalVersion>2.6.0</InformationalVersion>
+    <Version>2.6.1</Version>
+    <PackageVersion>2.6.1</PackageVersion>
+    <AssemblyVersion>2.6.1.0</AssemblyVersion>
+    <FileVersion>2.6.1.0</FileVersion>
+    <InformationalVersion>2.6.1</InformationalVersion>
     <NeutralLanguage>sr-Latn</NeutralLanguage>
   </PropertyGroup>
 

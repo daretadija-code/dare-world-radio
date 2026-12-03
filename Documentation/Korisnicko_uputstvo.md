@@ -1,7 +1,7 @@
-# Dare World Radio 2.6.0 — Korisničko uputstvo
+# Dare World Radio 2.6.1 — Korisničko uputstvo
 
 **Naziv programa:** Dare World Radio  
-**Verzija:** 2.6.0 (Datum izdanja: 03.12.2026.)  
+**Verzija:** 2.6.1 (Datum izdanja: 03.12.2026.)  
 **Autor:** Darko Tadić  
 **Kontakt / PayPal:** [dare.tadija@gmail.com](mailto:dare.tadija@gmail.com) | Telegram: https://t.me/Dare988 | GitHub: https://github.com/daretadija-code/dare-world-radio  
 **Platforma:** Windows 10 i Windows 11 (64-bit)  
@@ -48,7 +48,7 @@ Dare World Radio dostupan je u dve verzije:
 ## 2b. Automatsko ažuriranje (bez čarobnjaka) i ručno preuzimanje
 
 - **Proveri i instaliraj ažuriranje** (dostupno u **Podešavanja → Ažuriranja**, prečicom `Ctrl + U` ili u **O programu**): proverava zvanični GitHub Releases repozitorijum, prikazuje tip ažuriranja (malo ili veliko) i listu izmena, preuzima paket uz napredak 0–100%, proverava SHA-256 i integritet, čuva kopiju korisničkih podataka, automatski zatvara program, instalira novu verziju bez otvaranja instalacionog čarobnjaka, pokreće novu verziju, potvrđuje uspešan završetak pristupačnim dijalogom i uklanja stare automatski preuzete instalacione fajlove.
-- **Preuzmi novu verziju** (u **Podešavanja → Ažuriranja** i **O programu**): otvara zvaničnu GitHub stranicu za ručno preuzimanje instalacione EXE (`Dare World Radio 2.6.0 Setup.exe`) ili Portable ZIP (`Dare World Radio 2.6.0 Portable.zip`) verzije. Klasični čarobnjak se koristi isključivo za prvu instalaciju programa (uz automatsko prepoznavanje jezika Windows-a i potvrdu pri odbijanju licence).
+- **Preuzmi novu verziju** (u **Podešavanja → Ažuriranja** i **O programu**): otvara zvaničnu GitHub stranicu za ručno preuzimanje instalacione EXE (`Dare World Radio 2.6.1 Setup.exe`) ili Portable ZIP (`Dare World Radio 2.6.1 Portable.zip`) verzije. Klasični čarobnjak se koristi isključivo za prvu instalaciju programa (uz automatsko prepoznavanje jezika Windows-a i potvrdu pri odbijanju licence).
 - **Preuzimanje kompletnog uputstva (TXT i PDF):** u **Podešavanja → Pomoć** dostupno je posebno dugme za preuzimanje kompletnog pristupačnog uputstva u TXT i PDF formatu na svih 17 jezika.
 
 ---

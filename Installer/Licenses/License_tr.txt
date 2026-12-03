@@ -1,7 +1,7 @@
-﻿SON KULLANICI YAZILIM LİSANS SÖZLEŞMESİ — DARE WORLD RADIO
+SON KULLANICI YAZILIM LİSANS SÖZLEŞMESİ — DARE WORLD RADIO
 
 Uygulama Adı: Dare World Radio
-Sürüm: 2.6.0
+Sürüm: 2.6.1
 Yayın Tarihi: 2026-12-03
 Geliştirici ve Telif Hakkı Sahibi: Darko Tadić
 Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.

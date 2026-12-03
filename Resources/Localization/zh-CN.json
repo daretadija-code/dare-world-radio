@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "来自塞尔维亚和世界各地的网络广播电台",
-  "App_Version": "版本：2.6.0",
+  "App_Version": "版本：2.6.1",
   "App_ReleaseDate": "发布日期：2026-12-03",
   "App_Author": "作者：Darko Tadić",
   "App_Copyright": "版权所有：© 2026 Darko Tadić。保留所有权利。",
@@ -494,6 +494,6 @@
   "Cat_RecentlyAdded": "最新添加的电台",
   "Btn_Yes": "是",
   "Btn_No": "否",
-  "Update_StartupPromptMessage": "发现新版本的 Dare World Radio。您现在要更新应用程序吗？",
+  "Update_StartupPromptMessage": "发现新版本的 Dare World Radio。您要下载并安装最新更新吗？",
   "Update_Status_ReadyToApply": "更新已下载完成（100%）并准备好安装。请点击“确定”以关闭程序并开始更新。"
 }
