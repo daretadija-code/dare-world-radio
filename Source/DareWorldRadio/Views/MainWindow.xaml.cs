@@ -38,6 +38,8 @@ public partial class MainWindow : Window
         _vm.OpenLicenseDialogRequested += (_, _) => OpenLicenseWindow();
         _vm.OpenDonationDialogRequested += (_, _) => OpenDonationWindow();
         _vm.OpenUpdateDialogRequested += OpenUpdateWindow;
+        _vm.OpenUpdateDialogWithAutoStartRequested += OpenUpdateWindowWithAutoStart;
+        _vm.PromptUpdateAvailableRequested += ShowUpdatePromptDialog;
         _vm.PostUpdateDialogRequested += ShowPostUpdateResultDialog;
         _vm.ExitApplicationRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
         _vm.TextPromptRequested += ShowTextPrompt;
@@ -526,7 +528,7 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             if (e.IsRepeat || _vm.SelectedStation is null) return;
-            await _vm.ToggleOrPlayStationAsync(_vm.SelectedStation);
+            await _vm.ToggleOrPlaySelectedAsync();
         }
         else if (e.Key == Key.Back && _vm.IsFacetPaneVisible)
         {
@@ -568,7 +570,7 @@ public partial class MainWindow : Window
             if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
             {
                 _vm.SelectedStation = st;
-                await _vm.ToggleOrPlayStationAsync(st);
+                await _vm.ToggleOrPlaySelectedAsync();
             }
         }
     }
@@ -587,7 +589,7 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             if (e.IsRepeat || _vm.SelectedCustomStation is null) return;
-            await _vm.ToggleOrPlayStationAsync(_vm.SelectedCustomStation);
+            await _vm.ToggleOrPlaySelectedAsync();
         }
     }
 
@@ -605,7 +607,7 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             if (e.IsRepeat || _vm.SelectedHistoryEntry is null) return;
-            await _vm.ToggleOrPlayHistoryEntryAsync(_vm.SelectedHistoryEntry);
+            await _vm.ToggleOrPlaySelectedAsync();
         }
     }
 
@@ -622,7 +624,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && _vm.SelectedRecording is not null)
         {
             e.Handled = true;
-            await _vm.PlaySelectedRecordingAsync(_vm.SelectedRecording);
+            await _vm.ToggleOrPlaySelectedAsync();
         }
     }
 
@@ -699,11 +701,29 @@ public partial class MainWindow : Window
     }
 
     private bool OpenUpdateWindow(UpdateReleaseInfo release)
+        => OpenUpdateWindowWithAutoStart(release, autoStartDownload: false);
+
+    private bool OpenUpdateWindowWithAutoStart(UpdateReleaseInfo release, bool autoStartDownload)
     {
         var activeOwner = OwnedWindows.Cast<Window>().LastOrDefault(w => w.IsVisible) ?? this;
-        var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = activeOwner };
+        var dialog = new UpdateWindow(_vm.UpdateService, release, _vm.Loc, _vm.AccessibilityService, _vm.LogService, autoStartDownload)
+        {
+            Owner = activeOwner
+        };
         dialog.ShowDialog();
         return dialog.ExitApplicationForUpdate;
+    }
+
+    private bool ShowUpdatePromptDialog(UpdateReleaseInfo release)
+    {
+        if (!IsVisible) return false;
+        var activeOwner = OwnedWindows.Cast<Window>().LastOrDefault(w => w.IsVisible) ?? this;
+        var dialog = new UpdatePromptWindow(release, _vm.UpdateService.CurrentVersion, _vm.Loc, _vm.AccessibilityService)
+        {
+            Owner = activeOwner
+        };
+        dialog.ShowDialog();
+        return dialog.UserConfirmedUpdate;
     }
 
     private void ShowPostUpdateResultDialog(string primaryMessage, string? detailMessage, bool isError)

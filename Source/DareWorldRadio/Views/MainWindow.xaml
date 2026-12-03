@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.5.0"
+        Title="Dare World Radio 2.6.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -204,18 +204,19 @@
                         </WrapPanel>
                     </Grid>
 
-                    <!-- Row 1: Search Scope + Search Box + Search Button + Clear Filters -->
+                    <!-- Row 1: Search Scope + Search Box + Quick Clear + Search Button + Clear Filters -->
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
                         <ComboBox x:Name="SearchFieldComboBox"
                                   Grid.Column="0"
-                                  Width="190"
+                                  Width="195"
                                   Margin="0,0,8,0"
                                   ItemsSource="{Binding SearchFieldOptions}"
                                   SelectedItem="{Binding SelectedSearchField}"
@@ -229,14 +230,24 @@
                                  AutomationProperties.HelpText="{Binding Loc[Search_Placeholder]}"
                                  KeyDown="SearchTextBox_KeyDown"/>
 
-                        <Button Grid.Column="2"
+                        <Button x:Name="ClearSearchTextButton"
+                                Grid.Column="2"
+                                Content="✕"
+                                Padding="10,6"
+                                Margin="6,0,0,0"
+                                Command="{Binding ClearSearchTextCommand}"
+                                Visibility="{Binding SearchText, Converter={StaticResource StrToVis}}"
+                                ToolTip="{Binding Loc[Search_ClearText]}"
+                                AutomationProperties.Name="{Binding Loc[Search_ClearText]}"/>
+
+                        <Button Grid.Column="3"
                                 Content="{Binding Loc[Search_Button]}"
                                 Command="{Binding ExecuteSearchCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Margin="8,0,0,0"
                                 AutomationProperties.Name="{Binding Loc[Search_Button]}"/>
 
-                        <Button Grid.Column="3"
+                        <Button Grid.Column="4"
                                 Content="{Binding Loc[Search_Clear]}"
                                 Command="{Binding ClearFiltersCommand}"
                                 Margin="6,0,0,0"
@@ -728,7 +739,22 @@
 
                     <!-- Station Action Toolbar -->
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                        <Button x:Name="ToolbarPlayStopButton"
+                                Content="{Binding PlayStopButtonText}"
+                                Command="{Binding ToggleOrPlaySelectedCommand}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
+                                AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                         <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,0">
                             <Button.Style>
@@ -905,7 +931,7 @@
                                          KeyDown="StationsListBox_KeyDown">
                                     <ListBox.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                            <MenuItem Header="{Binding PlayStopButtonText}" Command="{Binding ToggleOrPlaySelectedCommand}" AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <Separator/>
                                             <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
@@ -1027,7 +1053,22 @@
                             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                                 <TextBlock Text="{Binding Loc[MyStations_Subtitle]}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <WrapPanel>
-                                    <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                                    <Button x:Name="MyStationsPlayStopButton"
+                                            Content="{Binding PlayStopButtonText}"
+                                            Command="{Binding ToggleOrPlaySelectedCommand}"
+                                            Margin="0,0,8,0"
+                                            AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
+                                            AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                     <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_AddStation]}"/>
                                     <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
@@ -1321,7 +1362,22 @@
 
                     <WrapPanel Grid.Row="0" Margin="0,0,0,10" VerticalAlignment="Center">
                         <CheckBox Content="{Binding Loc[History_EnableSaving]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,0,16,0" VerticalAlignment="Center"/>
-                        <Button Content="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                        <Button x:Name="HistoryPlayStopButton"
+                                Content="{Binding PlayStopButtonText}"
+                                Command="{Binding ToggleOrPlaySelectedCommand}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
+                                AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                         <Button Content="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_DeleteEntry]}"/>
                         <Button Content="{Binding Loc[Btn_ClearHistory]}" Command="{Binding ClearAllHistoryCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_ClearHistory]}"/>
@@ -1452,11 +1508,21 @@
                             Padding="9,6"
                             AutomationProperties.Name="{Binding Loc[Btn_PrevStation]}"/>
                     <Button x:Name="PlayBarButton"
-                            Content="{Binding Loc[Btn_Play]}"
-                            Command="{Binding PlaySelectedCommand}"
-                            Style="{StaticResource PrimaryButtonStyle}"
+                            Content="{Binding PlayStopButtonText}"
+                            Command="{Binding ToggleOrPlaySelectedCommand}"
                             Margin="0,0,6,0"
-                            AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
+                            AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
+                            AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button x:Name="PauseBarButton"
                             Command="{Binding PlayPauseCommand}"
                             Margin="0,0,6,0">

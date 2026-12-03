@@ -300,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.5.0", license);
+            Assert.Contains("2.6.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -359,12 +359,12 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.5.0", LicenseContentProvider.AppVersion);
-        Assert.True(UpdateService.IsNewerVersion("2.4.0", "2.5.0"));
-        Assert.True(UpdateService.IsNewerVersion("2.5.0", "v2.5.1"));
-        Assert.True(UpdateService.IsNewerVersion("2.5.0", "v3.0.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.5.0", "v2.5.0"));
-        Assert.False(UpdateService.IsNewerVersion("2.5.0", "v2.4.0"));
+        Assert.Equal("2.6.0", LicenseContentProvider.AppVersion);
+        Assert.True(UpdateService.IsNewerVersion("2.5.0", "2.6.0"));
+        Assert.True(UpdateService.IsNewerVersion("2.6.0", "v2.6.1"));
+        Assert.True(UpdateService.IsNewerVersion("2.6.0", "v3.0.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.6.0", "v2.6.0"));
+        Assert.False(UpdateService.IsNewerVersion("2.6.0", "v2.5.0"));
 
         // 2. Strict official GitHub repo URL validation
         Assert.True(UpdateService.IsTrustedOfficialDownloadUrl(
@@ -820,9 +820,9 @@ public sealed class DareWorldRadioTests : IDisposable
         Assert.Equal("London", stations[2].City);
         Assert.Equal("Berlin", stations[3].City);
 
-        // Verify all 6 categories classify and query cleanly
+        // Verify all 7 categories (including RecentlyAdded) classify and query cleanly
         var catCounts = await db.GetCategoryCountsAsync(onlyWorking: true);
-        Assert.Equal(6, catCounts.Count);
+        Assert.Equal(7, catCounts.Count);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.National).Count >= 1);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Local).Count >= 1);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.News).Count >= 1);
@@ -838,6 +838,21 @@ public sealed class DareWorldRadioTests : IDisposable
         // Verify OnlyWorking filters out broken station
         var workingOnly = await db.QueryStationsAsync(new StationQuery { OnlyWorking = true });
         Assert.DoesNotContain(workingOnly.Items, s => s.StationUuid == "cat-broken");
+
+        // Verify SyncRadioBrowserStationsAsync prevented cat-1-dup from being inserted in the first place
+        Assert.Null(await db.GetStationByUuidAsync("cat-1-dup"));
+
+        // Inject a legacy duplicate row directly to verify CleanupDuplicatesAndBrokenStationsAsync removes both duplicates and broken entries
+        using (var rawConn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_paths.DatabaseFilePath}"))
+        {
+            rawConn.Open();
+            using var insDup = rawConn.CreateCommand();
+            insDup.CommandText = """
+                INSERT INTO stations (station_uuid, name, name_lower, url, url_resolved, country, country_code, continent, city, tags, language, votes, click_count, last_check_ok, is_custom)
+                VALUES ('cat-1-legacy-dup', 'Radio Beograd 1 Legacy Copy', 'radio beograd 1 legacy copy', 'https://rts.example.com/rb1.mp3/', 'https://rts.example.com/rb1.mp3/', 'Serbia', 'RS', 'Europe', 'Beograd', 'news', 'serbian', 100, 50, 1, 0);
+                """;
+            insDup.ExecuteNonQuery();
+        }
 
         // Verify CleanupDuplicatesAndBrokenStationsAsync removes 1 duplicate + 1 broken station
         var (dupsRemoved, brokenRemoved) = await db.CleanupDuplicatesAndBrokenStationsAsync();
@@ -1092,7 +1107,7 @@ public sealed class DareWorldRadioTests : IDisposable
         var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
         Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
         var issContent = await File.ReadAllTextAsync(issPath);
-        Assert.Contains("#define MyAppVersion \"2.5.0\"", issContent);
+        Assert.Contains("#define MyAppVersion \"2.6.0\"", issContent);
         Assert.Contains("DisableWelcomePage=no", issContent);
         Assert.Contains("ShowLanguageDialog=no", issContent);
         Assert.Contains("if WizardSilent then", issContent);

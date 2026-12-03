@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using DareWorldRadio.Services;
 
 namespace DareWorldRadio.Views;
@@ -12,17 +13,22 @@ public partial class UpdateWindow : Window
     private readonly AccessibilityService _a11y;
     private readonly LogService _log;
     private readonly string _languageCode;
+    private readonly bool _autoStartDownload;
     private CancellationTokenSource? _downloadCts;
+    private string? _verifiedDownloadedFilePath;
+    private bool _isReadyToApply;
     private bool _isBusy;
 
     public bool ExitApplicationForUpdate { get; private set; }
+    public bool IsReadyToApply => _isReadyToApply;
 
     public UpdateWindow(
         UpdateService updateService,
         UpdateReleaseInfo release,
         LocalizationService loc,
         AccessibilityService a11y,
-        LogService log)
+        LogService log,
+        bool autoStartDownload = false)
     {
         InitializeComponent();
         _updateService = updateService;
@@ -31,6 +37,7 @@ public partial class UpdateWindow : Window
         _a11y = a11y;
         _log = log;
         _languageCode = loc.CurrentLanguageCode;
+        _autoStartDownload = autoStartDownload;
         DataContext = loc;
         FlowDirection = loc.CurrentFlowDirection;
         Language = loc.CurrentXmlLanguage;
@@ -63,6 +70,11 @@ public partial class UpdateWindow : Window
         _a11y.PushModalLiveRegions(UpdateLivePoliteText, UpdateLiveAssertiveText);
         UpdateNowButton.Focus();
         _a11y.Announce(_loc.Format("Update_A11y_Available", _release.Version));
+
+        if (_autoStartDownload)
+        {
+            Dispatcher.BeginInvoke(() => _ = StartDownloadAndVerifyAsync());
+        }
     }
 
     private void Window_Closed(object? sender, EventArgs e)
@@ -95,15 +107,28 @@ public partial class UpdateWindow : Window
     {
         if (_isBusy) return;
 
+        if (_isReadyToApply && !string.IsNullOrWhiteSpace(_verifiedDownloadedFilePath))
+        {
+            await ApplyVerifiedUpdateAndCloseAsync();
+            return;
+        }
+
+        await StartDownloadAndVerifyAsync();
+    }
+
+    private async Task StartDownloadAndVerifyAsync()
+    {
+        if (_isBusy) return;
+
         _isBusy = true;
+        _isReadyToApply = false;
+        _verifiedDownloadedFilePath = null;
         UpdateNowButton.IsEnabled = false;
         OpenGitHubButton.IsEnabled = false;
         DownloadProgressBar.Visibility = Visibility.Visible;
         ProgressPercentText.Visibility = Visibility.Visible;
-        DownloadProgressBar.Value = 0;
-        ProgressPercentText.Text = "0%";
-        StatusMessageText.Text = _loc["Update_Status_Downloading"];
-        _a11y.Announce(_loc["Update_Status_Downloading"]);
+        UpdateProgressDisplay(0, _loc["Update_Status_Downloading"]);
+        _a11y.Announce(_loc.Format("Update_Status_DownloadingPct", 0));
 
         _downloadCts?.Dispose();
         _downloadCts = new CancellationTokenSource();
@@ -112,20 +137,20 @@ public partial class UpdateWindow : Window
         {
             var lastAnnouncedMilestone = 0;
 
-            // Stage 1: Download (0% -> 75%) + SHA-256 & integrity check (75% -> 82%)
+            // Stage 1: Download (0% -> 95%) + SHA-256 & package integrity verification (95% -> 100%)
             var downloadProgress = new Progress<double>(rawPct =>
             {
                 Dispatcher.BeginInvoke(() =>
                 {
                     var mappedPct = rawPct >= 99.5
-                        ? 80.0
-                        : Math.Clamp(rawPct * 0.75, 0, 75.0);
+                        ? 96.0
+                        : Math.Clamp(rawPct * 0.95, 0, 95.0);
 
-                    DownloadProgressBar.Value = mappedPct;
-                    ProgressPercentText.Text = $"{mappedPct:0}%";
-                    StatusMessageText.Text = rawPct >= 99.5
+                    var status = rawPct >= 99.5
                         ? _loc["Update_Status_VerifyingSha256"]
                         : _loc.Format("Update_Status_DownloadingPct", $"{mappedPct:0}");
+
+                    UpdateProgressDisplay(mappedPct, status);
 
                     var milestone = (int)(mappedPct / 25.0) * 25;
                     if (milestone >= 25 && milestone <= 75 && milestone > lastAnnouncedMilestone)
@@ -148,24 +173,58 @@ public partial class UpdateWindow : Window
                 return;
             }
 
-            // Stage 2: Backup, staging & wizard-free automatic installation (82% -> 100%)
+            // Download & SHA-256 integrity verification reached 100%: present Ready state and wait for user to press OK ("U redu")
+            _verifiedDownloadedFilePath = downloadResult.DownloadedFilePath;
+            _isReadyToApply = true;
+
+            var readyMessage = _loc["Update_Status_ReadyToApply"];
+            UpdateProgressDisplay(100, readyMessage);
+
+            UpdateNowButton.Content = _loc["Btn_Ok"];
+            AutomationProperties.SetName(UpdateNowButton, _loc["Btn_Ok"]);
+            UpdateNowButton.IsEnabled = true;
+            UpdateNowButton.IsDefault = true;
+            UpdateNowButton.Focus();
+
+            _a11y.Announce(readyMessage, assertive: true);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Error during update download.", ex);
+            StatusMessageText.Text = _loc["Update_Err_DownloadFailed"];
+            _a11y.AnnounceError(StatusMessageText.Text);
+            EnableRetryState();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ApplyVerifiedUpdateAndCloseAsync()
+    {
+        if (_isBusy || string.IsNullOrWhiteSpace(_verifiedDownloadedFilePath)) return;
+
+        _isBusy = true;
+        UpdateNowButton.IsEnabled = false;
+        LaterButton.IsEnabled = false;
+        OpenGitHubButton.IsEnabled = false;
+
+        try
+        {
             var installProgress = new Progress<UpdateProgressReport>(report =>
             {
                 Dispatcher.BeginInvoke(() =>
                 {
-                    DownloadProgressBar.Value = Math.Clamp(report.Percent, 0, 100);
-                    ProgressPercentText.Text = $"{report.Percent:0}%";
-                    StatusMessageText.Text = _loc[report.StageKey];
+                    UpdateProgressDisplay(Math.Clamp(report.Percent, 0, 100), _loc[report.StageKey]);
                 });
             });
 
             StatusMessageText.Text = _loc["Update_Status_VerifiedInstalling"];
-            DownloadProgressBar.Value = 82;
-            ProgressPercentText.Text = "82%";
             _a11y.Announce(_loc["Update_Status_VerifiedInstalling"]);
 
             var installResult = await Task.Run(() => _updateService.LaunchVerifiedUpdate(
-                downloadResult.DownloadedFilePath,
+                _verifiedDownloadedFilePath,
                 _release.Version,
                 _release.DeliveryMode,
                 _languageCode,
@@ -178,17 +237,13 @@ public partial class UpdateWindow : Window
                     : _loc["Update_Err_InstallFailed"];
                 StatusMessageText.Text = errMsg;
                 _a11y.AnnounceError(errMsg);
+                LaterButton.IsEnabled = true;
                 EnableRetryState();
                 return;
             }
 
-            DownloadProgressBar.Value = 100;
-            ProgressPercentText.Text = "100%";
-            StatusMessageText.Text = _loc["Update_Status_RestartingForUpdate"];
+            UpdateProgressDisplay(100, _loc["Update_Status_RestartingForUpdate"]);
             _a11y.Announce(_loc["Update_Status_RestartingForUpdate"]);
-
-            // Brief pause so user & screen reader observe 100% before automatic shutdown & restart
-            await Task.Delay(350);
 
             ExitApplicationForUpdate = installResult.ShouldExitApplication;
             DialogResult = true;
@@ -196,9 +251,10 @@ public partial class UpdateWindow : Window
         }
         catch (Exception ex)
         {
-            _log.Error("Error during update execution.", ex);
-            StatusMessageText.Text = _loc["Update_Err_DownloadFailed"];
+            _log.Error("Error launching external updater.", ex);
+            StatusMessageText.Text = _loc["Update_Err_InstallFailed"];
             _a11y.AnnounceError(StatusMessageText.Text);
+            LaterButton.IsEnabled = true;
             EnableRetryState();
         }
         finally
@@ -207,10 +263,21 @@ public partial class UpdateWindow : Window
         }
     }
 
+    private void UpdateProgressDisplay(double percent, string statusText)
+    {
+        var clamped = Math.Clamp(percent, 0, 100);
+        DownloadProgressBar.Value = clamped;
+        ProgressPercentText.Text = $"{clamped:0}%";
+        StatusMessageText.Text = statusText;
+        AutomationProperties.SetName(DownloadProgressBar, $"{_loc["Update_ProgressLabel"]}: {clamped:0}%");
+    }
+
     private void EnableRetryState()
     {
+        _isReadyToApply = false;
+        _verifiedDownloadedFilePath = null;
         UpdateNowButton.Content = _loc["Update_Btn_Retry"];
-        System.Windows.Automation.AutomationProperties.SetName(UpdateNowButton, _loc["Update_Btn_Retry"]);
+        AutomationProperties.SetName(UpdateNowButton, _loc["Update_Btn_Retry"]);
         UpdateNowButton.IsEnabled = true;
         OpenGitHubButton.IsEnabled = true;
     }

@@ -4,6 +4,47 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.6.0] — 2026-12-03
+
+### Unapređenja, ispravke i nove funkcionalnosti
+
+#### 1. Značajno proširenje i verifikacija baze radio-stanica iz više izvora (65.377 stanica)
+- Postojeća SQLite baza ([Database/dare_world_radio.db](Database/dare_world_radio.db)) proširena je sa **60.432** na **65.377** jedinstvenih radio-stanica iz **234** države i **3.877** gradova (**+4.945** novih proverenih stanica, **0** dupliranih URL adresa, `PRAGMA integrity_check: ok`).
+- Pored zvaničnog **Radio Browser API** kataloga (`radio-browser.info`), istraženi su dodatni regionalni izvori uz strogo poštovanje `robots.txt` i uslova korišćenja, pri čemu su uspešno iskorišćeni **Radio Skala** (`radioskala.com`, +94 proverene stanice), **Radio Balkan** (`radiobalkan.net`, +84 proverene stanice) i **Balkan Radio** (`stream.balkanradio.cc`, +65 proverenih stanica), uz direktno live testiranje strimova pre ubacivanja u bazu.
+- **Značajno proširenje Ex-YU i balkanskih država (+457 novih proverenih stanica, od čega +298 iz Ex-YU):**
+  - **Srbija (RS):** 354 → **503** (+149)
+  - **Hrvatska (HR):** 263 → **329** (+66)
+  - **Bosna i Hercegovina (BA):** 162 → **179** (+17)
+  - **Severna Makedonija (MK):** 43 → **54** (+11)
+  - **Crna Gora (ME):** 62 → **70** (+8)
+  - **Slovenija (SI):** 120 → **127** (+7)
+  - **Grčka (GR):** 1.946 → **2.045** (+99)
+  - **Rumunija (RO):** 863 → **900** (+37)
+  - **Turska (TR):** 711 → **740** (+29)
+  - **Mađarska (HU):** 344 → **360** (+16)
+  - **Bugarska (BG):** 320 → **335** (+15)
+  - **Albanija (AL):** 109 → **112** (+3)
+- Dodata evidencija izvora (`source`) i vremena dodavanja (`added_at_utc`) za svaku stanicu, nova kategorija **„Najnovije dodate radio-stanice“**, kao i zaštita od ponovnog ubacivanja duplikata i očuvanje stanica iz svih izvora pri osvežavanju baze.
+
+#### 2. Popravka dugmeta „Pusti / Zaustavi“ i potpuno usklađivanje miša i tastera `Enter`
+- Dugme za reprodukciju u plejer traci, traci radnji liste stanica, Mojim radio-stanicama i Istoriji sada poziva **potpuno istu jedinstvenu funkciju** (`ToggleOrPlaySelectedCommand`) kao i taster `Enter`.
+- Klikom mišem na dugme **Pusti** pokreće se izabrana radio-stanica, a dugme odmah menja naziv i stanje u **Zaustavi**; ponovnim klikom na **Zaustavi** reprodukcija se prekida i dugme se vraća u **Pusti**.
+- Izbor druge stanice tokom reprodukcije i pritisak na `Enter` ili klik na dugme čisto zaustavlja prethodnu i pokreće novu stanicu bez dvostrukog pokretanja i bez zamrzavanja aplikacije (dodato trenutno otkazivanje prethodnog razrešavanja URL-a u `RadioPlayerService`).
+- Potpuna pristupačnost za **NVDA**, **JAWS** i **Windows Narator**: dinamičko ažuriranje `AutomationProperties.Name`, `AutomationProperties.ItemStatus` i UIA `LiveRegion` objava stanja.
+
+#### 3. Veliko unapređenje pretrage i SQLite FTS5 indeksiranja
+- Uvedena je SQLite **FTS5** tabela za pretragu punog teksta (`stations_fts`) sa automatskim trigger-ima i normalizovanim kolonama (`name_norm`, `city_norm`, `tags_norm`, `language_norm`), čime pretraga baze od preko 65.000 stanica radi trenutno (u nekoliko milisekundi) već tokom kucanja.
+- Dodat je novi opseg pretrage **Jezik** (`SearchField.Language`) uz podršku za lokalizovane nazive jezika (*srpski*, *hrvatski*, *engleski*, *nemački* itd.), kao i brzo dugme za brisanje teksta pretrage (`✕`).
+- Potpuno podržana pretraga bez obzira na velika/mala slova, dijakritičke znake (`č, ć, š, ž, đ`), latinicu i ćirilicu (*Beograd / Београд*, *Srbija / Србија*, *Sarajevo / Сарајево*, *Naxi*, *Ex Yu / Ex-YU*), delove naziva i rangiranje po relevantnosti.
+
+#### 4. Unapređeni sistem automatskog ažuriranja preko GitHub Releases
+- Pri pokretanju programa automatski se proverava najnovije GitHub izdanje bez ikakvog obaveštenja kada je aplikacija već ažurirana i bez prekidanja slušanja radija.
+- Kada je dostupna nova verzija, prikazuje se pristupačan dijalog **„Dostupna je nova verzija Dare World Radio. Da li želite da ažurirate aplikaciju sada?“** sa dugmadima **Da** i **Ne**.
+- Izborom **Da** pokreće se preuzimanje sa prikazom napretka **0–100%** i pristupačnim čitanjem za **NVDA**, **JAWS** i **Windows Narator** uz obaveznu **SHA-256** i proveru integriteta paketa.
+- Kada preuzimanje i verifikacija dostignu **100%**, prikazuje se poruka da je ažuriranje spremno i fokus se postavlja na dugme **U redu**; klikom na **U redu** glavna aplikacija se zatvara, poseban updater zamenjuje fajlove (čuvajući bazu, omiljene i podešavanja, uz automatski povratak na prethodnu verziju u slučaju greške) i automatski pokreće novu verziju radija.
+
+---
+
 ## [2.5.0] — 2026-12-02
 
 ### Unapređenja i nove funkcionalnosti

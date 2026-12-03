@@ -110,6 +110,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenLicenseDialogRequested;
     public event EventHandler? OpenDonationDialogRequested;
     public event Func<UpdateReleaseInfo, bool>? OpenUpdateDialogRequested;
+    public event Func<UpdateReleaseInfo, bool, bool>? OpenUpdateDialogWithAutoStartRequested;
+    public event Func<UpdateReleaseInfo, bool>? PromptUpdateAvailableRequested;
     public event Action<string, string?, bool>? PostUpdateDialogRequested;
     public event EventHandler? ExitApplicationRequested;
     public event Func<string, string, string?>? TextPromptRequested;
@@ -514,6 +516,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Country, _loc["Search_Scope_Country"]));
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.City, _loc["Search_Scope_City"]));
         SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Genre, _loc["Search_Scope_Genre"]));
+        SearchFieldOptions.Add(new OptionItem<SearchField>(SearchField.Language, _loc["Search_Scope_Language"]));
         _suppressFilterReload = true;
         SelectedSearchField = SearchFieldOptions.FirstOrDefault(o => o.Value == currentField) ?? SearchFieldOptions[0];
         _suppressFilterReload = false;
@@ -611,6 +614,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             foreach (var s in CustomStations) s.RefreshLocalizedProperties();
 
             UpdatePlaybackStatusLocalization(_player.Status);
+            NotifyPlayStopButtonStateChanged();
             PageSummaryText = _loc.Format("Page_Format", CurrentPage, TotalPages, $"{TotalMatchingStations:N0}");
             _ = LoadFilterDropdownsAsync();
             _ = RefreshStatsAndHomeAsync();
@@ -698,10 +702,41 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedStationChanged(RadioStation? value)
     {
+        NotifyPlayStopButtonStateChanged();
         if (!_isInitializing && !_isRestoringNavigationState && value is not null)
         {
             ScheduleSaveNavigationState();
         }
+    }
+
+    partial void OnSelectedHistoryEntryChanged(ListeningHistoryEntry? value)
+    {
+        NotifyPlayStopButtonStateChanged();
+    }
+
+    partial void OnSelectedRecordingChanged(RecordingItem? value)
+    {
+        NotifyPlayStopButtonStateChanged();
+    }
+
+    partial void OnIsPlayingChanged(bool value)
+    {
+        NotifyPlayStopButtonStateChanged();
+    }
+
+    partial void OnIsPausedChanged(bool value)
+    {
+        NotifyPlayStopButtonStateChanged();
+    }
+
+    partial void OnCurrentStationChanged(RadioStation? value)
+    {
+        NotifyPlayStopButtonStateChanged();
+    }
+
+    partial void OnPlaybackStatusTextChanged(string value)
+    {
+        NotifyPlayStopButtonStateChanged();
     }
 
     private void PushNavigationSnapshot()
@@ -779,6 +814,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(PrimaryFacetHeader));
         OnPropertyChanged(nameof(SecondaryFacetHeader));
         OnPropertyChanged(nameof(StationListAccessibleName));
+        NotifyPlayStopButtonStateChanged();
     }
 
     public async Task LoadActiveSectionAsync(string? restorePrimaryKey = null, string? restoreSecondaryKey = null)
@@ -1336,7 +1372,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             try
             {
-                await Task.Delay(260, ct);
+                await Task.Delay(120, ct);
                 if (ct.IsCancellationRequested) return;
                 await RunOnUiAsync(async () =>
                 {
@@ -1350,6 +1386,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             catch (OperationCanceledException) { }
         }, ct);
+    }
+
+    [RelayCommand]
+    public async Task ClearSearchTextAsync()
+    {
+        _searchDebounceCts?.Cancel();
+        if (string.IsNullOrEmpty(SearchText)) return;
+        _suppressFilterReload = true;
+        SearchText = string.Empty;
+        _suppressFilterReload = false;
+        CurrentPage = 1;
+        await ExecuteSearchInternalAsync(focusResults: false);
+        _a11y.Announce(_loc["Search_Cleared"]);
     }
 
     [RelayCommand]
@@ -2249,11 +2298,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var favs = await _db.GetFavoritesAsync(string.IsNullOrWhiteSpace(catId) ? null : catId);
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            var q = SearchText.Trim();
+            var normQuery = CountryLocalizationService.NormalizeSearchFieldText(SearchText);
+            var terms = normQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             favs = favs.Where(s =>
-                s.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                s.Country.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                s.Tags.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            {
+                var blob = CountryLocalizationService.BuildSearchBlob(
+                    s.Name, s.CountryCode, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
+                return terms.All(t => blob.Contains(t, StringComparison.Ordinal));
+            }).ToList();
         }
 
         RunOnUi(() =>
@@ -2476,6 +2528,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedCustomStationChanged(RadioStation? value)
     {
+        NotifyPlayStopButtonStateChanged();
         if (value is null) return;
         CustomEditUuid = value.StationUuid;
         CustomName = value.Name;
@@ -2595,6 +2648,137 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ==================== PLAYBACK CONTROLS ====================
 
+    public bool IsAnyPlaybackActive =>
+        IsPlaying || _player.Status is PlaybackStatus.Playing
+            or PlaybackStatus.Connecting
+            or PlaybackStatus.Buffering
+            or PlaybackStatus.Reconnecting;
+
+    private RadioStation? ResolveActiveTargetStation()
+    {
+        return ActiveSection == NavigationSection.MyStations
+            ? SelectedCustomStation ?? CurrentStation
+            : SelectedStation ?? CurrentStation;
+    }
+
+    public bool IsPlayStopButtonActive
+    {
+        get
+        {
+            if (ActiveSection == NavigationSection.Recordings && SelectedRecording is not null)
+            {
+                return IsAnyPlaybackActive &&
+                       string.Equals(_player.CurrentLocalFilePath, SelectedRecording.FilePath, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (ActiveSection == NavigationSection.History && SelectedHistoryEntry is not null)
+            {
+                return IsAnyPlaybackActive &&
+                       CurrentStation is not null &&
+                       string.Equals(CurrentStation.StationUuid, SelectedHistoryEntry.StationUuid, StringComparison.OrdinalIgnoreCase);
+            }
+
+            var target = ResolveActiveTargetStation();
+            return target is not null && IsStationCurrentlyActive(target);
+        }
+    }
+
+    public string PlayStopButtonText => IsPlayStopButtonActive ? _loc["Btn_Stop"] : _loc["Btn_Play"];
+
+    public string PlayStopButtonItemStatus => IsPlayStopButtonActive ? PlaybackStatusText : _loc["Status_Stopped"];
+
+    public string PlayStopButtonAccessibleName
+    {
+        get
+        {
+            var targetName = ActiveSection switch
+            {
+                NavigationSection.Recordings => SelectedRecording?.DisplayName ?? CurrentStation?.Name ?? string.Empty,
+                NavigationSection.History => SelectedHistoryEntry?.StationName ?? CurrentStation?.Name ?? string.Empty,
+                _ => ResolveActiveTargetStation()?.Name ?? string.Empty
+            };
+
+            if (IsPlayStopButtonActive)
+            {
+                return string.IsNullOrWhiteSpace(targetName)
+                    ? $"{_loc["Btn_Stop"]} ({PlaybackStatusText})"
+                    : $"{_loc["Btn_Stop"]} — {targetName} ({PlaybackStatusText})";
+            }
+
+            return string.IsNullOrWhiteSpace(targetName)
+                ? _loc["Btn_Play"]
+                : $"{_loc["Btn_Play"]} — {targetName}";
+        }
+    }
+
+    public void NotifyPlayStopButtonStateChanged()
+    {
+        OnPropertyChanged(nameof(IsAnyPlaybackActive));
+        OnPropertyChanged(nameof(IsPlayStopButtonActive));
+        OnPropertyChanged(nameof(PlayStopButtonText));
+        OnPropertyChanged(nameof(PlayStopButtonItemStatus));
+        OnPropertyChanged(nameof(PlayStopButtonAccessibleName));
+    }
+
+    /// <summary>
+    /// Unified playback toggle shared by BOTH the Play/Stop mouse button AND the keyboard Enter key:
+    /// - If the selected station (or active current station) is already playing/connecting, stops playback.
+    /// - If another station is selected while one is playing, stops the previous and plays the new one.
+    /// - If playback is stopped/paused, starts or resumes playback cleanly without double-triggering.
+    /// </summary>
+    [RelayCommand]
+    public async Task ToggleOrPlaySelectedAsync()
+    {
+        if (ActiveSection == NavigationSection.Recordings && SelectedRecording is not null)
+        {
+            if (IsAnyPlaybackActive &&
+                string.Equals(_player.CurrentLocalFilePath, SelectedRecording.FilePath, StringComparison.OrdinalIgnoreCase))
+            {
+                await StopPlaybackAsync();
+                return;
+            }
+            if (CurrentStation is not null &&
+                string.Equals(_player.CurrentLocalFilePath, SelectedRecording.FilePath, StringComparison.OrdinalIgnoreCase) &&
+                _player.Status == PlaybackStatus.Paused)
+            {
+                await _player.PauseOrResumeAsync();
+                return;
+            }
+            await PlaySelectedRecordingAsync(SelectedRecording);
+            return;
+        }
+
+        if (ActiveSection == NavigationSection.History && SelectedHistoryEntry is not null)
+        {
+            await ToggleOrPlayHistoryEntryAsync(SelectedHistoryEntry);
+            return;
+        }
+
+        var target = ResolveActiveTargetStation();
+        if (target is null)
+        {
+            if (IsAnyPlaybackActive)
+            {
+                await StopPlaybackAsync();
+                return;
+            }
+            var msg = _loc["Msg_NoStationSelected"];
+            ShowNotification(msg, isError: true);
+            _a11y.AnnounceError(msg);
+            return;
+        }
+
+        if (CurrentStation is not null &&
+            IsSameStation(CurrentStation, target) &&
+            _player.Status == PlaybackStatus.Paused)
+        {
+            await _player.PauseOrResumeAsync();
+            return;
+        }
+
+        await ToggleOrPlayStationAsync(target);
+    }
+
     [RelayCommand]
     public async Task PlaySelectedAsync()
     {
@@ -2617,9 +2801,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var target = ActiveSection == NavigationSection.MyStations
-            ? SelectedCustomStation ?? CurrentStation
-            : SelectedStation ?? CurrentStation;
+        var target = ResolveActiveTargetStation();
 
         if (target is null)
         {
@@ -3565,6 +3747,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     UpdateAvailableBannerText = _loc.Format("Update_Banner_Available", result.LatestRelease.Version);
                     HasUpdateAvailable = true;
                     _a11y.Announce(_loc.Format("Update_A11y_Available", result.LatestRelease.Version));
+
+                    // Prompt user with accessible Yes/No dialog without interrupting radio playback
+                    if (!_isUpdateDialogOpen && PromptUpdateAvailableRequested is not null)
+                    {
+                        var wantsUpdateNow = PromptUpdateAvailableRequested.Invoke(result.LatestRelease);
+                        if (wantsUpdateNow)
+                        {
+                            OpenUpdateDialogInternal(autoStartDownload: true);
+                        }
+                    }
                 });
             }
         }
@@ -3630,13 +3822,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public void OpenUpdateDialog()
+    public void OpenUpdateDialog() => OpenUpdateDialogInternal(autoStartDownload: false);
+
+    public void OpenUpdateDialogInternal(bool autoStartDownload)
     {
         if (_availableUpdateRelease is null || _isUpdateDialogOpen) return;
         _isUpdateDialogOpen = true;
         try
         {
-            var shouldExit = OpenUpdateDialogRequested?.Invoke(_availableUpdateRelease) ?? false;
+            var shouldExit = autoStartDownload && OpenUpdateDialogWithAutoStartRequested is not null
+                ? OpenUpdateDialogWithAutoStartRequested.Invoke(_availableUpdateRelease, true)
+                : OpenUpdateDialogRequested?.Invoke(_availableUpdateRelease) ?? false;
             if (shouldExit)
             {
                 StopRecordingSafelyForShutdown();
@@ -3694,6 +3890,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             UpdatePlaybackStatusLocalization(e.Status, e.MessageKey, e.Detail);
             RefreshPlayingIndicatorsInLists();
+            NotifyPlayStopButtonStateChanged();
 
             if (e.Status == PlaybackStatus.Playing && e.Station is not null)
             {

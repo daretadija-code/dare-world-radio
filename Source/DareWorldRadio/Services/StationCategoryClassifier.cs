@@ -14,9 +14,11 @@ public static class StationCategoryClassifier
     public const string Music = "music";
     public const string Sports = "sports";
     public const string Entertainment = "entertainment";
+    public const string RecentlyAdded = "recently_added";
 
     public static readonly string[] OrderedCategories =
     [
+        RecentlyAdded,
         National,
         Local,
         News,
@@ -125,6 +127,7 @@ public static class StationCategoryClassifier
 
     public static string GetLocalizationKey(string categoryKey) => categoryKey.ToLowerInvariant() switch
     {
+        RecentlyAdded => "Cat_RecentlyAdded",
         National => "Cat_National",
         Local => "Cat_Local",
         News => "Cat_News",

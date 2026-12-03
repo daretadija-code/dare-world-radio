@@ -103,7 +103,13 @@ public sealed class DatabaseService
                         is_custom INTEGER NOT NULL DEFAULT 0,
                         sync_token TEXT NOT NULL DEFAULT '',
                         search_blob TEXT NOT NULL DEFAULT '',
-                        categories TEXT NOT NULL DEFAULT ''
+                        categories TEXT NOT NULL DEFAULT '',
+                        source TEXT NOT NULL DEFAULT 'radio-browser.info',
+                        added_at_utc TEXT NOT NULL DEFAULT '',
+                        name_norm TEXT NOT NULL DEFAULT '',
+                        city_norm TEXT NOT NULL DEFAULT '',
+                        tags_norm TEXT NOT NULL DEFAULT '',
+                        language_norm TEXT NOT NULL DEFAULT ''
                     );
 
                     CREATE INDEX IF NOT EXISTS idx_stations_name_lower ON stations(name_lower);
@@ -174,8 +180,28 @@ public sealed class DatabaseService
                 // Schema migration for databases created by earlier versions
                 EnsureColumnExists(conn, "stations", "search_blob", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "categories", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "source", "TEXT NOT NULL DEFAULT 'radio-browser.info'");
+                EnsureColumnExists(conn, "stations", "added_at_utc", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "name_norm", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "city_norm", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "tags_norm", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "language_norm", "TEXT NOT NULL DEFAULT ''");
+
+                using (var idxCmd = conn.CreateCommand())
+                {
+                    idxCmd.CommandText = """
+                        CREATE INDEX IF NOT EXISTS idx_stations_name_norm ON stations(name_norm);
+                        CREATE INDEX IF NOT EXISTS idx_stations_city_norm ON stations(city_norm);
+                        CREATE INDEX IF NOT EXISTS idx_stations_added_at ON stations(added_at_utc DESC);
+                        CREATE INDEX IF NOT EXISTS idx_stations_source ON stations(source);
+                        """;
+                    idxCmd.ExecuteNonQuery();
+                }
+
                 TrySeedOrUpgradeFromBundledDatabase(conn);
                 BackfillMissingCategories(conn);
+                BackfillNormalizedSearchFields(conn);
+                EnsureFts5IndexAndTriggers(conn);
                 InvalidateReadCaches();
             }, ct);
         }
@@ -303,13 +329,15 @@ public sealed class DatabaseService
                             station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                             tags, country, country_code, continent, state, city, language,
                             codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                         )
                         SELECT
                             station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                             tags, country, country_code, continent, state, city, language,
                             codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                            last_change_time, is_hls, 0, sync_token, search_blob, categories
+                            last_change_time, is_hls, 0, sync_token, search_blob, categories,
+                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                         FROM bundled_db.stations
                         WHERE is_custom = 0
                         ON CONFLICT(station_uuid) DO UPDATE SET
@@ -336,7 +364,13 @@ public sealed class DatabaseService
                             is_hls = excluded.is_hls,
                             sync_token = excluded.sync_token,
                             search_blob = excluded.search_blob,
-                            categories = excluded.categories
+                            categories = excluded.categories,
+                            source = excluded.source,
+                            added_at_utc = excluded.added_at_utc,
+                            name_norm = excluded.name_norm,
+                            city_norm = excluded.city_norm,
+                            tags_norm = excluded.tags_norm,
+                            language_norm = excluded.language_norm
                         WHERE stations.is_custom = 0;
                         """;
                     ins.ExecuteNonQuery();
@@ -432,6 +466,210 @@ public sealed class DatabaseService
         tx.Commit();
     }
 
+    private static void BackfillNormalizedSearchFields(SqliteConnection conn)
+    {
+        var pending = new List<(string Uuid, string Name, string CountryCode, string Country, string City, string State, string Continent, string Tags, string Language, string Codec)>();
+        using (var sel = conn.CreateCommand())
+        {
+            sel.CommandText = """
+                SELECT station_uuid, name, country_code, country, city, state, continent, tags, language, codec
+                FROM stations
+                WHERE name_norm = '' AND name <> '';
+                """;
+            using var reader = sel.ExecuteReader();
+            while (reader.Read())
+            {
+                pending.Add((
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetString(6),
+                    reader.GetString(7),
+                    reader.GetString(8),
+                    reader.GetString(9)));
+            }
+        }
+
+        if (pending.Count == 0) return;
+
+        using var tx = conn.BeginTransaction();
+        using var upd = conn.CreateCommand();
+        upd.Transaction = tx;
+        upd.CommandText = """
+            UPDATE stations
+            SET name_norm = $nn,
+                city_norm = $cn,
+                tags_norm = $tn,
+                language_norm = $ln,
+                search_blob = $blob
+            WHERE station_uuid = $uuid;
+            """;
+        var pNn = upd.Parameters.Add("$nn", SqliteType.Text);
+        var pCn = upd.Parameters.Add("$cn", SqliteType.Text);
+        var pTn = upd.Parameters.Add("$tn", SqliteType.Text);
+        var pLn = upd.Parameters.Add("$ln", SqliteType.Text);
+        var pBlob = upd.Parameters.Add("$blob", SqliteType.Text);
+        var pUuid = upd.Parameters.Add("$uuid", SqliteType.Text);
+
+        foreach (var row in pending)
+        {
+            pNn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Name);
+            pCn.Value = CountryLocalizationService.NormalizeSearchFieldText($"{row.City} {row.State}");
+            pTn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Tags);
+            pLn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Language);
+            pBlob.Value = CountryLocalizationService.BuildSearchBlob(
+                row.Name, row.CountryCode, row.Country, row.City, row.State, row.Continent, row.Tags, row.Language, row.Codec);
+            pUuid.Value = row.Uuid;
+            upd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    private static void EnsureFts5IndexAndTriggers(SqliteConnection conn)
+    {
+        try
+        {
+            bool ftsExists;
+            using (var chk = conn.CreateCommand())
+            {
+                chk.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'stations_fts';";
+                ftsExists = Convert.ToInt32(chk.ExecuteScalar()) > 0;
+            }
+
+            if (!ftsExists)
+            {
+                using var createCmd = conn.CreateCommand();
+                createCmd.CommandText = """
+                    CREATE VIRTUAL TABLE stations_fts USING fts5(
+                        name_norm,
+                        city_norm,
+                        tags_norm,
+                        language_norm,
+                        search_blob,
+                        content='stations',
+                        content_rowid='rowid',
+                        tokenize='unicode61 remove_diacritics 2'
+                    );
+                    INSERT INTO stations_fts(stations_fts) VALUES('rebuild');
+                    """;
+                createCmd.ExecuteNonQuery();
+            }
+            else
+            {
+                using var cntCmd = conn.CreateCommand();
+                cntCmd.CommandText = """
+                    SELECT
+                        (SELECT COUNT(*) FROM stations),
+                        (SELECT COUNT(*) FROM stations_fts);
+                    """;
+                using var r = cntCmd.ExecuteReader();
+                if (r.Read() && r.GetInt32(0) != r.GetInt32(1))
+                {
+                    r.Close();
+                    using var rebuild = conn.CreateCommand();
+                    rebuild.CommandText = "INSERT INTO stations_fts(stations_fts) VALUES('rebuild');";
+                    rebuild.ExecuteNonQuery();
+                }
+            }
+
+            using var trigCmd = conn.CreateCommand();
+            trigCmd.CommandText = """
+                CREATE TRIGGER IF NOT EXISTS stations_ai AFTER INSERT ON stations BEGIN
+                    INSERT INTO stations_fts(rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES (new.rowid, new.name_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
+                END;
+                CREATE TRIGGER IF NOT EXISTS stations_ad AFTER DELETE ON stations BEGIN
+                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES ('delete', old.rowid, old.name_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
+                END;
+                CREATE TRIGGER IF NOT EXISTS stations_au AFTER UPDATE OF name_norm, city_norm, tags_norm, language_norm, search_blob ON stations BEGIN
+                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES ('delete', old.rowid, old.name_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
+                    INSERT INTO stations_fts(rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES (new.rowid, new.name_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
+                END;
+                """;
+            trigCmd.ExecuteNonQuery();
+        }
+        catch
+        {
+            // FTS5 is optional acceleration; LIKE fallback works seamlessly if unavailable
+        }
+    }
+
+    private static readonly Dictionary<string, string[]> LanguageSearchAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["srpski"] = ["serbian", "srpski"],
+        ["hrvatski"] = ["croatian", "hrvatski"],
+        ["bosanski"] = ["bosnian", "bosanski"],
+        ["crnogorski"] = ["montenegrin", "serbian", "crnogorski"],
+        ["slovenacki"] = ["slovenian", "slovene", "slovenacki"],
+        ["slovenski"] = ["slovenian", "slovene"],
+        ["makedonski"] = ["macedonian", "makedonski"],
+        ["albanski"] = ["albanian", "albanski"],
+        ["bugarski"] = ["bulgarian", "bugarski"],
+        ["rumunski"] = ["romanian", "rumunski"],
+        ["grcki"] = ["greek", "grcki"],
+        ["madjarski"] = ["hungarian", "madjarski"],
+        ["turski"] = ["turkish", "turski"],
+        ["engleski"] = ["english", "engleski"],
+        ["nemacki"] = ["german", "deutsch", "nemacki"],
+        ["njemacki"] = ["german", "deutsch"],
+        ["francuski"] = ["french", "francais", "francuski"],
+        ["spanski"] = ["spanish", "espanol", "spanski"],
+        ["italijanski"] = ["italian", "italiano", "italijanski"],
+        ["ruski"] = ["russian", "ruski"],
+        ["poljski"] = ["polish", "poljski"],
+        ["portugalski"] = ["portuguese", "portugalski"],
+        ["arapski"] = ["arabic", "arapski"],
+        ["kineski"] = ["chinese", "mandarin", "kineski"],
+        ["japanski"] = ["japanese", "japanski"]
+    };
+
+    private static IReadOnlyList<string> ExpandLanguageSearchTerms(string normalizedTerm)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedTerm)) return [];
+        if (LanguageSearchAliases.TryGetValue(normalizedTerm, out var aliases))
+            return aliases;
+        return [normalizedTerm];
+    }
+
+    private static string? TryBuildFts5Query(SearchField field, string[] normalizedTerms)
+    {
+        if (normalizedTerms.Length == 0) return null;
+        string? columnPrefix = field switch
+        {
+            SearchField.Name => "name_norm:",
+            SearchField.City => "city_norm:",
+            SearchField.Genre => "tags_norm:",
+            SearchField.Language => "language_norm:",
+            SearchField.All => "search_blob:",
+            _ => null
+        };
+        if (columnPrefix is null) return null;
+
+        var parts = new List<string>(normalizedTerms.Length);
+        foreach (var raw in normalizedTerms)
+        {
+            var clean = new string(raw.Where(char.IsLetterOrDigit).ToArray());
+            if (clean.Length < 2) return null;
+            if (field == SearchField.Language)
+            {
+                var expanded = ExpandLanguageSearchTerms(clean);
+                if (expanded.Count > 1)
+                {
+                    parts.Add("(" + string.Join(" OR ", expanded.Select(a => $"{columnPrefix}\"{a}\"*")) + ")");
+                    continue;
+                }
+            }
+            parts.Add($"{columnPrefix}\"{clean}\"*");
+        }
+        return parts.Count > 0 ? string.Join(" AND ", parts) : null;
+    }
+
     public async Task<DatabaseStats> GetStatsAsync(CancellationToken ct = default)
     {
         var cached = _statsCache;
@@ -500,6 +738,22 @@ public sealed class DatabaseService
                 using var conn = CreateConnection();
                 using var tx = conn.BeginTransaction();
 
+                var nowUtc = DateTime.UtcNow.ToString("O");
+                var existingUrlToUuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                using (var urlCmd = conn.CreateCommand())
+                {
+                    urlCmd.Transaction = tx;
+                    urlCmd.CommandText = "SELECT station_uuid, url, url_resolved FROM stations;";
+                    using var r = urlCmd.ExecuteReader();
+                    while (r.Read())
+                    {
+                        var u = r.GetString(0);
+                        var eff = !string.IsNullOrWhiteSpace(r.GetString(2)) ? r.GetString(2) : r.GetString(1);
+                        var k = RadioBrowserApiService.NormalizeStreamUrlKey(eff);
+                        if (!string.IsNullOrEmpty(k)) existingUrlToUuid.TryAdd(k, u);
+                    }
+                }
+
                 using var upsert = conn.CreateCommand();
                 upsert.Transaction = tx;
                 upsert.CommandText = """
@@ -507,12 +761,14 @@ public sealed class DatabaseService
                         station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                         tags, country, country_code, continent, state, city, language,
                         codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                     ) VALUES (
                         $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
                         $tags, $country, $countryCode, $continent, $state, $city, $language,
                         $codec, $bitrate, $votes, $clickCount, $clickTrend, $lastCheckOk,
-                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories
+                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
+                        $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         name = excluded.name,
@@ -538,7 +794,11 @@ public sealed class DatabaseService
                         is_hls = excluded.is_hls,
                         sync_token = excluded.sync_token,
                         search_blob = excluded.search_blob,
-                        categories = excluded.categories
+                        categories = excluded.categories,
+                        name_norm = excluded.name_norm,
+                        city_norm = excluded.city_norm,
+                        tags_norm = excluded.tags_norm,
+                        language_norm = excluded.language_norm
                     WHERE stations.is_custom = 0;
                     """;
 
@@ -567,11 +827,26 @@ public sealed class DatabaseService
                 var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
                 var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
                 var pCategories = upsert.Parameters.Add("$categories", SqliteType.Text);
+                var pSource = upsert.Parameters.Add("$source", SqliteType.Text);
+                var pAddedAt = upsert.Parameters.Add("$addedAt", SqliteType.Text);
+                var pNameNorm = upsert.Parameters.Add("$nameNorm", SqliteType.Text);
+                var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
+                var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
+                var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
 
                 var processed = 0;
                 foreach (var s in incomingStations)
                 {
                     ct.ThrowIfCancellationRequested();
+                    var effUrl = !string.IsNullOrWhiteSpace(s.UrlResolved) ? s.UrlResolved : s.Url;
+                    var normUrlKey = RadioBrowserApiService.NormalizeStreamUrlKey(effUrl);
+                    if (!string.IsNullOrEmpty(normUrlKey) &&
+                        existingUrlToUuid.TryGetValue(normUrlKey, out var ownerUuid) &&
+                        !ownerUuid.Equals(s.StationUuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue; // Prevent re-adding duplicate stream under a different UUID
+                    }
+
                     var cc = CountryLocalizationService.NormalizeCountryCode(s.CountryCode, s.Country);
                     pUuid.Value = s.StationUuid;
                     pName.Value = s.Name;
@@ -601,17 +876,24 @@ public sealed class DatabaseService
                     pCategories.Value = string.IsNullOrWhiteSpace(s.Categories)
                         ? StationCategoryClassifier.Classify(s.Name, s.Tags, s.City, cc)
                         : s.Categories;
+                    pSource.Value = string.IsNullOrWhiteSpace(s.Source) ? "radio-browser.info" : s.Source;
+                    pAddedAt.Value = string.IsNullOrWhiteSpace(s.AddedAtUtc) ? nowUtc : s.AddedAtUtc;
+                    pNameNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Name);
+                    pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
+                    pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags);
+                    pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language);
                     upsert.ExecuteNonQuery();
+                    if (!string.IsNullOrEmpty(normUrlKey)) existingUrlToUuid[normUrlKey] = s.StationUuid;
                     processed++;
                 }
 
-                // Remove obsolete/broken Radio Browser records not present in this full sync (never deletes custom stations)
+                // Remove obsolete Radio Browser records not present in this full sync (NEVER deletes custom stations or multi-source stations!)
                 var removed = 0;
                 if (incomingStations.Count > 0)
                 {
                     using var cleanup = conn.CreateCommand();
                     cleanup.Transaction = tx;
-                    cleanup.CommandText = "DELETE FROM stations WHERE is_custom = 0 AND sync_token <> $syncToken;";
+                    cleanup.CommandText = "DELETE FROM stations WHERE is_custom = 0 AND source = 'radio-browser.info' AND sync_token <> $syncToken;";
                     cleanup.Parameters.AddWithValue("$syncToken", syncToken);
                     removed = cleanup.ExecuteNonQuery();
                 }
@@ -644,91 +926,114 @@ public sealed class DatabaseService
         return await Task.Run(() =>
         {
             using var conn = CreateConnection();
-            var whereClauses = new List<string>();
-            var parameters = new List<(string Name, object Value)>();
+            var baseWhereClauses = new List<string>();
+            var baseParameters = new List<(string Name, object Value)>();
 
             if (query.CustomOnly)
             {
-                whereClauses.Add("s.is_custom = 1");
+                baseWhereClauses.Add("s.is_custom = 1");
             }
             else if (query.OnlyWorking)
             {
-                whereClauses.Add("(s.last_check_ok = 1 OR s.is_custom = 1)");
+                baseWhereClauses.Add("(s.last_check_ok = 1 OR s.is_custom = 1)");
             }
 
             if (!string.IsNullOrWhiteSpace(query.Category))
             {
-                whereClauses.Add("(',' || LOWER(s.categories) || ',') LIKE LOWER($category)");
-                parameters.Add(("$category", $"%,{query.Category.Trim()},%"));
+                baseWhereClauses.Add("(',' || LOWER(s.categories) || ',') LIKE LOWER($category)");
+                baseParameters.Add(("$category", $"%,{query.Category.Trim()},%"));
             }
 
             if (!string.IsNullOrWhiteSpace(query.Continent))
             {
-                whereClauses.Add("s.continent = $continent");
-                parameters.Add(("$continent", query.Continent.Trim()));
+                baseWhereClauses.Add("s.continent = $continent");
+                baseParameters.Add(("$continent", query.Continent.Trim()));
             }
 
             if (!string.IsNullOrWhiteSpace(query.CountryCode))
             {
-                whereClauses.Add("UPPER(s.country_code) = UPPER($countryCode)");
-                parameters.Add(("$countryCode", query.CountryCode.Trim()));
+                baseWhereClauses.Add("UPPER(s.country_code) = UPPER($countryCode)");
+                baseParameters.Add(("$countryCode", query.CountryCode.Trim()));
             }
             else if (!string.IsNullOrWhiteSpace(query.Country))
             {
                 var inferredCode = CountryLocalizationService.NormalizeCountryCode(null, query.Country);
                 if (!string.IsNullOrEmpty(inferredCode))
                 {
-                    whereClauses.Add("(LOWER(s.country) = LOWER($country) OR UPPER(s.country_code) = UPPER($inferredCc))");
-                    parameters.Add(("$country", query.Country.Trim()));
-                    parameters.Add(("$inferredCc", inferredCode));
+                    baseWhereClauses.Add("(LOWER(s.country) = LOWER($country) OR UPPER(s.country_code) = UPPER($inferredCc))");
+                    baseParameters.Add(("$country", query.Country.Trim()));
+                    baseParameters.Add(("$inferredCc", inferredCode));
                 }
                 else
                 {
-                    whereClauses.Add("LOWER(s.country) = LOWER($country)");
-                    parameters.Add(("$country", query.Country.Trim()));
+                    baseWhereClauses.Add("LOWER(s.country) = LOWER($country)");
+                    baseParameters.Add(("$country", query.Country.Trim()));
                 }
             }
 
             if (!string.IsNullOrWhiteSpace(query.City))
             {
-                whereClauses.Add("LOWER(s.city) = LOWER($city)");
-                parameters.Add(("$city", query.City.Trim()));
+                baseWhereClauses.Add("(LOWER(s.city) = LOWER($city) OR s.city_norm = $cityNormFilter)");
+                baseParameters.Add(("$city", query.City.Trim()));
+                baseParameters.Add(("$cityNormFilter", CountryLocalizationService.NormalizeSearchFieldText(query.City)));
             }
 
             if (!string.IsNullOrWhiteSpace(query.Language))
             {
-                whereClauses.Add("LOWER(s.language) LIKE LOWER($language)");
-                parameters.Add(("$language", $"%{query.Language.Trim()}%"));
+                var normLangFilter = CountryLocalizationService.NormalizeSearchFieldText(query.Language);
+                var langAliases = ExpandLanguageSearchTerms(normLangFilter);
+                var langParts = new List<string>(langAliases.Count + 1) { "LOWER(s.language) LIKE LOWER($language)" };
+                baseParameters.Add(("$language", $"%{query.Language.Trim()}%"));
+                for (var li = 0; li < langAliases.Count; li++)
+                {
+                    var lp = $"$lf{li}";
+                    langParts.Add($"s.language_norm LIKE {lp}");
+                    baseParameters.Add((lp, $"%{langAliases[li]}%"));
+                }
+                baseWhereClauses.Add("(" + string.Join(" OR ", langParts) + ")");
             }
 
             if (!string.IsNullOrWhiteSpace(query.Genre))
             {
-                whereClauses.Add("LOWER(s.tags) LIKE LOWER($genre)");
-                parameters.Add(("$genre", $"%{query.Genre.Trim()}%"));
+                var normGenreFilter = CountryLocalizationService.NormalizeSearchFieldText(query.Genre);
+                baseWhereClauses.Add("(LOWER(s.tags) LIKE LOWER($genre) OR s.tags_norm LIKE $genreNorm)");
+                baseParameters.Add(("$genre", $"%{query.Genre.Trim()}%"));
+                baseParameters.Add(("$genreNorm", $"%{normGenreFilter}%"));
             }
 
-            if (!string.IsNullOrWhiteSpace(query.SearchText))
-            {
-                var terms = query.SearchText
-                    .Trim()
-                    .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var hasSearch = !string.IsNullOrWhiteSpace(query.SearchText);
+            var normalizedFullQuery = hasSearch ? CountryLocalizationService.NormalizeSearchFieldText(query.SearchText) : string.Empty;
+            var normalizedTerms = hasSearch
+                ? normalizedFullQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : [];
+            var rawTerms = hasSearch
+                ? query.SearchText!.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : [];
 
-                for (var i = 0; i < terms.Length; i++)
+            var whereClauses = new List<string>(baseWhereClauses);
+            var parameters = new List<(string Name, object Value)>(baseParameters);
+            var usedFtsFastPath = false;
+
+            void BuildLikeSearchClauses(List<string> targetWhere, List<(string Name, object Value)> targetParams)
+            {
+                for (var i = 0; i < rawTerms.Length; i++)
                 {
-                    var pName = $"$q{i}";
+                    var pRaw = $"$q{i}";
                     var pNorm = $"$qn{i}";
-                    var normTerm = CountryLocalizationService.NormalizeSearchText(terms[i]);
-                    var matchingCodes = CountryLocalizationService.FindMatchingCountryCodes(terms[i]);
+                    var normTerm = CountryLocalizationService.NormalizeSearchFieldText(rawTerms[i]);
+                    if (string.IsNullOrEmpty(normTerm))
+                        normTerm = CountryLocalizationService.NormalizeSearchText(rawTerms[i]);
+                    var matchingCodes = CountryLocalizationService.FindMatchingCountryCodes(rawTerms[i]);
 
                     var subClauses = new List<string>();
                     switch (query.SearchField)
                     {
                         case SearchField.Name:
-                            subClauses.Add($"s.name_lower LIKE {pName}");
-                            subClauses.Add($"s.name_lower LIKE {pNorm}");
+                            subClauses.Add($"s.name_lower LIKE {pRaw}");
+                            subClauses.Add($"s.name_norm LIKE {pNorm}");
                             break;
                         case SearchField.Country:
-                            subClauses.Add($"LOWER(s.country) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.country) LIKE {pRaw}");
                             subClauses.Add($"LOWER(s.country) LIKE {pNorm}");
                             if (matchingCodes.Count > 0)
                             {
@@ -737,30 +1042,34 @@ public sealed class DatabaseService
                                 {
                                     var cp = $"$cc{i}_{cIdx}";
                                     codeParams.Add(cp);
-                                    parameters.Add((cp, matchingCodes[cIdx]));
+                                    targetParams.Add((cp, matchingCodes[cIdx]));
                                 }
                                 subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
                             }
                             break;
                         case SearchField.City:
-                            subClauses.Add($"LOWER(s.city) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.city) LIKE {pNorm}");
-                            subClauses.Add($"LOWER(s.state) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.state) LIKE {pNorm}");
+                            subClauses.Add($"LOWER(s.city) LIKE {pRaw}");
+                            subClauses.Add($"s.city_norm LIKE {pNorm}");
+                            subClauses.Add($"LOWER(s.state) LIKE {pRaw}");
                             break;
                         case SearchField.Genre:
-                            subClauses.Add($"LOWER(s.tags) LIKE {pName}");
+                            subClauses.Add($"LOWER(s.tags) LIKE {pRaw}");
+                            subClauses.Add($"s.tags_norm LIKE {pNorm}");
+                            break;
+                        case SearchField.Language:
+                            subClauses.Add($"LOWER(s.language) LIKE {pRaw}");
+                            var aliases = ExpandLanguageSearchTerms(normTerm);
+                            for (var aIdx = 0; aIdx < aliases.Count; aIdx++)
+                            {
+                                var ap = $"$la{i}_{aIdx}";
+                                subClauses.Add($"s.language_norm LIKE {ap}");
+                                targetParams.Add((ap, $"%{aliases[aIdx]}%"));
+                            }
                             break;
                         default:
-                            subClauses.Add($"s.name_lower LIKE {pName}");
-                            subClauses.Add($"LOWER(s.country) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.city) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.state) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.continent) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.tags) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.language) LIKE {pName}");
-                            subClauses.Add($"LOWER(s.codec) LIKE {pName}");
                             subClauses.Add($"s.search_blob LIKE {pNorm}");
+                            subClauses.Add($"s.name_norm LIKE {pNorm}");
+                            subClauses.Add($"s.name_lower LIKE {pRaw}");
                             if (matchingCodes.Count > 0)
                             {
                                 var codeParams = new List<string>(matchingCodes.Count);
@@ -768,19 +1077,68 @@ public sealed class DatabaseService
                                 {
                                     var cp = $"$cc{i}_{cIdx}";
                                     codeParams.Add(cp);
-                                    parameters.Add((cp, matchingCodes[cIdx]));
+                                    targetParams.Add((cp, matchingCodes[cIdx]));
                                 }
                                 subClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+                            }
+                            var langAliasesAll = ExpandLanguageSearchTerms(normTerm);
+                            if (langAliasesAll.Count > 1)
+                            {
+                                for (var aIdx = 0; aIdx < langAliasesAll.Count; aIdx++)
+                                {
+                                    var ap = $"$la{i}_{aIdx}";
+                                    subClauses.Add($"s.language_norm LIKE {ap}");
+                                    targetParams.Add((ap, $"%{langAliasesAll[aIdx]}%"));
+                                }
                             }
                             break;
                     }
 
-                    whereClauses.Add("(" + string.Join(" OR ", subClauses) + ")");
-                    parameters.Add((pName, $"%{terms[i].ToLowerInvariant()}%"));
-                    if (query.SearchField != SearchField.Genre)
+                    targetWhere.Add("(" + string.Join(" OR ", subClauses) + ")");
+                    targetParams.Add((pRaw, $"%{rawTerms[i].ToLowerInvariant()}%"));
+                    if (query.SearchField != SearchField.Language)
                     {
-                        parameters.Add((pNorm, $"%{normTerm}%"));
+                        targetParams.Add((pNorm, $"%{normTerm}%"));
                     }
+                }
+            }
+
+            if (hasSearch)
+            {
+                var ftsQuery = TryBuildFts5Query(query.SearchField, normalizedTerms);
+                if (!string.IsNullOrEmpty(ftsQuery))
+                {
+                    var ftsWhere = new List<string>(baseWhereClauses)
+                    {
+                        "s.rowid IN (SELECT rowid FROM stations_fts WHERE stations_fts MATCH $ftsQuery)"
+                    };
+                    var ftsParams = new List<(string Name, object Value)>(baseParameters)
+                    {
+                        ("$ftsQuery", ftsQuery)
+                    };
+                    try
+                    {
+                        using var ftsCountCmd = conn.CreateCommand();
+                        ftsCountCmd.CommandText = "SELECT COUNT(*) FROM stations s WHERE " + string.Join(" AND ", ftsWhere) + ";";
+                        foreach (var (name, val) in ftsParams)
+                            ftsCountCmd.Parameters.AddWithValue(name, val);
+                        var ftsCount = Convert.ToInt32(ftsCountCmd.ExecuteScalar());
+                        if (ftsCount > 0)
+                        {
+                            whereClauses = ftsWhere;
+                            parameters = ftsParams;
+                            usedFtsFastPath = true;
+                        }
+                    }
+                    catch
+                    {
+                        // Gracefully fall back to normalized LIKE query if FTS5 table is missing
+                    }
+                }
+
+                if (!usedFtsFastPath)
+                {
+                    BuildLikeSearchClauses(whereClauses, parameters);
                 }
             }
 
@@ -790,9 +1148,18 @@ public sealed class DatabaseService
             {
                 StationSortBy.Name => "ORDER BY s.name_lower ASC",
                 StationSortBy.Listeners => "ORDER BY s.click_count DESC, s.votes DESC, s.name_lower ASC",
-                StationSortBy.RecentlyAdded => "ORDER BY s.last_change_time DESC, s.click_count DESC",
+                StationSortBy.RecentlyAdded => "ORDER BY s.added_at_utc DESC, s.last_change_time DESC, s.click_count DESC",
+                _ when hasSearch && !string.IsNullOrEmpty(normalizedFullQuery) =>
+                    "ORDER BY CASE WHEN s.name_norm = $relExact THEN 0 WHEN s.name_norm LIKE $relPrefix THEN 1 WHEN s.name_norm LIKE $relContains THEN 2 WHEN s.city_norm LIKE $relPrefix THEN 3 ELSE 4 END ASC, s.votes DESC, s.click_count DESC, s.name_lower ASC",
                 _ => "ORDER BY s.votes DESC, s.click_count DESC, s.name_lower ASC"
             };
+
+            if (hasSearch && !string.IsNullOrEmpty(normalizedFullQuery) && query.SortBy == StationSortBy.Popularity)
+            {
+                parameters.Add(("$relExact", normalizedFullQuery));
+                parameters.Add(("$relPrefix", $"{normalizedFullQuery}%"));
+                parameters.Add(("$relContains", $"%{normalizedFullQuery}%"));
+            }
 
             var page = Math.Max(1, query.Page);
             var pageSize = Math.Clamp(query.PageSize, 10, 1000);
@@ -803,7 +1170,8 @@ public sealed class DatabaseService
             {
                 countCmd.CommandText = $"SELECT COUNT(*) FROM stations s {whereSql};";
                 foreach (var (name, val) in parameters)
-                    countCmd.Parameters.AddWithValue(name, val);
+                    if (!name.StartsWith("$rel", StringComparison.Ordinal))
+                        countCmd.Parameters.AddWithValue(name, val);
                 totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
             }
 
@@ -816,7 +1184,8 @@ public sealed class DatabaseService
                         s.tags, s.country, s.country_code, s.continent, s.state, s.city,
                         s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
                         s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
-                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                        s.source, s.added_at_utc
                     FROM stations s
                     LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
                     {whereSql}
@@ -1050,6 +1419,21 @@ public sealed class DatabaseService
                 using var conn = CreateConnection();
                 using var tx = conn.BeginTransaction();
 
+                var nowUtc = DateTime.UtcNow.ToString("O");
+                var existingUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                using (var urlCmd = conn.CreateCommand())
+                {
+                    urlCmd.Transaction = tx;
+                    urlCmd.CommandText = "SELECT station_uuid, url, url_resolved FROM stations;";
+                    using var r = urlCmd.ExecuteReader();
+                    while (r.Read())
+                    {
+                        var eff = !string.IsNullOrWhiteSpace(r.GetString(2)) ? r.GetString(2) : r.GetString(1);
+                        var k = RadioBrowserApiService.NormalizeStreamUrlKey(eff);
+                        if (!string.IsNullOrEmpty(k)) existingUrls.TryAdd(k, r.GetString(0));
+                    }
+                }
+
                 using var upsert = conn.CreateCommand();
                 upsert.Transaction = tx;
                 upsert.CommandText = """
@@ -1057,12 +1441,14 @@ public sealed class DatabaseService
                         station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                         tags, country, country_code, continent, state, city, language,
                         codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                     ) VALUES (
                         $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
                         $tags, $country, $countryCode, $continent, $state, $city, $language,
                         $codec, $bitrate, $votes, $clickCount, $clickTrend, $lastCheckOk,
-                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories
+                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
+                        $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         name = excluded.name,
@@ -1088,7 +1474,11 @@ public sealed class DatabaseService
                         is_hls = excluded.is_hls,
                         sync_token = excluded.sync_token,
                         search_blob = excluded.search_blob,
-                        categories = excluded.categories
+                        categories = excluded.categories,
+                        name_norm = excluded.name_norm,
+                        city_norm = excluded.city_norm,
+                        tags_norm = excluded.tags_norm,
+                        language_norm = excluded.language_norm
                     WHERE stations.is_custom = 0;
                     """;
 
@@ -1117,11 +1507,26 @@ public sealed class DatabaseService
                 var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
                 var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
                 var pCategories = upsert.Parameters.Add("$categories", SqliteType.Text);
+                var pSource = upsert.Parameters.Add("$source", SqliteType.Text);
+                var pAddedAt = upsert.Parameters.Add("$addedAt", SqliteType.Text);
+                var pNameNorm = upsert.Parameters.Add("$nameNorm", SqliteType.Text);
+                var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
+                var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
+                var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
 
                 var count = 0;
                 foreach (var s in incomingStations)
                 {
                     ct.ThrowIfCancellationRequested();
+                    var effUrl = !string.IsNullOrWhiteSpace(s.UrlResolved) ? s.UrlResolved : s.Url;
+                    var normUrl = RadioBrowserApiService.NormalizeStreamUrlKey(effUrl);
+                    if (!string.IsNullOrEmpty(normUrl) &&
+                        existingUrls.TryGetValue(normUrl, out var ownerUuid) &&
+                        !ownerUuid.Equals(s.StationUuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     var cc = CountryLocalizationService.NormalizeCountryCode(
                         string.IsNullOrWhiteSpace(s.CountryCode) ? countryCode : s.CountryCode,
                         s.Country);
@@ -1153,7 +1558,14 @@ public sealed class DatabaseService
                     pCategories.Value = string.IsNullOrWhiteSpace(s.Categories)
                         ? StationCategoryClassifier.Classify(s.Name, s.Tags, s.City, cc)
                         : s.Categories;
+                    pSource.Value = string.IsNullOrWhiteSpace(s.Source) ? "radio-browser.info" : s.Source;
+                    pAddedAt.Value = string.IsNullOrWhiteSpace(s.AddedAtUtc) ? nowUtc : s.AddedAtUtc;
+                    pNameNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Name);
+                    pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
+                    pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags);
+                    pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language);
                     upsert.ExecuteNonQuery();
+                    if (!string.IsNullOrEmpty(normUrl)) existingUrls[normUrl] = s.StationUuid;
                     count++;
                 }
 
@@ -1708,12 +2120,14 @@ public sealed class DatabaseService
                         station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                         tags, country, country_code, continent, state, city, language,
                         codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                     ) VALUES (
                         $uuid, $name, $nameLower, $url, $urlResolved, $homepage, '',
                         $tags, $country, $countryCode, $continent, $city, $city, $language,
                         $codec, $bitrate, 0, 0, 0, 1,
-                        $lastChangeTime, $isHls, 1, 'custom', $searchBlob, $categories
+                        $lastChangeTime, $isHls, 1, 'custom', $searchBlob, $categories,
+                        'custom', $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         name = excluded.name,
@@ -1732,32 +2146,45 @@ public sealed class DatabaseService
                         last_change_time = excluded.last_change_time,
                         is_hls = excluded.is_hls,
                         search_blob = excluded.search_blob,
-                        categories = excluded.categories;
+                        categories = excluded.categories,
+                        name_norm = excluded.name_norm,
+                        city_norm = excluded.city_norm,
+                        tags_norm = excluded.tags_norm,
+                        language_norm = excluded.language_norm;
                     """;
                 var normalizedCc = CountryLocalizationService.NormalizeCountryCode(station.CountryCode, station.Country);
+                var cleanName = station.Name.Trim();
+                var cleanCity = station.City?.Trim() ?? string.Empty;
+                var cleanTags = station.Tags?.Trim() ?? string.Empty;
+                var cleanLang = station.Language?.Trim() ?? string.Empty;
                 cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
-                cmd.Parameters.AddWithValue("$name", station.Name.Trim());
-                cmd.Parameters.AddWithValue("$nameLower", station.Name.Trim().ToLowerInvariant());
+                cmd.Parameters.AddWithValue("$name", cleanName);
+                cmd.Parameters.AddWithValue("$nameLower", cleanName.ToLowerInvariant());
                 cmd.Parameters.AddWithValue("$url", station.Url.Trim());
                 cmd.Parameters.AddWithValue("$urlResolved", station.Url.Trim());
                 cmd.Parameters.AddWithValue("$homepage", station.Homepage?.Trim() ?? string.Empty);
-                cmd.Parameters.AddWithValue("$tags", station.Tags?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$tags", cleanTags);
                 cmd.Parameters.AddWithValue("$country", station.Country?.Trim() ?? string.Empty);
                 cmd.Parameters.AddWithValue("$countryCode", normalizedCc);
                 cmd.Parameters.AddWithValue("$continent", station.Continent);
-                cmd.Parameters.AddWithValue("$city", station.City?.Trim() ?? string.Empty);
-                cmd.Parameters.AddWithValue("$language", station.Language?.Trim() ?? string.Empty);
+                cmd.Parameters.AddWithValue("$city", cleanCity);
+                cmd.Parameters.AddWithValue("$language", cleanLang);
                 cmd.Parameters.AddWithValue("$codec", station.Codec?.Trim() ?? string.Empty);
                 cmd.Parameters.AddWithValue("$bitrate", station.Bitrate);
                 cmd.Parameters.AddWithValue("$lastChangeTime", station.LastChangeTime);
                 cmd.Parameters.AddWithValue("$isHls", station.Url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
                 cmd.Parameters.AddWithValue("$searchBlob", CountryLocalizationService.BuildSearchBlob(
-                    station.Name.Trim(), normalizedCc, station.Country?.Trim() ?? string.Empty,
-                    station.City?.Trim() ?? string.Empty, station.City?.Trim() ?? string.Empty,
-                    station.Continent, station.Tags?.Trim() ?? string.Empty,
-                    station.Language?.Trim() ?? string.Empty, station.Codec?.Trim() ?? string.Empty));
+                    cleanName, normalizedCc, station.Country?.Trim() ?? string.Empty,
+                    cleanCity, cleanCity,
+                    station.Continent, cleanTags,
+                    cleanLang, station.Codec?.Trim() ?? string.Empty));
                 cmd.Parameters.AddWithValue("$categories", StationCategoryClassifier.Classify(
-                    station.Name.Trim(), station.Tags?.Trim() ?? string.Empty, station.City?.Trim() ?? string.Empty, normalizedCc));
+                    cleanName, cleanTags, cleanCity, normalizedCc));
+                cmd.Parameters.AddWithValue("$addedAt", DateTime.UtcNow.ToString("O"));
+                cmd.Parameters.AddWithValue("$nameNorm", CountryLocalizationService.NormalizeSearchFieldText(cleanName));
+                cmd.Parameters.AddWithValue("$cityNorm", CountryLocalizationService.NormalizeSearchFieldText(cleanCity));
+                cmd.Parameters.AddWithValue("$tagsNorm", CountryLocalizationService.NormalizeSearchFieldText(cleanTags));
+                cmd.Parameters.AddWithValue("$langNorm", CountryLocalizationService.NormalizeSearchFieldText(cleanLang));
                 cmd.ExecuteNonQuery();
                 InvalidateReadCaches();
             }, ct);
@@ -2012,6 +2439,21 @@ public sealed class DatabaseService
                 using var conn = CreateConnection();
                 using var tx = conn.BeginTransaction();
 
+                var nowUtc = DateTime.UtcNow.ToString("O");
+                var existingUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                using (var urlCmd = conn.CreateCommand())
+                {
+                    urlCmd.Transaction = tx;
+                    urlCmd.CommandText = "SELECT station_uuid, url, url_resolved FROM stations;";
+                    using var r = urlCmd.ExecuteReader();
+                    while (r.Read())
+                    {
+                        var eff = !string.IsNullOrWhiteSpace(r.GetString(2)) ? r.GetString(2) : r.GetString(1);
+                        var k = RadioBrowserApiService.NormalizeStreamUrlKey(eff);
+                        if (!string.IsNullOrEmpty(k)) existingUrls.TryAdd(k, r.GetString(0));
+                    }
+                }
+
                 using var upsert = conn.CreateCommand();
                 upsert.Transaction = tx;
                 upsert.CommandText = """
@@ -2019,12 +2461,14 @@ public sealed class DatabaseService
                         station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
                         tags, country, country_code, continent, state, city, language,
                         codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories
+                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
                     ) VALUES (
                         $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
                         $tags, $country, $countryCode, $continent, $state, $city, $language,
                         $codec, $bitrate, $votes, $clickCount, $clickTrend, $lastCheckOk,
-                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories
+                        $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
+                        $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         name = excluded.name,
@@ -2049,7 +2493,11 @@ public sealed class DatabaseService
                         last_change_time = excluded.last_change_time,
                         is_hls = excluded.is_hls,
                         search_blob = excluded.search_blob,
-                        categories = excluded.categories
+                        categories = excluded.categories,
+                        name_norm = excluded.name_norm,
+                        city_norm = excluded.city_norm,
+                        tags_norm = excluded.tags_norm,
+                        language_norm = excluded.language_norm
                     WHERE stations.is_custom = 0;
                     """;
 
@@ -2078,12 +2526,37 @@ public sealed class DatabaseService
                 var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
                 var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
                 var pCategories = upsert.Parameters.Add("$categories", SqliteType.Text);
+                var pSource = upsert.Parameters.Add("$source", SqliteType.Text);
+                var pAddedAt = upsert.Parameters.Add("$addedAt", SqliteType.Text);
+                var pNameNorm = upsert.Parameters.Add("$nameNorm", SqliteType.Text);
+                var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
+                var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
+                var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
 
                 var count = 0;
                 foreach (var s in incomingStations)
                 {
                     ct.ThrowIfCancellationRequested();
+                    var effUrl = !string.IsNullOrWhiteSpace(s.UrlResolved) ? s.UrlResolved : s.Url;
+                    var normUrl = RadioBrowserApiService.NormalizeStreamUrlKey(effUrl);
+                    if (!string.IsNullOrEmpty(normUrl) &&
+                        existingUrls.TryGetValue(normUrl, out var ownerUuid) &&
+                        !ownerUuid.Equals(s.StationUuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     var cc = CountryLocalizationService.NormalizeCountryCode(s.CountryCode, s.Country);
+                    var cats = string.IsNullOrWhiteSpace(s.Categories)
+                        ? StationCategoryClassifier.Classify(s.Name, s.Tags, s.City, cc)
+                        : s.Categories;
+                    if (!cats.Contains(StationCategoryClassifier.RecentlyAdded, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cats = string.IsNullOrEmpty(cats)
+                            ? StationCategoryClassifier.RecentlyAdded
+                            : $"{cats},{StationCategoryClassifier.RecentlyAdded}";
+                    }
+
                     pUuid.Value = s.StationUuid;
                     pName.Value = s.Name;
                     pNameLower.Value = s.Name.ToLowerInvariant();
@@ -2109,10 +2582,15 @@ public sealed class DatabaseService
                     pSyncToken.Value = syncToken;
                     pSearchBlob.Value = CountryLocalizationService.BuildSearchBlob(
                         s.Name, cc, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
-                    pCategories.Value = string.IsNullOrWhiteSpace(s.Categories)
-                        ? StationCategoryClassifier.Classify(s.Name, s.Tags, s.City, cc)
-                        : s.Categories;
+                    pCategories.Value = cats;
+                    pSource.Value = string.IsNullOrWhiteSpace(s.Source) ? "radio-browser.info" : s.Source;
+                    pAddedAt.Value = string.IsNullOrWhiteSpace(s.AddedAtUtc) ? nowUtc : s.AddedAtUtc;
+                    pNameNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Name);
+                    pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
+                    pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags);
+                    pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language);
                     upsert.ExecuteNonQuery();
+                    if (!string.IsNullOrEmpty(normUrl)) existingUrls[normUrl] = s.StationUuid;
                     count++;
                 }
 
@@ -2370,6 +2848,17 @@ public sealed class DatabaseService
 
     private static RadioStation ReadStation(IDataRecord reader)
     {
+        var source = "radio-browser.info";
+        var addedAt = string.Empty;
+        for (var i = 23; i < reader.FieldCount; i++)
+        {
+            var colName = reader.GetName(i);
+            if (colName.Equals("source", StringComparison.OrdinalIgnoreCase) && !reader.IsDBNull(i))
+                source = reader.GetString(i);
+            else if (colName.Equals("added_at_utc", StringComparison.OrdinalIgnoreCase) && !reader.IsDBNull(i))
+                addedAt = reader.GetString(i);
+        }
+
         return new RadioStation
         {
             StationUuid = reader.GetString(0),
@@ -2394,7 +2883,9 @@ public sealed class DatabaseService
             LastChangeTime = reader.GetString(19),
             IsHls = reader.GetInt32(20) == 1,
             IsCustom = reader.GetInt32(21) == 1,
-            IsFavorite = reader.GetInt32(22) == 1
+            IsFavorite = reader.GetInt32(22) == 1,
+            Source = source,
+            AddedAtUtc = addedAt
         };
     }
 }

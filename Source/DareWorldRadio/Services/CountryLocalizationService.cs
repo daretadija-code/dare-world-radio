@@ -1019,12 +1019,21 @@ public static class CountryLocalizationService
         var sb = new StringBuilder(256);
         sb.Append(name).Append(' ');
         sb.Append(country).Append(' ');
-        if (!string.IsNullOrWhiteSpace(countryCode))
+        var upperCc = (countryCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(upperCc))
         {
-            sb.Append(countryCode).Append(' ');
-            if (SerbianLatinCountries.TryGetValue(countryCode, out var sr)) sb.Append(sr).Append(' ');
-            if (EnglishCountries.TryGetValue(countryCode, out var en)) sb.Append(en).Append(' ');
-            if (CroatianCountries.TryGetValue(countryCode, out var hr)) sb.Append(hr).Append(' ');
+            sb.Append(upperCc).Append(' ');
+            if (SerbianLatinCountries.TryGetValue(upperCc, out var sr)) sb.Append(sr).Append(' ');
+            if (EnglishCountries.TryGetValue(upperCc, out var en)) sb.Append(en).Append(' ');
+            if (CroatianCountries.TryGetValue(upperCc, out var hr)) sb.Append(hr).Append(' ');
+            if (ExYuCountryCodes.Contains(upperCc, StringComparer.OrdinalIgnoreCase))
+            {
+                sb.Append("ex-yu exyu ex yu balkan jugoslavija ");
+            }
+            else if (upperCc is "AL" or "BG" or "RO" or "GR")
+            {
+                sb.Append("balkan ");
+            }
         }
         sb.Append(city).Append(' ');
         sb.Append(state).Append(' ');
@@ -1032,7 +1041,46 @@ public static class CountryLocalizationService
         sb.Append(tags).Append(' ');
         sb.Append(language).Append(' ');
         sb.Append(codec);
-        return NormalizeSearchText(sb.ToString());
+
+        var norm = NormalizeSearchText(sb.ToString());
+        var foldedName = NormalizeSearchFieldText(name);
+        var foldedCity = NormalizeSearchFieldText(city);
+        var foldedTags = NormalizeSearchFieldText(tags);
+        var extra = new StringBuilder(norm.Length + 64);
+        extra.Append(norm);
+        if (!string.IsNullOrEmpty(foldedName))
+            extra.Append(' ').Append(foldedName).Append(' ').Append(foldedName.Replace(" ", string.Empty));
+        if (!string.IsNullOrEmpty(foldedCity))
+            extra.Append(' ').Append(foldedCity).Append(' ').Append(foldedCity.Replace(" ", string.Empty));
+        if (!string.IsNullOrEmpty(foldedTags))
+            extra.Append(' ').Append(foldedTags).Append(' ').Append(foldedTags.Replace(" ", string.Empty));
+        return extra.ToString().Trim();
+    }
+
+    /// <summary>
+    /// Normalizes a field or query for diacritic/Cyrillic/punctuation-insensitive matching
+    /// (e.g. "Ex-YU" -> "ex yu", "Београд" -> "beograd", "Čačak" -> "cacak").
+    /// </summary>
+    public static string NormalizeSearchFieldText(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+        var norm = NormalizeSearchText(input);
+        var sb = new StringBuilder(norm.Length);
+        var lastWasSpace = true;
+        foreach (var ch in norm)
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                sb.Append(ch);
+                lastWasSpace = false;
+            }
+            else if (!lastWasSpace)
+            {
+                sb.Append(' ');
+                lastWasSpace = true;
+            }
+        }
+        return sb.ToString().Trim();
     }
 
     /// <summary>

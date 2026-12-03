@@ -329,7 +329,7 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(licenseBox.IsReadOnlyCaretVisible);
                     Assert.True(licenseBox.Focusable);
                     Assert.Contains("dare.tadija@gmail.com", licenseBox.Text);
-                    Assert.Contains("2.5.0", licenseBox.Text);
+                    Assert.Contains("2.6.0", licenseBox.Text);
                     AuditInteractiveControls(licenseWin, $"LicenseWindow({langCode})");
 
                     var donationWin = new DonationWindow(loc, a11y, log);

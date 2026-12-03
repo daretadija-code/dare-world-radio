@@ -70,7 +70,8 @@ public enum SearchField
     Name,
     Country,
     City,
-    Genre
+    Genre,
+    Language
 }
 
 public enum PopularSubMode

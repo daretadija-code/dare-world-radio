@@ -27,6 +27,8 @@ public partial class RadioStation : ObservableObject
     public string LastChangeTime { get; set; } = string.Empty;
     public bool IsHls { get; set; }
     public bool IsCustom { get; set; }
+    public string Source { get; set; } = "radio-browser.info";
+    public string AddedAtUtc { get; set; } = string.Empty;
     public int FavoriteSortOrder { get; set; }
     public string FavoriteCategoryId { get; set; } = string.Empty;
     public string FavoriteCategoryName { get; set; } = string.Empty;

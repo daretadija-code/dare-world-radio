@@ -1,8 +1,8 @@
-ACUERDO DE LICENCIA DE SOFTWARE PARA USUARIO FINAL — DARE WORLD RADIO
+﻿ACUERDO DE LICENCIA DE SOFTWARE PARA USUARIO FINAL — DARE WORLD RADIO
 
 Nombre de la aplicación: Dare World Radio
-Versión: 2.5.0
-Fecha de lanzamiento: 2026-12-02
+Versión: 2.6.0
+Fecha de lanzamiento: 2026-12-03
 Autor y titular de los derechos de autor: Darko Tadić
 Derechos de autor: © 2026 Darko Tadić. Todos los derechos reservados.
 

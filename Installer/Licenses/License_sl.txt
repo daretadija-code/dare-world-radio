@@ -1,8 +1,8 @@
-LICENČNA POGODBA ZA KONČNEGA UPORABNIKA PROGRAMSKE OPREME — DARE WORLD RADIO
+﻿LICENČNA POGODBA ZA KONČNEGA UPORABNIKA PROGRAMSKE OPREME — DARE WORLD RADIO
 
 Ime aplikacije: Dare World Radio
-Različica: 2.5.0
-Datum izdaje: 2026-12-02
+Različica: 2.6.0
+Datum izdaje: 2026-12-03
 Avtor in imetnik avtorskih pravic: Darko Tadić
 Avtorske pravice: © 2026 Darko Tadić. Vse pravice pridržane.
 

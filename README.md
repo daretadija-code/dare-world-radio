@@ -1,13 +1,32 @@
-# Dare World Radio 2.5.0
+# Dare World Radio 2.6.0
 
-**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite, and the Radio Browser API. It ships with a pre-built international SQLite catalog of **60,432** curated & deduplicated radio stations across **234 countries**, one-key `Enter` playback toggle (start / stop / switch), independent radio recording, fully automatic wizard-free GitHub updates, downloadable accessible TXT/PDF manuals, local cursor memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
+**Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and multi-source verified station catalogs. It ships with a pre-built international SQLite catalog of **65,377** verified & deduplicated radio stations across **234 countries** and **3,877 cities**, synchronized mouse **Play / Stop (`Pusti` / `Zaustavi`)** button and `Enter` playback toggle, instant Cyrillic/Latin/diacritic-insensitive FTS5 search, independent radio recording, accessible GitHub auto-updates with SHA-256 verification and rollback, downloadable accessible TXT/PDF manuals, local cursor memory, 17 languages (including Arabic RTL and CJK), and complete mouse, keyboard, and screen reader support for **NVDA**, **JAWS**, and **Windows Narrator**.
 
-- **Version:** 2.5.0
+- **Version:** 2.6.0
 - **Author:** Darko Tadić
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Download:** [GitHub Releases](https://github.com/daretadija-code/dare-world-radio/releases)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** Free for personal and non-commercial use (no registration, no ads)
+
+---
+
+## What's New in 2.6.0
+
+- **Major Multi-Source Radio Station Database Expansion (65,377 Verified Stations):**
+  - Expanded bundled SQLite catalog ([Database/dare_world_radio.db](Database/dare_world_radio.db)) from **60,432** to **65,377** unique stations (**+4,945** new verified stations, **0** duplicate stream URLs, `PRAGMA integrity_check: ok`) across **234 countries** and **3,877 cities**.
+  - Combined verified public streams from **Radio Browser** (`radio-browser.info`), **Radio Skala** (`radioskala.com`), **Radio Balkan** (`radiobalkan.net`), and **Balkan Radio** (`stream.balkanradio.cc`) with live HTTP/ICY/HLS stream verification and per-station source tracking (`source` & `added_at_utc`).
+  - Expanded Ex-YU & Balkan coverage (+457 stations total; +298 Ex-YU): **Serbia (503)**, **Croatia (329)**, **Bosnia & Herzegovina (179)**, **Slovenia (127)**, **Montenegro (70)**, **North Macedonia (54)**, **Greece (2,045)**, **Romania (900)**, **Turkey (740)**, **Hungary (360)**, **Bulgaria (335)**, and **Albania (112)**.
+  - Added **Recently Added Radio Stations (`Najnovije dodate radio-stanice`)** category and duplicate-safe refresh protection preserving all multi-source stations, favorites, custom stations, and settings.
+- **Fixed Unified Play / Stop (`Pusti` / `Zaustavi`) Button & `Enter` Synchronization:**
+  - Mouse Play/Stop buttons and the `Enter` key now invoke the exact same unified playback controller (`ToggleOrPlaySelectedCommand`).
+  - Button dynamically switches between **Pusti** (`Play`) and **Zaustavi** (`Stop`) with full **NVDA**, **JAWS**, and **Windows Narrator** state announcements (`AutomationProperties.Name`, `ItemStatus`, and UIA LiveRegion), instant cancellation of slow URL resolution (zero UI freeze), and protection against double-triggering.
+- **Upgraded Instant FTS5 Search (Name, Country, City, Genre, Language):**
+  - Added SQLite **FTS5** full-text search indexing (`stations_fts`) with normalized columns, delivering millisecond search across 65,000+ stations while typing.
+  - Added **Language** search scope (including Serbian/localized language aliases), quick clear-search button (`✕`), full case/diacritic/Cyrillic-Latin folding (*Beograd / Београд*, *Srbija / Србија*, *Sarajevo / Сарајево*, *Naxi*, *Ex Yu / Ex-YU*), partial-word matching, and relevance ranking.
+- **Upgraded Accessible GitHub Auto-Updater:**
+  - Automatic startup check via GitHub Releases (completely silent when already up-to-date, never interrupts active radio playback).
+  - Accessible Yes/No update prompt (**Da** / **Ne**), **0–100%** progress bar with **NVDA**, **JAWS**, and **Windows Narrator** announcements, strict **SHA-256** verification, **"Update Ready" + OK (`U redu`)** confirmation before closing, external file replacement with automatic rollback on failure, and automatic relaunch of the new version.
 
 ---
 

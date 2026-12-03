@@ -29,6 +29,8 @@ public sealed class RadioPlayerService : IDisposable
     private Media? _currentMedia;
     private CancellationTokenSource? _reconnectCts;
     private CancellationTokenSource? _connectWatchdogCts;
+    private CancellationTokenSource? _activeOpCts;
+    private readonly object _activeOpCtsLock = new();
     private System.Threading.Timer? _elapsedTimer;
     private DateTime _playbackStartedUtc;
     private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
@@ -165,8 +167,17 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        var opCts = ReplaceActiveOperationCts(ct);
+        var opCt = opCts.Token;
 
-        await _opLock.WaitAsync(ct);
+        try
+        {
+            await _opLock.WaitAsync(opCt);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         try
         {
             var sessionId = Interlocked.Increment(ref _playbackSessionId);
@@ -186,8 +197,8 @@ public sealed class RadioPlayerService : IDisposable
 
             RaiseState(PlaybackStatus.Connecting, station, "Status_Connecting");
 
-            var playableUrl = await ResolvePlayableStreamUrlAsync(primaryUrl, ct);
-            if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped || _disposed)
+            var playableUrl = await ResolvePlayableStreamUrlAsync(primaryUrl, opCt);
+            if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped || _disposed || opCt.IsCancellationRequested)
                 return;
 
             ActiveResolvedStreamUrl = playableUrl;
@@ -197,7 +208,7 @@ public sealed class RadioPlayerService : IDisposable
                 _log.Info($"Resolved stream URL for '{station.Name}': {primaryUrl} -> {playableUrl}");
             }
 
-            await StartMediaInternalAsync(playableUrl, ct);
+            await StartMediaInternalAsync(playableUrl, opCt);
             StartConnectWatchdog(sessionId, station);
         }
         catch (OperationCanceledException)
@@ -238,6 +249,7 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelActiveOperationCts();
 
         await _opLock.WaitAsync(ct);
         try
@@ -401,6 +413,7 @@ public sealed class RadioPlayerService : IDisposable
         if (_disposed) return;
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelActiveOperationCts();
 
         await _opLock.WaitAsync(ct);
         try
@@ -1012,6 +1025,32 @@ public sealed class RadioPlayerService : IDisposable
         _currentMedia = null;
     }
 
+    private CancellationTokenSource ReplaceActiveOperationCts(CancellationToken externalCt)
+    {
+        var next = CancellationTokenSource.CreateLinkedTokenSource(externalCt);
+        CancellationTokenSource? previous;
+        lock (_activeOpCtsLock)
+        {
+            previous = _activeOpCts;
+            _activeOpCts = next;
+        }
+        try { previous?.Cancel(); } catch { }
+        try { previous?.Dispose(); } catch { }
+        return next;
+    }
+
+    private void CancelActiveOperationCts()
+    {
+        CancellationTokenSource? previous;
+        lock (_activeOpCtsLock)
+        {
+            previous = _activeOpCts;
+            _activeOpCts = null;
+        }
+        try { previous?.Cancel(); } catch { }
+        try { previous?.Dispose(); } catch { }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -1021,6 +1060,7 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelActiveOperationCts();
         try { _elapsedTimer?.Dispose(); } catch { }
 
         try

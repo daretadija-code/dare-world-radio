@@ -1,8 +1,8 @@
-UMOWA LICENCYJNA UŻYTKOWNIKA KOŃCOWEGO OPROGRAMOWANIA — DARE WORLD RADIO
+﻿UMOWA LICENCYJNA UŻYTKOWNIKA KOŃCOWEGO OPROGRAMOWANIA — DARE WORLD RADIO
 
 Nazwa aplikacji: Dare World Radio
-Wersja: 2.5.0
-Data wydania: 2026-12-02
+Wersja: 2.6.0
+Data wydania: 2026-12-03
 Autor i właściciel praw autorskich: Darko Tadić
 Prawa autorskie: © 2026 Darko Tadić. Wszelkie prawa zastrzeżone.
 
