@@ -45,6 +45,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly ThemeService _theme;
     private readonly LogService _log;
     private readonly NavigationStateService? _navState;
+    private readonly CentralCatalogSyncService _centralCatalogSync;
+    private readonly bool _ownsCentralCatalogSync;
 
     private CancellationTokenSource? _syncCts;
     private CancellationTokenSource? _searchDebounceCts;
@@ -342,7 +344,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AccessibilityService a11y,
         ThemeService theme,
         LogService log,
-        NavigationStateService? navState = null)
+        NavigationStateService? navState = null,
+        CentralCatalogSyncService? centralCatalogSync = null)
     {
         _db = db;
         _api = api;
@@ -356,6 +359,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _theme = theme;
         _log = log;
         _navState = navState;
+        if (centralCatalogSync is not null)
+        {
+            _centralCatalogSync = centralCatalogSync;
+            _ownsCentralCatalogSync = false;
+        }
+        else
+        {
+            _centralCatalogSync = new CentralCatalogSyncService(_db, _log);
+            _ownsCentralCatalogSync = true;
+        }
 
         _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
@@ -422,6 +435,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             StartAutoRefreshTimer();
             RefreshRecordings();
+
+            // Non-blocking check for central shared catalog updates (same GitHub catalog as Android)
+            _ = CheckCentralCatalogUpdateBackgroundAsync();
 
             // Restore saved navigation position (tab, continent, country, city, station cursor) using language-independent IDs
             if (_settings.Current.RememberNavigationPosition && _navState is not null && _navState.HasSavedState)
@@ -921,6 +937,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ct,
                 count => _loc.Format("Status_SyncDownloaded", $"{count:N0}"));
             var (upserted, _) = await _db.SyncRadioBrowserStationsAsync(downloaded, ct);
+            await _centralCatalogSync.CheckAndApplyUpdateAsync(forceApply: true, ct: ct);
 
             _settings.Current.LastDatabaseRefreshUtc = DateTime.UtcNow;
             _settings.Save(_settings.Current);
@@ -1378,13 +1395,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             try
             {
-                await Task.Delay(120, ct);
+                await Task.Delay(140, ct);
                 if (ct.IsCancellationRequested) return;
                 await RunOnUiAsync(async () =>
                 {
+                    if (ct.IsCancellationRequested) return;
                     if (!IsStationBrowseView)
                     {
-                        NavigateToSection(NavigationSection.AllStations);
+                        if (string.IsNullOrWhiteSpace(SearchText))
+                        {
+                            return;
+                        }
+                        PushNavigationSnapshot();
+                        ActiveSection = NavigationSection.AllStations;
+                        var nav = NavigationItems.FirstOrDefault(n => n.Section == NavigationSection.AllStations);
+                        if (nav is not null)
+                        {
+                            _isRestoringNavigationState = true;
+                            try
+                            {
+                                SelectedNavItem = nav;
+                                SectionHeaderTitle = nav.Title;
+                            }
+                            finally
+                            {
+                                _isRestoringNavigationState = false;
+                            }
+                        }
+                        NotifySectionVisibilities();
                     }
                     CurrentPage = 1;
                     await QueryStationsCurrentViewAsync(announceCount: false);
@@ -4121,6 +4159,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return app.Dispatcher.InvokeAsync(action).Task.Unwrap();
     }
 
+    private async Task CheckCentralCatalogUpdateBackgroundAsync()
+    {
+        try
+        {
+            var result = await _centralCatalogSync.CheckAndApplyUpdateAsync(forceApply: false);
+            if (result.AppliedUpdate && (result.UpsertedCount > 0 || result.RemovedCount > 0))
+            {
+                await LoadFilterDropdownsAsync();
+                await RefreshStatsAndHomeAsync();
+                if (ActiveSection != NavigationSection.Home)
+                {
+                    await LoadActiveSectionAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Background central catalog check skipped: {ex.Message}");
+        }
+    }
+
     public void Dispose()
     {
         try { SaveNavigationStateNow(); } catch { }
@@ -4134,6 +4193,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _queryCts?.Cancel();
         _queryCts?.Dispose();
         _autoRefreshTimer?.Dispose();
+        if (_ownsCentralCatalogSync)
+        {
+            try { _centralCatalogSync.Dispose(); } catch { }
+        }
 
         _player.StateChanged -= OnPlayerStateChanged;
         _player.NowPlayingChanged -= OnPlayerNowPlayingChanged;

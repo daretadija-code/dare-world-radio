@@ -4,6 +4,16 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.6.2] — 2026-12-05
+
+### Zajednička centralna baza (Windows + Android), čišćenje duplikata i ispravka pretrage
+- **Zajednička centralna baza radio-stanica za Windows i Android (`Catalog/`):** sve nove stanice, ispravke strim adresa i uklanjanja duplikata sada se održavaju na jednom mestu (`Catalog/curated_stations.json`, `Catalog/catalog-manifest.json`, `Catalog/catalog.db.gz`), a obe aplikacije automatski preuzimaju ažuriranja u pozadini bez gubitka omiljenih stanica, sopstvenih stanica ili istorije slušanja, uz potpuni rad bez internet konekcije koristeći lokalno sačuvanu bazu.
+- **Potpuno uklanjanje duplikata i standardizacija kataloga:** provereno je svih **65.377** stanica, uklonjeno je **2.855** duplikata i **17** trajno neispravnih zapisa bez brisanja različitih programa istog naziva, očišćeno je **455** Zeno token URL-ova i ispravljen je DNS problem za **21** BH Telecom strim. Konačna jedinstvena baza na obe platforme sadrži **62.525** stanica iz **232** države i **3.707** gradova.
+- **Ispravka prijavljenih neispravnih stanica i dodavanje novih stanica:** ispravljeni su zvanični strimovi za **Antena Zagreb** (sa podkanalima Rock/Hit/Love/Dance), **BH Radio 1**, **Federalni Radio**, **Radio Kameleon Tuzla** i **RTV 7 Tuzla (Radio 7)**; dodati su **Makedonsko Radio Sat (MRT 4)** (sa dinamičkim razrešavanjem potpisanih HLS strimova za `play.mrt.com.mk/live/*`), **MRT 2** i **MRT 3**, kao i svih **16** radio-stanica iz korisničkih lista za Srbiju i Bosnu i Hercegovinu (uključujući **Radio Music Maestro Valjevo**).
+- **Ispravka polja za pretragu i NVDA pristupačnosti:** omogućeno je normalno brisanje pojedinačnih slova i reči (`Backspace`, `Delete`, `Ctrl+Backspace`, `Ctrl+Delete`), slobodno pomeranje kursora (`Left`, `Right`, `Home`, `End`, `Ctrl+Left/Right`) bez otimanja prečica i bez automatskog selektovanja celog teksta; dodato je pristupačno dugme za brisanje kompletnog unosa koje vraća fokus tastature u polje za pretragu i `Escape` brisanje sa NVDA najavom.
+
+---
+
 ## [2.6.1] — 2026-12-03
 
 ### Ciljana ispravka sistema za automatsko ažuriranje

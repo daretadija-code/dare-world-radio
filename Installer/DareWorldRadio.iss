@@ -1,4 +1,4 @@
-﻿; Dare World Radio 2.6.1 — Inno Setup 6 Script
+﻿; Dare World Radio 2.6.2 — Inno Setup 6 Script
 ; Author: Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)
 ; - Automatically detects Windows OS UI language on first install (with English fallback for unsupported languages)
 ; - Provides an accessible manual language switcher on the Welcome page with all 17 languages in native script
@@ -6,7 +6,7 @@
 ; - Subsequent automatic updates (small and major) execute 100% silently via /VERYSILENT /AUTOUPDATE=1 (zero wizard)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "2.6.1"
+#define MyAppVersion "2.6.2"
 #define MyAppPublisher "Darko Tadić"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -37,7 +37,7 @@ AllowNoIcons=yes
 ShowLanguageDialog=no
 LanguageDetectionMethod=uilanguage
 OutputDir=.
-OutputBaseFilename=Dare World Radio 2.6.1 Setup
+OutputBaseFilename=Dare World Radio 2.6.2 Setup
 SetupIconFile=..\Assets\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}

@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.6.1"
+        Title="Dare World Radio 2.6.2"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -224,7 +224,10 @@
 
                         <TextBox x:Name="SearchTextBox"
                                  Grid.Column="1"
-                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="False"
+                                 IsReadOnly="False"
+                                 IsUndoEnabled="True"
                                  ToolTip="{Binding Loc[Search_Placeholder]}"
                                  AutomationProperties.Name="{Binding Loc[Search_Label]}"
                                  AutomationProperties.HelpText="{Binding Loc[Search_Placeholder]}"
@@ -236,9 +239,11 @@
                                 Padding="10,6"
                                 Margin="6,0,0,0"
                                 Command="{Binding ClearSearchTextCommand}"
+                                Click="ClearSearchTextButton_Click"
                                 Visibility="{Binding SearchText, Converter={StaticResource StrToVis}}"
                                 ToolTip="{Binding Loc[Search_ClearText]}"
-                                AutomationProperties.Name="{Binding Loc[Search_ClearText]}"/>
+                                AutomationProperties.Name="{Binding Loc[Search_ClearText]}"
+                                AutomationProperties.HelpText="{Binding Loc[Search_ClearText]}"/>
 
                         <Button Grid.Column="3"
                                 Content="{Binding Loc[Search_Button]}"

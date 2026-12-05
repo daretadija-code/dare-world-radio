@@ -84,26 +84,26 @@ public sealed class Version260Tests : IDisposable
         await db.InitializeAsync();
 
         var stats = await db.GetStatsAsync();
-        Assert.True(stats.TotalStations >= 65_000, $"Expected >= 65,000 stations in v2.6.0, got {stats.TotalStations}");
+        Assert.True(stats.TotalStations >= 60_000, $"Expected >= 60,000 deduplicated stations, got {stats.TotalStations}");
 
-        // Verify expanded Ex-YU and Balkan counts
+        // Verify expanded & deduplicated Ex-YU and Balkan counts
         var countries = await db.GetCountriesAsync();
         int CountFor(string cc) => countries.FirstOrDefault(c => c.CountryCode.Equals(cc, StringComparison.OrdinalIgnoreCase))?.Count ?? 0;
-        Assert.True(CountFor("RS") >= 500, $"Expected RS >= 500, got {CountFor("RS")}");
-        Assert.True(CountFor("HR") >= 320, $"Expected HR >= 320, got {CountFor("HR")}");
-        Assert.True(CountFor("BA") >= 175, $"Expected BA >= 175, got {CountFor("BA")}");
-        Assert.True(CountFor("ME") >= 70, $"Expected ME >= 70, got {CountFor("ME")}");
-        Assert.True(CountFor("SI") >= 125, $"Expected SI >= 125, got {CountFor("SI")}");
+        Assert.True(CountFor("RS") >= 420, $"Expected RS >= 420, got {CountFor("RS")}");
+        Assert.True(CountFor("HR") >= 250, $"Expected HR >= 250, got {CountFor("HR")}");
+        Assert.True(CountFor("BA") >= 170, $"Expected BA >= 170, got {CountFor("BA")}");
+        Assert.True(CountFor("ME") >= 60, $"Expected ME >= 60, got {CountFor("ME")}");
+        Assert.True(CountFor("SI") >= 120, $"Expected SI >= 120, got {CountFor("SI")}");
         Assert.True(CountFor("MK") >= 50, $"Expected MK >= 50, got {CountFor("MK")}");
-        Assert.True(CountFor("GR") >= 2000, $"Expected GR >= 2000, got {CountFor("GR")}");
-        Assert.True(CountFor("RO") >= 890, $"Expected RO >= 890, got {CountFor("RO")}");
-        Assert.True(CountFor("TR") >= 735, $"Expected TR >= 735, got {CountFor("TR")}");
+        Assert.True(CountFor("GR") >= 1900, $"Expected GR >= 1900, got {CountFor("GR")}");
+        Assert.True(CountFor("RO") >= 800, $"Expected RO >= 800, got {CountFor("RO")}");
+        Assert.True(CountFor("TR") >= 680, $"Expected TR >= 680, got {CountFor("TR")}");
 
         // Verify Recently Added category populated
         var cats = await db.GetCategoryCountsAsync(onlyWorking: true);
         var recentCat = cats.FirstOrDefault(c => c.Key == StationCategoryClassifier.RecentlyAdded);
         Assert.NotNull(recentCat);
-        Assert.True(recentCat!.Count >= 4000, $"Expected >= 4000 recently_added stations, got {recentCat.Count}");
+        Assert.True(recentCat!.Count >= 2500, $"Expected >= 2500 deduplicated recently_added stations, got {recentCat.Count}");
 
         // 3. Test ALL required Search scenarios & speed on 65,000+ stations!
         var sw = Stopwatch.StartNew();

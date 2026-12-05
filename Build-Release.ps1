@@ -5,7 +5,7 @@
     and Major Releases (Setup.exe + Portable.zip + SHA256SUMS.txt).
 #>
 param(
-    [string]$Version = "2.6.1",
+    [string]$Version = "2.6.2",
     [switch]$Restore
 )
 

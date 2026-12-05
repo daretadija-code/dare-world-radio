@@ -213,9 +213,19 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        // Escape or Alt+Left: dismiss notification or navigate back cleanly
+        var inTextInput = IsTextInputFocused(e.OriginalSource);
+        var pressedKey = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        // Escape inside SearchTextBox: clear search text cleanly and keep keyboard focus in the search input
         if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
         {
+            if (SearchTextBox.IsKeyboardFocusWithin && !string.IsNullOrEmpty(_vm.SearchText))
+            {
+                _ = _vm.ClearSearchTextAsync();
+                FocusSearchBoxForEditing();
+                e.Handled = true;
+                return;
+            }
             if (_vm.HasNotification)
             {
                 _vm.DismissNotificationCommand.Execute(null);
@@ -248,13 +258,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var shortcuts = _vm.SettingsService.Current.Shortcuts;
-        var inTextInput = Keyboard.FocusedElement is System.Windows.Controls.TextBox;
-        var pressedKey = e.Key == Key.System ? e.SystemKey : e.Key;
-
-        // Avoid intercepting unmodified typing inside TextBoxes (still allow Function keys F1-F12)
-        if (inTextInput && Keyboard.Modifiers == ModifierKeys.None && !ShortcutParser.IsFunctionKey(pressedKey))
+        // Never intercept native text editing, caret navigation, selection, or clipboard shortcuts inside any TextBox
+        if (inTextInput && ShouldPreserveNativeTextEditingKey(pressedKey, Keyboard.Modifiers))
             return;
+
+        var shortcuts = _vm.SettingsService.Current.Shortcuts;
 
         if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.FocusSearch)))
         {
@@ -452,10 +460,54 @@ public partial class MainWindow : Window
         }
     }
 
+    public static bool IsTextInputFocused(object? originalSource) =>
+        Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Controls.PasswordBox ||
+        originalSource is System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Controls.PasswordBox;
+
+    /// <summary>
+    /// Ensures standard text editing, Backspace/Delete, cursor navigation (character &amp; word),
+    /// text selection, and clipboard/undo shortcuts always reach the focused TextBox cleanly.
+    /// </summary>
+    public static bool ShouldPreserveNativeTextEditingKey(Key key, ModifierKeys modifiers)
+    {
+        if (ShortcutParser.IsFunctionKey(key))
+            return false;
+
+        // All unmodified keys and Shift+key (uppercase letters, symbols, Shift+Arrows, Shift+Home/End, Shift+Back/Delete)
+        if (modifiers is ModifierKeys.None or ModifierKeys.Shift)
+            return true;
+
+        // Standard Ctrl / Ctrl+Shift text editing & caret movement shortcuts (including Ctrl+Left/Right word move)
+        if (modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            if (key is Key.Back or Key.Delete or Key.Left or Key.Right or Key.Home or Key.End
+                or Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void FocusSearchBox()
     {
+        FocusSearchBoxForEditing();
+    }
+
+    private void FocusSearchBoxForEditing()
+    {
         SearchTextBox.Focus();
-        SearchTextBox.SelectAll();
+        Keyboard.Focus(SearchTextBox);
+        SearchTextBox.SelectionLength = 0;
+        SearchTextBox.CaretIndex = SearchTextBox.Text?.Length ?? 0;
+    }
+
+    private void ClearSearchTextButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Because ClearSearchTextButton hides once SearchText becomes empty, immediately return focus to SearchTextBox
+        // so keyboard and NVDA/JAWS users can type a new query without losing focus.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusSearchBoxForEditing);
     }
 
     private void FocusListBoxSelectedItem(System.Windows.Controls.ListBox listBox)

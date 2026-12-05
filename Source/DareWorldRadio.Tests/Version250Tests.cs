@@ -44,34 +44,34 @@ public sealed class Version250Tests : IDisposable
     [Fact]
     public void Version250_MetadataIsConsistentAcrossCodeInstallerAndLocalizations()
     {
-        Assert.Equal("2.6.1", LicenseContentProvider.AppVersion);
+        Assert.Equal("2.6.2", LicenseContentProvider.AppVersion);
         var repoRoot = GetRepoRoot();
 
         var csproj = File.ReadAllText(Path.Combine(repoRoot, "Source", "DareWorldRadio", "DareWorldRadio.csproj"), Encoding.UTF8);
-        Assert.Contains("<Version>2.6.1</Version>", csproj);
-        Assert.Contains("<PackageVersion>2.6.1</PackageVersion>", csproj);
-        Assert.Contains("<AssemblyVersion>2.6.1.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>2.6.1.0</FileVersion>", csproj);
-        Assert.Contains("<InformationalVersion>2.6.1</InformationalVersion>", csproj);
+        Assert.Contains("<Version>2.6.2</Version>", csproj);
+        Assert.Contains("<PackageVersion>2.6.2</PackageVersion>", csproj);
+        Assert.Contains("<AssemblyVersion>2.6.2.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>2.6.2.0</FileVersion>", csproj);
+        Assert.Contains("<InformationalVersion>2.6.2</InformationalVersion>", csproj);
         Assert.Contains(@"..\..\Database\dare_world_radio.db", csproj);
 
         var mainXaml = File.ReadAllText(Path.Combine(repoRoot, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"), Encoding.UTF8);
-        Assert.Contains("Title=\"Dare World Radio 2.6.1\"", mainXaml);
+        Assert.Contains("Title=\"Dare World Radio 2.6.2\"", mainXaml);
 
         var iss = File.ReadAllText(Path.Combine(repoRoot, "Installer", "DareWorldRadio.iss"), Encoding.UTF8);
-        Assert.Contains("#define MyAppVersion \"2.6.1\"", iss);
-        Assert.Contains("OutputBaseFilename=Dare World Radio 2.6.1 Setup", iss);
+        Assert.Contains("#define MyAppVersion \"2.6.2\"", iss);
+        Assert.Contains("OutputBaseFilename=Dare World Radio 2.6.2 Setup", iss);
 
         var buildPs1 = File.ReadAllText(Path.Combine(repoRoot, "Build-Release.ps1"), Encoding.UTF8);
-        Assert.Contains("[string]$Version = \"2.6.1\"", buildPs1);
+        Assert.Contains("[string]$Version = \"2.6.2\"", buildPs1);
 
         foreach (var lang in LocalizationService.SupportedLanguages)
         {
             var locJson = File.ReadAllText(Path.Combine(repoRoot, "Resources", "Localization", $"{lang.Code}.json"), Encoding.UTF8);
-            Assert.Contains("2.6.1", locJson);
+            Assert.Contains("2.6.2", locJson);
 
             var licTxt = File.ReadAllText(Path.Combine(repoRoot, "Installer", "Licenses", $"License_{lang.Code}.txt"), Encoding.UTF8);
-            Assert.Contains("2.6.1", licTxt);
+            Assert.Contains("2.6.2", licTxt);
         }
     }
 
@@ -279,7 +279,7 @@ public sealed class Version250Tests : IDisposable
                 {
                     mainWin.Show();
                     mainWin.UpdateLayout();
-                    Assert.Equal("Dare World Radio 2.6.1", mainWin.Title);
+                    Assert.Equal("Dare World Radio 2.6.2", mainWin.Title);
 
                     // Verify StationsListBox exists with accessible name and TabNavigation=Once preserved
                     var stationsLb = (System.Windows.Controls.ListBox?)mainWin.FindName("StationsListBox");

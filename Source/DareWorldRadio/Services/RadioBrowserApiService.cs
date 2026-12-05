@@ -496,20 +496,68 @@ public sealed class RadioBrowserApiService : IDisposable
     public static string NormalizeStreamUrlKey(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return string.Empty;
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
-            return url.Trim().ToLowerInvariant();
+        var trimmed = url.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            return trimmed.ToLowerInvariant().TrimEnd('/');
 
-        var builder = new UriBuilder(uri)
+        var host = uri.Host.ToLowerInvariant();
+        var path = uri.AbsolutePath.Trim();
+
+        // Canonicalize Zeno.fm / Surfernetwork rotating edge nodes & expiring JWT tokens to a single stream key
+        if (host.EndsWith(".zeno.fm", StringComparison.Ordinal) ||
+            host == "zeno.fm" ||
+            host.EndsWith(".surfernetwork.com", StringComparison.Ordinal))
         {
-            Host = uri.Host.ToLowerInvariant(),
-            Scheme = uri.Scheme.ToLowerInvariant()
-        };
-        if ((builder.Scheme == "http" && builder.Port == 80) ||
-            (builder.Scheme == "https" && builder.Port == 443))
-        {
-            builder.Port = -1;
+            var seg = path.Trim('/').Split('/')[0].ToLowerInvariant();
+            if (seg.EndsWith(".mp3", StringComparison.Ordinal))
+                seg = seg[..^4];
+            if (seg.Length >= 6)
+                return $"zeno:{seg}";
         }
-        return builder.Uri.AbsoluteUri.TrimEnd('/');
+
+        var port = uri.Port;
+        if ((uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) && port == 80) ||
+            (uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) && port == 443))
+        {
+            port = -1;
+        }
+
+        var normPath = path.ToLowerInvariant();
+        normPath = System.Text.RegularExpressions.Regex.Replace(normPath, @"/;(\*\.mp3|stream\.mp3|stream\.nsv|stream)?$", "");
+        normPath = normPath.TrimEnd('/');
+        if (port > 0 && normPath is "/stream" or "/index.html" or "/listen.pls" or "/;" or ";")
+        {
+            normPath = string.Empty;
+        }
+        if (normPath.EndsWith("/radio.mp3", StringComparison.Ordinal))
+        {
+            normPath = normPath[..^4];
+        }
+
+        var keptParams = new List<string>();
+        if (!string.IsNullOrEmpty(uri.Query) && uri.Query.Length > 1)
+        {
+            foreach (var part in uri.Query[1..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var eq = part.IndexOf('=');
+                if (eq < 0)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(part, @"^\d+$")) continue;
+                    keptParams.Add(part.ToLowerInvariant());
+                }
+                else
+                {
+                    var key = part[..eq].ToLowerInvariant();
+                    if (key is "_" or "t" or "ts" or "nocache" or "cb" or "rnd" or "rand" or "zt" or "zs" or "type" or "ref" or "utm_source" or "aw_0_req.gdpr")
+                        continue;
+                    keptParams.Add(part.ToLowerInvariant());
+                }
+            }
+        }
+
+        var portStr = port > 0 ? $":{port}" : string.Empty;
+        var queryStr = keptParams.Count > 0 ? "?" + string.Join("&", keptParams) : string.Empty;
+        return $"{host}{portStr}{normPath}{queryStr}";
     }
 
     /// <summary>

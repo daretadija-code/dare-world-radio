@@ -491,6 +491,12 @@ public sealed class RadioPlayerService : IDisposable
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)) return trimmed;
         if (uri.Scheme is not ("http" or "https")) return trimmed;
 
+        // Dynamic official broadcaster web players that issue short-lived signed HLS tokens (e.g. MRT Play — Makedonsko Radio Sat)
+        if (IsMrtPlayLiveUrl(uri))
+        {
+            return await ResolveMrtPlayLiveStreamUrlAsync(trimmed, ct);
+        }
+
         // HLS (.m3u8) is played natively by LibVLC — do not strip its manifest
         if (uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
             return trimmed;
@@ -551,6 +557,47 @@ public sealed class RadioPlayerService : IDisposable
             _log.Warn($"Playlist URL resolution fell back to original URL for '{trimmed}': {ex.Message}");
             return trimmed;
         }
+    }
+
+    public static bool IsMrtPlayLiveUrl(Uri uri) =>
+        uri.Host.Equals("play.mrt.com.mk", StringComparison.OrdinalIgnoreCase) &&
+        uri.AbsolutePath.StartsWith("/live/", StringComparison.OrdinalIgnoreCase);
+
+    public static string? ExtractMrtPlayHlsUrl(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(
+            html,
+            @"https?:\\?/\\?/[^\s""'<>]+?\.m3u8(?:\?[^\s""'<>]+)?",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success) return null;
+        var url = match.Value.Replace(@"\/", "/").Replace("&amp;", "&").Trim();
+        return RadioBrowserApiService.IsValidStreamUrl(url) ? url : null;
+    }
+
+    private async Task<string> ResolveMrtPlayLiveStreamUrlAsync(string pageUrl, CancellationToken ct)
+    {
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
+            using var req = new HttpRequestMessage(HttpMethod.Get, pageUrl);
+            req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml");
+            using var resp = await _resolveHttp.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
+            if (!resp.IsSuccessStatusCode) return pageUrl;
+
+            var html = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
+            var hlsUrl = ExtractMrtPlayHlsUrl(html);
+            if (!string.IsNullOrWhiteSpace(hlsUrl))
+            {
+                return hlsUrl;
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _log.Warn($"Dynamic MRT Play stream resolution failed for '{pageUrl}': {ex.Message}");
+        }
+        return pageUrl;
     }
 
     private static string GetBestInitialUrl(RadioStation station)
@@ -901,7 +948,12 @@ public sealed class RadioPlayerService : IDisposable
                 await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token);
                 if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
-                var retryUrl = ActiveResolvedStreamUrl ?? GetBestInitialUrl(station);
+                var initialUrl = GetBestInitialUrl(station);
+                var retryUrl = Uri.TryCreate(initialUrl, UriKind.Absolute, out var initUri) && IsMrtPlayLiveUrl(initUri)
+                    ? await ResolvePlayableStreamUrlAsync(initialUrl, token)
+                    : (ActiveResolvedStreamUrl ?? initialUrl);
+                if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                ActiveResolvedStreamUrl = retryUrl;
                 await _opLock.WaitAsync(token);
                 try
                 {

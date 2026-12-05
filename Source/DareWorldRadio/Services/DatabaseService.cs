@@ -2846,6 +2846,206 @@ public sealed class DatabaseService
         }
     }
 
+    public async Task<string?> GetMetadataValueAsync(string key, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT value FROM app_metadata WHERE key = $key;";
+            cmd.Parameters.AddWithValue("$key", key);
+            return cmd.ExecuteScalar() as string;
+        }, ct);
+    }
+
+    /// <summary>
+    /// Applies a central curated catalog patch (shared with Android):
+    /// upserts curated/fixed stations, removes obsolete duplicate UUIDs (preserving custom stations and favorites),
+    /// and stores the applied catalog version/token in app_metadata.
+    /// </summary>
+    public async Task<(int UpsertedCount, int RemovedCount)> ApplyCuratedCatalogPatchAsync(
+        IReadOnlyList<RadioStation> stationsToUpsert,
+        IReadOnlyList<string> uuidsToRemove,
+        string catalogVersion,
+        string catalogToken,
+        CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                var removed = 0;
+                if (uuidsToRemove.Count > 0)
+                {
+                    using var del = conn.CreateCommand();
+                    del.Transaction = tx;
+                    del.CommandText = """
+                        DELETE FROM stations
+                        WHERE station_uuid = $uuid
+                          AND is_custom = 0
+                          AND station_uuid NOT IN (SELECT station_uuid FROM favorites);
+                        """;
+                    var pDelUuid = del.Parameters.Add("$uuid", SqliteType.Text);
+                    foreach (var rawUuid in uuidsToRemove)
+                    {
+                        var uuid = rawUuid?.Trim();
+                        if (string.IsNullOrWhiteSpace(uuid)) continue;
+                        pDelUuid.Value = uuid;
+                        removed += del.ExecuteNonQuery();
+                    }
+                }
+
+                var upserted = 0;
+                if (stationsToUpsert.Count > 0)
+                {
+                    using var upsert = conn.CreateCommand();
+                    upsert.Transaction = tx;
+                    upsert.CommandText = """
+                        INSERT INTO stations (
+                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                            tags, country, country_code, continent, state, city, language,
+                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                        ) VALUES (
+                            $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
+                            $tags, $country, $countryCode, $continent, $state, $city, $language,
+                            $codec, $bitrate, $votes, $clickCount, $clickTrend, 1,
+                            $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
+                            $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
+                        )
+                        ON CONFLICT(station_uuid) DO UPDATE SET
+                            name = excluded.name,
+                            name_lower = excluded.name_lower,
+                            url = excluded.url,
+                            url_resolved = excluded.url_resolved,
+                            homepage = CASE WHEN excluded.homepage <> '' THEN excluded.homepage ELSE stations.homepage END,
+                            tags = CASE WHEN excluded.tags <> '' THEN excluded.tags ELSE stations.tags END,
+                            country = excluded.country,
+                            country_code = excluded.country_code,
+                            continent = excluded.continent,
+                            state = excluded.state,
+                            city = excluded.city,
+                            language = excluded.language,
+                            codec = excluded.codec,
+                            bitrate = excluded.bitrate,
+                            votes = MAX(stations.votes, excluded.votes),
+                            last_check_ok = 1,
+                            last_change_time = excluded.last_change_time,
+                            is_hls = excluded.is_hls,
+                            sync_token = excluded.sync_token,
+                            search_blob = excluded.search_blob,
+                            categories = excluded.categories,
+                            source = excluded.source,
+                            name_norm = excluded.name_norm,
+                            city_norm = excluded.city_norm,
+                            tags_norm = excluded.tags_norm,
+                            language_norm = excluded.language_norm
+                        WHERE stations.is_custom = 0;
+                        """;
+
+                    var pUuid = upsert.Parameters.Add("$uuid", SqliteType.Text);
+                    var pName = upsert.Parameters.Add("$name", SqliteType.Text);
+                    var pNameLower = upsert.Parameters.Add("$nameLower", SqliteType.Text);
+                    var pUrl = upsert.Parameters.Add("$url", SqliteType.Text);
+                    var pUrlResolved = upsert.Parameters.Add("$urlResolved", SqliteType.Text);
+                    var pHomepage = upsert.Parameters.Add("$homepage", SqliteType.Text);
+                    var pFavicon = upsert.Parameters.Add("$favicon", SqliteType.Text);
+                    var pTags = upsert.Parameters.Add("$tags", SqliteType.Text);
+                    var pCountry = upsert.Parameters.Add("$country", SqliteType.Text);
+                    var pCountryCode = upsert.Parameters.Add("$countryCode", SqliteType.Text);
+                    var pContinent = upsert.Parameters.Add("$continent", SqliteType.Text);
+                    var pState = upsert.Parameters.Add("$state", SqliteType.Text);
+                    var pCity = upsert.Parameters.Add("$city", SqliteType.Text);
+                    var pLanguage = upsert.Parameters.Add("$language", SqliteType.Text);
+                    var pCodec = upsert.Parameters.Add("$codec", SqliteType.Text);
+                    var pBitrate = upsert.Parameters.Add("$bitrate", SqliteType.Integer);
+                    var pVotes = upsert.Parameters.Add("$votes", SqliteType.Integer);
+                    var pClickCount = upsert.Parameters.Add("$clickCount", SqliteType.Integer);
+                    var pClickTrend = upsert.Parameters.Add("$clickTrend", SqliteType.Integer);
+                    var pLastChangeTime = upsert.Parameters.Add("$lastChangeTime", SqliteType.Text);
+                    var pIsHls = upsert.Parameters.Add("$isHls", SqliteType.Integer);
+                    var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
+                    var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
+                    var pCategories = upsert.Parameters.Add("$categories", SqliteType.Text);
+                    var pSource = upsert.Parameters.Add("$source", SqliteType.Text);
+                    var pAddedAt = upsert.Parameters.Add("$addedAt", SqliteType.Text);
+                    var pNameNorm = upsert.Parameters.Add("$nameNorm", SqliteType.Text);
+                    var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
+                    var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
+                    var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
+
+                    var nowUtc = DateTime.UtcNow.ToString("O");
+                    foreach (var s in stationsToUpsert)
+                    {
+                        var cc = CountryLocalizationService.NormalizeCountryCode(s.CountryCode, s.Country);
+                        pUuid.Value = s.StationUuid;
+                        pName.Value = s.Name;
+                        pNameLower.Value = s.Name.ToLowerInvariant();
+                        pUrl.Value = s.Url;
+                        pUrlResolved.Value = s.UrlResolved;
+                        pHomepage.Value = s.Homepage;
+                        pFavicon.Value = s.Favicon;
+                        pTags.Value = s.Tags;
+                        pCountry.Value = s.Country;
+                        pCountryCode.Value = cc;
+                        pContinent.Value = s.Continent;
+                        pState.Value = s.State;
+                        pCity.Value = s.City;
+                        pLanguage.Value = s.Language;
+                        pCodec.Value = s.Codec;
+                        pBitrate.Value = s.Bitrate;
+                        pVotes.Value = s.Votes;
+                        pClickCount.Value = s.ClickCount;
+                        pClickTrend.Value = s.ClickTrend;
+                        pLastChangeTime.Value = string.IsNullOrWhiteSpace(s.LastChangeTime) ? nowUtc : s.LastChangeTime;
+                        pIsHls.Value = s.IsHls ? 1 : 0;
+                        pSyncToken.Value = string.IsNullOrWhiteSpace(catalogVersion) ? "dare-curated" : $"central-{catalogVersion}";
+                        pSearchBlob.Value = CountryLocalizationService.BuildSearchBlob(
+                            s.Name, cc, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
+                        pCategories.Value = string.IsNullOrWhiteSpace(s.Categories)
+                            ? StationCategoryClassifier.Classify(s.Name, s.Tags, s.City, cc)
+                            : s.Categories;
+                        pSource.Value = string.IsNullOrWhiteSpace(s.Source) ? "dare-curated" : s.Source;
+                        pAddedAt.Value = string.IsNullOrWhiteSpace(s.AddedAtUtc) ? nowUtc : s.AddedAtUtc;
+                        pNameNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Name);
+                        pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
+                        pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags);
+                        pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language);
+                        upsert.ExecuteNonQuery();
+                        upserted++;
+                    }
+                }
+
+                using (var meta = conn.CreateCommand())
+                {
+                    meta.Transaction = tx;
+                    meta.CommandText = """
+                        INSERT INTO app_metadata (key, value) VALUES ('central_curated_version', $ver)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('central_curated_token', $tok)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        """;
+                    meta.Parameters.AddWithValue("$ver", catalogVersion ?? string.Empty);
+                    meta.Parameters.AddWithValue("$tok", catalogToken ?? string.Empty);
+                    meta.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                InvalidateReadCaches();
+                return (upserted, removed);
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     private static RadioStation ReadStation(IDataRecord reader)
     {
         var source = "radio-browser.info";
