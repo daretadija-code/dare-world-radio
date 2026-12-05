@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": "2.6.3",
-  "updated_at_utc": "2026-12-05T12:00:00Z",
+  "catalog_version": "2.6.4",
+  "updated_at_utc": "2026-12-05T14:30:00Z",
   "description": "Central curated station additions, verified stream URL fixes, and duplicate removals shared by Dare World Radio for Windows and Android.",
   "upsert_stations": [
     {
@@ -466,16 +466,16 @@
     },
     {
       "station_uuid": "dwr-ba-nim-radio-tesanj",
-      "name": "Nim Radio Tešanj",
-      "url": "http://s19.myradiostream.com:6564/listen.mp3",
-      "url_resolved": "http://s19.myradiostream.com:6564/listen.mp3",
+      "name": "Radio NiM",
+      "url": "http://s19.myradiostream.com:6564/",
+      "url_resolved": "http://s19.myradiostream.com:6564/",
       "homepage": "https://rtvnim.com/",
       "country": "Bosnia and Herzegovina",
       "country_code": "BA",
       "continent": "Europe",
       "state": "Tešanj",
       "city": "Tešanj",
-      "tags": "local, narodna, folk, music, bosnian, tesanj",
+      "tags": "local, narodna, folk, music, bosnian, tesanj, 24/7, nim radio",
       "language": "bosnian",
       "codec": "MP3",
       "bitrate": 128,

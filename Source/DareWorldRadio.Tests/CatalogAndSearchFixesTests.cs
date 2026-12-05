@@ -607,7 +607,8 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
             ("Radio Jablanica", "Jablanica"),
             ("Koprivljanski", "Koprivljanski"),
             ("Radio M Ex-Yu", "Radio M Ex-Yu"),
-            ("Nim Radio", "Nim Radio"),
+            ("Radio NiM", "Radio NiM"),
+            ("Nim Radio", "Radio NiM"),
             ("Radio OSM", "OSM"),
             ("hitfm", "Hit FM"),
             ("Sevdah Šeherčani", "Šeherčani"),
@@ -627,5 +628,63 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
                 res.Items.Any(s => s.Name.Contains(expected, StringComparison.OrdinalIgnoreCase)),
                 $"Offline search for '{query}' did not find expected station containing '{expected}' (got {res.TotalCount} results).");
         }
+    }
+
+    [Fact]
+    public async Task RadioNiM_Tesanj_IsSearchable_FilterableByCountryAndCity_SavedInFavorites_AndUniqueOnBothPlatforms()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Database", "dare_world_radio.db")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var bundledDbPath = Path.Combine(dir!.FullName, "Database", "dare_world_radio.db");
+
+        var testDir = Path.Combine(_tempDir, "RadioNiMTest");
+        var testPaths = new AppPaths(testDir, bundledDatabasePathOverride: bundledDbPath);
+        var testLog = new LogService(testPaths);
+        var db = new DatabaseService(testPaths, testLog);
+        await db.InitializeAsync();
+
+        // 1. Direct lookup & exact metadata
+        var nim = await db.GetStationByUuidAsync("dwr-ba-nim-radio-tesanj");
+        Assert.NotNull(nim);
+        Assert.Equal("Radio NiM", nim!.Name);
+        Assert.Equal("Bosnia and Herzegovina", nim.Country);
+        Assert.Equal("BA", nim.CountryCode);
+        Assert.Equal("Tešanj", nim.City);
+        Assert.Equal("MP3", nim.Codec);
+        Assert.Equal("http://s19.myradiostream.com:6564/", nim.Url);
+        Assert.Equal("http://s19.myradiostream.com:6564/", nim.EffectiveStreamUrl);
+
+        // 2. Filter by Country (BA) and City (Tešanj)
+        var citiesInBa = await db.GetCitiesAsync(countryCode: "BA");
+        Assert.Contains(citiesInBa, c => c.Key.Equals("Tešanj", StringComparison.OrdinalIgnoreCase));
+
+        var byCountryAndCity = await db.QueryStationsAsync(new StationQuery
+        {
+            CountryCode = "BA",
+            City = "Tešanj",
+            OnlyWorking = true,
+            PageSize = 50
+        });
+        Assert.Contains(byCountryAndCity.Items, s => s.StationUuid == "dwr-ba-nim-radio-tesanj" && s.Name == "Radio NiM");
+
+        // 3. No duplicate on port 6564 in Windows DB
+        using (var conn = new SqliteConnection($"Data Source={bundledDbPath};Mode=ReadOnly"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM stations WHERE url LIKE '%s19.myradiostream.com:6564%' OR url_resolved LIKE '%s19.myradiostream.com:6564%';";
+            Assert.Equal(1, Convert.ToInt32(cmd.ExecuteScalar()));
+        }
+
+        // 4. Proper Favorites save & display name preservation
+        await db.AddFavoriteAsync(nim);
+        var favs = await db.GetFavoritesAsync();
+        var savedFav = Assert.Single(favs, f => f.StationUuid == "dwr-ba-nim-radio-tesanj");
+        Assert.Equal("Radio NiM", savedFav.Name);
+        Assert.Equal("http://s19.myradiostream.com:6564/", savedFav.EffectiveStreamUrl);
     }
 }
