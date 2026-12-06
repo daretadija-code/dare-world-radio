@@ -1,0 +1,128 @@
+using DareWorldRadio.Models;
+
+namespace DareWorldRadio.Services;
+
+/// <summary>
+/// Reorganizes the existing Countries menu so the logical "XYU" group appears first
+/// (with Serbia, Montenegro, Bosnia and Herzegovina, Slovenia, North Macedonia, Croatia in exact fixed order)
+/// followed by all remaining countries of the world sorted alphabetically without repeating the 6 XYU countries.
+/// </summary>
+public static class CountryMenuOrganizer
+{
+    public const string XyuGroupKey = "__XYU__";
+    public const string XyuGroupDisplayName = "XYU";
+
+    /// <summary>
+    /// Required exact order inside the XYU group:
+    /// 1. Serbia, 2. Montenegro, 3. Bosnia and Herzegovina, 4. Slovenia, 5. North Macedonia, 6. Croatia.
+    /// </summary>
+    public static readonly string[] OrderedXyuCountryCodes =
+    [
+        "RS",
+        "ME",
+        "BA",
+        "SI",
+        "MK",
+        "HR"
+    ];
+
+    private static readonly HashSet<string> XyuCodeSet = new(OrderedXyuCountryCodes, StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsXyuCountryCode(string? countryCode) =>
+        !string.IsNullOrWhiteSpace(countryCode) && XyuCodeSet.Contains(countryCode.Trim());
+
+    public static bool IsXyuGroup(FacetCount? facet) =>
+        facet is not null && string.Equals(facet.Key, XyuGroupKey, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Builds the primary Countries menu list:
+    /// - First entry: "XYU" logical group (count = total stations across the 6 XYU countries).
+    /// - Remaining entries: all other countries of the world sorted alphabetically by localized DisplayName,
+    ///   strictly excluding the 6 XYU countries so they never repeat in the main list.
+    /// </summary>
+    public static List<FacetCount> BuildPrimaryCountriesMenu(IReadOnlyList<FacetCount> allCountries)
+    {
+        var xyuTotal = 0;
+        var rest = new List<FacetCount>(allCountries.Count);
+
+        foreach (var item in allCountries)
+        {
+            var cc = CountryLocalizationService.NormalizeCountryCode(item.CountryCode, item.Key);
+            if (IsXyuCountryCode(cc))
+            {
+                xyuTotal += item.Count;
+            }
+            else
+            {
+                rest.Add(item);
+            }
+        }
+
+        rest.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName, b.DisplayName));
+
+        var result = new List<FacetCount>(rest.Count + 1);
+        if (xyuTotal > 0 || allCountries.Count > 0)
+        {
+            result.Add(new FacetCount
+            {
+                Key = XyuGroupKey,
+                CountryCode = string.Empty,
+                DisplayName = XyuGroupDisplayName,
+                Count = xyuTotal
+            });
+        }
+        result.AddRange(rest);
+        return result;
+    }
+
+    /// <summary>
+    /// Builds the ordered 6-country list shown when "XYU" is selected:
+    /// 1. Srbija (RS), 2. Crna Gora (ME), 3. Bosna i Hercegovina (BA),
+    /// 4. Slovenija (SI), 5. Severna Makedonija (MK), 6. Hrvatska (HR).
+    /// </summary>
+    public static List<FacetCount> BuildXyuSubCountries(IReadOnlyList<FacetCount> allCountries)
+    {
+        var byCode = new Dictionary<string, FacetCount>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in allCountries)
+        {
+            var cc = CountryLocalizationService.NormalizeCountryCode(item.CountryCode, item.Key);
+            if (!IsXyuCountryCode(cc)) continue;
+
+            if (byCode.TryGetValue(cc, out var existing))
+            {
+                existing.Count += item.Count;
+            }
+            else
+            {
+                byCode[cc] = new FacetCount
+                {
+                    Key = item.Key,
+                    CountryCode = cc,
+                    DisplayName = item.DisplayName,
+                    Count = item.Count
+                };
+            }
+        }
+
+        var ordered = new List<FacetCount>(OrderedXyuCountryCodes.Length);
+        foreach (var code in OrderedXyuCountryCodes)
+        {
+            if (byCode.TryGetValue(code, out var facet))
+            {
+                ordered.Add(facet);
+            }
+            else
+            {
+                var localized = CountryLocalizationService.GetLocalizedCountryName(code, code);
+                ordered.Add(new FacetCount
+                {
+                    Key = localized,
+                    CountryCode = code,
+                    DisplayName = localized,
+                    Count = 0
+                });
+            }
+        }
+        return ordered;
+    }
+}

@@ -733,6 +733,14 @@ public sealed class UpdateService : IDisposable
                 if (!IsTrustedOfficialDownloadUrl(dlUrl))
                     continue;
 
+                // Windows updater MUST NEVER select Android packages (.apk / .aab) from unified releases
+                if (name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) ||
+                    name.EndsWith(".aab", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("android", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 if (name.Contains("sha256", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
                 {
                     checksumsAssetUrl = dlUrl;

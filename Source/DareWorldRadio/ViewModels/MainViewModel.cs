@@ -158,6 +158,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<RecordingItem> Recordings { get; } = new();
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
+    public ObservableCollection<OptionItem<int>> RecordingSegmentOptions { get; } = new();
 
     [ObservableProperty] private NavigationItem? _selectedNavItem;
     [ObservableProperty] private NavigationSection _activeSection = NavigationSection.Home;
@@ -238,6 +239,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // Recording UI properties
     [ObservableProperty] private bool _isRecording;
+    [ObservableProperty] private bool _isRecordingPaused;
     [ObservableProperty] private string _recordingStatusText = string.Empty;
     [ObservableProperty] private string _recordingDurationText = "00:00:00";
     [ObservableProperty] private string _recordingFileSizeText = string.Empty;
@@ -246,7 +248,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _customRecordingName = string.Empty;
     [ObservableProperty] private OptionItem<RecordingFormat>? _selectedRecordingFormat;
     [ObservableProperty] private OptionItem<int>? _selectedRecordingBitrate;
+    [ObservableProperty] private OptionItem<int>? _selectedRecordingSegment;
+    public bool IsRecordingSessionActive => IsRecording || IsRecordingPaused;
     public bool IsMp3RecordingSelected => (SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3) == RecordingFormat.Mp3;
+    public bool IsBitrateEnabled => !IsRecordingSessionActive &&
+        (SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3) is RecordingFormat.Mp3 or RecordingFormat.Aac or RecordingFormat.Ogg;
+    public string RecordingPauseResumeText => IsRecordingPaused ? _loc["Rec_Btn_Resume"] : _loc["Rec_Btn_Pause"];
 
     // Auto-Update UI properties
     [ObservableProperty] private bool _isCheckingUpdates;
@@ -283,7 +290,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Genres
         or NavigationSection.Languages
         or NavigationSection.Categories;
-    public bool IsSecondaryFacetPaneVisible => ActiveSection == NavigationSection.Continents;
+    public bool IsSecondaryFacetPaneVisible =>
+        ActiveSection == NavigationSection.Continents ||
+        (ActiveSection == NavigationSection.Countries && CountryMenuOrganizer.IsXyuGroup(SelectedPrimaryFacet));
     public bool IsPopularTabsVisible => ActiveSection == NavigationSection.Popular;
     public bool IsFavoritesToolbarVisible => ActiveSection == NavigationSection.Favorites;
     public bool IsPaginationVisible => ActiveSection is NavigationSection.AllStations
@@ -309,17 +318,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ => SectionHeaderTitle
     };
 
-    public string SecondaryFacetHeader => SelectedPrimaryFacet is not null && ActiveSection == NavigationSection.Continents
-        ? $"{_loc["Nav_Countries"]} — {SelectedPrimaryFacet.DisplayName}"
-        : _loc["Nav_Countries"];
+    public string SecondaryFacetHeader => ActiveSection switch
+    {
+        NavigationSection.Continents when SelectedPrimaryFacet is not null =>
+            $"{_loc["Nav_Countries"]} — {SelectedPrimaryFacet.DisplayName}",
+        NavigationSection.Countries when CountryMenuOrganizer.IsXyuGroup(SelectedPrimaryFacet) =>
+            $"{CountryMenuOrganizer.XyuGroupDisplayName} — {_loc["Nav_Countries"]}",
+        _ => _loc["Nav_Countries"]
+    };
 
     public string StationListAccessibleName
     {
         get
         {
-            if (ActiveSection == NavigationSection.Continents)
+            if (ActiveSection is NavigationSection.Continents or NavigationSection.Countries)
             {
-                if (SelectedSecondaryFacet is not null && !string.IsNullOrWhiteSpace(SelectedSecondaryFacet.Key))
+                if (IsSecondaryFacetPaneVisible && SelectedSecondaryFacet is not null && !string.IsNullOrWhiteSpace(SelectedSecondaryFacet.Key))
                     return $"{_loc["Col_Station"]} — {SelectedSecondaryFacet.DisplayName}";
                 if (SelectedPrimaryFacet is not null)
                     return $"{_loc["Col_Station"]} — {SelectedPrimaryFacet.DisplayName}";
@@ -561,9 +575,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var currentFormat = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
         var currentBitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
+        var currentSegment = SelectedRecordingSegment?.Value ?? _settings.Current.RecordingSegmentMinutes;
 
         RecordingFormatOptions.Clear();
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Mp3, _loc["Rec_Format_Mp3"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Aac, _loc["Rec_Format_Aac"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Ogg, _loc["Rec_Format_Ogg"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Wav, _loc["Rec_Format_Wav"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
 
         RecordingBitrateOptions.Clear();
@@ -571,14 +589,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RecordingBitrateOptions.Add(new OptionItem<int>(192, "192 kbps"));
         RecordingBitrateOptions.Add(new OptionItem<int>(320, _loc["Rec_Bitrate_320"]));
 
+        RecordingSegmentOptions.Clear();
+        RecordingSegmentOptions.Add(new OptionItem<int>(0, _loc["Rec_Segment_Off"]));
+        RecordingSegmentOptions.Add(new OptionItem<int>(30, _loc.Format("Rec_Segment_Minutes", 30)));
+        RecordingSegmentOptions.Add(new OptionItem<int>(60, _loc.Format("Rec_Segment_Minutes", 60)));
+        RecordingSegmentOptions.Add(new OptionItem<int>(120, _loc.Format("Rec_Segment_Minutes", 120)));
+
         SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == currentFormat) ?? RecordingFormatOptions[0];
         SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == currentBitrate) ?? RecordingBitrateOptions[1];
+        SelectedRecordingSegment = RecordingSegmentOptions.FirstOrDefault(o => o.Value == currentSegment) ?? RecordingSegmentOptions[0];
         OnPropertyChanged(nameof(IsMp3RecordingSelected));
+        OnPropertyChanged(nameof(IsBitrateEnabled));
+        OnPropertyChanged(nameof(RecordingPauseResumeText));
     }
 
     partial void OnSelectedRecordingFormatChanged(OptionItem<RecordingFormat>? value)
     {
         OnPropertyChanged(nameof(IsMp3RecordingSelected));
+        OnPropertyChanged(nameof(IsBitrateEnabled));
         if (value is not null && !_isInitializing && _settings.Current.RecordingFormat != value.Value)
         {
             _settings.Current.RecordingFormat = value.Value;
@@ -593,6 +621,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _settings.Current.RecordingBitrateKbps = value.Value;
             try { _settings.Save(_settings.Current); } catch { }
         }
+    }
+
+    partial void OnSelectedRecordingSegmentChanged(OptionItem<int>? value)
+    {
+        if (value is not null && !_isInitializing && _settings.Current.RecordingSegmentMinutes != value.Value)
+        {
+            _settings.Current.RecordingSegmentMinutes = value.Value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+    }
+
+    partial void OnIsRecordingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsRecordingSessionActive));
+        OnPropertyChanged(nameof(IsBitrateEnabled));
+    }
+
+    partial void OnIsRecordingPausedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsRecordingSessionActive));
+        OnPropertyChanged(nameof(IsBitrateEnabled));
+        OnPropertyChanged(nameof(RecordingPauseResumeText));
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -855,7 +905,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
 
                 case NavigationSection.Countries:
-                    await LoadCountriesFacetAsync(restorePrimaryKey);
+                    await LoadCountriesFacetAsync(restorePrimaryKey, restoreSecondaryKey);
                     break;
 
                 case NavigationSection.Continents:
@@ -1604,20 +1654,53 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ==================== FACETS & PAGINATION ====================
 
-    private async Task LoadCountriesFacetAsync(string? restoreKey = null)
+    private List<FacetCount> _cachedXyuSubCountries = [];
+
+    private async Task LoadCountriesFacetAsync(string? restoreKey = null, string? restoreSecondaryKey = null)
     {
         SetLoadingIndicator(true, _loc["Status_LoadingCountries"]);
         try
         {
-            var list = await _db.GetCountriesAsync();
+            var allCountries = await _db.GetCountriesAsync();
+            var primaryMenu = CountryMenuOrganizer.BuildPrimaryCountriesMenu(allCountries);
+            var xyuSubs = CountryMenuOrganizer.BuildXyuSubCountries(allCountries);
+            _cachedXyuSubCountries = xyuSubs;
+
+            // If restoring one of the 6 XYU country codes directly, select XYU group + that country
+            var effectivePrimaryKey = restoreKey;
+            var effectiveSecondaryKey = restoreSecondaryKey;
+            if (!string.IsNullOrWhiteSpace(restoreKey) &&
+                CountryMenuOrganizer.IsXyuCountryCode(CountryLocalizationService.NormalizeCountryCode(restoreKey, restoreKey)))
+            {
+                effectivePrimaryKey = CountryMenuOrganizer.XyuGroupKey;
+                effectiveSecondaryKey = restoreKey;
+            }
+
             RunOnUi(() =>
             {
                 _suppressFacetReload = true;
-                SecondaryFacets.ReplaceRange([]);
-                PrimaryFacets.ReplaceRange(list);
-                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                PrimaryFacets.ReplaceRange(primaryMenu);
+                var selectedPrimary = ResolveFacetByCanonicalKey(PrimaryFacets, effectivePrimaryKey, _pendingRestorePrimaryIndex);
                 _pendingRestorePrimaryIndex = 0;
+                SelectedPrimaryFacet = selectedPrimary;
+
+                if (CountryMenuOrganizer.IsXyuGroup(selectedPrimary))
+                {
+                    SecondaryFacets.ReplaceRange(xyuSubs);
+                    SelectedSecondaryFacet = !string.IsNullOrWhiteSpace(effectiveSecondaryKey)
+                        ? ResolveFacetByCanonicalKey(SecondaryFacets, effectiveSecondaryKey, _pendingRestoreCountryIndex)
+                        : null;
+                    _pendingRestoreCountryIndex = 0;
+                }
+                else
+                {
+                    SecondaryFacets.ReplaceRange([]);
+                    SelectedSecondaryFacet = null;
+                }
+
                 _suppressFacetReload = false;
+                OnPropertyChanged(nameof(IsSecondaryFacetPaneVisible));
+                OnPropertyChanged(nameof(SecondaryFacetHeader));
                 OnPropertyChanged(nameof(StationListAccessibleName));
             });
             await QueryStationsCurrentViewAsync();
@@ -1784,6 +1867,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedPrimaryFacetChanged(FacetCount? value)
     {
+        OnPropertyChanged(nameof(IsSecondaryFacetPaneVisible));
         OnPropertyChanged(nameof(SecondaryFacetHeader));
         OnPropertyChanged(nameof(StationListAccessibleName));
         if (_suppressFacetReload || value is null) return;
@@ -1793,6 +1877,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (ActiveSection == NavigationSection.Continents)
         {
             _ = LoadCountriesForContinentAsync(value.Key, restoreCountryKey: null, announce: true);
+        }
+        else if (ActiveSection == NavigationSection.Countries)
+        {
+            if (CountryMenuOrganizer.IsXyuGroup(value))
+            {
+                RunOnUi(() =>
+                {
+                    _suppressFacetReload = true;
+                    SecondaryFacets.ReplaceRange(_cachedXyuSubCountries);
+                    SelectedSecondaryFacet = null;
+                    _suppressFacetReload = false;
+                    OnPropertyChanged(nameof(IsSecondaryFacetPaneVisible));
+                    OnPropertyChanged(nameof(SecondaryFacetHeader));
+                    OnPropertyChanged(nameof(StationListAccessibleName));
+                });
+                _a11y.Announce(_loc.Format("A11y_ContinentSelected", CountryMenuOrganizer.XyuGroupDisplayName, _cachedXyuSubCountries.Count));
+            }
+            else
+            {
+                RunOnUi(() =>
+                {
+                    _suppressFacetReload = true;
+                    SecondaryFacets.ReplaceRange([]);
+                    SelectedSecondaryFacet = null;
+                    _suppressFacetReload = false;
+                    OnPropertyChanged(nameof(IsSecondaryFacetPaneVisible));
+                    OnPropertyChanged(nameof(SecondaryFacetHeader));
+                    OnPropertyChanged(nameof(StationListAccessibleName));
+                });
+            }
+            _ = QueryStationsCurrentViewAsync(announceCount: true);
         }
         else
         {
@@ -1857,7 +1972,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedSecondaryFacetChanged(FacetCount? value)
     {
         OnPropertyChanged(nameof(StationListAccessibleName));
-        if (_suppressFacetReload || ActiveSection != NavigationSection.Continents || value is null) return;
+        if (_suppressFacetReload || (ActiveSection != NavigationSection.Continents && ActiveSection != NavigationSection.Countries) || value is null) return;
         CurrentPage = 1;
         ScheduleSaveNavigationState();
         _ = QueryStationsCurrentViewAsync(announceCount: true);
@@ -1915,7 +2030,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             case NavigationSection.Countries when SelectedPrimaryFacet is not null:
                 q.Continent = null;
-                if (!string.IsNullOrWhiteSpace(SelectedPrimaryFacet.CountryCode))
+                if (CountryMenuOrganizer.IsXyuGroup(SelectedPrimaryFacet))
+                {
+                    if (SelectedSecondaryFacet is not null && !string.IsNullOrWhiteSpace(SelectedSecondaryFacet.CountryCode))
+                    {
+                        q.CountryCode = SelectedSecondaryFacet.CountryCode;
+                        q.Country = null;
+                        q.CountryCodes = null;
+                    }
+                    else
+                    {
+                        q.CountryCodes = CountryMenuOrganizer.OrderedXyuCountryCodes;
+                        q.CountryCode = null;
+                        q.Country = null;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(SelectedPrimaryFacet.CountryCode))
                 {
                     q.CountryCode = SelectedPrimaryFacet.CountryCode;
                     q.Country = null;
@@ -3532,9 +3662,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var format = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
         var bitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
+        var segmentMinutes = SelectedRecordingSegment?.Value ?? _settings.Current.RecordingSegmentMinutes;
         var customName = string.IsNullOrWhiteSpace(CustomRecordingName) ? null : CustomRecordingName.Trim();
+        var resolvedUrl = CurrentStation is not null && IsSameStation(CurrentStation, target)
+            ? _player.ActiveResolvedStreamUrl
+            : null;
 
-        var result = await _recorder.StartRecordingAsync(target, format, bitrate, customName);
+        var result = await _recorder.StartRecordingAsync(
+            target,
+            format,
+            bitrate,
+            customName,
+            overrideDirectory: null,
+            ct: default,
+            segmentMinutes: segmentMinutes,
+            resolvedStreamUrl: resolvedUrl);
         if (!result.Success)
         {
             var errText = ResolveRecordingMessage(result.ErrorKey, result.ErrorDetail);
@@ -3547,9 +3689,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public async Task TogglePauseRecordingAsync()
+    {
+        if (_recorder.IsPaused)
+        {
+            await _recorder.ResumeRecordingAsync();
+        }
+        else if (_recorder.IsRecording)
+        {
+            await _recorder.PauseRecordingAsync();
+            RefreshRecordings();
+        }
+    }
+
+    [RelayCommand]
     public async Task StopRecordingAsync()
     {
-        if (!_recorder.IsRecording) return;
+        if (!_recorder.IsSessionActive) return;
         await _recorder.StopRecordingAsync();
         RefreshRecordings();
     }
@@ -3557,7 +3713,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task ToggleRecordingAsync()
     {
-        if (_recorder.IsRecording)
+        if (_recorder.IsSessionActive)
         {
             await StopRecordingAsync();
         }
@@ -3569,7 +3725,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void StopRecordingSafelyForShutdown()
     {
-        if (_recorder.IsRecording)
+        if (_recorder.IsSessionActive)
         {
             _recorder.StopRecordingSafelyForShutdown();
         }
@@ -3695,7 +3851,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RunOnUi(() =>
         {
             IsRecording = e.Status is RecordingStatus.Probing or RecordingStatus.Recording;
-            RecordingStationName = IsRecording ? e.StationName : string.Empty;
+            IsRecordingPaused = e.Status == RecordingStatus.Paused;
+            RecordingStationName = IsRecordingSessionActive ? e.StationName : string.Empty;
+
+            static string FormatLabel(RecordingFormat format, int bitrateKbps) => format switch
+            {
+                RecordingFormat.Avi => "AVI",
+                RecordingFormat.Wav => "WAV",
+                RecordingFormat.Aac => $"AAC/M4A {bitrateKbps} kbps",
+                RecordingFormat.Ogg => $"OGG {bitrateKbps} kbps",
+                _ => $"MP3 {bitrateKbps} kbps"
+            };
 
             if (e.Status == RecordingStatus.Probing)
             {
@@ -3704,13 +3870,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             else if (e.Status == RecordingStatus.Recording)
             {
-                var fmt = e.Format == RecordingFormat.Avi ? "AVI" : $"MP3 {e.BitrateKbps} kbps";
+                var fmt = FormatLabel(e.Format, e.BitrateKbps);
                 RecordingStatusText = _loc.Format("Rec_Status_RecordingActive", e.StationName, fmt);
-                RecordingDurationText = "00:00:00";
-                RecordingFileSizeText = "0 KB";
-                var msg = _loc.Format("Rec_Msg_Started", e.StationName, fmt);
+                if (string.Equals(e.MessageKey, "Rec_Msg_SegmentRotated", StringComparison.Ordinal))
+                {
+                    var rotMsg = ResolveRecordingMessage(e.MessageKey, e.Detail);
+                    ShowNotification(rotMsg, isError: false);
+                    _a11y.Announce(rotMsg);
+                    RefreshRecordings();
+                }
+                else if (string.Equals(e.MessageKey, "Rec_Msg_Resumed", StringComparison.Ordinal))
+                {
+                    var resMsg = ResolveRecordingMessage(e.MessageKey, e.Detail);
+                    ShowNotification(resMsg, isError: false);
+                    _a11y.Announce(resMsg);
+                }
+                else
+                {
+                    RecordingDurationText = "00:00:00";
+                    RecordingFileSizeText = "0 KB";
+                    var msg = _loc.Format("Rec_Msg_Started", e.StationName, fmt);
+                    ShowNotification(msg, isError: false);
+                    _a11y.Announce(msg);
+                }
+            }
+            else if (e.Status == RecordingStatus.Paused)
+            {
+                RecordingStatusText = _loc.Format("Rec_Status_Paused", e.StationName);
+                var msg = ResolveRecordingMessage(e.MessageKey ?? "Rec_Msg_Paused", e.Detail);
                 ShowNotification(msg, isError: false);
                 _a11y.Announce(msg);
+                RefreshRecordings();
             }
             else if (e.Status == RecordingStatus.Completed)
             {

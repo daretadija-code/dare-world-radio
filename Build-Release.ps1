@@ -5,14 +5,43 @@
     and Major Releases (Setup.exe + Portable.zip + SHA256SUMS.txt).
 #>
 param(
-    [string]$Version = "2.6.2",
+    [string]$Version = "",
     [switch]$Restore
 )
 
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
+$versionFile = Join-Path $root "version.json"
+if (-not (Test-Path $versionFile)) {
+    throw "Missing central version.json at $versionFile"
+}
+$versionMeta = Get-Content -Path $versionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = [string]$versionMeta.version
+}
+if ($Version -ne [string]$versionMeta.version) {
+    throw "Requested version '$Version' does not match central version.json '$($versionMeta.version)'."
+}
+
 $csproj = Join-Path $root "Source\DareWorldRadio\DareWorldRadio.csproj"
+$csprojText = Get-Content -Path $csproj -Raw -Encoding UTF8
+if ($csprojText -notmatch "<Version>$([regex]::Escape($Version))</Version>") {
+    throw "DareWorldRadio.csproj <Version> does not match version.json ($Version)!"
+}
+$issPathCheck = Join-Path $root "Installer\DareWorldRadio.iss"
+$issText = Get-Content -Path $issPathCheck -Raw -Encoding UTF8
+if ($issText -notmatch "#define MyAppVersion `"$([regex]::Escape($Version))`"") {
+    throw "DareWorldRadio.iss MyAppVersion does not match version.json ($Version)!"
+}
+$androidVersionFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\version.json"
+if (Test-Path $androidVersionFile) {
+    $androidMeta = Get-Content -Path $androidVersionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([string]$androidMeta.version -ne $Version) {
+        throw "VERSION MISMATCH: Windows version.json ($Version) != Android version.json ($($androidMeta.version))! Release aborted."
+    }
+    Write-Host "Verified unified version parity: Windows == Android == $Version (androidVersionCode=$($androidMeta.androidVersionCode))"
+}
 $stagingDir = Join-Path $root "Installer\Staging"
 $portableDir = Join-Path $root "Dare World Radio Portable"
 $installerScript = Join-Path $root "Installer\DareWorldRadio.iss"

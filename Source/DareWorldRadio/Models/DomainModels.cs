@@ -25,6 +25,9 @@ public enum NavigationSection
 public enum RecordingFormat
 {
     Mp3,
+    Aac,
+    Ogg,
+    Wav,
     Avi
 }
 
@@ -33,6 +36,7 @@ public enum RecordingStatus
     Idle,
     Probing,
     Recording,
+    Paused,
     Stopping,
     Completed,
     Interrupted,
@@ -173,6 +177,7 @@ public sealed class StationQuery
     public string? Continent { get; set; }
     public string? Country { get; set; }
     public string? CountryCode { get; set; }
+    public IReadOnlyList<string>? CountryCodes { get; set; }
     public string? City { get; set; }
     public string? Genre { get; set; }
     public string? Language { get; set; }

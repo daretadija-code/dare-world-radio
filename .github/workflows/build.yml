@@ -1,0 +1,45 @@
+name: Build and Test Dare World Radio
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify centralized version.json parity across Windows and Android
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = (Get-Content version.json -Raw | ConvertFrom-Json)
+          $ver = [string]$v.version
+          $csproj = Get-Content Source/DareWorldRadio/DareWorldRadio.csproj -Raw
+          $iss = Get-Content Installer/DareWorldRadio.iss -Raw
+          $lic = Get-Content Source/DareWorldRadio/Services/LicenseContentProvider.cs -Raw
+          if ($csproj -notmatch "<Version>$([regex]::Escape($ver))</Version>") { throw "csproj version mismatch vs version.json ($ver)" }
+          if ($iss -notmatch "#define MyAppVersion `"$([regex]::Escape($ver))`"") { throw "Inno Setup version mismatch vs version.json ($ver)" }
+          if ($lic -notmatch "AppVersion\s*=\s*`"$([regex]::Escape($ver))`"") { throw "LicenseContentProvider.AppVersion mismatch vs version.json ($ver)" }
+          Write-Host "Windows version.json verified: $ver (tag=$($v.releaseTag))"
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore Source/DareWorldRadio.sln
+
+      - name: Build solution (Release)
+        run: dotnet build Source/DareWorldRadio.sln -c Release --no-restore
+
+      - name: Run unit and accessibility tests
+        run: dotnet test Source/DareWorldRadio.Tests/DareWorldRadio.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~LiveIntegrationTests" --verbosity normal

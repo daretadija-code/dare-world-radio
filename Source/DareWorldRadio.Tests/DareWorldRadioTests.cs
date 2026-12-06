@@ -300,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.6.2", license);
+            Assert.Contains("2.7.0", license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -318,7 +318,7 @@ public sealed class DareWorldRadioTests : IDisposable
         var now = new DateTime(2026, 11, 30, 14, 25, 10);
         var path1 = RecordingService.BuildUniqueFilePath(recDir, "Radio Beograd 1: Live/FM?", RecordingFormat.Mp3, now);
         Assert.EndsWith(".mp3", path1);
-        Assert.Contains("Radio Beograd 1", Path.GetFileName(path1));
+        Assert.Contains("Radio-Beograd-1", Path.GetFileName(path1));
         Assert.Contains("2026-11-30_14-25-10", Path.GetFileName(path1));
         Assert.DoesNotContain(":", Path.GetFileName(path1));
 
@@ -359,7 +359,7 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.6.2", LicenseContentProvider.AppVersion);
+        Assert.Equal("2.7.0", LicenseContentProvider.AppVersion);
         Assert.True(UpdateService.IsNewerVersion("2.5.0", "2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.1", "v2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.2", "v2.6.3"));
@@ -821,9 +821,9 @@ public sealed class DareWorldRadioTests : IDisposable
         Assert.Equal("London", stations[2].City);
         Assert.Equal("Berlin", stations[3].City);
 
-        // Verify all 7 categories (including RecentlyAdded) classify and query cleanly
+        // Verify all 9 categories (including EXYU, Diaspora, and RecentlyAdded) classify and query cleanly
         var catCounts = await db.GetCategoryCountsAsync(onlyWorking: true);
-        Assert.Equal(7, catCounts.Count);
+        Assert.Equal(9, catCounts.Count);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.National).Count >= 1);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.Local).Count >= 1);
         Assert.True(catCounts.Single(c => c.Key == StationCategoryClassifier.News).Count >= 1);
@@ -1108,7 +1108,7 @@ public sealed class DareWorldRadioTests : IDisposable
         var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
         Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
         var issContent = await File.ReadAllTextAsync(issPath);
-        Assert.Contains("#define MyAppVersion \"2.6.2\"", issContent);
+        Assert.Contains("#define MyAppVersion \"2.7.0\"", issContent);
         Assert.Contains("DisableWelcomePage=no", issContent);
         Assert.Contains("ShowLanguageDialog=no", issContent);
         Assert.Contains("if WizardSilent then", issContent);

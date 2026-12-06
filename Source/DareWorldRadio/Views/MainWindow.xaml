@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.6.2"
+        Title="Dare World Radio 2.7.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -1188,7 +1188,7 @@
                                            Visibility="{Binding RecordingFileSizeText, Converter={StaticResource StrToVis}}"/>
                             </WrapPanel>
 
-                            <!-- Format, Bitrate, Optional Name -->
+                            <!-- Format, Bitrate, Segment, Optional Name -->
                             <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=RecFormatCombo}" VerticalAlignment="Center"/>
@@ -1196,7 +1196,7 @@
                                               Width="240"
                                               ItemsSource="{Binding RecordingFormatOptions}"
                                               SelectedItem="{Binding SelectedRecordingFormat}"
-                                              IsEnabled="{Binding IsRecording, Converter={StaticResource InvBool}}"
+                                              IsEnabled="{Binding IsRecordingSessionActive, Converter={StaticResource InvBool}}"
                                               AutomationProperties.Name="{Binding Loc[Rec_FormatLabel]}"/>
                                 </StackPanel>
 
@@ -1206,8 +1206,18 @@
                                               Width="175"
                                               ItemsSource="{Binding RecordingBitrateOptions}"
                                               SelectedItem="{Binding SelectedRecordingBitrate}"
-                                              IsEnabled="{Binding IsMp3RecordingSelected}"
+                                              IsEnabled="{Binding IsBitrateEnabled}"
                                               AutomationProperties.Name="{Binding Loc[Rec_BitrateLabel]}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                    <Label Content="{Binding Loc[Rec_SegmentLabel]}" Target="{Binding ElementName=RecSegmentCombo}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="RecSegmentCombo"
+                                              Width="165"
+                                              ItemsSource="{Binding RecordingSegmentOptions}"
+                                              SelectedItem="{Binding SelectedRecordingSegment}"
+                                              IsEnabled="{Binding IsRecordingSessionActive, Converter={StaticResource InvBool}}"
+                                              AutomationProperties.Name="{Binding Loc[Rec_SegmentLabel]}"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
@@ -1249,19 +1259,25 @@
                                         AutomationProperties.Name="{Binding Loc[Rec_Btn_OpenFolder]}"/>
                             </Grid>
 
-                            <!-- Start / Stop Recording Action Row -->
+                            <!-- Start / Pause / Stop Recording Action Row -->
                             <WrapPanel VerticalAlignment="Center">
                                 <Button x:Name="RecStartButton"
                                         Content="{Binding Loc[Rec_Btn_Start]}"
                                         Command="{Binding StartRecordingCommand}"
-                                        IsEnabled="{Binding IsRecording, Converter={StaticResource InvBool}}"
+                                        IsEnabled="{Binding IsRecordingSessionActive, Converter={StaticResource InvBool}}"
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         Margin="0,0,10,4"
                                         AutomationProperties.Name="{Binding Loc[Rec_Btn_Start]}"/>
+                                <Button x:Name="RecPauseResumeButton"
+                                        Content="{Binding RecordingPauseResumeText}"
+                                        Command="{Binding TogglePauseRecordingCommand}"
+                                        IsEnabled="{Binding IsRecordingSessionActive}"
+                                        Margin="0,0,10,4"
+                                        AutomationProperties.Name="{Binding RecordingPauseResumeText}"/>
                                 <Button x:Name="RecStopButton"
                                         Content="{Binding Loc[Rec_Btn_Stop]}"
                                         Command="{Binding StopRecordingCommand}"
-                                        IsEnabled="{Binding IsRecording}"
+                                        IsEnabled="{Binding IsRecordingSessionActive}"
                                         Style="{StaticResource DangerButtonStyle}"
                                         Margin="0,0,14,4"
                                         AutomationProperties.Name="{Binding Loc[Rec_Btn_Stop]}"/>
@@ -1495,7 +1511,7 @@
                                Visibility="{Binding NowPlayingText, Converter={StaticResource StrToVis}}"/>
 
                     <!-- Live Recording Indicator in Player Bar -->
-                    <WrapPanel Margin="0,3,0,0" Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}">
+                    <WrapPanel Margin="0,3,0,0" Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="⏺ " Foreground="{DynamicResource DangerBrush}" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}"/>
                         <TextBlock Text="{Binding RecordingStatusText}" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,10,0"/>
                         <TextBlock Text="{Binding RecordingDurationText}" FlowDirection="LeftToRight" FontWeight="Bold" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,8,0"/>
@@ -1556,14 +1572,22 @@
                             Margin="0,0,6,0"
                             Padding="9,6"
                             AutomationProperties.Name="{Binding Loc[Btn_NextStation]}"/>
-                    <Button Content="{Binding Loc[Rec_Btn_Start]}"
+                    <Button x:Name="PlayerRecStartButton"
+                            Content="{Binding Loc[Rec_Btn_Start]}"
                             Command="{Binding StartRecordingCommand}"
-                            Visibility="{Binding IsRecording, Converter={StaticResource InvBoolToVis}}"
+                            Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource InvBoolToVis}}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Rec_Btn_Start]}"/>
-                    <Button Content="{Binding Loc[Rec_Btn_Stop]}"
+                    <Button x:Name="PlayerRecPauseButton"
+                            Content="{Binding RecordingPauseResumeText}"
+                            Command="{Binding TogglePauseRecordingCommand}"
+                            Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource BoolToVis}}"
+                            Margin="0,0,6,0"
+                            AutomationProperties.Name="{Binding RecordingPauseResumeText}"/>
+                    <Button x:Name="PlayerRecStopButton"
+                            Content="{Binding Loc[Rec_Btn_Stop]}"
                             Command="{Binding StopRecordingCommand}"
-                            Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}"
+                            Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource DangerButtonStyle}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Rec_Btn_Stop]}"/>

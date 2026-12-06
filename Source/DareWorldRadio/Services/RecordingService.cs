@@ -57,20 +57,49 @@ public sealed class RecordingService : IDisposable
     private string? _activeStationUuid;
     private string? _activeNormalizedUrl;
     private string _activeStationName = string.Empty;
+    private string _activeStreamUrl = string.Empty;
+    private string _activeDirectory = string.Empty;
+    private string? _activeCustomName;
     private string _activeFilePath = string.Empty;
     private RecordingFormat _activeFormat = RecordingFormat.Mp3;
     private int _activeBitrateKbps = 192;
+    private int _activeSegmentMinutes;
+    private int _activeSegmentIndex = 1;
     private DateTime _startedUtc;
+    private DateTime _segmentStartedUtc;
+    private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
     private bool _userStopping;
+    private bool _isRotatingSegment;
     private bool _disposed;
 
     public RecordingStatus Status { get; private set; } = RecordingStatus.Idle;
     public bool IsRecording => Status is RecordingStatus.Probing or RecordingStatus.Recording;
+    public bool IsPaused => Status == RecordingStatus.Paused;
+    public bool IsSessionActive => Status is RecordingStatus.Probing or RecordingStatus.Recording or RecordingStatus.Paused;
     public string ActiveStationName => _activeStationName;
     public string ActiveFilePath => _activeFilePath;
     public RecordingFormat ActiveFormat => _activeFormat;
     public int ActiveBitrateKbps => _activeBitrateKbps;
-    public TimeSpan Elapsed => Status == RecordingStatus.Recording ? DateTime.UtcNow - _startedUtc : TimeSpan.Zero;
+    public int ActiveSegmentMinutes => _activeSegmentMinutes;
+    public int ActiveSegmentIndex => _activeSegmentIndex;
+    public TimeSpan Elapsed => Status switch
+    {
+        RecordingStatus.Recording => _accumulatedElapsed + (DateTime.UtcNow - _startedUtc),
+        RecordingStatus.Paused => _accumulatedElapsed,
+        _ => TimeSpan.Zero
+    };
+
+    public static bool ShouldRotateSegment(TimeSpan currentSegmentElapsed, int segmentMinutes) =>
+        segmentMinutes > 0 && currentSegmentElapsed >= TimeSpan.FromMinutes(segmentMinutes);
+
+    public static string GetFileExtension(RecordingFormat format) => format switch
+    {
+        RecordingFormat.Aac => ".m4a",
+        RecordingFormat.Ogg => ".ogg",
+        RecordingFormat.Wav => ".wav",
+        RecordingFormat.Avi => ".avi",
+        _ => ".mp3"
+    };
 
     public event EventHandler<RecordingStateChangedEventArgs>? StateChanged;
     public event EventHandler<(TimeSpan Elapsed, long FileSizeBytes)>? ProgressUpdated;
@@ -101,7 +130,7 @@ public sealed class RecordingService : IDisposable
 
     public bool IsRecordingStation(RadioStation? station)
     {
-        if (!IsRecording || station is null) return false;
+        if (!IsSessionActive || station is null) return false;
         if (!string.IsNullOrWhiteSpace(_activeStationUuid) &&
             !string.IsNullOrWhiteSpace(station.StationUuid) &&
             string.Equals(_activeStationUuid, station.StationUuid, StringComparison.OrdinalIgnoreCase))
@@ -166,20 +195,27 @@ public sealed class RecordingService : IDisposable
         int bitrateKbps,
         string? customFileName = null,
         string? overrideDirectory = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? segmentMinutes = null,
+        string? resolvedStreamUrl = null)
     {
         if (_disposed)
             return RecordingStartResult.Fail("Rec_Err_Generic");
 
-        if (station is null || !RadioBrowserApiService.IsValidStreamUrl(station.EffectiveStreamUrl))
+        var candidateUrl = !string.IsNullOrWhiteSpace(resolvedStreamUrl) &&
+                           RadioBrowserApiService.IsValidStreamUrl(resolvedStreamUrl)
+            ? resolvedStreamUrl.Trim()
+            : station?.EffectiveStreamUrl ?? string.Empty;
+
+        if (station is null || !RadioBrowserApiService.IsValidStreamUrl(candidateUrl))
             return RecordingStartResult.Fail("Err_InvalidStreamUrl");
 
-        var normalizedUrl = RadioBrowserApiService.NormalizeStreamUrlKey(station.EffectiveStreamUrl);
+        var normalizedUrl = RadioBrowserApiService.NormalizeStreamUrlKey(candidateUrl);
 
         await _opLock.WaitAsync(ct);
         try
         {
-            if (IsRecording)
+            if (IsSessionActive)
             {
                 var sameUuid = !string.IsNullOrWhiteSpace(_activeStationUuid) &&
                                string.Equals(_activeStationUuid, station.StationUuid, StringComparison.OrdinalIgnoreCase);
@@ -198,7 +234,13 @@ public sealed class RecordingService : IDisposable
             if (_recordVlc is null || _recordPlayer is null)
                 return RecordingStartResult.Fail("Rec_Err_Generic");
 
+            // Resolve wrapper playlists (.pls, .m3u, .asx, play.mrt.com.mk/live/*) to direct media URL
+            var directUrl = await ResolveDirectStreamUrlAsync(candidateUrl, ct);
+
             var effectiveBitrate = SupportedMp3Bitrates.Contains(bitrateKbps) ? bitrateKbps : 192;
+            var effectiveSegmentMinutes = segmentMinutes ?? _settings.Current.RecordingSegmentMinutes;
+            if (effectiveSegmentMinutes is not (0 or 30 or 60 or 120)) effectiveSegmentMinutes = 0;
+
             var targetDir = !string.IsNullOrWhiteSpace(overrideDirectory)
                 ? overrideDirectory
                 : GetEffectiveRecordingsDirectory();
@@ -210,48 +252,57 @@ public sealed class RecordingService : IDisposable
                 Status = RecordingStatus.Probing;
                 RaiseState(RecordingStatus.Probing, station.Name, string.Empty, format, effectiveBitrate, "Rec_Status_ProbingVideo");
 
-                var hasVideo = await ProbeStreamHasVideoTrackUnlockedAsync(station.EffectiveStreamUrl, ct);
+                var hasVideo = await ProbeStreamHasVideoTrackUnlockedAsync(directUrl, ct);
                 if (!hasVideo)
                 {
                     Status = RecordingStatus.Idle;
-                    _log.Info($"Rejected AVI recording for audio-only radio stream '{station.Name}' ({station.EffectiveStreamUrl}).");
+                    _log.Info($"Rejected AVI recording for audio-only radio stream '{station.Name}' ({directUrl}).");
                     RaiseState(RecordingStatus.Idle, station.Name, string.Empty, format, effectiveBitrate, "Rec_Err_AviNoVideo");
                     return RecordingStartResult.Fail("Rec_Err_AviNoVideo", station.Name);
                 }
             }
 
-            var outputPath = BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName);
+            var outputPath = BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1);
             var soutOption = BuildSoutOption(outputPath, format, effectiveBitrate);
 
             _userStopping = false;
+            _isRotatingSegment = false;
             _activeStationUuid = station.StationUuid;
             _activeNormalizedUrl = normalizedUrl;
             _activeStationName = station.Name;
+            _activeStreamUrl = directUrl;
+            _activeDirectory = targetDir;
+            _activeCustomName = customFileName;
             _activeFilePath = outputPath;
             _activeFormat = format;
             _activeBitrateKbps = effectiveBitrate;
+            _activeSegmentMinutes = effectiveSegmentMinutes;
+            _activeSegmentIndex = 1;
+            _accumulatedElapsed = TimeSpan.Zero;
             _startedUtc = DateTime.UtcNow;
+            _segmentStartedUtc = _startedUtc;
 
             await Task.Run(() =>
             {
                 DisposeCurrentMediaUnlocked();
 
-                var media = new Media(_recordVlc, new Uri(station.EffectiveStreamUrl));
+                var media = new Media(_recordVlc, new Uri(directUrl));
                 media.AddOption(":network-caching=2000");
+                media.AddOption(":http-reconnect");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
                 _recordMedia = media;
 
                 if (!_recordPlayer.Play(media))
                 {
-                    throw new InvalidOperationException($"LibVLC could not start recording stream: {station.EffectiveStreamUrl}");
+                    throw new InvalidOperationException($"LibVLC could not start recording stream: {directUrl}");
                 }
             }, ct);
 
             Status = RecordingStatus.Recording;
             StartProgressTimer();
 
-            _log.Info($"Recording started: station='{station.Name}', format={format}, bitrate={effectiveBitrate}kbps, file='{outputPath}'");
+            _log.Info($"Recording started: station='{station.Name}', format={format}, bitrate={effectiveBitrate}kbps, segmentMin={effectiveSegmentMinutes}, file='{outputPath}'");
             RaiseState(RecordingStatus.Recording, station.Name, outputPath, format, effectiveBitrate, "Rec_Msg_Started");
 
             return RecordingStartResult.Ok(outputPath);
@@ -275,6 +326,151 @@ public sealed class RecordingService : IDisposable
         }
     }
 
+    public async Task<bool> PauseRecordingAsync(CancellationToken ct = default)
+    {
+        if (_disposed || Status != RecordingStatus.Recording) return false;
+
+        await _opLock.WaitAsync(ct);
+        try
+        {
+            if (Status != RecordingStatus.Recording) return false;
+
+            _userStopping = true;
+            StopProgressTimer();
+            _accumulatedElapsed += DateTime.UtcNow - _startedUtc;
+
+            var pausedFile = _activeFilePath;
+            await Task.Run(() =>
+            {
+                try { _recordPlayer?.Stop(); } catch { }
+                DisposeCurrentMediaUnlocked();
+            }, ct);
+            await Task.Delay(200, ct);
+
+            var size = GetFileSizeSafe(pausedFile);
+            if (size == 0) TryDeleteEmptyFile(pausedFile);
+
+            Status = RecordingStatus.Paused;
+            _log.Info($"Recording paused: station='{_activeStationName}', elapsed={_accumulatedElapsed:hh\\:mm\\:ss}, savedSegment='{pausedFile}' ({size} bytes)");
+            RaiseState(RecordingStatus.Paused, _activeStationName, pausedFile, _activeFormat, _activeBitrateKbps, "Rec_Msg_Paused", Path.GetFileName(pausedFile), _accumulatedElapsed, size);
+            return true;
+        }
+        finally
+        {
+            _opLock.Release();
+        }
+    }
+
+    public async Task<bool> ResumeRecordingAsync(CancellationToken ct = default)
+    {
+        if (_disposed || Status != RecordingStatus.Paused) return false;
+
+        await _opLock.WaitAsync(ct);
+        try
+        {
+            if (Status != RecordingStatus.Paused || _recordVlc is null || _recordPlayer is null) return false;
+
+            _activeSegmentIndex++;
+            var nextPath = BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
+            var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
+
+            _userStopping = false;
+            _activeFilePath = nextPath;
+            _startedUtc = DateTime.UtcNow;
+            _segmentStartedUtc = _startedUtc;
+
+            await Task.Run(() =>
+            {
+                DisposeCurrentMediaUnlocked();
+                var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
+                media.AddOption(":network-caching=2000");
+                media.AddOption(":http-reconnect");
+                media.AddOption(soutOption);
+                media.AddOption(":no-sout-all");
+                _recordMedia = media;
+                if (!_recordPlayer.Play(media))
+                    throw new InvalidOperationException($"LibVLC could not resume recording stream: {_activeStreamUrl}");
+            }, ct);
+
+            Status = RecordingStatus.Recording;
+            StartProgressTimer();
+
+            _log.Info($"Recording resumed (segment #{_activeSegmentIndex}): station='{_activeStationName}', file='{nextPath}'");
+            RaiseState(RecordingStatus.Recording, _activeStationName, nextPath, _activeFormat, _activeBitrateKbps, "Rec_Msg_Resumed", Path.GetFileName(nextPath), _accumulatedElapsed, 0);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Failed to resume recording for '{_activeStationName}'.", ex);
+            ResetActiveSessionUnlocked();
+            Status = RecordingStatus.Error;
+            RaiseState(RecordingStatus.Error, _activeStationName, string.Empty, _activeFormat, _activeBitrateKbps, "Rec_Err_StartFailed", ex.Message);
+            return false;
+        }
+        finally
+        {
+            _opLock.Release();
+        }
+    }
+
+    private async Task RotateSegmentAsync()
+    {
+        if (_disposed || Status != RecordingStatus.Recording || _isRotatingSegment) return;
+        await _opLock.WaitAsync();
+        try
+        {
+            if (_disposed || Status != RecordingStatus.Recording || _isRotatingSegment || _recordVlc is null || _recordPlayer is null) return;
+            _isRotatingSegment = true;
+            _userStopping = true;
+
+            var completedFile = _activeFilePath;
+            _accumulatedElapsed += DateTime.UtcNow - _startedUtc;
+
+            await Task.Run(() =>
+            {
+                try { _recordPlayer.Stop(); } catch { }
+                DisposeCurrentMediaUnlocked();
+            });
+            await Task.Delay(200);
+
+            var completedSize = GetFileSizeSafe(completedFile);
+            if (completedSize == 0) TryDeleteEmptyFile(completedFile);
+
+            _activeSegmentIndex++;
+            var nextPath = BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
+            var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
+
+            _userStopping = false;
+            _activeFilePath = nextPath;
+            _startedUtc = DateTime.UtcNow;
+            _segmentStartedUtc = _startedUtc;
+
+            await Task.Run(() =>
+            {
+                var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
+                media.AddOption(":network-caching=2000");
+                media.AddOption(":http-reconnect");
+                media.AddOption(soutOption);
+                media.AddOption(":no-sout-all");
+                _recordMedia = media;
+                if (!_recordPlayer.Play(media))
+                    throw new InvalidOperationException($"LibVLC could not rotate recording segment: {_activeStreamUrl}");
+            });
+
+            _log.Info($"Recording rotated to segment #{_activeSegmentIndex}: prev='{completedFile}' ({completedSize}B), next='{nextPath}'");
+            RaiseState(RecordingStatus.Recording, _activeStationName, nextPath, _activeFormat, _activeBitrateKbps, "Rec_Msg_SegmentRotated", Path.GetFileName(completedFile), _accumulatedElapsed, completedSize);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Error rotating recording segment.", ex);
+        }
+        finally
+        {
+            _isRotatingSegment = false;
+            _opLock.Release();
+        }
+    }
+
     public async Task<RecordingStopResult> StopRecordingAsync(CancellationToken ct = default)
     {
         if (_disposed) return new RecordingStopResult { WasRecording = false };
@@ -282,6 +478,26 @@ public sealed class RecordingService : IDisposable
         await _opLock.WaitAsync(ct);
         try
         {
+            if (Status == RecordingStatus.Paused)
+            {
+                var filePath = _activeFilePath;
+                var stationName = _activeStationName;
+                var format = _activeFormat;
+                var bitrate = _activeBitrateKbps;
+                var duration = _accumulatedElapsed;
+                var size = GetFileSizeSafe(filePath);
+                ResetActiveSessionUnlocked();
+                Status = RecordingStatus.Completed;
+                RaiseState(RecordingStatus.Completed, stationName, filePath, format, bitrate, "Rec_Msg_Saved", Path.GetFileName(filePath), duration, size);
+                return new RecordingStopResult
+                {
+                    WasRecording = true,
+                    FileSaved = size > 0,
+                    FilePath = filePath,
+                    FileSizeBytes = size,
+                    Duration = duration
+                };
+            }
             return await StopRecordingUnlockedAsync(interrupted: false, ct);
         }
         finally
@@ -576,12 +792,14 @@ public sealed class RecordingService : IDisposable
         var validBitrate = SupportedMp3Bitrates.Contains(bitrateKbps) ? bitrateKbps : 192;
         var escapedDst = outputPath.Replace('\\', '/').Replace("'", "\\'");
 
-        if (format == RecordingFormat.Avi)
+        return format switch
         {
-            return $":sout=#std{{access=file,mux=avi,dst='{escapedDst}'}}";
-        }
-
-        return $":sout=#transcode{{vcodec=none,acodec=mp3,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=raw,dst='{escapedDst}'}}";
+            RecordingFormat.Avi => $":sout=#std{{access=file,mux=avi,dst='{escapedDst}'}}",
+            RecordingFormat.Aac => $":sout=#transcode{{vcodec=none,acodec=mp4a,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=mp4,dst='{escapedDst}'}}",
+            RecordingFormat.Ogg => $":sout=#transcode{{vcodec=none,acodec=vorb,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=ogg,dst='{escapedDst}'}}",
+            RecordingFormat.Wav => $":sout=#transcode{{vcodec=none,acodec=s16l,channels=2,samplerate=44100}}:std{{access=file,mux=wav,dst='{escapedDst}'}}",
+            _ => $":sout=#transcode{{vcodec=none,acodec=mp3,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=raw,dst='{escapedDst}'}}"
+        };
     }
 
     public static string SanitizeFileName(string? rawName, string fallback = "DareWorldRadio")
@@ -615,9 +833,10 @@ public sealed class RecordingService : IDisposable
         string stationName,
         RecordingFormat format,
         DateTime localNow,
-        string? customBaseName = null)
+        string? customBaseName = null,
+        int segmentIndex = 1)
     {
-        var ext = format == RecordingFormat.Avi ? ".avi" : ".mp3";
+        var ext = GetFileExtension(format);
         string baseName;
         if (!string.IsNullOrWhiteSpace(customBaseName))
         {
@@ -626,8 +845,13 @@ public sealed class RecordingService : IDisposable
         }
         else
         {
-            var safeStation = SanitizeFileName(stationName, "Radio");
+            var safeStation = SanitizeFileName(stationName, "Radio").Replace(' ', '-');
             baseName = $"{safeStation}_{localNow:yyyy-MM-dd_HH-mm-ss}";
+        }
+
+        if (segmentIndex > 1)
+        {
+            baseName = $"{baseName}_part{segmentIndex:D2}";
         }
 
         var candidate = Path.Combine(directory, baseName + ext);
@@ -639,6 +863,50 @@ public sealed class RecordingService : IDisposable
         }
 
         return candidate;
+    }
+
+    private static async Task<string> ResolveDirectStreamUrlAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            var clean = url.Trim();
+            var lower = clean.Split('?')[0].ToLowerInvariant();
+            if (lower.StartsWith("https://play.mrt.com.mk/live/") || lower.StartsWith("http://play.mrt.com.mk/live/"))
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, clean);
+                req.Headers.TryAddWithoutValidation("User-Agent", $"DareWorldRadio/{LicenseContentProvider.AppVersion}");
+                using var resp = await ProbeHttpClient.SendAsync(req, ct);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var html = await resp.Content.ReadAsStringAsync(ct);
+                    var m = System.Text.RegularExpressions.Regex.Match(html, @"https?:\\?/\\?/[^\s""'<>]+?\.m3u8(?:\?[^\s""'<>]+)?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success)
+                        return m.Value.Replace("\\/", "/").Replace("&amp;", "&").Trim();
+                }
+            }
+            if (lower.EndsWith(".pls") || lower.EndsWith(".m3u") || lower.EndsWith(".asx"))
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, clean);
+                req.Headers.TryAddWithoutValidation("User-Agent", $"DareWorldRadio/{LicenseContentProvider.AppVersion}");
+                using var resp = await ProbeHttpClient.SendAsync(req, ct);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadAsStringAsync(ct);
+                    if (body.Contains("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase))
+                        return clean;
+                    foreach (var line in body.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var t = line.Trim();
+                        if (t.StartsWith("File", StringComparison.OrdinalIgnoreCase) && t.Contains('='))
+                            t = t[(t.IndexOf('=') + 1)..].Trim();
+                        if (t.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                            return t;
+                    }
+                }
+            }
+        }
+        catch { }
+        return url;
     }
 
     public List<RecordingItem> ListRecordings(string? overrideDirectory = null)
@@ -656,6 +924,9 @@ public sealed class RecordingService : IDisposable
             {
                 var ext = Path.GetExtension(file);
                 if (!ext.Equals(".mp3", StringComparison.OrdinalIgnoreCase) &&
+                    !ext.Equals(".m4a", StringComparison.OrdinalIgnoreCase) &&
+                    !ext.Equals(".ogg", StringComparison.OrdinalIgnoreCase) &&
+                    !ext.Equals(".wav", StringComparison.OrdinalIgnoreCase) &&
                     !ext.Equals(".avi", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
@@ -819,9 +1090,14 @@ public sealed class RecordingService : IDisposable
         _progressTimer = new System.Threading.Timer(_ =>
         {
             if (_disposed || Status != RecordingStatus.Recording) return;
-            var elapsed = DateTime.UtcNow - _startedUtc;
+            var elapsed = _accumulatedElapsed + (DateTime.UtcNow - _startedUtc);
+            var segElapsed = DateTime.UtcNow - _segmentStartedUtc;
             var size = GetFileSizeSafe(_activeFilePath);
             ProgressUpdated?.Invoke(this, (elapsed, size));
+            if (!_isRotatingSegment && ShouldRotateSegment(segElapsed, _activeSegmentMinutes))
+            {
+                _ = Task.Run(RotateSegmentAsync);
+            }
         }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
@@ -857,7 +1133,12 @@ public sealed class RecordingService : IDisposable
         _activeStationUuid = null;
         _activeNormalizedUrl = null;
         _activeStationName = string.Empty;
+        _activeStreamUrl = string.Empty;
+        _activeDirectory = string.Empty;
+        _activeCustomName = null;
         _activeFilePath = string.Empty;
+        _activeSegmentIndex = 1;
+        _accumulatedElapsed = TimeSpan.Zero;
     }
 
     private void RaiseState(

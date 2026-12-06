@@ -74,6 +74,7 @@ public sealed class AppSettings
     public string RecordingDirectory { get; set; } = string.Empty;
     public RecordingFormat RecordingFormat { get; set; } = RecordingFormat.Mp3;
     public int RecordingBitrateKbps { get; set; } = 192;
+    public int RecordingSegmentMinutes { get; set; } = 0;
 
     // Updates
     public bool CheckUpdatesOnStartup { get; set; } = true;
@@ -139,6 +140,7 @@ public sealed class AppSettings
             RecordingDirectory = RecordingDirectory,
             RecordingFormat = RecordingFormat,
             RecordingBitrateKbps = RecordingBitrateKbps,
+            RecordingSegmentMinutes = RecordingSegmentMinutes,
             CheckUpdatesOnStartup = CheckUpdatesOnStartup
         };
     }
@@ -152,6 +154,7 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "sr-Latn";
         if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
         if (RecordingBitrateKbps is not (128 or 192 or 320)) RecordingBitrateKbps = 192;
+        if (RecordingSegmentMinutes is not (0 or 30 or 60 or 120)) RecordingSegmentMinutes = 0;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();
         foreach (var pair in CreateDefaultShortcuts())

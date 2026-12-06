@@ -186,6 +186,11 @@ public sealed class DatabaseService
                 EnsureColumnExists(conn, "stations", "city_norm", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "tags_norm", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "language_norm", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "description", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "frequency", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "sources", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "last_checked_utc", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "health_status", "TEXT NOT NULL DEFAULT 'working'");
 
                 using (var idxCmd = conn.CreateCommand())
                 {
@@ -950,7 +955,18 @@ public sealed class DatabaseService
                 baseParameters.Add(("$continent", query.Continent.Trim()));
             }
 
-            if (!string.IsNullOrWhiteSpace(query.CountryCode))
+            if (query.CountryCodes is { Count: > 0 })
+            {
+                var codeParams = new List<string>(query.CountryCodes.Count);
+                for (var ci = 0; ci < query.CountryCodes.Count; ci++)
+                {
+                    var p = $"$ccGroup{ci}";
+                    codeParams.Add(p);
+                    baseParameters.Add((p, query.CountryCodes[ci].Trim().ToUpperInvariant()));
+                }
+                baseWhereClauses.Add($"UPPER(s.country_code) IN ({string.Join(", ", codeParams)})");
+            }
+            else if (!string.IsNullOrWhiteSpace(query.CountryCode))
             {
                 baseWhereClauses.Add("UPPER(s.country_code) = UPPER($countryCode)");
                 baseParameters.Add(("$countryCode", query.CountryCode.Trim()));
@@ -3050,13 +3066,29 @@ public sealed class DatabaseService
     {
         var source = "radio-browser.info";
         var addedAt = string.Empty;
+        var description = string.Empty;
+        var frequency = string.Empty;
+        var sources = string.Empty;
+        var lastCheckedUtc = string.Empty;
+        var healthStatus = "working";
         for (var i = 23; i < reader.FieldCount; i++)
         {
             var colName = reader.GetName(i);
-            if (colName.Equals("source", StringComparison.OrdinalIgnoreCase) && !reader.IsDBNull(i))
+            if (reader.IsDBNull(i)) continue;
+            if (colName.Equals("source", StringComparison.OrdinalIgnoreCase))
                 source = reader.GetString(i);
-            else if (colName.Equals("added_at_utc", StringComparison.OrdinalIgnoreCase) && !reader.IsDBNull(i))
+            else if (colName.Equals("added_at_utc", StringComparison.OrdinalIgnoreCase))
                 addedAt = reader.GetString(i);
+            else if (colName.Equals("description", StringComparison.OrdinalIgnoreCase))
+                description = reader.GetString(i);
+            else if (colName.Equals("frequency", StringComparison.OrdinalIgnoreCase))
+                frequency = reader.GetString(i);
+            else if (colName.Equals("sources", StringComparison.OrdinalIgnoreCase))
+                sources = reader.GetString(i);
+            else if (colName.Equals("last_checked_utc", StringComparison.OrdinalIgnoreCase))
+                lastCheckedUtc = reader.GetString(i);
+            else if (colName.Equals("health_status", StringComparison.OrdinalIgnoreCase))
+                healthStatus = reader.GetString(i);
         }
 
         return new RadioStation
@@ -3085,7 +3117,12 @@ public sealed class DatabaseService
             IsCustom = reader.GetInt32(21) == 1,
             IsFavorite = reader.GetInt32(22) == 1,
             Source = source,
-            AddedAtUtc = addedAt
+            AddedAtUtc = addedAt,
+            Description = description,
+            Frequency = frequency,
+            Sources = sources,
+            LastCheckedUtc = lastCheckedUtc,
+            HealthStatus = healthStatus
         };
     }
 }

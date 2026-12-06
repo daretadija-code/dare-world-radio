@@ -15,9 +15,13 @@ public static class StationCategoryClassifier
     public const string Sports = "sports";
     public const string Entertainment = "entertainment";
     public const string RecentlyAdded = "recently_added";
+    public const string ExYu = "exyu";
+    public const string Diaspora = "diaspora";
 
     public static readonly string[] OrderedCategories =
     [
+        ExYu,
+        Diaspora,
         RecentlyAdded,
         National,
         Local,
@@ -26,6 +30,15 @@ public static class StationCategoryClassifier
         Sports,
         Entertainment
     ];
+
+    private static readonly string[] DiasporaMarkers =
+    [
+        "dijaspora", "diaspora", "ex-yu", "exyu", "balkan", "narodna", "sevdah", "izvorna",
+        "krajiska", "starogradska", "zabavna", "yugo", "jugo", "srpski", "srpska", "bosanski",
+        "bosanska", "hrvatski", "hrvatska", "makedonski", "slovenija", "beograd", "sarajevo", "zagreb"
+    ];
+
+    private static readonly HashSet<string> XyuCodes = new(["RS", "ME", "BA", "SI", "MK", "HR"], StringComparer.OrdinalIgnoreCase);
 
     private static readonly string[] NationalNameMarkers =
     [
@@ -115,11 +128,26 @@ public static class StationCategoryClassifier
             categories.Add(Entertainment);
         }
 
-        var isMusic = MatchesAny(combined, MusicMarkers) ||
-                      (!categories.Contains(News) && !categories.Contains(Sports));
-        if (isMusic)
+        if (MatchesAny(combined, MusicMarkers) ||
+            (!categories.Contains(News) && !categories.Contains(Sports)))
         {
             categories.Add(Music);
+        }
+
+        var cc = (countryCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (XyuCodes.Contains(cc))
+        {
+            categories.Add(ExYu);
+        }
+        else if (MatchesAny(combined, DiasporaMarkers))
+        {
+            categories.Add(Diaspora);
+            if (combined.Contains("exyu", StringComparison.Ordinal) ||
+                combined.Contains("ex-yu", StringComparison.Ordinal) ||
+                combined.Contains("balkan", StringComparison.Ordinal))
+            {
+                categories.Add(ExYu);
+            }
         }
 
         return string.Join(",", categories.Distinct(StringComparer.OrdinalIgnoreCase));
@@ -127,6 +155,8 @@ public static class StationCategoryClassifier
 
     public static string GetLocalizationKey(string categoryKey) => categoryKey.ToLowerInvariant() switch
     {
+        ExYu => "Cat_ExYu",
+        Diaspora => "Cat_Diaspora",
         RecentlyAdded => "Cat_RecentlyAdded",
         National => "Cat_National",
         Local => "Cat_Local",
