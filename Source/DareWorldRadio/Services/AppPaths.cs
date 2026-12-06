@@ -41,7 +41,19 @@ public sealed class AppPaths
 
             if (IsPortableMode)
             {
-                DataDirectory = Path.Combine(BaseDirectory, "Data");
+                var portableData = Path.Combine(BaseDirectory, "Data");
+                if (CanCreateOrWriteDirectory(portableData))
+                {
+                    DataDirectory = portableData;
+                }
+                else
+                {
+                    // Portable edition extracted in a read-only folder (e.g. Program Files):
+                    // fall back safely to LocalAppData instead of crashing on startup.
+                    DataDirectory = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "Dare World Radio");
+                }
             }
             else
             {
@@ -186,11 +198,33 @@ public sealed class AppPaths
 
     public void EnsureDirectoriesExist()
     {
-        Directory.CreateDirectory(DataDirectory);
-        Directory.CreateDirectory(LocalStateDirectory);
-        Directory.CreateDirectory(DatabaseDirectory);
-        Directory.CreateDirectory(LogsDirectory);
-        Directory.CreateDirectory(DefaultRecordingsDirectory);
+        TryCreateDirectory(DataDirectory);
+        TryCreateDirectory(LocalStateDirectory);
+        TryCreateDirectory(DatabaseDirectory);
+        TryCreateDirectory(LogsDirectory);
+        TryCreateDirectory(DefaultRecordingsDirectory);
+    }
+
+    private static void TryCreateDirectory(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        Directory.CreateDirectory(path);
+    }
+
+    private static bool CanCreateOrWriteDirectory(string dirPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(dirPath);
+            var probe = Path.Combine(dirPath, $".dwr_probe_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static bool IsCloudSyncedPath(string? path)

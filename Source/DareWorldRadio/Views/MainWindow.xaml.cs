@@ -47,11 +47,39 @@ public partial class MainWindow : Window
         _vm.TextPromptWithDefaultRequested += ShowTextPromptWithDefault;
         _vm.BrowseFolderRequested += ShowBrowseFolderDialog;
         _vm.ConfirmRequested += ShowConfirmation;
+        _vm.SaveFavoritesFileRequested += ShowSaveFavoritesFileDialog;
+        _vm.OpenFavoritesFileRequested += ShowOpenFavoritesFileDialog;
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
         _tray.StopRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.StopPlaybackAsync());
         _tray.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
+
+        if (System.Windows.Application.Current is { } app && app.Dispatcher == Dispatcher)
+        {
+            app.SessionEnding += (_, _) => _forceClose = true;
+        }
+        SourceInitialized += OnSourceInitialized;
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        if (System.Windows.Interop.HwndSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
+        {
+            source.AddHook(WndProcHook);
+        }
+    }
+
+    private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_QUERYENDSESSION = 0x0011;
+        const int WM_ENDSESSION = 0x0016;
+        if (msg is WM_QUERYENDSESSION or WM_ENDSESSION)
+        {
+            // Allow Windows shutdown and Inno Setup Restart Manager to close cleanly even when MinimizeToTray is enabled
+            _forceClose = true;
+        }
+        return IntPtr.Zero;
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -686,7 +714,7 @@ public partial class MainWindow : Window
 
     private async void RecordingsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && _vm.SelectedRecording is not null)
+        if (e.Key == Key.Enter && !e.IsRepeat && ShouldHandleStationListEnter(e) && _vm.SelectedRecording is not null)
         {
             e.Handled = true;
             await _vm.ToggleOrPlaySelectedAsync();
@@ -851,5 +879,27 @@ public partial class MainWindow : Window
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
         return result == MessageBoxResult.Yes;
+    }
+
+    private string? ShowSaveFavoritesFileDialog(string defaultFileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = _vm.Loc["Favorites_Export"],
+            FileName = defaultFileName,
+            DefaultExt = ".json",
+            Filter = "Dare World Radio JSON (*.json)|*.json|CSV (*.csv)|*.csv|M3U Playlist (*.m3u)|*.m3u"
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    private string? ShowOpenFavoritesFileDialog()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = _vm.Loc["Favorites_Import"],
+            Filter = "Supported lists (*.json;*.csv;*.m3u;*.m3u8;*.pls)|*.json;*.csv;*.m3u;*.m3u8;*.pls|All files (*.*)|*.*"
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 }

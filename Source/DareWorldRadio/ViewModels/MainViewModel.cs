@@ -57,6 +57,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly Stack<NavigationSnapshot> _navHistory = new();
     private bool _suppressFilterReload;
     private bool _suppressFacetReload;
+    private bool _suppressFavoriteCategoryReload;
+    private long _favoritesLoadVersion;
     private bool _isInitializing = true;
     private bool _isRestoringNavigationState;
     private bool _isUpdateDialogOpen;
@@ -121,6 +123,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string, string, string, string?>? TextPromptWithDefaultRequested;
     public event Func<string, string?>? BrowseFolderRequested;
     public event Func<string, bool>? ConfirmRequested;
+    public event Func<string, string?>? SaveFavoritesFileRequested;
+    public event Func<string?>? OpenFavoritesFileRequested;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
     public BulkObservableCollection<RadioStation> Stations { get; } = new();
@@ -157,6 +161,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Recordings
     public ObservableCollection<RecordingItem> Recordings { get; } = new();
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
+    public ObservableCollection<OptionItem<RecordingMode>> RecordingModeOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingSegmentOptions { get; } = new();
 
@@ -247,6 +252,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _recordingDirectory = string.Empty;
     [ObservableProperty] private string _customRecordingName = string.Empty;
     [ObservableProperty] private OptionItem<RecordingFormat>? _selectedRecordingFormat;
+    [ObservableProperty] private OptionItem<RecordingMode>? _selectedRecordingMode;
     [ObservableProperty] private OptionItem<int>? _selectedRecordingBitrate;
     [ObservableProperty] private OptionItem<int>? _selectedRecordingSegment;
     public bool IsRecordingSessionActive => IsRecording || IsRecordingPaused;
@@ -574,6 +580,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void RebuildRecordingOptions()
     {
         var currentFormat = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
+        var currentMode = SelectedRecordingMode?.Value ?? _settings.Current.RecordingMode;
         var currentBitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
         var currentSegment = SelectedRecordingSegment?.Value ?? _settings.Current.RecordingSegmentMinutes;
 
@@ -583,6 +590,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Ogg, _loc["Rec_Format_Ogg"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Wav, _loc["Rec_Format_Wav"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
+
+        RecordingModeOptions.Clear();
+        RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SingleFile, _loc["Rec_Mode_SingleFile"]));
+        RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SplitByTrack, _loc["Rec_Mode_SplitByTrack"]));
 
         RecordingBitrateOptions.Clear();
         RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
@@ -596,11 +607,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RecordingSegmentOptions.Add(new OptionItem<int>(120, _loc.Format("Rec_Segment_Minutes", 120)));
 
         SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == currentFormat) ?? RecordingFormatOptions[0];
+        SelectedRecordingMode = RecordingModeOptions.FirstOrDefault(o => o.Value == currentMode) ?? RecordingModeOptions[0];
         SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == currentBitrate) ?? RecordingBitrateOptions[1];
         SelectedRecordingSegment = RecordingSegmentOptions.FirstOrDefault(o => o.Value == currentSegment) ?? RecordingSegmentOptions[0];
         OnPropertyChanged(nameof(IsMp3RecordingSelected));
         OnPropertyChanged(nameof(IsBitrateEnabled));
+        OnPropertyChanged(nameof(IsRecordingSegmentEnabled));
         OnPropertyChanged(nameof(RecordingPauseResumeText));
+    }
+
+    public bool IsRecordingSegmentEnabled =>
+        !IsRecordingSessionActive && (SelectedRecordingMode?.Value ?? RecordingMode.SingleFile) == RecordingMode.SingleFile;
+
+    partial void OnSelectedRecordingModeChanged(OptionItem<RecordingMode>? value)
+    {
+        OnPropertyChanged(nameof(IsRecordingSegmentEnabled));
+        if (value is not null && !_isInitializing && _settings.Current.RecordingMode != value.Value)
+        {
+            _settings.Current.RecordingMode = value.Value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
     }
 
     partial void OnSelectedRecordingFormatChanged(OptionItem<RecordingFormat>? value)
@@ -636,12 +662,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsRecordingSessionActive));
         OnPropertyChanged(nameof(IsBitrateEnabled));
+        OnPropertyChanged(nameof(IsRecordingSegmentEnabled));
     }
 
     partial void OnIsRecordingPausedChanged(bool value)
     {
         OnPropertyChanged(nameof(IsRecordingSessionActive));
         OnPropertyChanged(nameof(IsBitrateEnabled));
+        OnPropertyChanged(nameof(IsRecordingSegmentEnabled));
         OnPropertyChanged(nameof(RecordingPauseResumeText));
     }
 
@@ -1039,8 +1067,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (ActiveSection == NavigationSection.Countries && SelectedPrimaryFacet is not null)
         {
-            countryCode = SelectedPrimaryFacet.CountryCode;
-            countryDisplay = SelectedPrimaryFacet.DisplayName;
+            if (CountryMenuOrganizer.IsXyuGroup(SelectedPrimaryFacet) &&
+                SelectedSecondaryFacet is not null &&
+                !string.IsNullOrWhiteSpace(SelectedSecondaryFacet.CountryCode))
+            {
+                countryCode = SelectedSecondaryFacet.CountryCode;
+                countryDisplay = SelectedSecondaryFacet.DisplayName;
+            }
+            else
+            {
+                countryCode = SelectedPrimaryFacet.CountryCode;
+                countryDisplay = SelectedPrimaryFacet.DisplayName;
+            }
         }
         else if (ActiveSection == NavigationSection.Continents && SelectedSecondaryFacet is not null && !string.IsNullOrWhiteSpace(SelectedSecondaryFacet.CountryCode))
         {
@@ -2193,11 +2231,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         else if (ActiveSection == NavigationSection.Countries)
         {
-            state.LastCountryCode = SelectedPrimaryFacet?.CountryCode ?? string.Empty;
-            state.LastCountryKey = SelectedPrimaryFacet?.Key ?? string.Empty;
-            state.LastCountryIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
-            state.LastPrimaryFacetKey = !string.IsNullOrWhiteSpace(state.LastCountryCode) ? state.LastCountryCode : state.LastCountryKey;
-            state.LastPrimaryFacetIndex = state.LastCountryIndex;
+            if (SelectedPrimaryFacet is not null && CountryMenuOrganizer.IsXyuGroup(SelectedPrimaryFacet))
+            {
+                state.LastPrimaryFacetKey = SelectedPrimaryFacet.Key;
+                state.LastPrimaryFacetIndex = Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet));
+                state.LastCountryCode = SelectedSecondaryFacet?.CountryCode ?? string.Empty;
+                state.LastCountryKey = SelectedSecondaryFacet?.Key ?? string.Empty;
+                state.LastCountryIndex = SelectedSecondaryFacet is not null ? Math.Max(0, SecondaryFacets.IndexOf(SelectedSecondaryFacet)) : 0;
+            }
+            else
+            {
+                state.LastCountryCode = SelectedPrimaryFacet?.CountryCode ?? string.Empty;
+                state.LastCountryKey = SelectedPrimaryFacet?.Key ?? string.Empty;
+                state.LastCountryIndex = SelectedPrimaryFacet is not null ? Math.Max(0, PrimaryFacets.IndexOf(SelectedPrimaryFacet)) : 0;
+                state.LastPrimaryFacetKey = !string.IsNullOrWhiteSpace(state.LastCountryCode) ? state.LastCountryCode : state.LastCountryKey;
+                state.LastPrimaryFacetIndex = state.LastCountryIndex;
+            }
         }
         else if (ActiveSection == NavigationSection.Cities)
         {
@@ -2424,7 +2473,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             foreach (var s in recent) { SyncStationPlayingState(s); HomeRecentStations.Add(s); }
 
             HomeFavoriteStations.Clear();
-            foreach (var s in favs.Take(15)) { SyncStationPlayingState(s); HomeFavoriteStations.Add(s); }
+            foreach (var s in favs.Take(30)) { SyncStationPlayingState(s); HomeFavoriteStations.Add(s); }
         });
     }
 
@@ -2435,41 +2484,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var cats = await _db.GetFavoriteCategoriesAsync();
         RunOnUi(() =>
         {
-            var prevId = SelectedFavoriteCategory?.Id;
-            FavoriteCategories.Clear();
-            AssignableCategories.Clear();
-
-            var allCat = new FavoriteCategory
+            _suppressFavoriteCategoryReload = true;
+            try
             {
-                Id = string.Empty,
-                Name = _loc["Favorites_AllCategories"],
-                StationCount = cats.Sum(c => c.StationCount)
-            };
-            FavoriteCategories.Add(allCat);
+                var prevId = SelectedFavoriteCategory?.Id;
+                FavoriteCategories.Clear();
+                AssignableCategories.Clear();
 
-            foreach (var c in cats)
-            {
-                FavoriteCategories.Add(c);
-                AssignableCategories.Add(c);
+                var allCat = new FavoriteCategory
+                {
+                    Id = string.Empty,
+                    Name = _loc["Favorites_AllCategories"],
+                    StationCount = cats.Sum(c => c.StationCount)
+                };
+                FavoriteCategories.Add(allCat);
+
+                foreach (var c in cats)
+                {
+                    if (string.Equals(c.Id, "default", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(c.Name, "Opšte", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var localizedDefault = _loc["Favorites_DefaultCategory"];
+                        if (!string.IsNullOrWhiteSpace(localizedDefault) && localizedDefault != "Favorites_DefaultCategory")
+                        {
+                            c.Name = localizedDefault;
+                        }
+                    }
+                    FavoriteCategories.Add(c);
+                    AssignableCategories.Add(c);
+                }
+
+                SelectedFavoriteCategory = FavoriteCategories.FirstOrDefault(c => c.Id == prevId) ?? FavoriteCategories[0];
+                TargetAssignCategory = AssignableCategories.FirstOrDefault();
             }
-
-            SelectedFavoriteCategory = FavoriteCategories.FirstOrDefault(c => c.Id == prevId) ?? FavoriteCategories[0];
-            TargetAssignCategory = AssignableCategories.FirstOrDefault();
+            finally
+            {
+                _suppressFavoriteCategoryReload = false;
+            }
         });
     }
 
     partial void OnSelectedFavoriteCategoryChanged(FavoriteCategory? value)
     {
-        if (ActiveSection == NavigationSection.Favorites && value is not null)
+        if (!_suppressFavoriteCategoryReload && ActiveSection == NavigationSection.Favorites && value is not null)
         {
             _ = LoadFavoritesListAsync();
         }
     }
 
-    private async Task LoadFavoritesListAsync()
+    private async Task LoadFavoritesListAsync(string? selectStationUuid = null)
     {
+        var loadId = Interlocked.Increment(ref _favoritesLoadVersion);
         var catId = SelectedFavoriteCategory?.Id;
         var favs = await _db.GetFavoritesAsync(string.IsNullOrWhiteSpace(catId) ? null : catId);
+        if (Volatile.Read(ref _favoritesLoadVersion) != loadId) return;
+
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var normQuery = CountryLocalizationService.NormalizeSearchFieldText(SearchText);
@@ -2484,51 +2553,112 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         RunOnUi(() =>
         {
-            Stations.Clear();
-            foreach (var s in favs) { SyncStationPlayingState(s); Stations.Add(s); }
+            if (Volatile.Read(ref _favoritesLoadVersion) != loadId) return;
+
+            var preserveUuid = selectStationUuid ?? SelectedStation?.StationUuid;
+            foreach (var s in favs)
+            {
+                s.IsFavorite = true;
+                SyncStationPlayingState(s);
+            }
+            Stations.ReplaceRange(favs);
             TotalMatchingStations = favs.Count;
             PageSummaryText = $"{favs.Count}";
-            SelectedStation = Stations.FirstOrDefault();
+            SelectedStation = (!string.IsNullOrWhiteSpace(preserveUuid)
+                ? Stations.FirstOrDefault(s => string.Equals(s.StationUuid, preserveUuid, StringComparison.OrdinalIgnoreCase))
+                : null) ?? Stations.FirstOrDefault();
+        });
+    }
+
+    private void SyncFavoriteStateInMemory(RadioStation target, bool isFavorite)
+    {
+        var targetUuid = target.StationUuid;
+        var targetUrlKey = RadioBrowserApiService.NormalizeStreamUrlKey(target.EffectiveStreamUrl);
+
+        bool Matches(RadioStation? s)
+        {
+            if (s is null) return false;
+            if (!string.IsNullOrWhiteSpace(targetUuid) &&
+                string.Equals(s.StationUuid, targetUuid, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!string.IsNullOrWhiteSpace(targetUrlKey) &&
+                string.Equals(RadioBrowserApiService.NormalizeStreamUrlKey(s.EffectiveStreamUrl), targetUrlKey, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }
+
+        RunOnUi(() =>
+        {
+            target.IsFavorite = isFavorite;
+            foreach (var s in Stations) { if (Matches(s)) s.IsFavorite = isFavorite; }
+            foreach (var s in CustomStations) { if (Matches(s)) s.IsFavorite = isFavorite; }
+            foreach (var s in HomePopularStations) { if (Matches(s)) s.IsFavorite = isFavorite; }
+            foreach (var s in HomeRecentStations) { if (Matches(s)) s.IsFavorite = isFavorite; }
+            foreach (var s in HomeFavoriteStations) { if (Matches(s)) s.IsFavorite = isFavorite; }
+            if (Matches(CurrentStation))
+            {
+                CurrentStation!.IsFavorite = isFavorite;
+                IsCurrentStationFavorite = isFavorite;
+            }
         });
     }
 
     [RelayCommand]
     public async Task ToggleFavoriteAsync(RadioStation? station)
     {
-        var target = station ?? SelectedStation ?? CurrentStation;
+        var target = station
+            ?? (ActiveSection == NavigationSection.MyStations ? SelectedCustomStation : null)
+            ?? SelectedStation
+            ?? CurrentStation;
         if (target is null) return;
 
-        if (target.IsFavorite)
+        var currentlyFavorite = await _db.IsFavoriteAsync(target.StationUuid, target.EffectiveStreamUrl);
+
+        if (currentlyFavorite)
         {
-            await _db.RemoveFavoriteAsync(target.StationUuid);
-            target.IsFavorite = false;
+            if (ConfirmRequested is not null)
+            {
+                var confirmPrompt = _loc["Favorites_RemoveConfirm"];
+                if (string.IsNullOrWhiteSpace(confirmPrompt) || confirmPrompt == "Favorites_RemoveConfirm")
+                {
+                    confirmPrompt = _loc.Format("Msg_FavoriteRemoveConfirm", target.Name);
+                }
+                else
+                {
+                    confirmPrompt = $"{confirmPrompt}\n\n{target.Name}";
+                }
+                if (!ConfirmRequested.Invoke(confirmPrompt))
+                    return;
+            }
+
+            await _db.RemoveFavoriteAsync(target.StationUuid, target.EffectiveStreamUrl);
+            SyncFavoriteStateInMemory(target, isFavorite: false);
             var msg = _loc.Format("Msg_FavoriteRemoved", target.Name);
             ShowNotification(msg, isError: false);
             _a11y.Announce(msg);
         }
         else
         {
-            var catId = SelectedFavoriteCategory is not null && !string.IsNullOrWhiteSpace(SelectedFavoriteCategory.Id)
+            // Only assign to a filtered custom category when the user is actively inside Favorites;
+            // otherwise always place into the default category so the newly added station is never hidden.
+            var catId = ActiveSection == NavigationSection.Favorites &&
+                        SelectedFavoriteCategory is not null &&
+                        !string.IsNullOrWhiteSpace(SelectedFavoriteCategory.Id)
                 ? SelectedFavoriteCategory.Id
                 : "default";
+
             await _db.AddFavoriteAsync(target, catId);
-            target.IsFavorite = true;
+            SyncFavoriteStateInMemory(target, isFavorite: true);
             var msg = _loc.Format("Msg_FavoriteAdded", target.Name);
             ShowNotification(msg, isError: false);
             _a11y.Announce(msg);
-        }
-
-        if (CurrentStation is not null && CurrentStation.StationUuid == target.StationUuid)
-        {
-            CurrentStation.IsFavorite = target.IsFavorite;
-            IsCurrentStationFavorite = target.IsFavorite;
         }
 
         await LoadFavoriteCategoriesAsync();
         await RefreshStatsAndHomeAsync();
         if (ActiveSection == NavigationSection.Favorites)
         {
-            await LoadFavoritesListAsync();
+            await LoadFavoritesListAsync(currentlyFavorite ? null : target.StationUuid);
         }
     }
 
@@ -2546,6 +2676,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Stations.Move(idx, idx - 1);
         SelectedStation = st;
         await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        _a11y.Announce($"{_loc["Btn_MoveUp"]}: {st.Name}");
     }
 
     [RelayCommand]
@@ -2559,6 +2690,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Stations.Move(idx, idx + 1);
         SelectedStation = st;
         await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        _a11y.Announce($"{_loc["Btn_MoveDown"]}: {st.Name}");
     }
 
     [RelayCommand]
@@ -2586,9 +2718,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var name = TextPromptRequested?.Invoke(_loc["Btn_RenameCategory"], _loc["Favorites_CategoryPrompt"]);
         if (string.IsNullOrWhiteSpace(name)) return;
 
-        await _db.RenameFavoriteCategoryAsync(SelectedFavoriteCategory.Id, name);
-        await LoadFavoriteCategoriesAsync();
-        await LoadFavoritesListAsync();
+        try
+        {
+            await _db.RenameFavoriteCategoryAsync(SelectedFavoriteCategory.Id, name);
+            await LoadFavoriteCategoriesAsync();
+            await LoadFavoritesListAsync();
+            _a11y.Announce($"{_loc["Btn_RenameCategory"]}: {name}");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not rename favorite category.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+        }
     }
 
     [RelayCommand]
@@ -2597,18 +2738,152 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (SelectedFavoriteCategory is null || string.IsNullOrWhiteSpace(SelectedFavoriteCategory.Id) || SelectedFavoriteCategory.Id == "default")
             return;
 
-        await _db.DeleteFavoriteCategoryAsync(SelectedFavoriteCategory.Id);
-        await LoadFavoriteCategoriesAsync();
-        await LoadFavoritesListAsync();
+        if (ConfirmRequested is not null && !ConfirmRequested.Invoke($"{_loc["Btn_DeleteCategory"]}: {SelectedFavoriteCategory.Name}?"))
+            return;
+
+        try
+        {
+            var removedName = SelectedFavoriteCategory.Name;
+            await _db.DeleteFavoriteCategoryAsync(SelectedFavoriteCategory.Id);
+            await LoadFavoriteCategoriesAsync();
+            await LoadFavoritesListAsync();
+            _a11y.Announce($"{_loc["Btn_DeleteCategory"]}: {removedName}");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not delete favorite category.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+        }
     }
 
     [RelayCommand]
     private async Task AssignSelectedFavoriteCategoryAsync()
     {
         if (SelectedStation is null || TargetAssignCategory is null) return;
-        await _db.UpdateFavoriteCategoryAsync(SelectedStation.StationUuid, TargetAssignCategory.Id);
-        await LoadFavoriteCategoriesAsync();
-        await LoadFavoritesListAsync();
+        try
+        {
+            var stName = SelectedStation.Name;
+            var catName = TargetAssignCategory.Name;
+            await _db.UpdateFavoriteCategoryAsync(SelectedStation.StationUuid, TargetAssignCategory.Id);
+            await LoadFavoriteCategoriesAsync();
+            await LoadFavoritesListAsync(SelectedStation.StationUuid);
+            _a11y.Announce($"{stName} -> {catName}");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not assign favorite category.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+        }
+    }
+
+    [RelayCommand]
+    public async Task ExportFavoritesAsync()
+    {
+        try
+        {
+            var favs = await _db.GetFavoritesAsync();
+            var cats = await _db.GetFavoriteCategoriesAsync();
+            var defaultName = $"DareWorldRadio_Favorites_{DateTime.Now:yyyy-MM-dd}.json";
+            var path = SaveFavoritesFileRequested?.Invoke(defaultName);
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            string content = ext switch
+            {
+                ".csv" => FavoritesTransferService.ExportToCsv(favs),
+                ".m3u" or ".m3u8" => FavoritesTransferService.ExportToM3u(favs),
+                _ => FavoritesTransferService.ExportToJson(cats, favs)
+            };
+
+            var enc = ext == ".csv"
+                ? new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true)
+                : new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            await System.IO.File.WriteAllTextAsync(path, content, enc);
+
+            var msg = _loc.Format("Favorites_ExportSuccess", favs.Count);
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not export favorites.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+            _a11y.AnnounceError(_loc["Msg_SaveError"]);
+        }
+    }
+
+    [RelayCommand]
+    public async Task ImportFavoritesAsync()
+    {
+        try
+        {
+            var path = OpenFavoritesFileRequested?.Invoke();
+            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+
+            var content = await System.IO.File.ReadAllTextAsync(path);
+            var existing = await _db.GetFavoritesAsync();
+            var preview = FavoritesTransferService.ParseImportContent(content, path, existing);
+
+            if (preview.StationsToImport.Count == 0)
+            {
+                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount);
+                ShowNotification(emptyMsg, isError: false);
+                _a11y.Announce(emptyMsg);
+                return;
+            }
+
+            if (ConfirmRequested is not null)
+            {
+                var prompt = _loc.Format(
+                    "Favorites_ImportConfirm",
+                    preview.StationsToImport.Count,
+                    preview.DuplicateCount,
+                    preview.InvalidUrlCount);
+                if (!ConfirmRequested.Invoke(prompt)) return;
+            }
+
+            var existingCats = await _db.GetFavoriteCategoriesAsync();
+            var existingCatIds = new HashSet<string>(existingCats.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+            foreach (var cat in preview.Categories)
+            {
+                if (!string.IsNullOrWhiteSpace(cat.Id) && !existingCatIds.Contains(cat.Id))
+                {
+                    try
+                    {
+                        await _db.AddFavoriteCategoryAsync(cat.Name);
+                        existingCatIds.Add(cat.Id);
+                    }
+                    catch { }
+                }
+            }
+
+            var imported = 0;
+            foreach (var st in preview.StationsToImport)
+            {
+                var catId = !string.IsNullOrWhiteSpace(st.FavoriteCategoryId) && existingCatIds.Contains(st.FavoriteCategoryId)
+                    ? st.FavoriteCategoryId
+                    : "default";
+                await _db.AddFavoriteAsync(st, catId);
+                imported++;
+            }
+
+            await LoadFavoriteCategoriesAsync();
+            await RefreshStatsAndHomeAsync();
+            if (ActiveSection == NavigationSection.Favorites)
+            {
+                await LoadFavoritesListAsync();
+            }
+
+            var msg = _loc.Format("Favorites_ImportSuccess", imported, preview.DuplicateCount);
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not import favorites.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+            _a11y.AnnounceError(_loc["Msg_SaveError"]);
+        }
     }
 
     // ==================== RECENTLY PLAYED & HISTORY ====================
@@ -3661,12 +3936,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var format = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
+        var mode = SelectedRecordingMode?.Value ?? _settings.Current.RecordingMode;
         var bitrate = SelectedRecordingBitrate?.Value ?? _settings.Current.RecordingBitrateKbps;
         var segmentMinutes = SelectedRecordingSegment?.Value ?? _settings.Current.RecordingSegmentMinutes;
         var customName = string.IsNullOrWhiteSpace(CustomRecordingName) ? null : CustomRecordingName.Trim();
-        var resolvedUrl = CurrentStation is not null && IsSameStation(CurrentStation, target)
-            ? _player.ActiveResolvedStreamUrl
-            : null;
+        var isCurrentPlaying = CurrentStation is not null && IsSameStation(CurrentStation, target);
+        var resolvedUrl = isCurrentPlaying ? _player.ActiveResolvedStreamUrl : null;
+        var initialTrack = isCurrentPlaying && mode == RecordingMode.SplitByTrack ? NowPlayingText : null;
 
         var result = await _recorder.StartRecordingAsync(
             target,
@@ -3676,7 +3952,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             overrideDirectory: null,
             ct: default,
             segmentMinutes: segmentMinutes,
-            resolvedStreamUrl: resolvedUrl);
+            resolvedStreamUrl: resolvedUrl,
+            mode: mode,
+            initialTrackTitle: initialTrack);
         if (!result.Success)
         {
             var errText = ResolveRecordingMessage(result.ErrorKey, result.ErrorDetail);
@@ -3872,7 +4150,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 var fmt = FormatLabel(e.Format, e.BitrateKbps);
                 RecordingStatusText = _loc.Format("Rec_Status_RecordingActive", e.StationName, fmt);
-                if (string.Equals(e.MessageKey, "Rec_Msg_SegmentRotated", StringComparison.Ordinal))
+                if (string.Equals(e.MessageKey, "Rec_Msg_SegmentRotated", StringComparison.Ordinal) ||
+                    string.Equals(e.MessageKey, "Rec_Msg_TrackSplit", StringComparison.Ordinal))
                 {
                     var rotMsg = ResolveRecordingMessage(e.MessageKey, e.Detail);
                     ShowNotification(rotMsg, isError: false);
@@ -4232,6 +4511,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnPlayerNowPlayingChanged(object? sender, string nowPlaying)
     {
+        if (!string.IsNullOrWhiteSpace(nowPlaying) &&
+            _recorder.IsRecording &&
+            _recorder.ActiveMode == RecordingMode.SplitByTrack &&
+            CurrentStation is not null &&
+            _recorder.IsRecordingStation(CurrentStation))
+        {
+            _recorder.NotifyTrackMetadataChanged(nowPlaying);
+        }
+
         RunOnUi(() =>
         {
             NowPlayingText = nowPlaying;

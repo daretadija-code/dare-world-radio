@@ -300,7 +300,7 @@ public sealed class DareWorldRadioTests : IDisposable
         {
             var license = LicenseContentProvider.GetLicenseText(lang.Code);
             Assert.Contains("Dare World Radio", license);
-            Assert.Contains("2.7.0", license);
+            Assert.Contains(LicenseContentProvider.AppVersion, license);
             Assert.Contains("dare.tadija@gmail.com", license);
             Assert.Contains("https://t.me/Dare988", license);
             Assert.Contains("10.", license);
@@ -359,7 +359,7 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.7.0", LicenseContentProvider.AppVersion);
+        Assert.Equal("2.8.0", LicenseContentProvider.AppVersion);
         Assert.True(UpdateService.IsNewerVersion("2.5.0", "2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.1", "v2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.2", "v2.6.3"));
@@ -1108,7 +1108,7 @@ public sealed class DareWorldRadioTests : IDisposable
         var issPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Installer", "DareWorldRadio.iss"));
         Assert.True(File.Exists(issPath), $"Missing Inno Setup script: {issPath}");
         var issContent = await File.ReadAllTextAsync(issPath);
-        Assert.Contains("#define MyAppVersion \"2.7.0\"", issContent);
+        Assert.Contains($"#define MyAppVersion \"{LicenseContentProvider.AppVersion}\"", issContent);
         Assert.Contains("DisableWelcomePage=no", issContent);
         Assert.Contains("ShowLanguageDialog=no", issContent);
         Assert.Contains("if WizardSilent then", issContent);

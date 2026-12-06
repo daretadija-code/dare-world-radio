@@ -73,6 +73,7 @@ public sealed class AppSettings
     // Recording
     public string RecordingDirectory { get; set; } = string.Empty;
     public RecordingFormat RecordingFormat { get; set; } = RecordingFormat.Mp3;
+    public RecordingMode RecordingMode { get; set; } = RecordingMode.SingleFile;
     public int RecordingBitrateKbps { get; set; } = 192;
     public int RecordingSegmentMinutes { get; set; } = 0;
 
@@ -139,6 +140,7 @@ public sealed class AppSettings
             SaveListeningHistory = SaveListeningHistory,
             RecordingDirectory = RecordingDirectory,
             RecordingFormat = RecordingFormat,
+            RecordingMode = RecordingMode,
             RecordingBitrateKbps = RecordingBitrateKbps,
             RecordingSegmentMinutes = RecordingSegmentMinutes,
             CheckUpdatesOnStartup = CheckUpdatesOnStartup

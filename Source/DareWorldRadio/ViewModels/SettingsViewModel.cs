@@ -50,7 +50,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
     public ObservableCollection<OptionItem<AutoRefreshInterval>> RefreshIntervalOptions { get; } = new();
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
+    public ObservableCollection<OptionItem<RecordingMode>> RecordingModeOptions { get; } = new();
     public ObservableCollection<OptionItem<int>> RecordingBitrateOptions { get; } = new();
+    public ObservableCollection<OptionItem<int>> RecordingSegmentOptions { get; } = new();
     public ObservableCollection<OptionItem<ManualExportFormat>> ManualFormatOptions { get; } = new();
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
     public ObservableCollection<HelpTopicItem> HelpTopics { get; } = new();
@@ -105,7 +107,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Recording
     [ObservableProperty] private string _recordingDirectory = string.Empty;
     [ObservableProperty] private OptionItem<RecordingFormat>? _selectedRecordingFormat;
+    [ObservableProperty] private OptionItem<RecordingMode>? _selectedRecordingMode;
     [ObservableProperty] private OptionItem<int>? _selectedRecordingBitrate;
+    [ObservableProperty] private OptionItem<int>? _selectedRecordingSegment;
 
     // Updates
     [ObservableProperty] private bool _checkUpdatesOnStartup;
@@ -206,12 +210,25 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         RecordingFormatOptions.Clear();
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Mp3, _loc["Rec_Format_Mp3"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Aac, _loc["Rec_Format_Aac"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Ogg, _loc["Rec_Format_Ogg"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Wav, _loc["Rec_Format_Wav"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
+
+        RecordingModeOptions.Clear();
+        RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SingleFile, _loc["Rec_Mode_SingleFile"]));
+        RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SplitByTrack, _loc["Rec_Mode_SplitByTrack"]));
 
         RecordingBitrateOptions.Clear();
         RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
         RecordingBitrateOptions.Add(new OptionItem<int>(192, "192 kbps"));
         RecordingBitrateOptions.Add(new OptionItem<int>(320, _loc["Rec_Bitrate_320"]));
+
+        RecordingSegmentOptions.Clear();
+        RecordingSegmentOptions.Add(new OptionItem<int>(0, _loc["Rec_Segment_Off"]));
+        RecordingSegmentOptions.Add(new OptionItem<int>(30, _loc.Format("Rec_Segment_Minutes", 30)));
+        RecordingSegmentOptions.Add(new OptionItem<int>(60, _loc.Format("Rec_Segment_Minutes", 60)));
+        RecordingSegmentOptions.Add(new OptionItem<int>(120, _loc.Format("Rec_Segment_Minutes", 120)));
 
         ManualFormatOptions.Clear();
         ManualFormatOptions.Add(new OptionItem<ManualExportFormat>(ManualExportFormat.Pdf, _loc["Help_Format_Pdf"]));
@@ -257,7 +274,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? _main.RecordingService.GetEffectiveRecordingsDirectory()
             : s.RecordingDirectory;
         SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == s.RecordingFormat) ?? RecordingFormatOptions[0];
+        SelectedRecordingMode = RecordingModeOptions.FirstOrDefault(o => o.Value == s.RecordingMode) ?? RecordingModeOptions[0];
         SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == s.RecordingBitrateKbps) ?? RecordingBitrateOptions[1];
+        SelectedRecordingSegment = RecordingSegmentOptions.FirstOrDefault(o => o.Value == s.RecordingSegmentMinutes) ?? RecordingSegmentOptions[0];
         CheckUpdatesOnStartup = s.CheckUpdatesOnStartup;
 
         LoadShortcutRows(s.Shortcuts);
@@ -574,7 +593,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             updated.RecordingDirectory = recDir;
             updated.RecordingFormat = SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3;
+            updated.RecordingMode = SelectedRecordingMode?.Value ?? RecordingMode.SingleFile;
             updated.RecordingBitrateKbps = SelectedRecordingBitrate?.Value ?? 192;
+            updated.RecordingSegmentMinutes = SelectedRecordingSegment?.Value ?? 0;
             updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
 
             updated.Shortcuts.Clear();

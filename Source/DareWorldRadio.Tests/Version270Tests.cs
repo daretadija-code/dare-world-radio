@@ -60,9 +60,8 @@ public sealed class Version270Tests : IDisposable
         var tag = doc.RootElement.GetProperty("releaseTag").GetString();
         var androidCode = doc.RootElement.GetProperty("androidVersionCode").GetInt32();
 
-        Assert.Equal("2.7.0", version);
-        Assert.Equal("v2.7.0", tag);
         Assert.Equal(LicenseContentProvider.AppVersion, version);
+        Assert.Equal($"v{LicenseContentProvider.AppVersion}", tag);
         Assert.True(androidCode >= 20700);
     }
 

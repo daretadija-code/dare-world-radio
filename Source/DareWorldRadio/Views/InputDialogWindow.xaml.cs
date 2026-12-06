@@ -18,6 +18,8 @@ public partial class InputDialogWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(ValueTextBox, prompt);
         OkBtn.Content = loc["Btn_Save"];
         CancelBtn.Content = loc["Btn_Cancel"];
+        System.Windows.Automation.AutomationProperties.SetName(OkBtn, loc["Btn_Save"]);
+        System.Windows.Automation.AutomationProperties.SetName(CancelBtn, loc["Btn_Cancel"]);
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)

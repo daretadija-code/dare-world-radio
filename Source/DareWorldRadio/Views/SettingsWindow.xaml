@@ -320,6 +320,15 @@
                                     AutomationProperties.Name="{Binding Loc[Rec_Btn_ChooseFolder]}"/>
                         </Grid>
 
+                        <Label Content="{Binding Loc[Rec_ModeLabel]}" Target="{Binding ElementName=SetRecordingModeCombo}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="SetRecordingModeCombo"
+                                  Width="360"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding RecordingModeOptions}"
+                                  SelectedItem="{Binding SelectedRecordingMode}"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Rec_ModeLabel]}"/>
+
                         <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=SetRecordingFormatCombo}" Margin="0,4,0,4"/>
                         <ComboBox x:Name="SetRecordingFormatCombo"
                                   Width="360"
@@ -337,6 +346,15 @@
                                   SelectedItem="{Binding SelectedRecordingBitrate}"
                                   Margin="0,0,0,12"
                                   AutomationProperties.Name="{Binding Loc[Rec_BitrateLabel]}"/>
+
+                        <Label Content="{Binding Loc[Rec_SegmentLabel]}" Target="{Binding ElementName=SetRecordingSegmentCombo}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="SetRecordingSegmentCombo"
+                                  Width="260"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding RecordingSegmentOptions}"
+                                  SelectedItem="{Binding SelectedRecordingSegment}"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Rec_SegmentLabel]}"/>
 
                         <TextBlock Text="{Binding Loc[Rec_AviInfoNote]}"
                                    TextWrapping="Wrap"

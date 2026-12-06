@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.7.0"
+        Title="Dare World Radio 2.8.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -713,33 +713,36 @@
                     <!-- Popular Sub-mode Buttons -->
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8"
                                 Visibility="{Binding IsPopularTabsVisible, Converter={StaticResource BoolToVis}}">
-                        <Button Content="{Binding Loc[Popular_MostPopular]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostPopular" Margin="0,0,8,0"/>
-                        <Button Content="{Binding Loc[Popular_MostListened]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostListened" Margin="0,0,8,0"/>
-                        <Button Content="{Binding Loc[Popular_RecentlyAdded]}" Command="{Binding SetPopularModeCommand}" CommandParameter="RecentlyAdded"/>
+                        <Button Content="{Binding Loc[Popular_MostPopular]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostPopular" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Popular_MostPopular]}"/>
+                        <Button Content="{Binding Loc[Popular_MostListened]}" Command="{Binding SetPopularModeCommand}" CommandParameter="MostListened" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Popular_MostListened]}"/>
+                        <Button Content="{Binding Loc[Popular_RecentlyAdded]}" Command="{Binding SetPopularModeCommand}" CommandParameter="RecentlyAdded" AutomationProperties.Name="{Binding Loc[Popular_RecentlyAdded]}"/>
                     </StackPanel>
 
                     <!-- Favorites Management Toolbar -->
                     <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8"
                                Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}">
-                        <Label Content="{Binding Loc[Col_Category]}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox Width="180"
+                        <Label Content="{Binding Loc[Col_Category]}" Target="{Binding ElementName=FavoriteCategoryComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <ComboBox x:Name="FavoriteCategoryComboBox"
+                                  Width="180"
                                   ItemsSource="{Binding FavoriteCategories}"
                                   SelectedItem="{Binding SelectedFavoriteCategory}"
                                   DisplayMemberPath="DisplayNameWithCount"
                                   Margin="0,2,8,2"
                                   AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
-                        <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2"/>
-                        <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2"/>
-                        <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2"/>
-                        <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2"/>
-                        <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2"/>
+                        <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_NewCategory]}"/>
+                        <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_RenameCategory]}"/>
+                        <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
+                        <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
+                        <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
                         <ComboBox Width="150"
                                   ItemsSource="{Binding AssignableCategories}"
                                   SelectedItem="{Binding TargetAssignCategory}"
                                   DisplayMemberPath="Name"
                                   Margin="0,2,6,2"
                                   AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
-                        <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,0,2"/>
+                        <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
+                        <Button Content="{Binding Loc[Favorites_Export]}" Command="{Binding ExportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Export]}"/>
+                        <Button Content="{Binding Loc[Favorites_Import]}" Command="{Binding ImportFavoritesCommand}" Margin="0,2,0,2" AutomationProperties.Name="{Binding Loc[Favorites_Import]}"/>
                     </WrapPanel>
 
                     <!-- Station Action Toolbar -->
@@ -1039,9 +1042,9 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="{Binding Loc[Btn_PrevPage]}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPreviousPage}"/>
+                        <Button Grid.Column="0" Content="{Binding Loc[Btn_PrevPage]}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPreviousPage}" AutomationProperties.Name="{Binding Loc[Btn_PrevPage]}"/>
                         <TextBlock Grid.Column="1" Text="{Binding PageSummaryText}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                        <Button Grid.Column="2" Content="{Binding Loc[Btn_NextPage]}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNextPage}"/>
+                        <Button Grid.Column="2" Content="{Binding Loc[Btn_NextPage]}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNextPage}" AutomationProperties.Name="{Binding Loc[Btn_NextPage]}"/>
                     </Grid>
                 </Grid>
 
@@ -1138,10 +1141,10 @@
                                 <TextBox x:Name="CustomLangBox" Text="{Binding CustomLanguage, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" AutomationProperties.Name="{Binding Loc[Field_Language]}"/>
 
                                 <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="{Binding Loc[Btn_Save]}" Command="{Binding SaveCustomStationCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,6"/>
-                                    <Button Content="{Binding Loc[Btn_TestStream]}" Command="{Binding TestCustomStreamCommand}" IsEnabled="{Binding IsTestingStream, Converter={StaticResource InvBool}}" Margin="0,0,8,6"/>
-                                    <Button Content="{Binding Loc[Btn_EditStation]}" Command="{Binding SaveCustomStationCommand}" Margin="0,0,8,6"/>
-                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,6"/>
+                                    <Button Content="{Binding Loc[Btn_Save]}" Command="{Binding SaveCustomStationCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_Save]}"/>
+                                    <Button Content="{Binding Loc[Btn_TestStream]}" Command="{Binding TestCustomStreamCommand}" IsEnabled="{Binding IsTestingStream, Converter={StaticResource InvBool}}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_TestStream]}"/>
+                                    <Button Content="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedCustomStation}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                    <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
                                 </WrapPanel>
 
                                 <TextBlock Text="{Binding StreamTestStatus}" TextWrapping="Wrap" FontWeight="SemiBold"
@@ -1211,12 +1214,22 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                    <Label Content="{Binding Loc[Rec_ModeLabel]}" Target="{Binding ElementName=RecModeCombo}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="RecModeCombo"
+                                              Width="240"
+                                              ItemsSource="{Binding RecordingModeOptions}"
+                                              SelectedItem="{Binding SelectedRecordingMode}"
+                                              IsEnabled="{Binding IsRecordingSessionActive, Converter={StaticResource InvBool}}"
+                                              AutomationProperties.Name="{Binding Loc[Rec_ModeLabel]}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_SegmentLabel]}" Target="{Binding ElementName=RecSegmentCombo}" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="RecSegmentCombo"
                                               Width="165"
                                               ItemsSource="{Binding RecordingSegmentOptions}"
                                               SelectedItem="{Binding SelectedRecordingSegment}"
-                                              IsEnabled="{Binding IsRecordingSessionActive, Converter={StaticResource InvBool}}"
+                                              IsEnabled="{Binding IsRecordingSegmentEnabled}"
                                               AutomationProperties.Name="{Binding Loc[Rec_SegmentLabel]}"/>
                                 </StackPanel>
 

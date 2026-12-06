@@ -62,15 +62,27 @@ public sealed class RecordingService : IDisposable
     private string? _activeCustomName;
     private string _activeFilePath = string.Empty;
     private RecordingFormat _activeFormat = RecordingFormat.Mp3;
+    private RecordingMode _activeMode = RecordingMode.SingleFile;
     private int _activeBitrateKbps = 192;
     private int _activeSegmentMinutes;
     private int _activeSegmentIndex = 1;
+    private string _activeTrackTitle = string.Empty;
+    private string _activeTrackNormKey = string.Empty;
+    private DateTime _lastTrackSplitUtc = DateTime.MinValue;
+    private int _tracksSavedCount;
     private DateTime _startedUtc;
     private DateTime _segmentStartedUtc;
     private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
     private bool _userStopping;
     private bool _isRotatingSegment;
     private bool _disposed;
+
+    private static readonly HashSet<string> WindowsReservedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
 
     public RecordingStatus Status { get; private set; } = RecordingStatus.Idle;
     public bool IsRecording => Status is RecordingStatus.Probing or RecordingStatus.Recording;
@@ -79,6 +91,9 @@ public sealed class RecordingService : IDisposable
     public string ActiveStationName => _activeStationName;
     public string ActiveFilePath => _activeFilePath;
     public RecordingFormat ActiveFormat => _activeFormat;
+    public RecordingMode ActiveMode => _activeMode;
+    public string ActiveTrackTitle => _activeTrackTitle;
+    public int TracksSavedCount => _tracksSavedCount;
     public int ActiveBitrateKbps => _activeBitrateKbps;
     public int ActiveSegmentMinutes => _activeSegmentMinutes;
     public int ActiveSegmentIndex => _activeSegmentIndex;
@@ -123,8 +138,18 @@ public sealed class RecordingService : IDisposable
         catch (Exception ex)
         {
             _log.Warn($"Could not access configured recordings directory '{dir}', falling back to default.", ex);
-            Directory.CreateDirectory(_paths.DefaultRecordingsDirectory);
-            return _paths.DefaultRecordingsDirectory;
+            try
+            {
+                Directory.CreateDirectory(_paths.DefaultRecordingsDirectory);
+                return _paths.DefaultRecordingsDirectory;
+            }
+            catch (Exception fallbackEx)
+            {
+                _log.Warn($"Could not create default recordings directory '{_paths.DefaultRecordingsDirectory}', falling back to temp.", fallbackEx);
+                var tempRec = Path.Combine(Path.GetTempPath(), "DareWorldRadio_Recordings");
+                try { Directory.CreateDirectory(tempRec); } catch { }
+                return tempRec;
+            }
         }
     }
 
@@ -197,7 +222,9 @@ public sealed class RecordingService : IDisposable
         string? overrideDirectory = null,
         CancellationToken ct = default,
         int? segmentMinutes = null,
-        string? resolvedStreamUrl = null)
+        string? resolvedStreamUrl = null,
+        RecordingMode? mode = null,
+        string? initialTrackTitle = null)
     {
         if (_disposed)
             return RecordingStartResult.Fail("Rec_Err_Generic");
@@ -238,7 +265,10 @@ public sealed class RecordingService : IDisposable
             var directUrl = await ResolveDirectStreamUrlAsync(candidateUrl, ct);
 
             var effectiveBitrate = SupportedMp3Bitrates.Contains(bitrateKbps) ? bitrateKbps : 192;
-            var effectiveSegmentMinutes = segmentMinutes ?? _settings.Current.RecordingSegmentMinutes;
+            var effectiveMode = mode ?? _settings.Current.RecordingMode;
+            var effectiveSegmentMinutes = effectiveMode == RecordingMode.SplitByTrack
+                ? 0
+                : (segmentMinutes ?? _settings.Current.RecordingSegmentMinutes);
             if (effectiveSegmentMinutes is not (0 or 30 or 60 or 120)) effectiveSegmentMinutes = 0;
 
             var targetDir = !string.IsNullOrWhiteSpace(overrideDirectory)
@@ -262,7 +292,12 @@ public sealed class RecordingService : IDisposable
                 }
             }
 
-            var outputPath = BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1);
+            var cleanInitialTrack = effectiveMode == RecordingMode.SplitByTrack
+                ? NormalizeTrackMetadataTitle(initialTrackTitle, station.Name)
+                : string.Empty;
+            var outputPath = effectiveMode == RecordingMode.SplitByTrack
+                ? BuildTrackSplitFilePath(targetDir, station.Name, cleanInitialTrack, format, DateTime.Now)
+                : BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1);
             var soutOption = BuildSoutOption(outputPath, format, effectiveBitrate);
 
             _userStopping = false;
@@ -275,9 +310,14 @@ public sealed class RecordingService : IDisposable
             _activeCustomName = customFileName;
             _activeFilePath = outputPath;
             _activeFormat = format;
+            _activeMode = effectiveMode;
             _activeBitrateKbps = effectiveBitrate;
             _activeSegmentMinutes = effectiveSegmentMinutes;
             _activeSegmentIndex = 1;
+            _activeTrackTitle = cleanInitialTrack;
+            _activeTrackNormKey = NormalizeTrackKey(cleanInitialTrack);
+            _lastTrackSplitUtc = DateTime.UtcNow;
+            _tracksSavedCount = 0;
             _accumulatedElapsed = TimeSpan.Zero;
             _startedUtc = DateTime.UtcNow;
             _segmentStartedUtc = _startedUtc;
@@ -291,6 +331,10 @@ public sealed class RecordingService : IDisposable
                 media.AddOption(":http-reconnect");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
+                if (effectiveMode == RecordingMode.SplitByTrack)
+                {
+                    media.MetaChanged += OnRecordMediaMetaChanged;
+                }
                 _recordMedia = media;
 
                 if (!_recordPlayer.Play(media))
@@ -302,7 +346,7 @@ public sealed class RecordingService : IDisposable
             Status = RecordingStatus.Recording;
             StartProgressTimer();
 
-            _log.Info($"Recording started: station='{station.Name}', format={format}, bitrate={effectiveBitrate}kbps, segmentMin={effectiveSegmentMinutes}, file='{outputPath}'");
+            _log.Info($"Recording started: station='{station.Name}', mode={effectiveMode}, format={format}, bitrate={effectiveBitrate}kbps, segmentMin={effectiveSegmentMinutes}, file='{outputPath}'");
             RaiseState(RecordingStatus.Recording, station.Name, outputPath, format, effectiveBitrate, "Rec_Msg_Started");
 
             return RecordingStartResult.Ok(outputPath);
@@ -387,6 +431,10 @@ public sealed class RecordingService : IDisposable
                 media.AddOption(":http-reconnect");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
+                if (_activeMode == RecordingMode.SplitByTrack)
+                {
+                    media.MetaChanged += OnRecordMediaMetaChanged;
+                }
                 _recordMedia = media;
                 if (!_recordPlayer.Play(media))
                     throw new InvalidOperationException($"LibVLC could not resume recording stream: {_activeStreamUrl}");
@@ -546,7 +594,7 @@ public sealed class RecordingService : IDisposable
         var stationName = _activeStationName;
         var format = _activeFormat;
         var bitrate = _activeBitrateKbps;
-        var duration = DateTime.UtcNow - _startedUtc;
+            var duration = _accumulatedElapsed + (DateTime.UtcNow - _startedUtc);
 
         try { _recordPlayer?.Stop(); } catch { }
         DisposeCurrentMediaUnlocked();
@@ -555,10 +603,10 @@ public sealed class RecordingService : IDisposable
         Thread.Sleep(250);
 
         var fileSize = GetFileSizeSafe(filePath);
-        var saved = fileSize > 0;
+        var saved = !IsEffectivelyEmptyFile(fileSize, format);
         if (!saved)
         {
-            TryDeleteEmptyFile(filePath);
+            TryDeleteEmptyFile(filePath, format);
         }
 
         ResetActiveSessionUnlocked();
@@ -588,7 +636,7 @@ public sealed class RecordingService : IDisposable
         var stationName = _activeStationName;
         var format = _activeFormat;
         var bitrate = _activeBitrateKbps;
-        var duration = DateTime.UtcNow - _startedUtc;
+        var duration = _accumulatedElapsed + (DateTime.UtcNow - _startedUtc);
 
         await Task.Run(() =>
         {
@@ -600,10 +648,10 @@ public sealed class RecordingService : IDisposable
         await Task.Delay(250, ct);
 
         var fileSize = GetFileSizeSafe(filePath);
-        var saved = fileSize > 0;
+        var saved = !IsEffectivelyEmptyFile(fileSize, format);
         if (!saved)
         {
-            TryDeleteEmptyFile(filePath);
+            TryDeleteEmptyFile(filePath, format);
         }
 
         ResetActiveSessionUnlocked();
@@ -825,7 +873,215 @@ public sealed class RecordingService : IDisposable
             cleaned = cleaned.Replace("  ", " ", StringComparison.Ordinal);
 
         if (string.IsNullOrWhiteSpace(cleaned)) return fallback;
-        return cleaned.Length > 80 ? cleaned[..80].TrimEnd(' ', '.', '_') : cleaned;
+        if (cleaned.Length > 80) cleaned = cleaned[..80].TrimEnd(' ', '.', '_');
+        if (WindowsReservedNames.Contains(cleaned))
+        {
+            cleaned = $"{cleaned}_rec";
+        }
+        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
+    }
+
+    public static string NormalizeTrackMetadataTitle(string? rawTitle, string stationName)
+    {
+        if (string.IsNullOrWhiteSpace(rawTitle)) return string.Empty;
+        var trimmed = rawTitle.Trim();
+        if (trimmed.Length < 3) return string.Empty;
+        if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+        if (!string.IsNullOrWhiteSpace(stationName) &&
+            string.Equals(trimmed, stationName.Trim(), StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+        if (trimmed.Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("no title", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("stream", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("live", StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+        return trimmed;
+    }
+
+    private static string NormalizeTrackKey(string? trackTitle)
+    {
+        if (string.IsNullOrWhiteSpace(trackTitle)) return string.Empty;
+        var sb = new StringBuilder(trackTitle.Length);
+        foreach (var ch in trackTitle.Trim().ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+        }
+        return sb.ToString();
+    }
+
+    public static string BuildTrackSplitFilePath(
+        string directory,
+        string stationName,
+        string? trackTitle,
+        RecordingFormat format,
+        DateTime localNow)
+    {
+        var ext = GetFileExtension(format);
+        var cleanTrack = NormalizeTrackMetadataTitle(trackTitle, stationName);
+        string baseName;
+        if (!string.IsNullOrWhiteSpace(cleanTrack))
+        {
+            // Example: "Zdravko Čolić - Ti možeš sve" -> "Zdravko_Colic_Ti_mozes_sve"
+            var normalized = CountryLocalizationService.NormalizeSearchFieldText(cleanTrack);
+            var safeRaw = !string.IsNullOrWhiteSpace(normalized) ? cleanTrack : cleanTrack;
+            // Format "Artist - Song" cleanly with underscores matching user's preferred style
+            var replaced = safeRaw
+                .Replace(" - ", "_", StringComparison.Ordinal)
+                .Replace(" – ", "_", StringComparison.Ordinal)
+                .Replace(" — ", "_", StringComparison.Ordinal)
+                .Replace(' ', '_');
+            while (replaced.Contains("__", StringComparison.Ordinal))
+                replaced = replaced.Replace("__", "_", StringComparison.Ordinal);
+            baseName = SanitizeFileName(replaced, "Track");
+        }
+        else
+        {
+            var safeStation = SanitizeFileName(stationName, "Radio").Replace(' ', '_');
+            baseName = $"{safeStation}_{localNow:yyyy-MM-dd_HH-mm-ss}";
+        }
+
+        var candidate = Path.Combine(directory, baseName + ext);
+        var counter = 2;
+        while (File.Exists(candidate))
+        {
+            candidate = Path.Combine(directory, $"{baseName}_{counter}{ext}");
+            counter++;
+        }
+
+        return candidate;
+    }
+
+    public void NotifyTrackMetadataChanged(string? rawTrackTitle)
+    {
+        if (_disposed || Status != RecordingStatus.Recording || _activeMode != RecordingMode.SplitByTrack || _isRotatingSegment)
+            return;
+
+        var cleanTitle = NormalizeTrackMetadataTitle(rawTrackTitle, _activeStationName);
+        if (string.IsNullOrWhiteSpace(cleanTitle)) return;
+
+        var normKey = NormalizeTrackKey(cleanTitle);
+        if (string.IsNullOrWhiteSpace(normKey) || string.Equals(normKey, _activeTrackNormKey, StringComparison.Ordinal))
+            return;
+
+        // Debounce rapid metadata flips (< 4s) to avoid creating empty/spurious track files
+        if ((DateTime.UtcNow - _lastTrackSplitUtc).TotalSeconds < 4.0)
+            return;
+
+        _ = Task.Run(() => RotateToNewTrackAsync(cleanTitle, normKey));
+    }
+
+    private void OnRecordMediaMetaChanged(object? sender, MediaMetaChangedEventArgs e)
+    {
+        if (_disposed || _activeMode != RecordingMode.SplitByTrack || Status != RecordingStatus.Recording)
+            return;
+        if (e.MetadataType is not (MetadataType.NowPlaying or MetadataType.Title or MetadataType.Artist))
+            return;
+
+        try
+        {
+            var media = _recordMedia;
+            if (media is null) return;
+            var nowPlaying = media.Meta(MetadataType.NowPlaying)?.Trim();
+            if (!string.IsNullOrWhiteSpace(nowPlaying))
+            {
+                NotifyTrackMetadataChanged(nowPlaying);
+                return;
+            }
+            var artist = media.Meta(MetadataType.Artist)?.Trim();
+            var title = media.Meta(MetadataType.Title)?.Trim();
+            if (!string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(title))
+            {
+                NotifyTrackMetadataChanged($"{artist} - {title}");
+            }
+            else if (!string.IsNullOrWhiteSpace(title))
+            {
+                NotifyTrackMetadataChanged(title);
+            }
+        }
+        catch
+        {
+            // Ignore transient metadata read errors
+        }
+    }
+
+    private async Task RotateToNewTrackAsync(string cleanTrackTitle, string trackNormKey)
+    {
+        if (_disposed || Status != RecordingStatus.Recording || _activeMode != RecordingMode.SplitByTrack || _isRotatingSegment)
+            return;
+
+        await _opLock.WaitAsync();
+        try
+        {
+            if (_disposed || Status != RecordingStatus.Recording || _activeMode != RecordingMode.SplitByTrack ||
+                _isRotatingSegment || _recordVlc is null || _recordPlayer is null)
+                return;
+            if (string.Equals(trackNormKey, _activeTrackNormKey, StringComparison.Ordinal))
+                return;
+
+            // If we started without metadata and only a few seconds elapsed, rename/retarget cleanly on first real track title
+            _isRotatingSegment = true;
+            _userStopping = true;
+
+            var completedFile = _activeFilePath;
+            _accumulatedElapsed += DateTime.UtcNow - _startedUtc;
+
+            await Task.Run(() =>
+            {
+                try { _recordPlayer.Stop(); } catch { }
+                DisposeCurrentMediaUnlocked();
+            });
+            await Task.Delay(200);
+
+            var completedSize = GetFileSizeSafe(completedFile);
+            if (IsEffectivelyEmptyFile(completedSize, _activeFormat))
+            {
+                TryDeleteEmptyFile(completedFile, _activeFormat);
+            }
+            else
+            {
+                _tracksSavedCount++;
+            }
+
+            _activeSegmentIndex++;
+            _activeTrackTitle = cleanTrackTitle;
+            _activeTrackNormKey = trackNormKey;
+            _lastTrackSplitUtc = DateTime.UtcNow;
+
+            var nextPath = BuildTrackSplitFilePath(_activeDirectory, _activeStationName, cleanTrackTitle, _activeFormat, DateTime.Now);
+            var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
+
+            _userStopping = false;
+            _activeFilePath = nextPath;
+            _startedUtc = DateTime.UtcNow;
+            _segmentStartedUtc = _startedUtc;
+
+            await Task.Run(() =>
+            {
+                var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
+                media.AddOption(":network-caching=2000");
+                media.AddOption(":http-reconnect");
+                media.AddOption(soutOption);
+                media.AddOption(":no-sout-all");
+                media.MetaChanged += OnRecordMediaMetaChanged;
+                _recordMedia = media;
+                if (!_recordPlayer.Play(media))
+                    throw new InvalidOperationException($"LibVLC could not rotate track recording: {_activeStreamUrl}");
+            });
+
+            _log.Info($"Track split recording: saved='{completedFile}' ({completedSize}B), nextTrack='{cleanTrackTitle}', nextFile='{nextPath}'");
+            RaiseState(RecordingStatus.Recording, _activeStationName, nextPath, _activeFormat, _activeBitrateKbps, "Rec_Msg_TrackSplit", cleanTrackTitle, _accumulatedElapsed, completedSize);
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Error splitting recording on track change '{cleanTrackTitle}'.", ex);
+        }
+        finally
+        {
+            _isRotatingSegment = false;
+            _opLock.Release();
+        }
     }
 
     public static string BuildUniqueFilePath(
@@ -1118,11 +1374,22 @@ public sealed class RecordingService : IDisposable
         return 0;
     }
 
-    private static void TryDeleteEmptyFile(string path)
+    public static bool IsEffectivelyEmptyFile(long fileSizeBytes, RecordingFormat format)
+    {
+        if (fileSizeBytes <= 0) return true;
+        return format switch
+        {
+            RecordingFormat.Wav => fileSizeBytes <= 64,
+            RecordingFormat.Aac => fileSizeBytes < 128,
+            _ => fileSizeBytes < 64
+        };
+    }
+
+    private static void TryDeleteEmptyFile(string path, RecordingFormat format = RecordingFormat.Mp3)
     {
         try
         {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path) && new FileInfo(path).Length == 0)
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path) && IsEffectivelyEmptyFile(new FileInfo(path).Length, format))
                 File.Delete(path);
         }
         catch { }
@@ -1138,6 +1405,9 @@ public sealed class RecordingService : IDisposable
         _activeCustomName = null;
         _activeFilePath = string.Empty;
         _activeSegmentIndex = 1;
+        _activeTrackTitle = string.Empty;
+        _activeTrackNormKey = string.Empty;
+        _tracksSavedCount = 0;
         _accumulatedElapsed = TimeSpan.Zero;
     }
 
@@ -1169,6 +1439,7 @@ public sealed class RecordingService : IDisposable
     private void DisposeCurrentMediaUnlocked()
     {
         if (_recordMedia is null) return;
+        try { _recordMedia.MetaChanged -= OnRecordMediaMetaChanged; } catch { }
         try { _recordMedia.Dispose(); } catch { }
         _recordMedia = null;
     }

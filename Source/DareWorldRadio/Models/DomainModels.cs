@@ -31,6 +31,12 @@ public enum RecordingFormat
     Avi
 }
 
+public enum RecordingMode
+{
+    SingleFile,
+    SplitByTrack
+}
+
 public enum RecordingStatus
 {
     Idle,

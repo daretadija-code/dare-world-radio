@@ -191,6 +191,7 @@ public sealed class DatabaseService
                 EnsureColumnExists(conn, "stations", "sources", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "last_checked_utc", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "health_status", "TEXT NOT NULL DEFAULT 'working'");
+                EnsureColumnExists(conn, "favorites", "snapshot_country_code", "TEXT NOT NULL DEFAULT ''");
 
                 using (var idxCmd = conn.CreateCommand())
                 {
@@ -613,6 +614,7 @@ public sealed class DatabaseService
         ["crnogorski"] = ["montenegrin", "serbian", "crnogorski"],
         ["slovenacki"] = ["slovenian", "slovene", "slovenacki"],
         ["slovenski"] = ["slovenian", "slovene"],
+        ["slovenscina"] = ["slovenian", "slovene"],
         ["makedonski"] = ["macedonian", "makedonski"],
         ["albanski"] = ["albanian", "albanski"],
         ["bugarski"] = ["bulgarian", "bugarski"],
@@ -892,13 +894,13 @@ public sealed class DatabaseService
                     processed++;
                 }
 
-                // Remove obsolete Radio Browser records not present in this full sync (NEVER deletes custom stations or multi-source stations!)
+                // Remove obsolete Radio Browser records not present in this full sync (NEVER deletes custom stations, multi-source stations, or favorites!)
                 var removed = 0;
                 if (incomingStations.Count > 0)
                 {
                     using var cleanup = conn.CreateCommand();
                     cleanup.Transaction = tx;
-                    cleanup.CommandText = "DELETE FROM stations WHERE is_custom = 0 AND source = 'radio-browser.info' AND sync_token <> $syncToken;";
+                    cleanup.CommandText = "DELETE FROM stations WHERE is_custom = 0 AND source = 'radio-browser.info' AND sync_token <> $syncToken AND station_uuid NOT IN (SELECT station_uuid FROM favorites);";
                     cleanup.Parameters.AddWithValue("$syncToken", syncToken);
                     removed = cleanup.ExecuteNonQuery();
                 }
@@ -1947,7 +1949,7 @@ public sealed class DatabaseService
                     COALESCE(s.favicon, '') AS favicon,
                     COALESCE(s.tags, f.snapshot_tags) AS tags,
                     COALESCE(s.country, f.snapshot_country) AS country,
-                    COALESCE(s.country_code, '') AS country_code,
+                    COALESCE(NULLIF(s.country_code, ''), f.snapshot_country_code, '') AS country_code,
                     COALESCE(s.continent, 'Other') AS continent,
                     COALESCE(s.state, '') AS state,
                     COALESCE(s.city, f.snapshot_city) AS city,
@@ -1988,6 +1990,42 @@ public sealed class DatabaseService
         }, ct);
     }
 
+    public async Task<bool> IsFavoriteAsync(string stationUuid, string? streamUrl = null, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            if (!string.IsNullOrWhiteSpace(stationUuid))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT 1 FROM favorites WHERE station_uuid = $uuid LIMIT 1;";
+                cmd.Parameters.AddWithValue("$uuid", stationUuid);
+                if (cmd.ExecuteScalar() is not null)
+                    return true;
+            }
+
+            var normTarget = RadioBrowserApiService.NormalizeStreamUrlKey(streamUrl ?? string.Empty);
+            if (!string.IsNullOrWhiteSpace(normTarget))
+            {
+                using var urlCmd = conn.CreateCommand();
+                urlCmd.CommandText = "SELECT f.snapshot_url, COALESCE(s.url_resolved, s.url, '') FROM favorites f LEFT JOIN stations s ON s.station_uuid = f.station_uuid;";
+                using var r = urlCmd.ExecuteReader();
+                while (r.Read())
+                {
+                    var snapKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(0));
+                    var stKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(1));
+                    if (string.Equals(snapKey, normTarget, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(stKey, normTarget, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }, ct);
+    }
+
     public async Task AddFavoriteAsync(RadioStation station, string categoryId = "default", CancellationToken ct = default)
     {
         await _writeLock.WaitAsync(ct);
@@ -1996,6 +2034,58 @@ public sealed class DatabaseService
             await Task.Run(() =>
             {
                 using var conn = CreateConnection();
+
+                // Deduplicate by normalized stream URL so the same station under another UUID is never duplicated
+                var normUrl = RadioBrowserApiService.NormalizeStreamUrlKey(station.EffectiveStreamUrl);
+                if (!string.IsNullOrWhiteSpace(normUrl))
+                {
+                    using var dupCmd = conn.CreateCommand();
+                    dupCmd.CommandText = "SELECT f.station_uuid, f.snapshot_url, COALESCE(s.url_resolved, s.url, '') FROM favorites f LEFT JOIN stations s ON s.station_uuid = f.station_uuid;";
+                    string? existingUuid = null;
+                    using (var r = dupCmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            var u = r.GetString(0);
+                            if (u.Equals(station.StationUuid, StringComparison.OrdinalIgnoreCase))
+                            {
+                                existingUuid = u;
+                                break;
+                            }
+                            var snapKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(1));
+                            var stKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(2));
+                            if (string.Equals(snapKey, normUrl, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(stKey, normUrl, StringComparison.OrdinalIgnoreCase))
+                            {
+                                existingUuid = u;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(existingUuid) &&
+                        !existingUuid.Equals(station.StationUuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        using var upd = conn.CreateCommand();
+                        upd.CommandText = """
+                            UPDATE favorites SET
+                                category_id = $catId,
+                                snapshot_name = $name,
+                                snapshot_url = $url,
+                                snapshot_country_code = $cc
+                            WHERE station_uuid = $existingUuid;
+                            """;
+                        upd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
+                        upd.Parameters.AddWithValue("$name", station.Name);
+                        upd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
+                        upd.Parameters.AddWithValue("$cc", station.CountryCode ?? string.Empty);
+                        upd.Parameters.AddWithValue("$existingUuid", existingUuid);
+                        upd.ExecuteNonQuery();
+                        _statsCache = null;
+                        return;
+                    }
+                }
+
                 int nextOrder;
                 using (var maxCmd = conn.CreateCommand())
                 {
@@ -2007,17 +2097,18 @@ public sealed class DatabaseService
                 cmd.CommandText = """
                     INSERT INTO favorites (
                         station_uuid, category_id, sort_order, added_at_utc,
-                        snapshot_name, snapshot_url, snapshot_country, snapshot_city,
+                        snapshot_name, snapshot_url, snapshot_country, snapshot_country_code, snapshot_city,
                         snapshot_tags, snapshot_language, snapshot_codec, snapshot_bitrate
                     ) VALUES (
                         $uuid, $catId, $order, $utc,
-                        $name, $url, $country, $city,
+                        $name, $url, $country, $cc, $city,
                         $tags, $lang, $codec, $bitrate
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         category_id = excluded.category_id,
                         snapshot_name = excluded.snapshot_name,
-                        snapshot_url = excluded.snapshot_url;
+                        snapshot_url = excluded.snapshot_url,
+                        snapshot_country_code = excluded.snapshot_country_code;
                     """;
                 cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
                 cmd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
@@ -2026,6 +2117,7 @@ public sealed class DatabaseService
                 cmd.Parameters.AddWithValue("$name", station.Name);
                 cmd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
                 cmd.Parameters.AddWithValue("$country", station.Country);
+                cmd.Parameters.AddWithValue("$cc", station.CountryCode ?? string.Empty);
                 cmd.Parameters.AddWithValue("$city", station.City);
                 cmd.Parameters.AddWithValue("$tags", station.Tags);
                 cmd.Parameters.AddWithValue("$lang", station.Language);
@@ -2041,7 +2133,7 @@ public sealed class DatabaseService
         }
     }
 
-    public async Task RemoveFavoriteAsync(string stationUuid, CancellationToken ct = default)
+    public async Task RemoveFavoriteAsync(string stationUuid, string? streamUrl = null, CancellationToken ct = default)
     {
         await _writeLock.WaitAsync(ct);
         try
@@ -2049,10 +2141,41 @@ public sealed class DatabaseService
             await Task.Run(() =>
             {
                 using var conn = CreateConnection();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
-                cmd.Parameters.AddWithValue("$uuid", stationUuid);
-                cmd.ExecuteNonQuery();
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
+                    cmd.Parameters.AddWithValue("$uuid", stationUuid);
+                    cmd.ExecuteNonQuery();
+                }
+
+                var normUrl = RadioBrowserApiService.NormalizeStreamUrlKey(streamUrl ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(normUrl))
+                {
+                    var matchingUuids = new List<string>();
+                    using (var findCmd = conn.CreateCommand())
+                    {
+                        findCmd.CommandText = "SELECT f.station_uuid, f.snapshot_url, COALESCE(s.url_resolved, s.url, '') FROM favorites f LEFT JOIN stations s ON s.station_uuid = f.station_uuid;";
+                        using var r = findCmd.ExecuteReader();
+                        while (r.Read())
+                        {
+                            var snapKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(1));
+                            var stKey = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(2));
+                            if (string.Equals(snapKey, normUrl, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(stKey, normUrl, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchingUuids.Add(r.GetString(0));
+                            }
+                        }
+                    }
+                    foreach (var u in matchingUuids)
+                    {
+                        using var delCmd = conn.CreateCommand();
+                        delCmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
+                        delCmd.Parameters.AddWithValue("$uuid", u);
+                        delCmd.ExecuteNonQuery();
+                    }
+                }
+
                 _statsCache = null;
             }, ct);
         }
@@ -2631,8 +2754,16 @@ public sealed class DatabaseService
             {
                 using var conn = CreateConnection();
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "UPDATE stations SET last_check_ok = $ok WHERE station_uuid = $uuid;";
+                cmd.CommandText = """
+                    UPDATE stations
+                    SET last_check_ok = $ok,
+                        last_checked_utc = $utc,
+                        health_status = $status
+                    WHERE station_uuid = $uuid;
+                    """;
                 cmd.Parameters.AddWithValue("$ok", isWorking ? 1 : 0);
+                cmd.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
+                cmd.Parameters.AddWithValue("$status", isWorking ? "working" : "unreachable");
                 cmd.Parameters.AddWithValue("$uuid", stationUuid);
                 cmd.ExecuteNonQuery();
                 InvalidateReadCaches();

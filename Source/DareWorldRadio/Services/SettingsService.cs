@@ -48,7 +48,20 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            _log.Error("Failed to load settings file, using defaults.", ex);
+            _log.Error("Failed to load settings file, quarantining corrupt file and using defaults.", ex);
+            SettingsFileExistedOnLoad = false;
+            try
+            {
+                if (File.Exists(_paths.SettingsFilePath))
+                {
+                    var backupPath = $"{_paths.SettingsFilePath}.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}";
+                    File.Copy(_paths.SettingsFilePath, backupPath, overwrite: true);
+                }
+            }
+            catch
+            {
+                // Ignore quarantine backup errors
+            }
         }
 
         Current = new AppSettings();

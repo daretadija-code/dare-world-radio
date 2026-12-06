@@ -39,7 +39,7 @@ public partial class UpdateResultWindow : Window
 
         DataContext = loc;
         FlowDirection = loc.CurrentFlowDirection;
-        Language = XmlLanguage.GetLanguage(loc.CurrentLanguageCode);
+        Language = loc.CurrentXmlLanguage;
 
         Title = isError ? loc["Update_ErrorDialogTitle"] : loc["Update_SuccessDialogTitle"];
         ResultMessageText.Text = primaryMessage;

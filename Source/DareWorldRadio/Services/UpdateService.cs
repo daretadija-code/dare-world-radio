@@ -619,7 +619,9 @@ public sealed class UpdateService : IDisposable
             }
 
             var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
-            var release = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, CanWriteToDirectory(_paths.BaseDirectory), timeoutCts.Token);
+            // Always prefer the complete silent Setup.exe installer for installed Windows editions
+            // so .NET runtime / NuGet DLLs and .deps.json are always 100% synchronized.
+            var release = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, allowSmallPatchZip: false, timeoutCts.Token);
             if (release is null)
             {
                 return new UpdateCheckResult
@@ -1147,12 +1149,29 @@ public sealed class UpdateService : IDisposable
             }
             if (File.Exists(_paths.DatabaseFilePath))
             {
+                try
+                {
+                    using var walConn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_paths.DatabaseFilePath}");
+                    walConn.Open();
+                    using var cp = walConn.CreateCommand();
+                    cp.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                    cp.ExecuteNonQuery();
+                }
+                catch
+                {
+                    // Proceed with raw file + WAL copy if checkpoint cannot run
+                }
                 File.Copy(_paths.DatabaseFilePath, Path.Combine(backupDir, "dare_world_radio.db"), overwrite: true);
             }
             var walPath = _paths.DatabaseFilePath + "-wal";
             if (File.Exists(walPath))
             {
                 File.Copy(walPath, Path.Combine(backupDir, "dare_world_radio.db-wal"), overwrite: true);
+            }
+            var shmPath = _paths.DatabaseFilePath + "-shm";
+            if (File.Exists(shmPath))
+            {
+                File.Copy(shmPath, Path.Combine(backupDir, "dare_world_radio.db-shm"), overwrite: true);
             }
         }
         catch (Exception ex)
@@ -1527,6 +1546,18 @@ public sealed class UpdateService : IDisposable
                 Add-Content -Path $logFile -Value "[$ts] $msg" -Encoding UTF8 -ErrorAction SilentlyContinue
             }
 
+            function Copy-FileWithRetry($srcFile, $dstFile) {
+                for ($attempt = 1; $attempt -le 5; $attempt++) {
+                    try {
+                        Copy-Item -Path $srcFile -Destination $dstFile -Force
+                        return
+                    } catch {
+                        if ($attempt -eq 5) { throw }
+                        Start-Sleep -Milliseconds (300 * $attempt)
+                    }
+                }
+            }
+
             function Copy-MergeTree($srcDir, $dstDir, $excludeTop) {
                 if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
                 Get-ChildItem -Path $srcDir -Force | ForEach-Object {
@@ -1535,7 +1566,7 @@ public sealed class UpdateService : IDisposable
                     if ($_.PSIsContainer) {
                         Copy-MergeTree -srcDir $_.FullName -dstDir $destPath -excludeTop $null
                     } else {
-                        Copy-Item -Path $_.FullName -Destination $destPath -Force
+                        Copy-FileWithRetry -srcFile $_.FullName -dstFile $destPath
                     }
                 }
             }
@@ -1740,6 +1771,18 @@ public sealed class UpdateService : IDisposable
                 Add-Content -Path $logFile -Value "[$ts] $msg" -Encoding UTF8 -ErrorAction SilentlyContinue
             }
 
+            function Copy-FileWithRetry($srcFile, $dstFile) {
+                for ($attempt = 1; $attempt -le 5; $attempt++) {
+                    try {
+                        Copy-Item -Path $srcFile -Destination $dstFile -Force
+                        return
+                    } catch {
+                        if ($attempt -eq 5) { throw }
+                        Start-Sleep -Milliseconds (300 * $attempt)
+                    }
+                }
+            }
+
             function Copy-MergeTree($srcDir, $dstDir, $excludeTop) {
                 if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
                 Get-ChildItem -Path $srcDir -Force | ForEach-Object {
@@ -1748,7 +1791,7 @@ public sealed class UpdateService : IDisposable
                     if ($_.PSIsContainer) {
                         Copy-MergeTree -srcDir $_.FullName -dstDir $destPath -excludeTop $null
                     } else {
-                        Copy-Item -Path $_.FullName -Destination $destPath -Force
+                        Copy-FileWithRetry -srcFile $_.FullName -dstFile $destPath
                     }
                 }
             }

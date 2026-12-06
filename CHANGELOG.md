@@ -4,6 +4,19 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [2.8.0] — 2026-12-06
+
+### Veliko unapređenje stabilnosti, pristupačnosti, snimanja i Android funkcionalnosti (Windows + Android)
+- **Popravka greške pri pokretanju posle ažuriranja (*„Dare World Radio not start properly“*):** instalirana Windows verzija se uvek ažurira preko kompletnog tihog instalera (`Setup.exe`) kako se nikada ne bi pojavila neusklađenost `.deps.json` / `.NET` biblioteka; dodati su `WAL checkpoint` bekap baze, bezbedan povratak na prethodnu verziju (bez blokiranja dijalogom pri `--updated-from` grešci), čitljiva lokalizovana poruka sa putanjom do log fajla i automatski oporavak oštećenog `settings.json` ili read-only portable foldera; popravljen je `WM_QUERYENDSESSION` za čisto zatvaranje iz sistemske trake tokom nadogradnje.
+- **Popravka omiljenih stanica (Windows + Android):** trenutni prikaz dodate stanice u omiljenim, automatsko osvežavanje liste, normalizovana deduplikacija po URL-u i UUID-u, potvrda uklanjanja, očuvanje fokusa i potpune NVDA/JAWS/TalkBack potvrde.
+- **Napredno snimanje radio-programa (Windows + Android):** dva režima snimanja — **jedan fajl** i **automatsko razdvajanje po pesmama** (na osnovu ICY / LibVLC metapodataka, npr. `Zdravko_Colic_Ti_mozes_sve.mp3`), bez praznih fajlova, sa izborom foldera, kvaliteta, prikazom trajanja i veličine fajla, i stabilnim radom u pozadini.
+- **Univerzalni uvoz i izvoz omiljenih stanica (Windows <-> Android):** izvoz i uvoz u JSON (Windows ↔ Android kompatibilno), CSV (sa mapiranjem kolona za migraciju iz ExYu Radio / RadioBox lista) i M3U/PLS, uz validaciju URL-ova, deduplikaciju i potvrdu korisnika.
+- **Slovenački jezik (`Slovenščina`):** kompletan i dosledan prevod celog interfejsa, menija, podešavanja, poruka grešaka, snimača, tajmera, alarma i ažuriranja na obe platforme (Windows: svih 18 jezika usklađeno na 524 ključa; Android: SR latinica, SR ćirilica, slovenački i engleski — 347 ključeva).
+- **Android 2.8.0 unapređenja:** potpuno reorganizovan katalog sa fasciklama i potfasciklama + izbor prikaza (*Sve / Samo domaće / Samo svetske*), popravljena TalkBack navigacija i brz povratak na početak liste, automatsko pauziranje tokom telefonskog poziva (Audio Focus) sa opcijom automatskog nastavka, snimač u pozadini, tajmer za zakazano snimanje, radio-alarm (jednokratni/dnevni, jačina, postepeno pojačavanje, odlaganje 10 min, rezervni ton), 5-pojasni ekvilajzer (8 profila) i ALC (Automatic Level Control).
+- **Popravljen BN Radio Bijeljina i centralni katalog v2.8.0 (63.244 stanice, 232 države, 3.875 gradova):** uživo verifikovan zvanični strim **BN Radio Bijeljina** (`https://stream.radiobn.net/;.mp3`, MP3 192 kbps stereo, ICY metapodaci), uklonjeni duplikati i neispravni zapisi, sinhronizovano identično na Windows i Android (`Catalog/Check-CatalogQuality.ps1` alat za redovnu proveru baze).
+
+---
+
 ## [2.6.2] — 2026-12-05
 
 ### Zajednička centralna baza (Windows + Android), čišćenje duplikata i ispravka pretrage

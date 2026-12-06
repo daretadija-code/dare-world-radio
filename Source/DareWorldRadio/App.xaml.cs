@@ -36,6 +36,14 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        var updatedFromVersion = ExtractNamedArg(e.Args, "--updated-from");
+        var updatedToVersion = ExtractNamedArg(e.Args, "--updated-to");
+        var isPostUpdateRelaunch = !string.IsNullOrWhiteSpace(updatedFromVersion);
+
         try
         {
             _paths = new AppPaths();
@@ -48,9 +56,6 @@ public partial class App : System.Windows.Application
                 _settings.Current.LanguageCode = detectedLang;
             }
             _loc.SetLanguage(_settings.Current.LanguageCode);
-
-            var updatedFromVersion = ExtractNamedArg(e.Args, "--updated-from");
-            var updatedToVersion = ExtractNamedArg(e.Args, "--updated-to");
 
             // 1. Never allow launching the application while an automatic update installation is actively running
             if (WaitIfUpdateInProgress(_paths, maxWaitMs: 3000))
@@ -66,17 +71,13 @@ public partial class App : System.Windows.Application
             }
 
             // 2. Enforce strict single-instance policy (prevents two instances from running simultaneously)
-            if (!TryAcquireSingleInstanceMutex(isPostUpdateRelaunch: !string.IsNullOrWhiteSpace(updatedFromVersion)))
+            if (!TryAcquireSingleInstanceMutex(isPostUpdateRelaunch: isPostUpdateRelaunch))
             {
                 _log.Info("Second instance detected; activating existing Dare World Radio window and exiting.");
                 SignalExistingInstanceToActivate();
                 Shutdown(0);
                 return;
             }
-
-            DispatcherUnhandledException += OnDispatcherUnhandledException;
-            AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
-            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
             _log.Info($"Starting Dare World Radio {LicenseContentProvider.AppVersion} (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
 
@@ -126,14 +127,83 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            _log?.Error("Fatal error during application startup.", ex);
+            var logPath = WriteStartupFailureDiagnostics(ex);
+
+            // CRITICAL: During a post-update relaunch, exit immediately with non-zero code so the
+            // updater supervisor detects the startup failure within its health-check window and
+            // automatically rolls back to the previous working version instead of hanging on a modal dialog.
+            if (isPostUpdateRelaunch)
+            {
+                Shutdown(-1);
+                return;
+            }
+
+            var message = BuildFriendlyStartupErrorMessage(ex, logPath);
+            var title = _loc?["App_Title"] ?? "Dare World Radio";
             System.Windows.MessageBox.Show(
-                $"Dare World Radio could not start properly.\n\n{ex.Message}",
-                "Dare World Radio",
+                message,
+                title,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);
         }
+    }
+
+    private string WriteStartupFailureDiagnostics(Exception ex)
+    {
+        try
+        {
+            if (_log is not null)
+            {
+                _log.Error("Fatal error during application startup.", ex);
+                return _log.CurrentLogFilePath;
+            }
+        }
+        catch
+        {
+            // Fall through to emergency temp log
+        }
+
+        var emergencyLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "DareWorldRadio_startup_error.log");
+        try
+        {
+            var text = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [FATAL] Startup failed: {ex}\r\n";
+            System.IO.File.AppendAllText(emergencyLog, text, System.Text.Encoding.UTF8);
+        }
+        catch
+        {
+            // Ignore secondary logging failure
+        }
+        return emergencyLog;
+    }
+
+    private string BuildFriendlyStartupErrorMessage(Exception ex, string logPath)
+    {
+        var rootCause = ex.InnerException is not null && !string.IsNullOrWhiteSpace(ex.InnerException.Message)
+            ? $"{ex.Message} ({ex.InnerException.Message})"
+            : ex.Message;
+
+        if (_loc is not null)
+        {
+            var localized = _loc["Err_StartupFailed"];
+            if (!string.IsNullOrWhiteSpace(localized) && !string.Equals(localized, "Err_StartupFailed", StringComparison.Ordinal))
+            {
+                return _loc.Format("Err_StartupFailed", rootCause, logPath);
+            }
+        }
+
+        var sysLang = LocalizationService.DetectSystemLanguageCode();
+        return sysLang switch
+        {
+            "sr-Latn" or "hr" or "bs" =>
+                $"Dare World Radio nije mogao da se pokrene.\n\nVaša podešavanja i omiljene stanice su sačuvane. Pokušajte ponovo da pokrenete program ili pokrenite instalaciju (Setup.exe) ponovo.\n\nDetalj greške: {rootCause}\nDnevnik grešaka: {logPath}",
+            "sr-Cyrl" =>
+                $"Dare World Radio није могао да се покрене.\n\nВаша подешавања и омиљене станице су сачуване. Покушајте поново да покренете програм или поново покрените инсталацију (Setup.exe).\n\nДетаљ грешке: {rootCause}\nДневник грешака: {logPath}",
+            "sl" =>
+                $"Aplikacije Dare World Radio ni bilo mogoče pravilno zagnati.\n\nVaše nastavitve in priljubljene postaje so ohranjene. Poskusite program zagnati znova ali znova zaženite namestitveni program (Setup.exe).\n\nPodrobnost napake: {rootCause}\nDnevnik napak: {logPath}",
+            _ =>
+                $"Dare World Radio could not start properly.\n\nYour settings and favorite stations are preserved. Please restart the app or re-run Setup.exe.\n\nError detail: {rootCause}\nError log: {logPath}"
+        };
     }
 
     private static string? ExtractNamedArg(string[] args, string argName)
@@ -272,7 +342,7 @@ public partial class App : System.Windows.Application
     {
         _log?.Error("Unhandled UI exception.", e.Exception);
         e.Handled = true;
-        _mainViewModel?.ShowNotification(_loc?["Msg_SaveError"] ?? "Došlo je do neočekivane greške.", isError: true);
+        _mainViewModel?.ShowNotification(_loc?["Msg_SaveError"] ?? "An unexpected error occurred.", isError: true);
     }
 
     private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
