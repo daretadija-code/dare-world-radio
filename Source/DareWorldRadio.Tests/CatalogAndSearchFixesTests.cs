@@ -357,28 +357,34 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
         Assert.NotNull(dir);
 
         var winDb = Path.Combine(dir!.FullName, "Database", "dare_world_radio.db");
+        var winGz = Path.Combine(dir.FullName, "Catalog", "catalog.db.gz");
         var winManifestPath = Path.Combine(dir.FullName, "Catalog", "catalog-manifest.json");
         var androidDir = Path.Combine(dir.Parent!.FullName, "Dare World Radio Android", "app", "src", "main", "assets", "catalog");
         var androidBin = Path.Combine(androidDir, "catalog.db.bin");
         var androidManifestPath = Path.Combine(androidDir, "catalog-manifest.json");
 
         Assert.True(File.Exists(winDb));
+        Assert.True(File.Exists(winGz));
         Assert.True(File.Exists(winManifestPath));
-        Assert.True(File.Exists(androidBin));
-        Assert.True(File.Exists(androidManifestPath));
 
-        // 1. Both manifests are identical
+        var hasSiblingAndroid = File.Exists(androidBin) && File.Exists(androidManifestPath);
         var winManifestText = File.ReadAllText(winManifestPath, Encoding.UTF8);
-        var androidManifestText = File.ReadAllText(androidManifestPath, Encoding.UTF8);
-        Assert.Equal(winManifestText, androidManifestText);
+        if (hasSiblingAndroid)
+        {
+            // 1. Both manifests are identical when sibling Android repo is checked out locally
+            var androidManifestText = File.ReadAllText(androidManifestPath, Encoding.UTF8);
+            Assert.Equal(winManifestText, androidManifestText);
+        }
 
-        using var doc = JsonDocument.Parse(androidManifestText);
+        using var doc = JsonDocument.Parse(winManifestText);
         var expectedCount = doc.RootElement.GetProperty("station_count").GetInt32();
         var expectedDbSha = doc.RootElement.GetProperty("db_sha256").GetString()!;
         var expectedGzSha = doc.RootElement.GetProperty("gzip_sha256").GetString()!;
 
-        // 2. Verify SHA-256 of Android catalog.db.bin and extracted catalog.db
-        using (var fs = File.OpenRead(androidBin))
+        var gzipToVerify = hasSiblingAndroid ? androidBin : winGz;
+
+        // 2. Verify SHA-256 of catalog gzip archive and extracted catalog.db
+        using (var fs = File.OpenRead(gzipToVerify))
         using (var sha = SHA256.Create())
         {
             var actualGzSha = Convert.ToHexString(sha.ComputeHash(fs)).ToLowerInvariant();
@@ -386,7 +392,7 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
         }
 
         var extractedAndroidDb = Path.Combine(_tempDir, "android_verify.db");
-        using (var fs = File.OpenRead(androidBin))
+        using (var fs = File.OpenRead(gzipToVerify))
         using (var gz = new GZipStream(fs, CompressionMode.Decompress))
         using (var outFs = File.Create(extractedAndroidDb))
         {
