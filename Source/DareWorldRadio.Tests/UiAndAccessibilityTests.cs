@@ -189,44 +189,45 @@ public sealed class UiAndAccessibilityTests
 
                 var tabCtrl = settingsWin.FindName("SettingsTabControl") as TabControl;
                 Assert.NotNull(tabCtrl);
-                Assert.Equal(10, tabCtrl!.Items.Count);
+                Assert.Equal(12, tabCtrl!.Items.Count);
 
-                // Verify exact tab names, PositionInSet (1..10), SizeOfSet (10), and ZERO skipping on Right/Left navigation
+                // Verify exact tab names, PositionInSet (1..12), SizeOfSet (12), and ZERO skipping on Right/Left navigation
                 var expectedTabNames = new[]
                 {
                     "TabGeneral", "TabPlayback", "TabDatabase", "TabAppearance", "TabAccessibility",
-                    "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts"
+                    "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts",
+                    "TabSubmitStations", "TabAdminSubmissions"
                 };
-                for (var i = 0; i < 10; i++)
+                for (var i = 0; i < 12; i++)
                 {
                     var ti = tabCtrl.Items[i] as TabItem;
                     Assert.NotNull(ti);
                     Assert.Equal(expectedTabNames[i], ti!.Name);
                     Assert.Equal(i + 1, AutomationProperties.GetPositionInSet(ti));
-                    Assert.Equal(10, AutomationProperties.GetSizeOfSet(ti));
+                    Assert.Equal(12, AutomationProperties.GetSizeOfSet(ti));
                     Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
                 }
 
-                // Walk forward 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 without skipping any tab
+                // Walk forward 0 -> 11 without skipping any tab
                 // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)
                 settingsWin.SelectAndFocusTab(0);
                 Assert.Equal(0, tabCtrl.SelectedIndex);
-                for (var expected = 1; expected < 10; expected++)
+                for (var expected = 1; expected < 12; expected++)
                 {
                     var actual = settingsWin.NavigateTabByDelta(+1);
                     Assert.Equal(expected, actual);
                     Assert.Equal(expected, tabCtrl.SelectedIndex);
-                    for (var k = 0; k < 10; k++)
+                    for (var k = 0; k < 12; k++)
                     {
                         var item = (TabItem)tabCtrl.Items[k];
                         Assert.Equal(k == expected, item.IsTabStop);
                     }
                 }
-                // Clamping at end (tab 10)
-                Assert.Equal(9, settingsWin.NavigateTabByDelta(+1));
+                // Clamping at end (tab 12)
+                Assert.Equal(11, settingsWin.NavigateTabByDelta(+1));
 
-                // Walk backward 9 -> 8 -> 7 -> 6 -> 5 -> 4 -> 3 -> 2 -> 1 -> 0 without skipping any tab
-                for (var expected = 8; expected >= 0; expected--)
+                // Walk backward 11 -> 0 without skipping any tab
+                for (var expected = 10; expected >= 0; expected--)
                 {
                     var actual = settingsWin.NavigateTabByDelta(-1);
                     Assert.Equal(expected, actual);
@@ -234,6 +235,13 @@ public sealed class UiAndAccessibilityTests
                 }
                 // Clamping at start (tab 1)
                 Assert.Equal(0, settingsWin.NavigateTabByDelta(-1));
+
+                // Audit SubmitStationWindow accessibility (all inputs & buttons have accessible names)
+                var submitWin = new SubmitStationWindow(loc, a11y, log);
+                submitWin.Measure(new System.Windows.Size(620, 640));
+                submitWin.Arrange(new System.Windows.Rect(0, 0, 620, 640));
+                submitWin.UpdateLayout();
+                AuditInteractiveControls(submitWin, "SubmitStationWindow");
 
                 // Verify Tab 9 (Pomoć / Help) controls & accessible content + 2.4.0 TXT/PDF download controls
                 var helpTopicsLb = settingsWin.FindName("HelpTopicsListBox") as System.Windows.Controls.ListBox;

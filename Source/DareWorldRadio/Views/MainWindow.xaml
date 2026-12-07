@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 2.8.0"
+        Title="Dare World Radio 3.0.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -184,6 +184,11 @@
                                    AutomationProperties.HeadingLevel="Level1"/>
 
                         <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="HeaderRecordButton"
+                                    Content="{Binding Loc[Rec_Menu_StartStop]}"
+                                    Command="{Binding ToggleRecordingCommand}"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Rec_Menu_StartStop]}"/>
                             <Button x:Name="VoiceCommandsHeaderButton"
                                     Content="{Binding Loc[Voice_Btn_Main]}"
                                     Command="{Binding ToggleVoicePanelCommand}"
@@ -540,10 +545,19 @@
                               VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsHomeView, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Loc[Home_WelcomeHint]}"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,0,0,12"/>
+                        <WrapPanel Margin="0,0,0,12" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Loc[Home_WelcomeHint]}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,14,4"/>
+                            <Button x:Name="HomeAddStationButton"
+                                    Content="{Binding Loc[Sub_Btn_AddRadioStation]}"
+                                    Command="{Binding OpenSubmitStationCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Margin="0,0,0,4"
+                                    AutomationProperties.Name="{Binding Loc[Sub_Btn_AddRadioStation]}"/>
+                        </WrapPanel>
 
                         <!-- Stats Cards -->
                         <UniformGrid Columns="4" Margin="0,0,0,16">
@@ -598,7 +612,20 @@
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
-                                                <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                                <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Header" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                                <Setter Property="Header" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
@@ -637,7 +664,20 @@
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
-                                                <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                                <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Header" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                                <Setter Property="Header" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
@@ -718,32 +758,87 @@
                         <Button Content="{Binding Loc[Popular_RecentlyAdded]}" Command="{Binding SetPopularModeCommand}" CommandParameter="RecentlyAdded" AutomationProperties.Name="{Binding Loc[Popular_RecentlyAdded]}"/>
                     </StackPanel>
 
-                    <!-- Favorites Management Toolbar -->
-                    <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8"
-                               Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}">
-                        <Label Content="{Binding Loc[Col_Category]}" Target="{Binding ElementName=FavoriteCategoryComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox x:Name="FavoriteCategoryComboBox"
-                                  Width="180"
-                                  ItemsSource="{Binding FavoriteCategories}"
-                                  SelectedItem="{Binding SelectedFavoriteCategory}"
-                                  DisplayMemberPath="DisplayNameWithCount"
-                                  Margin="0,2,8,2"
-                                  AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
-                        <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_NewCategory]}"/>
-                        <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_RenameCategory]}"/>
-                        <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
-                        <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
-                        <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
-                        <ComboBox Width="150"
-                                  ItemsSource="{Binding AssignableCategories}"
-                                  SelectedItem="{Binding TargetAssignCategory}"
-                                  DisplayMemberPath="Name"
-                                  Margin="0,2,6,2"
-                                  AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
-                        <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
-                        <Button Content="{Binding Loc[Favorites_Export]}" Command="{Binding ExportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Export]}"/>
-                        <Button Content="{Binding Loc[Favorites_Import]}" Command="{Binding ImportFavoritesCommand}" Margin="0,2,0,2" AutomationProperties.Name="{Binding Loc[Favorites_Import]}"/>
-                    </WrapPanel>
+                    <!-- Favorites Management Toolbar + Deleted Favorites History -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8"
+                                Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}">
+                        <WrapPanel Orientation="Horizontal">
+                            <Label Content="{Binding Loc[Col_Category]}" Target="{Binding ElementName=FavoriteCategoryComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <ComboBox x:Name="FavoriteCategoryComboBox"
+                                      Width="180"
+                                      ItemsSource="{Binding FavoriteCategories}"
+                                      SelectedItem="{Binding SelectedFavoriteCategory}"
+                                      DisplayMemberPath="DisplayNameWithCount"
+                                      Margin="0,2,8,2"
+                                      AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
+                            <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_NewCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_RenameCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
+                            <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
+                            <ComboBox Width="150"
+                                      ItemsSource="{Binding AssignableCategories}"
+                                      SelectedItem="{Binding TargetAssignCategory}"
+                                      DisplayMemberPath="Name"
+                                      Margin="0,2,6,2"
+                                      AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
+                            <Button Content="{Binding Loc[Favorites_Export]}" Command="{Binding ExportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Export]}"/>
+                            <Button Content="{Binding Loc[Favorites_Import]}" Command="{Binding ImportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Import]}"/>
+                            <Button x:Name="FavoritesDeletedHistoryButton"
+                                    Content="{Binding Loc[Fav_Btn_DeletedHistory]}"
+                                    Command="{Binding ToggleDeletedFavoritesHistoryCommand}"
+                                    Margin="0,2,0,2"
+                                    AutomationProperties.Name="{Binding Loc[Fav_Btn_DeletedHistory]}"/>
+                        </WrapPanel>
+
+                        <!-- Deleted Favorites History Panel (30-day retention, Restore or Permanently Delete) -->
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10"
+                                Margin="0,8,0,0"
+                                Visibility="{Binding IsDeletedFavoritesPanelVisible, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,6" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Loc[Fav_DeletedHistory_Title]}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <Button Content="{Binding Loc[Fav_Btn_RestoreFavorite]}"
+                                            Command="{Binding RestoreDeletedFavoriteCommand}"
+                                            CommandParameter="{Binding SelectedDeletedFavorite}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Margin="0,0,6,0"
+                                            AutomationProperties.Name="{Binding Loc[Fav_Btn_RestoreFavorite]}"/>
+                                    <Button Content="{Binding Loc[Fav_Btn_PermDelete]}"
+                                            Command="{Binding PermanentlyDeleteFavoriteHistoryCommand}"
+                                            CommandParameter="{Binding SelectedDeletedFavorite}"
+                                            Style="{StaticResource DangerButtonStyle}"
+                                            Margin="0,0,6,0"
+                                            AutomationProperties.Name="{Binding Loc[Fav_Btn_PermDelete]}"/>
+                                    <Button Content="{Binding Loc[Btn_Close]}"
+                                            Command="{Binding ToggleDeletedFavoritesHistoryCommand}"
+                                            AutomationProperties.Name="{Binding Loc[Btn_Close]}"/>
+                                </WrapPanel>
+                                <ListBox x:Name="DeletedFavoritesListBox"
+                                         ItemsSource="{Binding DeletedFavorites}"
+                                         SelectedItem="{Binding SelectedDeletedFavorite, Mode=TwoWay}"
+                                         MaxHeight="150"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         AutomationProperties.Name="{Binding Loc[Fav_DeletedHistory_Title]}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                            <Setter Property="Padding" Value="6,4"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding AccessibleLabel}" TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
                     <!-- Station Action Toolbar -->
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
@@ -942,7 +1037,20 @@
                                             <MenuItem Header="{Binding PlayStopButtonText}" Command="{Binding ToggleOrPlaySelectedCommand}" AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <Separator/>
-                                            <MenuItem Header="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                            <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Header" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                                <Setter Property="Header" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
                                             <MenuItem Header="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CheckStream]}" Command="{Binding CheckSelectedStreamAvailabilityCommand}" AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
@@ -1079,6 +1187,7 @@
                                     </Button>
                                     <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                     <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_AddStation]}"/>
+                                    <Button Content="{Binding Loc[ImportStations_Btn]}" Command="{Binding ImportLocalStationsCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[ImportStations_Btn]}"/>
                                     <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
                                 </WrapPanel>
                             </StackPanel>
@@ -1143,7 +1252,20 @@
                                 <WrapPanel Margin="0,0,0,10">
                                     <Button Content="{Binding Loc[Btn_Save]}" Command="{Binding SaveCustomStationCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_Save]}"/>
                                     <Button Content="{Binding Loc[Btn_TestStream]}" Command="{Binding TestCustomStreamCommand}" IsEnabled="{Binding IsTestingStream, Converter={StaticResource InvBool}}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_TestStream]}"/>
-                                    <Button Content="{Binding Loc[Btn_AddFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedCustomStation}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_AddFavorite]}"/>
+                                    <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedCustomStation}" Margin="0,0,8,6">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Setter Property="Content" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedCustomStation.IsFavorite}" Value="True">
+                                                        <Setter Property="Content" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
                                 </WrapPanel>
 
@@ -1180,14 +1302,17 @@
                                         CornerRadius="4"
                                         Padding="8,2"
                                         Margin="0,0,14,0">
-                                    <TextBlock Text="{Binding RecordingStatusText}" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding RecordingStatusText}" FontWeight="Bold" AutomationProperties.Name="{Binding Loc[Rec_StatusLabel]}"/>
                                 </Border>
                                 <TextBlock Text="{Binding Loc[Rec_DurationLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding RecordingDurationText}" FlowDirection="LeftToRight" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <TextBlock Text="{Binding RecordingDurationText}" FlowDirection="LeftToRight" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" AutomationProperties.Name="{Binding Loc[Rec_DurationLabel]}"/>
+                                <TextBlock Text="{Binding Loc[Rec_SizeLabel]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Visibility="{Binding RecordingFileSizeText, Converter={StaticResource StrToVis}}"/>
                                 <TextBlock Text="{Binding RecordingFileSizeText}"
                                            FlowDirection="LeftToRight"
                                            Foreground="{DynamicResource SecondaryTextBrush}"
                                            VerticalAlignment="Center"
+                                           AutomationProperties.Name="{Binding Loc[Rec_SizeLabel]}"
                                            Visibility="{Binding RecordingFileSizeText, Converter={StaticResource StrToVis}}"/>
                             </WrapPanel>
 

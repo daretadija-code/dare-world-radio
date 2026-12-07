@@ -167,6 +167,24 @@ public sealed class DatabaseService
                     CREATE INDEX IF NOT EXISTS idx_history_played_at ON listening_history(played_at_utc DESC);
                     CREATE INDEX IF NOT EXISTS idx_history_uuid ON listening_history(station_uuid);
 
+                    CREATE TABLE IF NOT EXISTS deleted_favorites_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        station_uuid TEXT NOT NULL,
+                        category_id TEXT NOT NULL DEFAULT 'default',
+                        snapshot_name TEXT NOT NULL DEFAULT '',
+                        snapshot_url TEXT NOT NULL DEFAULT '',
+                        snapshot_country TEXT NOT NULL DEFAULT '',
+                        snapshot_country_code TEXT NOT NULL DEFAULT '',
+                        snapshot_city TEXT NOT NULL DEFAULT '',
+                        snapshot_tags TEXT NOT NULL DEFAULT '',
+                        snapshot_language TEXT NOT NULL DEFAULT '',
+                        snapshot_codec TEXT NOT NULL DEFAULT '',
+                        snapshot_bitrate INTEGER NOT NULL DEFAULT 0,
+                        deleted_at_utc TEXT NOT NULL
+                    );
+
+                    CREATE INDEX IF NOT EXISTS idx_deleted_favorites_date ON deleted_favorites_history(deleted_at_utc DESC);
+
                     CREATE TABLE IF NOT EXISTS app_metadata (
                         key TEXT PRIMARY KEY,
                         value TEXT NOT NULL
@@ -208,6 +226,7 @@ public sealed class DatabaseService
                 BackfillMissingCategories(conn);
                 BackfillNormalizedSearchFields(conn);
                 EnsureFts5IndexAndTriggers(conn);
+                PurgeExpiredDeletedFavoritesInternal(conn, retentionDays: 30);
                 InvalidateReadCaches();
             }, ct);
         }
@@ -2086,11 +2105,11 @@ public sealed class DatabaseService
                     }
                 }
 
-                int nextOrder;
-                using (var maxCmd = conn.CreateCommand())
+                // Place newly added favorites at the TOP of the list (sort_order = 0)
+                using (var shiftCmd = conn.CreateCommand())
                 {
-                    maxCmd.CommandText = "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM favorites;";
-                    nextOrder = Convert.ToInt32(maxCmd.ExecuteScalar());
+                    shiftCmd.CommandText = "UPDATE favorites SET sort_order = sort_order + 1;";
+                    shiftCmd.ExecuteNonQuery();
                 }
 
                 using var cmd = conn.CreateCommand();
@@ -2100,19 +2119,19 @@ public sealed class DatabaseService
                         snapshot_name, snapshot_url, snapshot_country, snapshot_country_code, snapshot_city,
                         snapshot_tags, snapshot_language, snapshot_codec, snapshot_bitrate
                     ) VALUES (
-                        $uuid, $catId, $order, $utc,
+                        $uuid, $catId, 0, $utc,
                         $name, $url, $country, $cc, $city,
                         $tags, $lang, $codec, $bitrate
                     )
                     ON CONFLICT(station_uuid) DO UPDATE SET
                         category_id = excluded.category_id,
+                        sort_order = 0,
                         snapshot_name = excluded.snapshot_name,
                         snapshot_url = excluded.snapshot_url,
                         snapshot_country_code = excluded.snapshot_country_code;
                     """;
                 cmd.Parameters.AddWithValue("$uuid", station.StationUuid);
                 cmd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
-                cmd.Parameters.AddWithValue("$order", nextOrder);
                 cmd.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
                 cmd.Parameters.AddWithValue("$name", station.Name);
                 cmd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
@@ -2141,6 +2160,7 @@ public sealed class DatabaseService
             await Task.Run(() =>
             {
                 using var conn = CreateConnection();
+                ArchiveFavoriteBeforeDeleteInternal(conn, stationUuid);
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
@@ -2169,6 +2189,7 @@ public sealed class DatabaseService
                     }
                     foreach (var u in matchingUuids)
                     {
+                        ArchiveFavoriteBeforeDeleteInternal(conn, u);
                         using var delCmd = conn.CreateCommand();
                         delCmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
                         delCmd.Parameters.AddWithValue("$uuid", u);
@@ -2183,6 +2204,247 @@ public sealed class DatabaseService
         {
             _writeLock.Release();
         }
+    }
+
+    private static void ArchiveFavoriteBeforeDeleteInternal(SqliteConnection conn, string stationUuid)
+    {
+        if (string.IsNullOrWhiteSpace(stationUuid)) return;
+        try
+        {
+            using var archiveCmd = conn.CreateCommand();
+            archiveCmd.CommandText = """
+                INSERT INTO deleted_favorites_history (
+                    station_uuid, category_id, snapshot_name, snapshot_url, snapshot_country,
+                    snapshot_country_code, snapshot_city, snapshot_tags, snapshot_language,
+                    snapshot_codec, snapshot_bitrate, deleted_at_utc
+                )
+                SELECT
+                    f.station_uuid,
+                    f.category_id,
+                    COALESCE(NULLIF(s.name, ''), f.snapshot_name),
+                    COALESCE(NULLIF(s.url_resolved, ''), NULLIF(s.url, ''), f.snapshot_url),
+                    COALESCE(NULLIF(s.country, ''), f.snapshot_country),
+                    COALESCE(NULLIF(s.country_code, ''), f.snapshot_country_code, ''),
+                    COALESCE(NULLIF(s.city, ''), f.snapshot_city),
+                    COALESCE(NULLIF(s.tags, ''), f.snapshot_tags),
+                    COALESCE(NULLIF(s.language, ''), f.snapshot_language),
+                    COALESCE(NULLIF(s.codec, ''), f.snapshot_codec),
+                    COALESCE(s.bitrate, f.snapshot_bitrate, 0),
+                    $deletedUtc
+                FROM favorites f
+                LEFT JOIN stations s ON s.station_uuid = f.station_uuid
+                WHERE f.station_uuid = $uuid;
+                """;
+            archiveCmd.Parameters.AddWithValue("$uuid", stationUuid);
+            archiveCmd.Parameters.AddWithValue("$deletedUtc", DateTime.UtcNow.ToString("O"));
+            archiveCmd.ExecuteNonQuery();
+        }
+        catch
+        {
+            // Never block favorite removal on history archive failure
+        }
+    }
+
+    private static int PurgeExpiredDeletedFavoritesInternal(SqliteConnection conn, int retentionDays = 30)
+    {
+        try
+        {
+            var cutoffUtc = DateTime.UtcNow.AddDays(-Math.Max(1, retentionDays)).ToString("O");
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM deleted_favorites_history WHERE deleted_at_utc < $cutoff;";
+            cmd.Parameters.AddWithValue("$cutoff", cutoffUtc);
+            return cmd.ExecuteNonQuery();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    public async Task<int> PurgeExpiredDeletedFavoritesAsync(int retentionDays = 30, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                return PurgeExpiredDeletedFavoritesInternal(conn, retentionDays);
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<List<DeletedFavoriteEntry>> GetDeletedFavoritesHistoryAsync(int limit = 100, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            PurgeExpiredDeletedFavoritesInternal(conn, retentionDays: 30);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT id, station_uuid, category_id, snapshot_name, snapshot_url, snapshot_country,
+                       snapshot_country_code, snapshot_city, snapshot_tags, snapshot_language,
+                       snapshot_codec, snapshot_bitrate, deleted_at_utc
+                FROM deleted_favorites_history
+                ORDER BY deleted_at_utc DESC
+                LIMIT $limit;
+                """;
+            cmd.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 500));
+            var list = new List<DeletedFavoriteEntry>();
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                DateTime.TryParse(r.GetString(12), null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt);
+                list.Add(new DeletedFavoriteEntry
+                {
+                    Id = r.GetInt64(0),
+                    StationUuid = r.GetString(1),
+                    CategoryId = r.GetString(2),
+                    Name = r.GetString(3),
+                    StreamUrl = r.GetString(4),
+                    Country = r.GetString(5),
+                    CountryCode = r.GetString(6),
+                    City = r.GetString(7),
+                    Tags = r.GetString(8),
+                    Language = r.GetString(9),
+                    Codec = r.GetString(10),
+                    Bitrate = r.GetInt32(11),
+                    DeletedAtUtc = dt
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    public async Task<RadioStation?> RestoreDeletedFavoriteAsync(long historyId, CancellationToken ct = default)
+    {
+        DeletedFavoriteEntry? entry = null;
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var sel = conn.CreateCommand();
+                sel.CommandText = """
+                    SELECT id, station_uuid, category_id, snapshot_name, snapshot_url, snapshot_country,
+                           snapshot_country_code, snapshot_city, snapshot_tags, snapshot_language,
+                           snapshot_codec, snapshot_bitrate, deleted_at_utc
+                    FROM deleted_favorites_history WHERE id = $id LIMIT 1;
+                    """;
+                sel.Parameters.AddWithValue("$id", historyId);
+                using (var r = sel.ExecuteReader())
+                {
+                    if (r.Read())
+                    {
+                        entry = new DeletedFavoriteEntry
+                        {
+                            Id = r.GetInt64(0),
+                            StationUuid = r.GetString(1),
+                            CategoryId = r.GetString(2),
+                            Name = r.GetString(3),
+                            StreamUrl = r.GetString(4),
+                            Country = r.GetString(5),
+                            CountryCode = r.GetString(6),
+                            City = r.GetString(7),
+                            Tags = r.GetString(8),
+                            Language = r.GetString(9),
+                            Codec = r.GetString(10),
+                            Bitrate = r.GetInt32(11)
+                        };
+                    }
+                }
+                if (entry is not null)
+                {
+                    using var del = conn.CreateCommand();
+                    del.CommandText = "DELETE FROM deleted_favorites_history WHERE id = $id;";
+                    del.Parameters.AddWithValue("$id", historyId);
+                    del.ExecuteNonQuery();
+                }
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+
+        if (entry is null) return null;
+
+        var station = new RadioStation
+        {
+            StationUuid = entry.StationUuid,
+            Name = entry.Name,
+            Url = entry.StreamUrl,
+            UrlResolved = entry.StreamUrl,
+            Country = entry.Country,
+            CountryCode = entry.CountryCode,
+            City = entry.City,
+            Tags = entry.Tags,
+            Language = entry.Language,
+            Codec = entry.Codec,
+            Bitrate = entry.Bitrate,
+            IsFavorite = true
+        };
+        await AddFavoriteAsync(station, string.IsNullOrWhiteSpace(entry.CategoryId) ? "default" : entry.CategoryId, ct);
+        return station;
+    }
+
+    public async Task PermanentlyDeleteFavoriteHistoryAsync(long historyId, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var del = conn.CreateCommand();
+                del.CommandText = "DELETE FROM deleted_favorites_history WHERE id = $id;";
+                del.Parameters.AddWithValue("$id", historyId);
+                del.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<RadioStation?> FindStationByNormalizedUrlAsync(string normalizedUrlKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedUrlKey)) return null;
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon, s.tags,
+                       s.country, s.country_code, s.continent, s.state, s.city, s.language, s.codec,
+                       s.bitrate, s.votes, s.click_count, s.click_trend, s.last_check_ok,
+                       s.last_change_time, s.is_hls, s.is_custom,
+                       CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                FROM stations s
+                LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                WHERE LOWER(TRIM(s.url)) LIKE $like OR LOWER(TRIM(s.url_resolved)) LIKE $like
+                LIMIT 20;
+                """;
+            var hostPart = normalizedUrlKey.Length > 48 ? normalizedUrlKey[..48] : normalizedUrlKey;
+            cmd.Parameters.AddWithValue("$like", $"%{hostPart}%");
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var st = ReadStation(r);
+                if (string.Equals(RadioBrowserApiService.NormalizeStreamUrlKey(st.Url), normalizedUrlKey, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(RadioBrowserApiService.NormalizeStreamUrlKey(st.UrlResolved), normalizedUrlKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    return st;
+                }
+            }
+            return null;
+        }, ct);
     }
 
     public async Task UpdateFavoriteCategoryAsync(string stationUuid, string categoryId, CancellationToken ct = default)
@@ -2244,7 +2506,9 @@ public sealed class DatabaseService
 
         station.IsCustom = true;
         station.UrlResolved = station.Url;
-        station.Continent = ContinentMapper.ResolveContinent(station.CountryCode, station.Country);
+        var resolvedCc = CountryLocalizationService.NormalizeCountryCode(station.CountryCode, station.Country);
+        station.CountryCode = resolvedCc;
+        station.Continent = ContinentMapper.ResolveContinent(resolvedCc, station.Country);
         station.LastChangeTime = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
 
         await _writeLock.WaitAsync(ct);

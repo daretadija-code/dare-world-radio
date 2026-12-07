@@ -1646,7 +1646,7 @@ public sealed class UpdateService : IDisposable
                 if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
 
                 $launched = Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`" --updated-to `"$newVer`"" -WorkingDirectory $installDir -PassThru
-                Start-Sleep -Milliseconds 1800
+                Start-Sleep -Milliseconds 4500
                 if ($launched -and $launched.HasExited -and $launched.ExitCode -ne 0) {
                     throw "Updated application exited abnormally immediately after launch (exit code $($launched.ExitCode))."
                 }
@@ -1862,7 +1862,7 @@ public sealed class UpdateService : IDisposable
                 if ($hasMutex) { $mutex.ReleaseMutex(); $hasMutex = $false }
 
                 $launched = Start-Process -FilePath $exeToRun -ArgumentList "--updated-from `"$prevVer`" --updated-to `"$newVer`"" -WorkingDirectory $targetDir -PassThru
-                Start-Sleep -Milliseconds 1800
+                Start-Sleep -Milliseconds 4500
                 if ($launched -and $launched.HasExited -and $launched.ExitCode -ne 0) {
                     throw "Updated application exited abnormally immediately after launch (exit code $($launched.ExitCode))."
                 }

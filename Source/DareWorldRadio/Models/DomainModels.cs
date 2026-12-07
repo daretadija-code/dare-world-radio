@@ -214,3 +214,32 @@ public sealed class DatabaseStats
     public int TotalCustomStations { get; set; }
     public DateTime? LastSyncUtc { get; set; }
 }
+
+public sealed class DeletedFavoriteEntry
+{
+    public long Id { get; set; }
+    public string StationUuid { get; set; } = string.Empty;
+    public string CategoryId { get; set; } = "default";
+    public string Name { get; set; } = string.Empty;
+    public string StreamUrl { get; set; } = string.Empty;
+    public string Country { get; set; } = string.Empty;
+    public string CountryCode { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Tags { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
+    public string Codec { get; set; } = string.Empty;
+    public int Bitrate { get; set; }
+    public DateTime DeletedAtUtc { get; set; }
+
+    public string DeletedAtDisplay => DeletedAtUtc == DateTime.MinValue
+        ? "-"
+        : DeletedAtUtc.ToLocalTime().ToString("dd.MM.yyyy. HH:mm");
+
+    public string LocationDisplay =>
+        !string.IsNullOrWhiteSpace(City) && !string.IsNullOrWhiteSpace(Country)
+            ? $"{City}, {Country}"
+            : (!string.IsNullOrWhiteSpace(Country) ? Country : City);
+
+    public string AccessibleLabel => $"{Name}, {LocationDisplay}, {DeletedAtDisplay}";
+    public override string ToString() => AccessibleLabel;
+}

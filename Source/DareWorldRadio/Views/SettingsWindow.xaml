@@ -85,7 +85,7 @@
                      Header="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.PositionInSet="1"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
@@ -110,7 +110,7 @@
                      Header="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.PositionInSet="2"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
@@ -145,7 +145,7 @@
                      Header="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.PositionInSet="3"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
@@ -194,7 +194,7 @@
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.PositionInSet="4"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
@@ -227,7 +227,7 @@
                      Header="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.PositionInSet="5"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
@@ -274,7 +274,7 @@
                      Header="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.PositionInSet="6"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
@@ -299,7 +299,7 @@
                      Header="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.PositionInSet="7"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
@@ -369,10 +369,11 @@
                      Header="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.PositionInSet="8"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,14"/>
+                        <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,8"/>
+                        <CheckBox Content="{Binding Loc[Set_AutoUpdateCatalog]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,0,0,14"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,4">
                             <TextBlock Text="{Binding Loc[Update_CurrentVersionLabel]}" FontWeight="SemiBold" Margin="0,0,8,0"/>
@@ -425,7 +426,7 @@
                      Header="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.PositionInSet="9"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -542,7 +543,7 @@
                      Header="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.PositionInSet="10"
-                     AutomationProperties.SizeOfSet="10">
+                     AutomationProperties.SizeOfSet="12">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -697,6 +698,233 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- 11. SLANJE RADIO-STANICA (USER SUBMISSIONS) -->
+            <TabItem x:Name="TabSubmitStations"
+                     Header="{Binding Loc[Settings_Cat_SubmitStations]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"
+                     AutomationProperties.PositionInSet="11"
+                     AutomationProperties.SizeOfSet="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="6">
+                        <TextBlock Text="{Binding Loc[Settings_Cat_SubmitStations]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}" FontWeight="Bold"
+                                   AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,8"/>
+                        <TextBlock Text="{Binding Loc[Sub_UserTab_Explain]}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Loc[Sub_UserTab_Guide]}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Loc[Sub_UserTab_AdminNotice]}" TextWrapping="Wrap"
+                                   FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button x:Name="SetProposeStationButton"
+                                    Content="{Binding Loc[Sub_Btn_ProposeNew]}"
+                                    Command="{Binding OpenSubmitStationFromSettingsCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    MinWidth="220" Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Sub_Btn_ProposeNew]}"/>
+                            <Button x:Name="SetUserRefreshSubmissionsButton"
+                                    Content="{Binding Loc[Admin_Btn_Refresh]}"
+                                    Command="{Binding RefreshSubmissionsCommand}"
+                                    IsEnabled="{Binding IsLoadingSubmissions, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[Admin_Btn_Refresh]}"/>
+                        </WrapPanel>
+
+                        <TextBlock Text="{Binding Loc[Sub_UserTab_PublicStatusHeading]}" FontWeight="SemiBold" Margin="0,4,0,6"/>
+                        <TextBlock Text="{Binding SubmissionsStatusMessage}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Visibility="{Binding HasSubmissionsStatus, Converter={StaticResource BoolToVis}}"/>
+                        <ListBox x:Name="UserSubmissionsStatusListBox"
+                                 ItemsSource="{Binding FilteredSubmissions}"
+                                 Height="220"
+                                 KeyboardNavigation.TabNavigation="Once"
+                                 AutomationProperties.Name="{Binding Loc[Sub_UserTab_PublicStatusHeading]}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                    <Setter Property="Padding" Value="8,6"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold">
+                                            <Run Text="#"/><Run Text="{Binding IssueNumber, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StationName, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}">
+                                            <Run Text="{Binding LocationDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StatusDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding CreatedAtDisplay, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 12. PREDLOZI RADIO-STANICA (ADMINISTRATION REVIEW — GITHUB AUTHENTICATED ACTIONS) -->
+            <TabItem x:Name="TabAdminSubmissions"
+                     Header="{Binding Loc[Settings_Cat_AdminSubmissions]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}"
+                     AutomationProperties.PositionInSet="12"
+                     AutomationProperties.SizeOfSet="12">
+                <Grid Margin="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header + Pending Badge + Refresh -->
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PendingSubmissionsBadge}"
+                                   FontWeight="Bold" FontSize="{DynamicResource AppLargeFontSize}"
+                                   VerticalAlignment="Center" Margin="0,0,14,4"
+                                   AutomationProperties.Name="{Binding PendingSubmissionsBadge}"/>
+                        <Button x:Name="AdminRefreshSubmissionsButton"
+                                Content="{Binding Loc[Admin_Btn_Refresh]}"
+                                Command="{Binding RefreshSubmissionsCommand}"
+                                IsEnabled="{Binding IsLoadingSubmissions, Converter={StaticResource InvBool}}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,0,10,4"
+                                AutomationProperties.Name="{Binding Loc[Admin_Btn_Refresh]}"/>
+                        <TextBlock Text="{Binding SubmissionsStatusMessage}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,4"
+                                   Visibility="{Binding HasSubmissionsStatus, Converter={StaticResource BoolToVis}}"/>
+                    </WrapPanel>
+
+                    <!-- Filters: Search, Status, Country, Sort -->
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8" VerticalAlignment="Center">
+                        <Label Content="{Binding Loc[Search_Label]}" Target="{Binding ElementName=AdminSubSearchBox}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="AdminSubSearchBox" Width="170" Margin="0,0,10,4"
+                                 Text="{Binding SubmissionSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{Binding Loc[Admin_SearchStation]}"/>
+
+                        <Label Content="{Binding Loc[Admin_FilterStatus]}" Target="{Binding ElementName=AdminSubStatusCombo}" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="AdminSubStatusCombo" Width="145" Margin="0,0,10,4"
+                                  ItemsSource="{Binding SubmissionStatusFilters}"
+                                  SelectedItem="{Binding SelectedSubmissionStatusFilter}"
+                                  AutomationProperties.Name="{Binding Loc[Admin_FilterStatus]}"/>
+
+                        <Label Content="{Binding Loc[Field_Country]}" Target="{Binding ElementName=AdminSubCountryCombo}" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="AdminSubCountryCombo" Width="135" Margin="0,0,10,4"
+                                  ItemsSource="{Binding SubmissionCountryFilters}"
+                                  SelectedItem="{Binding SelectedSubmissionCountryFilter}"
+                                  AutomationProperties.Name="{Binding Loc[Field_Country]}"/>
+
+                        <Label Content="{Binding Loc[Admin_SortDate]}" Target="{Binding ElementName=AdminSubSortCombo}" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="AdminSubSortCombo" Width="135" Margin="0,0,0,4"
+                                  ItemsSource="{Binding SubmissionSortOptions}"
+                                  SelectedItem="{Binding SelectedSubmissionSort}"
+                                  AutomationProperties.Name="{Binding Loc[Admin_SortDate]}"/>
+                    </WrapPanel>
+
+                    <!-- Split: Submissions List + Detail Panel -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.0*"/>
+                            <ColumnDefinition Width="1.25*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <ListBox x:Name="AdminSubmissionsListBox"
+                                 Grid.Column="0"
+                                 Margin="0,0,10,0"
+                                 ItemsSource="{Binding FilteredSubmissions}"
+                                 SelectedItem="{Binding SelectedSubmission, Mode=TwoWay}"
+                                 KeyboardNavigation.TabNavigation="Once"
+                                 AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                    <Setter Property="Padding" Value="8,6"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold">
+                                            <Run Text="#"/><Run Text="{Binding IssueNumber, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StationName, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}">
+                                            <Run Text="{Binding LocationDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StatusDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Platform, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="6" Padding="10">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SelectedSubmission.StationName}" FontWeight="Bold" FontSize="{DynamicResource AppLargeFontSize}" Margin="0,0,0,6"/>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="GitHub #"/><Run Text="{Binding SelectedSubmission.IssueNumber, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedSubmission.StatusDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Field_Country], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedSubmission.Country, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding SelectedSubmission.City, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Sub_Field_StreamUrl], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedSubmission.StreamUrl, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Sub_Field_Genre], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedSubmission.Genre, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Sub_Field_Website], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedSubmission.Website, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Sub_Field_Notes], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding SelectedSubmission.Notes, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" Foreground="{DynamicResource SecondaryTextBrush}"><Run Text="{Binding SelectedSubmission.CreatedAtDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedSubmission.Platform, Mode=OneWay}"/></TextBlock>
+
+                                    <WrapPanel Margin="0,10,0,6">
+                                        <Button Content="{Binding Loc[Admin_Btn_VerifyStreamAndDup]}"
+                                                Command="{Binding VerifySelectedSubmissionCommand}"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_VerifyStreamAndDup]}"/>
+                                        <Button Content="{Binding Loc[Admin_Btn_OpenStream]}"
+                                                Command="{Binding PlaySelectedSubmissionStreamCommand}"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenStream]}"/>
+                                        <Button Content="{Binding Loc[Admin_Btn_OpenWebsite]}"
+                                                Command="{Binding OpenSelectedSubmissionWebsiteCommand}"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenWebsite]}"/>
+                                        <Button Content="{Binding Loc[Admin_Btn_OpenGitHub]}"
+                                                Command="{Binding OpenSelectedSubmissionGitHubCommand}"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenGitHub]}"/>
+                                    </WrapPanel>
+
+                                    <WrapPanel Margin="0,2,0,6">
+                                        <Button Content="{Binding Loc[Admin_Btn_MarkReviewing]}"
+                                                Command="{Binding OpenSubmissionForAdminActionCommand}" CommandParameter="reviewing"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_MarkReviewing]}"/>
+                                        <Button Content="{Binding Loc[Admin_Btn_Approve]}"
+                                                Command="{Binding OpenSubmissionForAdminActionCommand}" CommandParameter="approve"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Margin="0,0,6,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_Approve]}"/>
+                                        <Button Content="{Binding Loc[Admin_Btn_Reject]}"
+                                                Command="{Binding OpenSubmissionForAdminActionCommand}" CommandParameter="reject"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Style="{StaticResource DangerButtonStyle}"
+                                                Margin="0,0,0,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_Reject]}"/>
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding SubmissionCheckMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                               Visibility="{Binding HasSubmissionCheckMessage, Converter={StaticResource BoolToVis}}"
+                                               Margin="0,4,0,4"/>
+                                    <TextBlock Text="{Binding Loc[Admin_GitHubSecurityNote]}" TextWrapping="Wrap"
+                                               FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
                 </Grid>
             </TabItem>
         </TabControl>

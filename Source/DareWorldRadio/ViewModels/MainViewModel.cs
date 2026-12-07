@@ -125,6 +125,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? SaveFavoritesFileRequested;
     public event Func<string?>? OpenFavoritesFileRequested;
+    public event EventHandler? OpenSubmitStationRequested;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
     public BulkObservableCollection<RadioStation> Stations { get; } = new();
@@ -151,6 +152,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Favorites
     public ObservableCollection<FavoriteCategory> FavoriteCategories { get; } = new();
     public ObservableCollection<FavoriteCategory> AssignableCategories { get; } = new();
+    public ObservableCollection<DeletedFavoriteEntry> DeletedFavorites { get; } = new();
+
+    [ObservableProperty] private DeletedFavoriteEntry? _selectedDeletedFavorite;
+    [ObservableProperty] private bool _isDeletedFavoritesPanelVisible;
+    public bool HasDeletedFavorites => DeletedFavorites.Count > 0;
 
     // History
     public ObservableCollection<ListeningHistoryEntry> HistoryEntries { get; } = new();
@@ -457,7 +463,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RefreshRecordings();
 
             // Non-blocking check for central shared catalog updates (same GitHub catalog as Android)
-            _ = CheckCentralCatalogUpdateBackgroundAsync();
+            if (_settings.Current.AutoRefreshDatabase)
+            {
+                _ = CheckCentralCatalogUpdateBackgroundAsync();
+            }
 
             // Restore saved navigation position (tab, continent, country, city, station cursor) using language-independent IDs
             if (_settings.Current.RememberNavigationPosition && _navState is not null && _navState.HasSavedState)
@@ -2568,6 +2577,87 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ? Stations.FirstOrDefault(s => string.Equals(s.StationUuid, preserveUuid, StringComparison.OrdinalIgnoreCase))
                 : null) ?? Stations.FirstOrDefault();
         });
+        await LoadDeletedFavoritesAsync();
+    }
+
+    public async Task LoadDeletedFavoritesAsync()
+    {
+        var deleted = await _db.GetDeletedFavoritesHistoryAsync(100);
+        RunOnUi(() =>
+        {
+            DeletedFavorites.Clear();
+            foreach (var d in deleted) DeletedFavorites.Add(d);
+            SelectedDeletedFavorite = DeletedFavorites.FirstOrDefault();
+            OnPropertyChanged(nameof(HasDeletedFavorites));
+        });
+    }
+
+    [RelayCommand]
+    private void ToggleDeletedFavoritesHistory()
+    {
+        IsDeletedFavoritesPanelVisible = !IsDeletedFavoritesPanelVisible;
+        if (IsDeletedFavoritesPanelVisible)
+        {
+            _ = LoadDeletedFavoritesAsync();
+        }
+    }
+
+    [RelayCommand]
+    public async Task RestoreDeletedFavoriteAsync(DeletedFavoriteEntry? entry)
+    {
+        var target = entry ?? SelectedDeletedFavorite;
+        if (target is null) return;
+
+        var restored = await _db.RestoreDeletedFavoriteAsync(target.Id);
+        if (restored is not null)
+        {
+            SyncFavoriteStateInMemory(restored, isFavorite: true);
+            await LoadFavoriteCategoriesAsync();
+            await RefreshStatsAndHomeAsync();
+            await LoadFavoritesListAsync(restored.StationUuid);
+            var msg = _loc.Format("Fav_DeletedHistory_Restored", restored.Name);
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+    }
+
+    [RelayCommand]
+    public async Task PermanentlyDeleteFavoriteHistoryAsync(DeletedFavoriteEntry? entry)
+    {
+        var target = entry ?? SelectedDeletedFavorite;
+        if (target is null) return;
+
+        if (ConfirmRequested is not null && !ConfirmRequested.Invoke($"{_loc["Fav_DeletedHistory_PermDeleteConfirm"]}\n\n{target.Name}"))
+            return;
+
+        await _db.PermanentlyDeleteFavoriteHistoryAsync(target.Id);
+        await LoadDeletedFavoritesAsync();
+        var msg = _loc.Format("Fav_DeletedHistory_PermDeleted", target.Name);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void OpenSubmitStation()
+    {
+        OpenSubmitStationRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task PlayStationFromSubmissionAsync(StationSubmissionItem item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.StreamUrl)) return;
+        var st = new RadioStation
+        {
+            StationUuid = $"preview-gh-{item.IssueNumber}",
+            Name = item.StationName,
+            Url = item.StreamUrl,
+            UrlResolved = item.StreamUrl,
+            Homepage = item.Website,
+            Country = item.Country,
+            City = item.City,
+            Tags = item.Genre
+        };
+        await PlayStationAsync(st);
     }
 
     private void SyncFavoriteStateInMemory(RadioStation target, bool isFavorite)
@@ -2844,14 +2934,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             var existingCats = await _db.GetFavoriteCategoriesAsync();
             var existingCatIds = new HashSet<string>(existingCats.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+            var existingCatsByName = existingCats
+                .GroupBy(c => c.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+            var importedCatIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var cat in preview.Categories)
             {
-                if (!string.IsNullOrWhiteSpace(cat.Id) && !existingCatIds.Contains(cat.Id))
+                if (string.IsNullOrWhiteSpace(cat.Id)) continue;
+                if (existingCatIds.Contains(cat.Id))
+                {
+                    importedCatIdMap[cat.Id] = cat.Id;
+                }
+                else if (existingCatsByName.TryGetValue(cat.Name.Trim(), out var matchedId))
+                {
+                    importedCatIdMap[cat.Id] = matchedId;
+                }
+                else
                 {
                     try
                     {
-                        await _db.AddFavoriteCategoryAsync(cat.Name);
-                        existingCatIds.Add(cat.Id);
+                        var created = await _db.AddFavoriteCategoryAsync(cat.Name);
+                        existingCatIds.Add(created.Id);
+                        existingCatsByName[created.Name.Trim()] = created.Id;
+                        importedCatIdMap[cat.Id] = created.Id;
                     }
                     catch { }
                 }
@@ -2860,10 +2966,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var imported = 0;
             foreach (var st in preview.StationsToImport)
             {
-                var catId = !string.IsNullOrWhiteSpace(st.FavoriteCategoryId) && existingCatIds.Contains(st.FavoriteCategoryId)
-                    ? st.FavoriteCategoryId
-                    : "default";
-                await _db.AddFavoriteAsync(st, catId);
+                var mappedCatId = !string.IsNullOrWhiteSpace(st.FavoriteCategoryId) && importedCatIdMap.TryGetValue(st.FavoriteCategoryId, out var cid)
+                    ? cid
+                    : (!string.IsNullOrWhiteSpace(st.FavoriteCategoryId) && existingCatIds.Contains(st.FavoriteCategoryId)
+                        ? st.FavoriteCategoryId
+                        : "default");
+                await _db.AddFavoriteAsync(st, mappedCatId);
                 imported++;
             }
 
@@ -3046,10 +3154,62 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public async Task ImportLocalStationsAsync()
+    {
+        try
+        {
+            var path = OpenFavoritesFileRequested?.Invoke();
+            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+
+            var content = await System.IO.File.ReadAllTextAsync(path);
+            var existingCustom = await _db.QueryStationsAsync(new StationQuery { CustomOnly = true, Page = 1, PageSize = 2000, SortBy = StationSortBy.Name, OnlyWorking = false });
+            var preview = FavoritesTransferService.ParseImportContent(content, path, existingCustom.Items);
+
+            if (preview.StationsToImport.Count == 0)
+            {
+                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount);
+                ShowNotification(emptyMsg, isError: false);
+                _a11y.Announce(emptyMsg);
+                return;
+            }
+
+            if (ConfirmRequested is not null)
+            {
+                var prompt = _loc.Format("ImportStations_Confirm", preview.StationsToImport.Count, preview.DuplicateCount, preview.InvalidUrlCount);
+                if (!ConfirmRequested.Invoke(prompt)) return;
+            }
+
+            var imported = 0;
+            foreach (var st in preview.StationsToImport)
+            {
+                st.StationUuid = "custom-" + Guid.NewGuid().ToString("N");
+                st.IsCustom = true;
+                await _db.SaveCustomStationAsync(st);
+                imported++;
+            }
+
+            await LoadCustomStationsAsync();
+            await LoadFilterDropdownsAsync();
+            await RefreshStatsAndHomeAsync();
+            var msg = _loc.Format("ImportStations_Success", imported, preview.DuplicateCount);
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not import local stations.", ex);
+            ShowNotification(_loc["Msg_SaveError"], isError: true);
+            _a11y.AnnounceError(_loc["Msg_SaveError"]);
+        }
+    }
+
+    [RelayCommand]
     private async Task DeleteCustomStationAsync()
     {
         if (SelectedCustomStation is null) return;
         var name = SelectedCustomStation.Name;
+        if (ConfirmRequested is not null && !ConfirmRequested.Invoke($"{_loc["MyStations_DeleteConfirm"]}\n\n{name}"))
+            return;
         await _db.DeleteCustomStationAsync(SelectedCustomStation.StationUuid);
         NewCustomStationForm();
         await LoadCustomStationsAsync();

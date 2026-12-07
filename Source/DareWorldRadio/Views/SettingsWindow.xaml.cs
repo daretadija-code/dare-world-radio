@@ -68,6 +68,19 @@ public partial class SettingsWindow : Window
                 : null;
         };
 
+        _vm.OpenSubmitStationRequested += (_, _) =>
+        {
+            var dlg = new SubmitStationWindow(_vm.Loc, _vm.AccessibilityService, mainViewModel.LogService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+            if (dlg.SubmittedSuccessfully)
+            {
+                _ = _vm.RefreshSubmissionsAsync();
+            }
+        };
+
         _vm.SaveManualDialogRequested += (suggestedFileName, preferredFormat) =>
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
@@ -116,6 +129,10 @@ public partial class SettingsWindow : Window
         if (SettingsTabControl.SelectedItem is TabItem selectedTab)
         {
             selectedTab.BringIntoView();
+            if (ReferenceEquals(selectedTab, TabSubmitStations) || ReferenceEquals(selectedTab, TabAdminSubmissions))
+            {
+                _ = _vm.RefreshSubmissionsAsync();
+            }
         }
     }
 

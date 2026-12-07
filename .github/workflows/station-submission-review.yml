@@ -1,0 +1,274 @@
+name: Station Submission Validation & Approved Catalog Sync
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  validate-submission:
+    if: >
+      (github.event.action == 'opened' || github.event.action == 'edited') &&
+      (contains(github.event.issue.labels.*.name, 'station-submission') || startsWith(github.event.issue.title, '[Station]'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate submission structure, duplicate check & live stream probe
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const cp = require('child_process');
+            const issue = context.payload.issue;
+            const body = issue.body || '';
+
+            function extractField(headings) {
+              for (const h of headings) {
+                const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(`###\\s*${escaped}\\s*\\r?\\n+([\\s\\S]*?)(?=\\r?\\n###\\s|$)`, 'i');
+                const m = body.match(re);
+                if (m) {
+                  const val = m[1].trim();
+                  if (val && val !== '_No response_') return val;
+                }
+              }
+              return '';
+            }
+
+            const name = extractField(['Naziv radio-stanice', 'Station name']);
+            const country = extractField(['Država', 'Country']);
+            const city = extractField(['Grad', 'City']);
+            const streamUrl = extractField(['Direktna stream adresa (URL)', 'Stream URL']);
+            const genre = extractField(['Muzički žanr ili vrsta programa', 'Genre']);
+            const website = extractField(['Zvanični sajt (opciono)', 'Official website']);
+            const notes = extractField(['Dodatna napomena (opciono)', 'Notes']);
+            const platform = extractField(['Platforma', 'Platform']) || 'Web / GitHub';
+
+            const issuesFound = [];
+            if (!name || name.length < 2) issuesFound.push('Nedostaje ispravan naziv radio-stanice.');
+            if (!country || country.length < 2) issuesFound.push('Nedostaje država.');
+            if (!city || city.length < 2) issuesFound.push('Nedostaje grad.');
+            if (!streamUrl || !/^https?:\/\/\S+/i.test(streamUrl)) {
+              issuesFound.push('Neispravna stream URL adresa (mora počinjati sa http:// ili https://).');
+            }
+            if (!genre || genre.length < 2) issuesFound.push('Nedostaje žanr ili vrsta programa.');
+
+            const normUrl = streamUrl.trim().toLowerCase().replace(/\/+$/, '');
+            let duplicateMsg = 'Nije pronađen duplikat u centralnom `curated_stations.json`.';
+            try {
+              const curated = JSON.parse(fs.readFileSync('Catalog/curated_stations.json', 'utf8'));
+              const match = (curated.upsert_stations || []).find(s => {
+                const u1 = (s.url || '').trim().toLowerCase().replace(/\/+$/, '');
+                const u2 = (s.url_resolved || '').trim().toLowerCase().replace(/\/+$/, '');
+                return (normUrl && (u1 === normUrl || u2 === normUrl)) ||
+                       (name && s.name && s.name.trim().toLowerCase() === name.trim().toLowerCase());
+              });
+              if (match) {
+                duplicateMsg = `⚠️ Pronađen potencijalni duplikat u centralnom katalogu: **${match.name}** (\`${match.station_uuid}\`, \`${match.url}\`).`;
+              }
+            } catch (e) {
+              duplicateMsg = `Nije moguće proveriti centralni katalog: ${e.message}`;
+            }
+
+            let streamProbe = 'Nije testirano (neispravan URL).';
+            if (/^https?:\/\/\S+/i.test(streamUrl)) {
+              try {
+                const out = cp.execFileSync('curl', ['-sS', '-L', '-D', '-', '-o', '/dev/null', '--max-time', '6', streamUrl], { encoding: 'utf8', timeout: 8000 });
+                const lines = out.split(/\r?\n/).filter(l => /^(HTTP\/|content-type:|icy-name:|icy-br:)/i.test(l));
+                streamProbe = lines.length > 0 ? lines.slice(0, 6).join(' | ') : 'Odgovor primljen bez zaglavlja.';
+              } catch (e) {
+                const out = (e.stdout || '').toString();
+                const lines = out.split(/\r?\n/).filter(l => /^(HTTP\/|content-type:|icy-name:|icy-br:)/i.test(l));
+                if (lines.length > 0) {
+                  streamProbe = lines.slice(0, 6).join(' | ');
+                } else {
+                  streamProbe = `⚠️ Stream trenutno nije odgovorio u roku od 6s (${(e.stderr || e.message).toString().trim().slice(0, 140)}).`;
+                }
+              }
+            }
+
+            // Ensure station-submission and pending labels exist on new submissions
+            const currentLabels = (issue.labels || []).map(l => l.name);
+            const hasWorkflowStatus = currentLabels.some(l => ['pending', 'reviewing', 'approved', 'rejected'].includes(l));
+            const labelsToAdd = [];
+            if (!currentLabels.includes('station-submission')) labelsToAdd.push('station-submission');
+            if (!hasWorkflowStatus) labelsToAdd.push('pending');
+            if (labelsToAdd.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: labelsToAdd
+              });
+            }
+
+            const statusLine = issuesFound.length === 0
+              ? '✅ Struktura predloga je validna i spremna za ručnu proveru administratora.'
+              : '❌ Pronađeni problemi u predlogu:\n' + issuesFound.map(x => `- ${x}`).join('\n');
+
+            const commentBody = [
+              '### Automatska provera predloga radio-stanice (Dare World Radio 3.0)',
+              '',
+              statusLine,
+              '',
+              `- **Stanica:** ${name || '(prazno)'}`,
+              `- **Lokacija:** ${city || '(prazno)'}, ${country || '(prazno)'}`,
+              `- **Stream URL:** \`${streamUrl || '(prazno)'}\``,
+              `- **Žanr:** ${genre || '(prazno)'}`,
+              `- **Sajt:** ${website || '(nije unet)'}`,
+              `- **Platforma:** ${platform}`,
+              `- **Provera duplikata:** ${duplicateMsg}`,
+              `- **Provera strima:** ${streamProbe}`,
+              '',
+              '> **Napomena za administratora:** Predlog se **ne objavljuje automatski**. Za objavljivanje u zajednički centralni katalog (`Catalog/curated_stations.json`) za Windows i Android, dodajte oznaku **`approved`**. Za proveru dodajte **`reviewing`**, a za odbijanje **`rejected`**.'
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: commentBody
+            });
+
+  publish-approved-station:
+    if: >
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'approved' &&
+      github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Add approved station to central Catalog/curated_stations.json
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const cp = require('child_process');
+            const issue = context.payload.issue;
+            const body = issue.body || '';
+
+            function extractField(headings) {
+              for (const h of headings) {
+                const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(`###\\s*${escaped}\\s*\\r?\\n+([\\s\\S]*?)(?=\\r?\\n###\\s|$)`, 'i');
+                const m = body.match(re);
+                if (m) {
+                  const val = m[1].trim();
+                  if (val && val !== '_No response_') return val;
+                }
+              }
+              return '';
+            }
+
+            const name = extractField(['Naziv radio-stanice', 'Station name']);
+            const rawCountry = extractField(['Država', 'Country']);
+            const city = extractField(['Grad', 'City']);
+            const streamUrl = extractField(['Direktna stream adresa (URL)', 'Stream URL']);
+            const genre = extractField(['Muzički žanr ili vrsta programa', 'Genre']);
+            const website = extractField(['Zvanični sajt (opciono)', 'Official website']);
+
+            if (!name || !rawCountry || !streamUrl || !/^https?:\/\/\S+/i.test(streamUrl)) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: '❌ Automatsko dodavanje u `Catalog/curated_stations.json` nije izvršeno jer nedostaju obavezna polja (`Naziv`, `Država` ili ispravan `Stream URL`).'
+              });
+              return;
+            }
+
+            const countryMap = {
+              'srbija': ['Serbia', 'RS', 'Europe', 'serbian'],
+              'serbia': ['Serbia', 'RS', 'Europe', 'serbian'],
+              'crna gora': ['Montenegro', 'ME', 'Europe', 'montenegrin'],
+              'montenegro': ['Montenegro', 'ME', 'Europe', 'montenegrin'],
+              'bosna i hercegovina': ['Bosnia and Herzegovina', 'BA', 'Europe', 'bosnian'],
+              'bosnia and hercegovina': ['Bosnia and Herzegovina', 'BA', 'Europe', 'bosnian'],
+              'bosnia and herzegovina': ['Bosnia and Herzegovina', 'BA', 'Europe', 'bosnian'],
+              'hrvatska': ['Croatia', 'HR', 'Europe', 'croatian'],
+              'croatia': ['Croatia', 'HR', 'Europe', 'croatian'],
+              'slovenija': ['Slovenia', 'SI', 'Europe', 'slovenian'],
+              'slovenia': ['Slovenia', 'SI', 'Europe', 'slovenian'],
+              'severna makedonija': ['North Macedonia', 'MK', 'Europe', 'macedonian'],
+              'makedonija': ['North Macedonia', 'MK', 'Europe', 'macedonian'],
+              'north macedonia': ['North Macedonia', 'MK', 'Europe', 'macedonian']
+            };
+            const mapped = countryMap[rawCountry.trim().toLowerCase()] || [rawCountry.trim(), '', 'Europe', ''];
+            const [countryName, countryCode, continent, language] = mapped;
+
+            const curatedPath = 'Catalog/curated_stations.json';
+            const curated = JSON.parse(fs.readFileSync(curatedPath, 'utf8'));
+            curated.upsert_stations = curated.upsert_stations || [];
+
+            const normUrl = streamUrl.trim().toLowerCase().replace(/\/+$/, '');
+            const existingIdx = curated.upsert_stations.findIndex(s =>
+              (s.url || '').trim().toLowerCase().replace(/\/+$/, '') === normUrl ||
+              (s.url_resolved || '').trim().toLowerCase().replace(/\/+$/, '') === normUrl
+            );
+
+            const hash = crypto.createHash('sha256').update(normUrl).digest('hex').slice(0, 12);
+            const uuid = existingIdx >= 0 ? curated.upsert_stations[existingIdx].station_uuid : `dwr-gh-${issue.number}-${hash}`;
+            const isExYu = ['RS', 'ME', 'BA', 'HR', 'SI', 'MK'].includes(countryCode);
+            const entry = {
+              station_uuid: uuid,
+              name: name.trim(),
+              url: streamUrl.trim(),
+              url_resolved: streamUrl.trim(),
+              homepage: website ? website.trim() : '',
+              country: countryName,
+              country_code: countryCode,
+              continent: continent,
+              state: '',
+              city: city.trim(),
+              tags: genre.trim(),
+              language: language,
+              codec: streamUrl.toLowerCase().includes('.m3u8') ? 'AAC' : 'MP3',
+              bitrate: 128,
+              votes: 250,
+              is_hls: streamUrl.toLowerCase().includes('.m3u8'),
+              categories: isExYu ? 'exyu,local,music' : 'local,music',
+              source: `github-issue-${issue.number}`
+            };
+
+            if (existingIdx >= 0) {
+              curated.upsert_stations[existingIdx] = { ...curated.upsert_stations[existingIdx], ...entry };
+            } else {
+              curated.upsert_stations.push(entry);
+            }
+
+            const nowUtc = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+            curated.updated_at_utc = nowUtc;
+            fs.writeFileSync(curatedPath, JSON.stringify(curated, null, 2) + '\n', 'utf8');
+
+            cp.execFileSync('git', ['config', 'user.name', 'Dare World Radio Catalog Bot']);
+            cp.execFileSync('git', ['config', 'user.email', 'actions@users.noreply.github.com']);
+            cp.execFileSync('git', ['add', curatedPath]);
+            cp.execFileSync('git', ['commit', '-m', `Approve station #${issue.number}: ${entry.name}`]);
+            cp.execFileSync('git', ['push', 'origin', 'HEAD:main']);
+
+            // Remove pending/reviewing labels now that it is approved and published
+            for (const lbl of ['pending', 'reviewing']) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  name: lbl
+                });
+              } catch {}
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: `✅ Stanica **${entry.name}** (\`${uuid}\`) je odobrena i objavljena u centralni katalog (\`Catalog/curated_stations.json\`, \`updated_at_utc: ${nowUtc}\`).\n\nWindows i Android aplikacije će automatski preuzeti ovu stanicu prilikom sledeće sinhronizacije kataloga.`
+            });

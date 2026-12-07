@@ -4,6 +4,27 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.0.0] — 2026-12-07
+
+### Ujedinjeno izdanje Windows + Android 3.0.0: Zajednički centralni katalog, sistem predlaganja stanica bez servera, Istorija obrisanih omiljenih i reorganizovana Android podešavanja
+- **Zajednički centralni katalog v3.0.0 (identičan SHA-256 na Windows i Android):**
+  - 63.244 jedinstvene radio-stanice, 232 države, 3.875 gradova, **0 dupliranih URL-ova**, `PRAGMA integrity_check = ok`.
+  - Ispravljen prikaz **Crna Gora** u EX-YU grupi (umesto *Montenegro*), bez ponavljanja EX-YU država u svetskoj listi.
+  - Dodate i uživo proverene slovenačke stanice (**Radio Kranj**, **Radio 1 Slovenija**, **Val 202**, **Radio Prvi**, **Radio Ars**, **Radio Aktual**, **Radio Veseljak**, **Radio Celje**, **Radio Ptuj**, **Radio Triglav**) i **Sportsko Radio 90.3 FM (Skopsko Radio)**.
+- **Sistem za predlaganje i administraciju radio-stanica bez servera (GitHub Issues + GitHub Actions):**
+  - Dugme **„Dodaj radio-stanicu“** na početnom ekranu u obe aplikacije sa validacijom polja, pregledom pre slanja, unapred popunjenom GitHub formom i potvrdom korisniku.
+  - Sekcije **„Slanje radio-stanica“** i **„Predlozi radio-stanica“** u podešavanjima na obe platforme sa brojačem *„Novi predlozi: N“*, pretragom, filtriranjem po državi i statusu, sortiranjem po datumu, proverom strima i duplikata, direktnom reprodukcijom strima i otvaranjem GitHub predloga radi bezbedne autentifikacije vlasnika (bez ugrađenih tokena ili lozinki).
+  - GitHub Actions workflow `.github/workflows/station-submission-review.yml` automatski proverava nove predloge, a po dodavanju oznake `approved` (isključivo od strane vlasnika repozitorijuma) automatski objavljuje stanicu u `Catalog/curated_stations.json` za sve Windows i Android korisnike.
+- **Omiljene stanice i Istorija obrisanih (30 dana) na obe platforme:**
+  - Novododate omiljene stanice odmah se prikazuju na vrhu liste.
+  - Obrisane omiljene stanice čuvaju se 30 dana uz mogućnost vraćanja na vrh liste ili trajnog brisanja, nakon čega se automatski čiste.
+- **Uvoz lokalnih stanica (`M3U`, `M3U8`, `JSON`, `CSV`) sa proverom duplikata:** na Windows (Moje stanice) i Android (fajl birač + `ACTION_VIEW`/`ACTION_SEND` Share Intent).
+- **Windows unapređenja:** dugme za snimanje u gornjem meniju, ispravljeni svi bugovi snimanja (prvi ICY naslov u prve 4 sekunde, `ResumeRecordingAsync` kod razdvajanja po pesmama, status greške rotacije, UIA oznake statusa/trajanja/veličine za NVDA/JAWS), ispravljeno mapiranje kategorija pri uvozu omiljenih, potvrda brisanja korisničke stanice i produžena provera pokretanja nakon ažuriranja (`4.5 s`).
+- **Android-only reorganizovana Podešavanja:** 11 jasnih kategorija sa dugmetom **„Nazad“** u gornjem levom uglu i sistemskim gestom Nazad, sortiranje kataloga (*Popularno / A–Ž*), prekidač za prikaz ICY metapodataka pesme i odvojene opcije za automatsko ažuriranje aplikacije i automatsko ažuriranje kataloga.
+- **Dokumentacija:** dodato [Korisnicko_uputstvo_3.0.md](Documentation/Korisnicko_uputstvo_3.0.md) i [Administratorsko_uputstvo_3.0.md](Documentation/Administratorsko_uputstvo_3.0.md).
+
+---
+
 ## [2.8.0] — 2026-12-06
 
 ### Veliko unapređenje stabilnosti, pristupačnosti, snimanja i Android funkcionalnosti (Windows + Android)

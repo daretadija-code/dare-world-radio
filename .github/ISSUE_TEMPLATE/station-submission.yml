@@ -1,0 +1,86 @@
+name: Predlog nove radio-stanice / Radio Station Submission
+description: Predložite novu radio-stanicu za zajednički Dare World Radio katalog (Windows i Android).
+title: "[Station] "
+labels: ["station-submission", "pending"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Predlog nove radio-stanice za Dare World Radio (Windows i Android)
+        Hvala što pomažete proširenju zajedničkog kataloga!
+        Administrator (**Darko Tadić**) proverava svaki predlog (ispravnost strima, podatke i duplikate) pre nego što stanica postane javno dostupna u obe aplikacije.
+
+  - type: input
+    id: station_name
+    attributes:
+      label: Naziv radio-stanice
+      description: Zvaničan naziv radio-stanice (npr. Radio Kranj, Sportsko Radio 90.3 FM).
+      placeholder: "Npr. Radio Kranj"
+    validations:
+      required: true
+
+  - type: input
+    id: country
+    attributes:
+      label: Država
+      description: Država iz koje stanica emituje program (npr. Srbija, Crna Gora, Slovenija, Severna Makedonija, Bosna i Hercegovina, Hrvatska).
+      placeholder: "Npr. Slovenija"
+    validations:
+      required: true
+
+  - type: input
+    id: city
+    attributes:
+      label: Grad
+      description: Grad iz kojeg stanica emituje program.
+      placeholder: "Npr. Kranj"
+    validations:
+      required: true
+
+  - type: input
+    id: stream_url
+    attributes:
+      label: Direktna stream adresa (URL)
+      description: Direktna HTTP ili HTTPS adresa audio strima (MP3, AAC, OGG, Opus, FLAC ili HLS .m3u8).
+      placeholder: "https://primer.rs/stream.mp3"
+    validations:
+      required: true
+
+  - type: input
+    id: genre
+    attributes:
+      label: Muzički žanr ili vrsta programa
+      description: Npr. pop, rock, narodna, folk, vesti, sport, zabavna, klasična.
+      placeholder: "Npr. pop, zabavna, vesti"
+    validations:
+      required: true
+
+  - type: input
+    id: website
+    attributes:
+      label: Zvanični sajt (opciono)
+      description: Zvanična internet stranica radio-stanice.
+      placeholder: "https://www.primer.rs/"
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Dodatna napomena (opciono)
+      description: Dodatne informacije (frekvencija FM, jezik programa, napomena za administratora).
+      placeholder: "Npr. 90.3 FM, sportski program i prenosi utakmica"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platforma
+      description: Iz koje verzije aplikacije je predlog poslat.
+      options:
+        - Windows
+        - Android
+        - Web / GitHub
+    validations:
+      required: false

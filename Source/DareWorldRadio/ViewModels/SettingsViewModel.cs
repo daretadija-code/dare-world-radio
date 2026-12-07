@@ -57,6 +57,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
     public ObservableCollection<HelpTopicItem> HelpTopics { get; } = new();
 
+    // Station Submissions & Admin Review (Tabs 11 & 12 — public GitHub Issues intake, zero embedded secrets)
+    private List<StationSubmissionItem> _allSubmissions = [];
+    public ObservableCollection<StationSubmissionItem> FilteredSubmissions { get; } = new();
+    public ObservableCollection<OptionItem<string>> SubmissionStatusFilters { get; } = new();
+    public ObservableCollection<string> SubmissionCountryFilters { get; } = new();
+    public ObservableCollection<OptionItem<bool>> SubmissionSortOptions { get; } = new();
+
+    [ObservableProperty] private StationSubmissionItem? _selectedSubmission;
+    [ObservableProperty] private OptionItem<string>? _selectedSubmissionStatusFilter;
+    [ObservableProperty] private string _selectedSubmissionCountryFilter = string.Empty;
+    [ObservableProperty] private OptionItem<bool>? _selectedSubmissionSort;
+    [ObservableProperty] private string _submissionSearchText = string.Empty;
+    [ObservableProperty] private bool _isLoadingSubmissions;
+    [ObservableProperty] private string _submissionsStatusMessage = string.Empty;
+    [ObservableProperty] private string _submissionCheckMessage = string.Empty;
+    [ObservableProperty] private int _pendingSubmissionsCount;
+
+    public bool HasSelectedSubmission => SelectedSubmission is not null;
+    public bool HasSubmissionsStatus => !string.IsNullOrWhiteSpace(SubmissionsStatusMessage);
+    public bool HasSubmissionCheckMessage => !string.IsNullOrWhiteSpace(SubmissionCheckMessage);
+    public string PendingSubmissionsBadge => _loc.Format("Admin_PendingCount", PendingSubmissionsCount);
+
+    public event EventHandler? OpenSubmitStationRequested;
+
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? BrowseFolderRequested;
@@ -149,9 +173,45 @@ public sealed partial class SettingsViewModel : ObservableObject
         _initialDefaultVolume = _settingsService.Current.DefaultVolume;
 
         BuildOptions();
+        BuildSubmissionFilterOptions();
         LoadFromSettings(_settingsService.Current.Clone());
         RefreshHelpTopics();
     }
+
+    private void BuildSubmissionFilterOptions()
+    {
+        SubmissionStatusFilters.Clear();
+        SubmissionStatusFilters.Add(new OptionItem<string>("all", _loc["Filter_All"]));
+        SubmissionStatusFilters.Add(new OptionItem<string>("pending", _loc["Sub_Cat_Pending"]));
+        SubmissionStatusFilters.Add(new OptionItem<string>("reviewing", _loc["Sub_Cat_Reviewing"]));
+        SubmissionStatusFilters.Add(new OptionItem<string>("approved", _loc["Sub_Cat_Approved"]));
+        SubmissionStatusFilters.Add(new OptionItem<string>("rejected", _loc["Sub_Cat_Rejected"]));
+        SelectedSubmissionStatusFilter = SubmissionStatusFilters[0];
+
+        SubmissionSortOptions.Clear();
+        SubmissionSortOptions.Add(new OptionItem<bool>(true, _loc["Sub_Sort_Newest"]));
+        SubmissionSortOptions.Add(new OptionItem<bool>(false, _loc["Sub_Sort_Oldest"]));
+        SelectedSubmissionSort = SubmissionSortOptions[0];
+
+        SubmissionCountryFilters.Clear();
+        SubmissionCountryFilters.Add(_loc["Filter_All"]);
+        SelectedSubmissionCountryFilter = _loc["Filter_All"];
+    }
+
+    partial void OnSelectedSubmissionChanged(StationSubmissionItem? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedSubmission));
+        SubmissionCheckMessage = string.Empty;
+        OnPropertyChanged(nameof(HasSubmissionCheckMessage));
+    }
+
+    partial void OnSubmissionsStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasSubmissionsStatus));
+    partial void OnSubmissionCheckMessageChanged(string value) => OnPropertyChanged(nameof(HasSubmissionCheckMessage));
+    partial void OnPendingSubmissionsCountChanged(int value) => OnPropertyChanged(nameof(PendingSubmissionsBadge));
+    partial void OnSelectedSubmissionStatusFilterChanged(OptionItem<string>? value) => ApplySubmissionsFilter();
+    partial void OnSelectedSubmissionCountryFilterChanged(string value) => ApplySubmissionsFilter();
+    partial void OnSelectedSubmissionSortChanged(OptionItem<bool>? value) => ApplySubmissionsFilter();
+    partial void OnSubmissionSearchTextChanged(string value) => ApplySubmissionsFilter();
 
     partial void OnSaveErrorMessageChanged(string value)
     {
@@ -784,5 +844,156 @@ public sealed partial class SettingsViewModel : ObservableObject
             ManualExportStatusMessage = _loc.Format("Help_Err_ManualSaveFailed", ex.Message);
             _a11y.AnnounceError(ManualExportStatusMessage);
         }
+    }
+
+    [RelayCommand]
+    private void OpenSubmitStationFromSettings()
+    {
+        OpenSubmitStationRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public async Task RefreshSubmissionsAsync()
+    {
+        if (IsLoadingSubmissions) return;
+        IsLoadingSubmissions = true;
+        SubmissionsStatusMessage = _loc["Admin_LoadingSubmissions"];
+        try
+        {
+            using var svc = new GitHubSubmissionService(_main.LogService);
+            var result = await svc.FetchSubmissionsAsync();
+            if (!result.Success)
+            {
+                SubmissionsStatusMessage = _loc.Format("Admin_Err_GitHubUnavailable", result.ErrorDetail ?? string.Empty);
+                _a11y.AnnounceError(SubmissionsStatusMessage);
+                return;
+            }
+
+            _allSubmissions = result.Items;
+            PendingSubmissionsCount = _allSubmissions.Count(x => x.Status == SubmissionStatus.Pending);
+
+            var allLabel = _loc["Filter_All"];
+            var prevCountry = SelectedSubmissionCountryFilter;
+            var countries = _allSubmissions
+                .Select(x => x.Country.Trim())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            SubmissionCountryFilters.Clear();
+            SubmissionCountryFilters.Add(allLabel);
+            foreach (var c in countries) SubmissionCountryFilters.Add(c);
+            SelectedSubmissionCountryFilter = SubmissionCountryFilters.Contains(prevCountry) ? prevCountry : allLabel;
+
+            ApplySubmissionsFilter();
+            SubmissionsStatusMessage = _loc.Format("Admin_LoadedSummary", _allSubmissions.Count, PendingSubmissionsCount);
+            _a11y.Announce(SubmissionsStatusMessage);
+        }
+        finally
+        {
+            IsLoadingSubmissions = false;
+        }
+    }
+
+    private void ApplySubmissionsFilter()
+    {
+        IEnumerable<StationSubmissionItem> query = _allSubmissions;
+        var statusKey = SelectedSubmissionStatusFilter?.Value ?? "all";
+        query = statusKey switch
+        {
+            "pending" => query.Where(x => x.Status == SubmissionStatus.Pending),
+            "reviewing" => query.Where(x => x.Status == SubmissionStatus.Reviewing),
+            "approved" => query.Where(x => x.Status == SubmissionStatus.Approved),
+            "rejected" => query.Where(x => x.Status == SubmissionStatus.Rejected),
+            _ => query
+        };
+
+        var allLabel = _loc["Filter_All"];
+        if (!string.IsNullOrWhiteSpace(SelectedSubmissionCountryFilter) &&
+            !string.Equals(SelectedSubmissionCountryFilter, allLabel, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(x => string.Equals(x.Country.Trim(), SelectedSubmissionCountryFilter.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(SubmissionSearchText))
+        {
+            var term = SubmissionSearchText.Trim();
+            query = query.Where(x =>
+                x.StationName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.City.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.Country.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.Genre.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var newestFirst = SelectedSubmissionSort?.Value ?? true;
+        query = newestFirst
+            ? query.OrderByDescending(x => x.CreatedAtUtc)
+            : query.OrderBy(x => x.CreatedAtUtc);
+
+        var prevIssue = SelectedSubmission?.IssueNumber;
+        FilteredSubmissions.Clear();
+        foreach (var item in query) FilteredSubmissions.Add(item);
+        SelectedSubmission = (prevIssue.HasValue ? FilteredSubmissions.FirstOrDefault(x => x.IssueNumber == prevIssue.Value) : null)
+            ?? FilteredSubmissions.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private async Task VerifySelectedSubmissionAsync()
+    {
+        if (SelectedSubmission is null) return;
+        SubmissionCheckMessage = _loc["Status_Connecting"];
+        var item = SelectedSubmission;
+
+        var dup = await GitHubSubmissionService.CheckDuplicateAsync(_db, item);
+        var streamTest = RadioBrowserApiService.IsValidStreamUrl(item.StreamUrl)
+            ? await _main.ApiService.TestStreamAsync(item.StreamUrl)
+            : null;
+
+        var streamSummary = streamTest is not null && streamTest.Success
+            ? $"{_loc["Msg_StreamTestOk"]} ({streamTest.ContentType}{(streamTest.BitrateKbps > 0 ? $", {streamTest.BitrateKbps} kbps" : string.Empty)})"
+            : _loc["Msg_StreamTestFail"];
+
+        var dupSummary = dup.HasDuplicate
+            ? _loc.Format("Admin_Check_DuplicateFound", dup.ExistingStation?.Name ?? string.Empty)
+            : _loc["Admin_Check_NoDuplicate"];
+
+        SubmissionCheckMessage = $"{streamSummary} | {dupSummary}";
+        _a11y.Announce(SubmissionCheckMessage);
+    }
+
+    [RelayCommand]
+    private async Task PlaySelectedSubmissionStreamAsync()
+    {
+        if (SelectedSubmission is null || string.IsNullOrWhiteSpace(SelectedSubmission.StreamUrl)) return;
+        await _main.PlayStationFromSubmissionAsync(SelectedSubmission);
+    }
+
+    [RelayCommand]
+    private void OpenSelectedSubmissionWebsite()
+    {
+        if (SelectedSubmission is null || string.IsNullOrWhiteSpace(SelectedSubmission.Website)) return;
+        LicenseContentProvider.TryOpenExternalUri(SelectedSubmission.Website, _main.LogService);
+    }
+
+    [RelayCommand]
+    private void OpenSelectedSubmissionGitHub()
+    {
+        if (SelectedSubmission is null || string.IsNullOrWhiteSpace(SelectedSubmission.HtmlUrl)) return;
+        LicenseContentProvider.TryOpenExternalUri(SelectedSubmission.HtmlUrl, _main.LogService);
+    }
+
+    [RelayCommand]
+    private void OpenSubmissionForAdminAction(string? actionType)
+    {
+        if (SelectedSubmission is null || string.IsNullOrWhiteSpace(SelectedSubmission.HtmlUrl)) return;
+        LicenseContentProvider.TryOpenExternalUri(SelectedSubmission.HtmlUrl, _main.LogService);
+        var notice = actionType switch
+        {
+            "approve" => _loc["Admin_Notice_ApproveOnGitHub"],
+            "reject" => _loc["Admin_Notice_RejectOnGitHub"],
+            _ => _loc["Admin_Notice_ReviewOnGitHub"]
+        };
+        SubmissionCheckMessage = notice;
+        _a11y.Announce(notice);
     }
 }

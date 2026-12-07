@@ -49,6 +49,14 @@ public partial class MainWindow : Window
         _vm.ConfirmRequested += ShowConfirmation;
         _vm.SaveFavoritesFileRequested += ShowSaveFavoritesFileDialog;
         _vm.OpenFavoritesFileRequested += ShowOpenFavoritesFileDialog;
+        _vm.OpenSubmitStationRequested += (_, _) =>
+        {
+            var dlg = new SubmitStationWindow(_vm.Loc, _vm.AccessibilityService, _vm.LogService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        };
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());

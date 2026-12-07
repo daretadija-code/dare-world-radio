@@ -106,11 +106,14 @@ public static class ContinentMapper
             var lower = countryName.Trim().ToLowerInvariant();
             if (lower.Contains("serbia") || lower.Contains("srbija") || lower.Contains("croatia") ||
                 lower.Contains("hrvatska") || lower.Contains("bosnia") || lower.Contains("bosna") ||
-                lower.Contains("montenegro") || lower.Contains("germany") || lower.Contains("france") ||
+                lower.Contains("montenegro") || lower.Contains("crna gora") ||
+                lower.Contains("macedonia") || lower.Contains("makedonija") ||
+                lower.Contains("slovenia") || lower.Contains("slovenija") ||
+                lower.Contains("germany") || lower.Contains("france") ||
                 lower.Contains("united kingdom") || lower.Contains("italy") || lower.Contains("spain") ||
                 lower.Contains("poland") || lower.Contains("russia") || lower.Contains("sweden") ||
                 lower.Contains("norway") || lower.Contains("netherlands") || lower.Contains("greece") ||
-                lower.Contains("austria") || lower.Contains("switzerland") || lower.Contains("slovenia"))
+                lower.Contains("austria") || lower.Contains("switzerland"))
                 return Europe;
 
             if (lower.Contains("united states") || lower.Contains("canada") || lower.Contains("mexico"))

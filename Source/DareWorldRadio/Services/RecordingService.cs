@@ -392,7 +392,7 @@ public sealed class RecordingService : IDisposable
             await Task.Delay(200, ct);
 
             var size = GetFileSizeSafe(pausedFile);
-            if (size == 0) TryDeleteEmptyFile(pausedFile);
+            if (IsEffectivelyEmptyFile(size, _activeFormat)) TryDeleteEmptyFile(pausedFile, _activeFormat);
 
             Status = RecordingStatus.Paused;
             _log.Info($"Recording paused: station='{_activeStationName}', elapsed={_accumulatedElapsed:hh\\:mm\\:ss}, savedSegment='{pausedFile}' ({size} bytes)");
@@ -415,7 +415,9 @@ public sealed class RecordingService : IDisposable
             if (Status != RecordingStatus.Paused || _recordVlc is null || _recordPlayer is null) return false;
 
             _activeSegmentIndex++;
-            var nextPath = BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
+            var nextPath = _activeMode == RecordingMode.SplitByTrack
+                ? BuildTrackSplitFilePath(_activeDirectory, _activeStationName, _activeTrackTitle, _activeFormat, DateTime.Now)
+                : BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
             var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
 
             _userStopping = false;
@@ -482,10 +484,12 @@ public sealed class RecordingService : IDisposable
             await Task.Delay(200);
 
             var completedSize = GetFileSizeSafe(completedFile);
-            if (completedSize == 0) TryDeleteEmptyFile(completedFile);
+            if (IsEffectivelyEmptyFile(completedSize, _activeFormat)) TryDeleteEmptyFile(completedFile, _activeFormat);
 
             _activeSegmentIndex++;
-            var nextPath = BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
+            var nextPath = _activeMode == RecordingMode.SplitByTrack
+                ? BuildTrackSplitFilePath(_activeDirectory, _activeStationName, _activeTrackTitle, _activeFormat, DateTime.Now)
+                : BuildUniqueFilePath(_activeDirectory, _activeStationName, _activeFormat, DateTime.Now, _activeCustomName, _activeSegmentIndex);
             var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
 
             _userStopping = false;
@@ -511,6 +515,9 @@ public sealed class RecordingService : IDisposable
         catch (Exception ex)
         {
             _log.Error("Error rotating recording segment.", ex);
+            StopProgressTimer();
+            Status = RecordingStatus.Error;
+            RaiseState(RecordingStatus.Error, _activeStationName, _activeFilePath, _activeFormat, _activeBitrateKbps, "Rec_Err_StartFailed", ex.Message);
         }
         finally
         {
@@ -923,11 +930,8 @@ public sealed class RecordingService : IDisposable
         string baseName;
         if (!string.IsNullOrWhiteSpace(cleanTrack))
         {
-            // Example: "Zdravko Čolić - Ti možeš sve" -> "Zdravko_Colic_Ti_mozes_sve"
-            var normalized = CountryLocalizationService.NormalizeSearchFieldText(cleanTrack);
-            var safeRaw = !string.IsNullOrWhiteSpace(normalized) ? cleanTrack : cleanTrack;
-            // Format "Artist - Song" cleanly with underscores matching user's preferred style
-            var replaced = safeRaw
+            // Format "Artist - Song" cleanly with underscores matching Tapin Radio / user preferred style
+            var replaced = cleanTrack
                 .Replace(" - ", "_", StringComparison.Ordinal)
                 .Replace(" – ", "_", StringComparison.Ordinal)
                 .Replace(" — ", "_", StringComparison.Ordinal)
@@ -965,8 +969,10 @@ public sealed class RecordingService : IDisposable
         if (string.IsNullOrWhiteSpace(normKey) || string.Equals(normKey, _activeTrackNormKey, StringComparison.Ordinal))
             return;
 
-        // Debounce rapid metadata flips (< 4s) to avoid creating empty/spurious track files
-        if ((DateTime.UtcNow - _lastTrackSplitUtc).TotalSeconds < 4.0)
+        // Allow immediate split when the very first real ICY title arrives on a station that started without metadata;
+        // otherwise debounce rapid metadata flips (< 4s) to avoid creating empty/spurious track files.
+        var isFirstRealTitle = string.IsNullOrEmpty(_activeTrackNormKey);
+        if (!isFirstRealTitle && (DateTime.UtcNow - _lastTrackSplitUtc).TotalSeconds < 4.0)
             return;
 
         _ = Task.Run(() => RotateToNewTrackAsync(cleanTitle, normKey));
@@ -1076,6 +1082,9 @@ public sealed class RecordingService : IDisposable
         catch (Exception ex)
         {
             _log.Error($"Error splitting recording on track change '{cleanTrackTitle}'.", ex);
+            StopProgressTimer();
+            Status = RecordingStatus.Error;
+            RaiseState(RecordingStatus.Error, _activeStationName, _activeFilePath, _activeFormat, _activeBitrateKbps, "Rec_Err_StartFailed", ex.Message);
         }
         finally
         {

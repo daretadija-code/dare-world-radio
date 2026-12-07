@@ -134,13 +134,13 @@ public sealed class DareWorldRadioTests : IDisposable
 
         var favs = await db.GetFavoritesAsync(cat.Id);
         Assert.Equal(2, favs.Count);
-        Assert.Equal("f1", favs[0].StationUuid);
+        Assert.Equal("f2", favs[0].StationUuid);
 
-        // Reorder: move f2 before f1
-        await db.ReorderFavoritesAsync(["f2", "f1"]);
+        // Reorder: move f1 before f2
+        await db.ReorderFavoritesAsync(["f1", "f2"]);
         var reordered = await db.GetFavoritesAsync(cat.Id);
-        Assert.Equal("f2", reordered[0].StationUuid);
-        Assert.Equal("f1", reordered[1].StationUuid);
+        Assert.Equal("f1", reordered[0].StationUuid);
+        Assert.Equal("f2", reordered[1].StationUuid);
 
         // History & Recently Played
         await db.RecordListeningHistoryAsync(s1);
@@ -359,7 +359,7 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("2.8.0", LicenseContentProvider.AppVersion);
+        Assert.Equal("3.0.0", LicenseContentProvider.AppVersion);
         Assert.True(UpdateService.IsNewerVersion("2.5.0", "2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.1", "v2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.2", "v2.6.3"));
