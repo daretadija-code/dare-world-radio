@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "محطات راديو عبر الإنترنت من صربيا ومن جميع أنحاء العالم",
-  "App_Version": "Version 3.3.0",
+  "App_Version": "Version 3.4.0",
   "App_ReleaseDate": "تاريخ الإصدار: 2026-12-06",
   "App_Author": "المؤلف: Darko Tadić",
   "App_Copyright": "حقوق النشر: © 2026 Darko Tadić. جميع الحقوق محفوظة.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Added to favorites: {0} of {1} selected stations.",
   "Bulk_RemoveFavoritesConfirm": "Remove selected stations ({0}) from favorites? Removed stations are kept in Deleted History for 30 days.",
   "Bulk_RemovedFromFavoritesAnnounce": "Removed from favorites: {0} selected stations.",
-  "Nav_WhatsNew": "What's New",
-  "WhatsNew_HomeBannerTitle": "What's new in version {0} ({1})",
+  "Nav_WhatsNew": "ما الجديد والتغييرات",
+  "WhatsNew_HomeBannerTitle": "ما الجديد والتغييرات — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Latest release",
   "WhatsNew_FilterLabel": "Show changes for:",
   "WhatsNew_Filter_All": "All platforms",
@@ -698,8 +698,8 @@
   "WhatsNew_Filter_Shared": "Shared features",
   "WhatsNew_Btn_ViewAllShort": "View all changes",
   "WhatsNew_Btn_ViewAllChanges": "View all changes ({0} versions)",
-  "WhatsNew_Btn_HideOlder": "Hide older versions",
-  "WhatsNew_AllVersionsHeading": "Complete version history (newest first)",
+  "WhatsNew_Btn_HideOlder": "طي الإصدارات الأقدم",
+  "WhatsNew_AllVersionsHeading": "سجل جميع الإصدارات",
   "WhatsNew_DetailsRegionName": "Selected version details",
   "WhatsNew_Platform_Both": "Windows & Android",
   "WhatsNew_Platform_WindowsOnly": "Windows only",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Other improvements & optimizations",
   "WhatsNew_FilterAnnounce": "Showing {0} versions in history.",
   "WhatsNew_AllExpandedAnnounce": "Expanded complete history of {0} versions.",
-  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only."
+  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only.",
+  "WhatsNew_State_Expanded": "موسّع",
+  "WhatsNew_State_Collapsed": "مطوي",
+  "WhatsNew_Sec_Shared": "التغييرات المشتركة (Windows وAndroid)",
+  "WhatsNew_Sec_Windows": "تغييرات Windows (Windows فقط)",
+  "WhatsNew_Sec_Android": "تغييرات Android (Android فقط)"
 }

@@ -18,11 +18,11 @@
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić</Copyright>
-    <Version>3.3.0</Version>
-    <PackageVersion>3.3.0</PackageVersion>
-    <AssemblyVersion>3.3.0.0</AssemblyVersion>
-    <FileVersion>3.3.0.0</FileVersion>
-    <InformationalVersion>3.3.0</InformationalVersion>
+    <Version>3.4.0</Version>
+    <PackageVersion>3.4.0</PackageVersion>
+    <AssemblyVersion>3.4.0.0</AssemblyVersion>
+    <FileVersion>3.4.0.0</FileVersion>
+    <InformationalVersion>3.4.0</InformationalVersion>
     <NeutralLanguage>sr-Latn</NeutralLanguage>
   </PropertyGroup>
 

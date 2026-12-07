@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Интернет радио-станици од Србија и целиот свет",
-  "App_Version": "Верзија 3.3.0",
+  "App_Version": "Верзија 3.4.0",
   "App_ReleaseDate": "Датум на издавање: 2026-12-06",
   "App_Author": "Автор: Darko Tadić",
   "App_Copyright": "Авторски права: © 2026 Darko Tadić. Сите права се задржани.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Додадено во омилени: {0} од {1} означени станици.",
   "Bulk_RemoveFavoritesConfirm": "Дали сигурно сакате да ги отстраните означените станици ({0}) од омилени? Отстранетите станици се чуваат 30 дена.",
   "Bulk_RemovedFromFavoritesAnnounce": "Отстрането од омилени: {0} означени станици.",
-  "Nav_WhatsNew": "Што е ново",
-  "WhatsNew_HomeBannerTitle": "Што е ново во верзија {0} ({1})",
+  "Nav_WhatsNew": "Што е ново и изменето",
+  "WhatsNew_HomeBannerTitle": "Што е ново и изменето — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Најнова верзија",
   "WhatsNew_FilterLabel": "Приказ на измени:",
   "WhatsNew_Filter_All": "Сите платформи",
@@ -698,7 +698,7 @@
   "WhatsNew_Filter_Shared": "Заеднички функции",
   "WhatsNew_Btn_ViewAllShort": "Погледни ги сите измени",
   "WhatsNew_Btn_ViewAllChanges": "Погледни ги сите измени ({0} верзии)",
-  "WhatsNew_Btn_HideOlder": "Скриј постари верзии",
+  "WhatsNew_Btn_HideOlder": "Собери постари верзии",
   "WhatsNew_AllVersionsHeading": "Историја на сите верзии",
   "WhatsNew_DetailsRegionName": "Детали за избраната верзија",
   "WhatsNew_Platform_Both": "Windows и Android",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Останати подобрувања и оптимизации",
   "WhatsNew_FilterAnnounce": "Прикажани верзии во историјата: {0}.",
   "WhatsNew_AllExpandedAnnounce": "Прикажана е целосна историја од {0} верзии.",
-  "WhatsNew_AllCollapsedAnnounce": "Прикажана е само најновата верзија."
+  "WhatsNew_AllCollapsedAnnounce": "Прикажана е само најновата верзија.",
+  "WhatsNew_State_Expanded": "Проширено",
+  "WhatsNew_State_Collapsed": "Собрано",
+  "WhatsNew_Sec_Shared": "Заеднички промени (Windows и Android)",
+  "WhatsNew_Sec_Windows": "Windows промени (Само Windows)",
+  "WhatsNew_Sec_Android": "Android промени (Само Android)"
 }

@@ -208,45 +208,51 @@ public sealed class UiAndAccessibilityTests
 
                 var tabCtrl = settingsWin.FindName("SettingsTabControl") as TabControl;
                 Assert.NotNull(tabCtrl);
-                Assert.Equal(12, tabCtrl!.Items.Count);
+                Assert.Equal(13, tabCtrl!.Items.Count);
 
-                // Verify exact tab names, PositionInSet (1..12), SizeOfSet (12), and ZERO skipping on Right/Left navigation
+                // Verify exact tab names, PositionInSet (1..13), SizeOfSet (13), and ZERO skipping on Right/Left navigation
                 var expectedTabNames = new[]
                 {
                     "TabGeneral", "TabPlayback", "TabDatabase", "TabAppearance", "TabAccessibility",
                     "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts",
-                    "TabSubmitStations", "TabAdminSubmissions"
+                    "TabSubmitStations", "TabAdminSubmissions", "TabWhatsNew"
                 };
-                for (var i = 0; i < 12; i++)
+                for (var i = 0; i < 13; i++)
                 {
                     var ti = tabCtrl.Items[i] as TabItem;
                     Assert.NotNull(ti);
                     Assert.Equal(expectedTabNames[i], ti!.Name);
                     Assert.Equal(i + 1, AutomationProperties.GetPositionInSet(ti));
-                    Assert.Equal(12, AutomationProperties.GetSizeOfSet(ti));
+                    Assert.Equal(13, AutomationProperties.GetSizeOfSet(ti));
                     Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
                 }
 
-                // Walk forward 0 -> 11 without skipping any tab
+                // Verify Card #19 in Main Menu is What's New & Changed (Šta je novo i izmenjeno) without shifting items 1..18
+                Assert.Equal(19, vm.NavigationItems.Count);
+                Assert.Equal(NavigationSection.License, vm.NavigationItems[17].Section);
+                Assert.Equal(NavigationSection.WhatsNew, vm.NavigationItems[18].Section);
+                Assert.Equal(vm.Loc["Nav_WhatsNew"], vm.NavigationItems[18].Title);
+
+                // Walk forward 0 -> 12 without skipping any tab
                 // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)
                 settingsWin.SelectAndFocusTab(0);
                 Assert.Equal(0, tabCtrl.SelectedIndex);
-                for (var expected = 1; expected < 12; expected++)
+                for (var expected = 1; expected < 13; expected++)
                 {
                     var actual = settingsWin.NavigateTabByDelta(+1);
                     Assert.Equal(expected, actual);
                     Assert.Equal(expected, tabCtrl.SelectedIndex);
-                    for (var k = 0; k < 12; k++)
+                    for (var k = 0; k < 13; k++)
                     {
                         var item = (TabItem)tabCtrl.Items[k];
                         Assert.Equal(k == expected, item.IsTabStop);
                     }
                 }
-                // Clamping at end (tab 12)
-                Assert.Equal(11, settingsWin.NavigateTabByDelta(+1));
+                // Clamping at end (tab 13)
+                Assert.Equal(12, settingsWin.NavigateTabByDelta(+1));
 
-                // Walk backward 11 -> 0 without skipping any tab
-                for (var expected = 10; expected >= 0; expected--)
+                // Walk backward 12 -> 0 without skipping any tab
+                for (var expected = 11; expected >= 0; expected--)
                 {
                     var actual = settingsWin.NavigateTabByDelta(-1);
                     Assert.Equal(expected, actual);

@@ -4,6 +4,23 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.4.0] — 2026-12-08
+
+### Kompletno unapređena funkcija „Šta je novo i izmenjeno“ (Windows + Android) i pouzdana Windows deinstalacija i izlaz
+- **Kartica #19 na početnom meniju — „Šta je novo i izmenjeno“ (Windows + Android):**
+  - Na Windows-u dodata kao **kartica broj 19** (odmah posle *Licenca*, bez pomeranja postojećih stavki 1–18), a na Androidu istaknuta direktno na početnom ekranu sa najnovijom verzijom, datumom, sažetkom i dugmetom **„Pogledaj sve izmene“**.
+- **Posebna kartica „Šta je novo i izmenjeno“ u Podešavanjima:**
+  - Dodata kao **kartica #13** u Windows Podešavanjima (`TabWhatsNew`) i posebna sekcija u Android Podešavanjima sa kompletnom hronološkom istorijom svih 20 stvarnih verzija aplikacije.
+- **Nezavisno proširivanje i skupljanje svake verzije:**
+  - Najnovija verzija (`3.4.0`) je podrazumevano proširena, dok su sve starije verzije (`3.3.0` do `2.0.0`) podrazumevano skupljene (`Skupljeno`), i svaka može nezavisno da se proširi ili skupi jednim klikom ili tastaturom (`Enter` / `Space`).
+  - Unutar svake otvorene verzije izmene su jasno odvojene na **Zajedničke izmene (Windows i Android)**, **Windows izmene (Samo Windows)** i **Android izmene (Samo Android)**, grupisane po vrsti izmene.
+- **Potpuna pristupačnost:**
+  - Windows koristi nativne WPF `Expander` kontrole (NVDA, JAWS i Narrator automatski najavljuju broj verzije i stanje *Prošireno / Skupljeno*), a Android koristi TalkBack `stateDescription`, `contentDescription` i 48 dp dodirne površine.
+- **Popravka Windows deinstalacije, ponovne instalacije i čistog gašenja procesa:**
+  - Otklonjene greške *„mapa već postoji“* i *„još neke aplikacije su otvorene“* uz čisto gašenje procesa, `[UninstallDelete]` bez brisanja korisničkih podataka (`%LOCALAPPDATA%\Dare World Radio`), popravljen LibVLC deadlock pri zatvaranju, vidljivo dugme **„Izlaz“** i pouzdan `Alt+F4`.
+
+---
+
 ## [3.3.0] — 2026-12-07
 
 ### Nova sekcija „Šta je novo / Istorija verzija“, centralna evidencija za Windows i Android i obaveštenje na početnom ekranu

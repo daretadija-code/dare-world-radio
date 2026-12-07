@@ -9,16 +9,16 @@ namespace DareWorldRadio.Tests;
 public sealed class Version330Tests
 {
     [Fact]
-    public void VersionHistoryService_LoadsAllRealReleasesNewestFirst_Including330And200()
+    public void VersionHistoryService_LoadsAllRealReleasesNewestFirst_Including340And200()
     {
         var svc = new VersionHistoryService();
         Assert.NotEmpty(svc.Releases);
-        Assert.True(svc.Releases.Count >= 19, $"Expected >= 19 real releases, got {svc.Releases.Count}");
+        Assert.True(svc.Releases.Count >= 20, $"Expected >= 20 real releases, got {svc.Releases.Count}");
 
-        // Newest release is first (3.3.0), oldest public release is last (2.0.0)
-        Assert.Equal("3.3.0", svc.Releases[0].Version);
+        // Newest release is first (3.4.0), oldest public release is last (2.0.0)
+        Assert.Equal("3.4.0", svc.Releases[0].Version);
         Assert.Equal("2.0.0", svc.Releases[^1].Version);
-        Assert.Equal("3.3.0", svc.LatestRelease?.Version);
+        Assert.Equal("3.4.0", svc.LatestRelease?.Version);
 
         foreach (var rel in svc.Releases)
         {
@@ -51,19 +51,42 @@ public sealed class Version330Tests
 
             Assert.Equal(svc.Releases.Count, all.Count);
             Assert.True(all[0].IsLatest);
+            Assert.True(all[0].IsExpanded);
+            Assert.Equal("Prošireno", all[0].ExpandedStateLabel);
             Assert.False(all[1].IsLatest);
+            // All older versions MUST be collapsed by default
+            Assert.All(all.Skip(1), item =>
+            {
+                Assert.False(item.IsExpanded);
+                Assert.Equal("Skupljeno", item.ExpandedStateLabel);
+            });
+            // Independent expand/collapse of one older version must not affect others
+            all[2].IsExpanded = true;
+            Assert.True(all[2].IsExpanded);
+            Assert.Equal("Prošireno", all[2].ExpandedStateLabel);
+            Assert.False(all[1].IsExpanded);
+            Assert.False(all[3].IsExpanded);
+            all[2].IsExpanded = false;
+            Assert.False(all[2].IsExpanded);
+
+            // Exact Serbian title & separated platform sections inside 3.4.0
+            Assert.Equal("Šta je novo i izmenjeno", loc["Nav_WhatsNew"]);
+            Assert.Contains(loc["WhatsNew_Sec_Shared"], all[0].FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Windows"], all[0].FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Android"], all[0].FormattedDetails);
 
             // Windows filter includes Windows-only 2.0.0 and excludes Android-only 2.8.1
             Assert.Contains(win, r => r.Version == "2.0.0");
             Assert.DoesNotContain(win, r => r.Version == "2.8.1");
-            Assert.Contains(win, r => r.Version == "3.3.0");
+            Assert.Contains(win, r => r.Version == "3.4.0");
 
             // Android filter includes Android-only 2.8.1 and excludes Windows-only 2.0.0
             Assert.Contains(and, r => r.Version == "2.8.1");
             Assert.DoesNotContain(and, r => r.Version == "2.0.0");
-            Assert.Contains(and, r => r.Version == "3.3.0");
+            Assert.Contains(and, r => r.Version == "3.4.0");
 
-            // Shared filter includes unified cross-platform releases (3.3.0, 3.2.0, 3.1.0, 3.0.0, 2.8.0)
+            // Shared filter includes unified cross-platform releases (3.4.0, 3.3.0, 3.2.0, 3.1.0, 3.0.0, 2.8.0)
+            Assert.Contains(shared, r => r.Version == "3.4.0");
             Assert.Contains(shared, r => r.Version == "3.3.0");
             Assert.Contains(shared, r => r.Version == "3.2.0");
             Assert.DoesNotContain(shared, r => r.Version == "2.0.0");
@@ -127,7 +150,12 @@ public sealed class Version330Tests
             "WhatsNew_Cat_Fixed",
             "WhatsNew_Cat_Changed",
             "WhatsNew_Cat_Removed",
-            "WhatsNew_Cat_Optimizations"
+            "WhatsNew_Cat_Optimizations",
+            "WhatsNew_State_Expanded",
+            "WhatsNew_State_Collapsed",
+            "WhatsNew_Sec_Shared",
+            "WhatsNew_Sec_Windows",
+            "WhatsNew_Sec_Android"
         ];
 
         var locDir = Path.Combine(winRoot, "Resources", "Localization");

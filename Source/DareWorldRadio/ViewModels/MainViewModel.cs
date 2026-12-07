@@ -601,11 +601,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (NavigationSection.MyStations, "➕", "Nav_MyStations"),
             (NavigationSection.Recordings, "⏺", "Nav_Recordings"),
             (NavigationSection.History, "📜", "Nav_History"),
-            (NavigationSection.WhatsNew, "✨", "Nav_WhatsNew"),
             (NavigationSection.Settings, "⚙", "Nav_Settings"),
             (NavigationSection.Support, "❤", "Nav_Support"),
             (NavigationSection.About, "ℹ", "Nav_About"),
-            (NavigationSection.License, "⚖", "Nav_License")
+            (NavigationSection.License, "⚖", "Nav_License"),
+            (NavigationSection.WhatsNew, "✨", "Nav_WhatsNew")
         ];
 
         foreach (var (sec, glyph, key) in items)
@@ -1120,7 +1120,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         VersionHistoryItems.Clear();
         foreach (var item in filtered)
+        {
+            item.IsExpanded = ShowAllVersionHistory || item.IsLatest;
             VersionHistoryItems.Add(item);
+        }
 
         SelectedVersionHistoryItem = VersionHistoryItems.FirstOrDefault(x =>
             string.Equals(x.Version, prevVersion, StringComparison.OrdinalIgnoreCase))
@@ -1136,6 +1139,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnShowAllVersionHistoryChanged(bool value)
     {
+        foreach (var item in VersionHistoryItems)
+        {
+            item.IsExpanded = value || item.IsLatest;
+        }
         OnPropertyChanged(nameof(IsLatestVersionSummaryOnly));
         OnPropertyChanged(nameof(ToggleAllVersionHistoryButtonText));
     }
@@ -1164,6 +1171,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenWhatsNew()
     {
         ShowAllVersionHistory = false;
+        foreach (var item in VersionHistoryItems)
+            item.IsExpanded = item.IsLatest;
         NavigateToSection(NavigationSection.WhatsNew);
     }
 
@@ -1171,6 +1180,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenWhatsNewAllChanges()
     {
         ShowAllVersionHistory = true;
+        foreach (var item in VersionHistoryItems)
+            item.IsExpanded = true;
         NavigateToSection(NavigationSection.WhatsNew);
     }
 

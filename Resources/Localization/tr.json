@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Sırbistan'dan ve dünyanın dört bir yanından internet radyo istasyonları",
-  "App_Version": "Version 3.3.0",
+  "App_Version": "Version 3.4.0",
   "App_ReleaseDate": "Yayın Tarihi: 2026-12-06",
   "App_Author": "Geliştirici: Darko Tadić",
   "App_Copyright": "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Added to favorites: {0} of {1} selected stations.",
   "Bulk_RemoveFavoritesConfirm": "Remove selected stations ({0}) from favorites? Removed stations are kept in Deleted History for 30 days.",
   "Bulk_RemovedFromFavoritesAnnounce": "Removed from favorites: {0} selected stations.",
-  "Nav_WhatsNew": "What's New",
-  "WhatsNew_HomeBannerTitle": "What's new in version {0} ({1})",
+  "Nav_WhatsNew": "Yenilikler ve Değişiklikler",
+  "WhatsNew_HomeBannerTitle": "Yenilikler ve Değişiklikler — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Latest release",
   "WhatsNew_FilterLabel": "Show changes for:",
   "WhatsNew_Filter_All": "All platforms",
@@ -698,8 +698,8 @@
   "WhatsNew_Filter_Shared": "Shared features",
   "WhatsNew_Btn_ViewAllShort": "View all changes",
   "WhatsNew_Btn_ViewAllChanges": "View all changes ({0} versions)",
-  "WhatsNew_Btn_HideOlder": "Hide older versions",
-  "WhatsNew_AllVersionsHeading": "Complete version history (newest first)",
+  "WhatsNew_Btn_HideOlder": "Eski sürümleri daralt",
+  "WhatsNew_AllVersionsHeading": "Tüm sürümlerin geçmişi",
   "WhatsNew_DetailsRegionName": "Selected version details",
   "WhatsNew_Platform_Both": "Windows & Android",
   "WhatsNew_Platform_WindowsOnly": "Windows only",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Other improvements & optimizations",
   "WhatsNew_FilterAnnounce": "Showing {0} versions in history.",
   "WhatsNew_AllExpandedAnnounce": "Expanded complete history of {0} versions.",
-  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only."
+  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only.",
+  "WhatsNew_State_Expanded": "Genişletildi",
+  "WhatsNew_State_Collapsed": "Daraltıldı",
+  "WhatsNew_Sec_Shared": "Ortak değişiklikler (Windows ve Android)",
+  "WhatsNew_Sec_Windows": "Windows değişiklikleri (Yalnızca Windows)",
+  "WhatsNew_Sec_Android": "Android değişiklikleri (Yalnızca Android)"
 }

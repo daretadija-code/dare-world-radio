@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Emisoras de radio por internet de Serbia y de todo el mundo",
-  "App_Version": "Version 3.3.0",
+  "App_Version": "Version 3.4.0",
   "App_ReleaseDate": "Fecha de lanzamiento: 2026-12-06",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Derechos de autor: © 2026 Darko Tadić. Todos los derechos reservados.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Añadidas a favoritos: {0} de {1} emisoras seleccionadas.",
   "Bulk_RemoveFavoritesConfirm": "¿Quitar las emisoras seleccionadas ({0}) de favoritos? Se conservarán 30 días en el historial.",
   "Bulk_RemovedFromFavoritesAnnounce": "Quitadas de favoritos: {0} emisoras seleccionadas.",
-  "Nav_WhatsNew": "What's New",
-  "WhatsNew_HomeBannerTitle": "What's new in version {0} ({1})",
+  "Nav_WhatsNew": "Novedades y cambios",
+  "WhatsNew_HomeBannerTitle": "Novedades y cambios — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Latest release",
   "WhatsNew_FilterLabel": "Show changes for:",
   "WhatsNew_Filter_All": "All platforms",
@@ -698,8 +698,8 @@
   "WhatsNew_Filter_Shared": "Shared features",
   "WhatsNew_Btn_ViewAllShort": "View all changes",
   "WhatsNew_Btn_ViewAllChanges": "View all changes ({0} versions)",
-  "WhatsNew_Btn_HideOlder": "Hide older versions",
-  "WhatsNew_AllVersionsHeading": "Complete version history (newest first)",
+  "WhatsNew_Btn_HideOlder": "Contraer versiones anteriores",
+  "WhatsNew_AllVersionsHeading": "Historial completo de versiones",
   "WhatsNew_DetailsRegionName": "Selected version details",
   "WhatsNew_Platform_Both": "Windows & Android",
   "WhatsNew_Platform_WindowsOnly": "Windows only",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Other improvements & optimizations",
   "WhatsNew_FilterAnnounce": "Showing {0} versions in history.",
   "WhatsNew_AllExpandedAnnounce": "Expanded complete history of {0} versions.",
-  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only."
+  "WhatsNew_AllCollapsedAnnounce": "Showing latest version only.",
+  "WhatsNew_State_Expanded": "Expandido",
+  "WhatsNew_State_Collapsed": "Contraído",
+  "WhatsNew_Sec_Shared": "Cambios compartidos (Windows y Android)",
+  "WhatsNew_Sec_Windows": "Cambios en Windows (Solo Windows)",
+  "WhatsNew_Sec_Android": "Cambios en Android (Solo Android)"
 }

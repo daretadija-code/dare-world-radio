@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.3.0"
+        Title="Dare World Radio 3.4.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -1860,94 +1860,71 @@
                                 AutomationProperties.Name="{Binding ToggleAllVersionHistoryButtonText}"/>
                     </StackPanel>
 
-                    <!-- Default View: Latest Version Full Categorized Notes (Read-Only Focusable TextBox for NVDA/JAWS) -->
-                    <Border Grid.Row="3"
-                            Background="{DynamicResource CardBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrushColor}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12"
-                            Visibility="{Binding IsLatestVersionSummaryOnly, Converter={StaticResource BoolToVis}}">
-                        <TextBox x:Name="LatestVersionDetailsTextBox"
-                                 Text="{Binding SelectedVersionDetailsText, Mode=OneWay}"
-                                 IsReadOnly="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 BorderThickness="0"
-                                 Background="Transparent"
-                                 Foreground="{DynamicResource PrimaryTextBrush}"
-                                 AutomationProperties.Name="{Binding Loc[WhatsNew_DetailsRegionName]}"/>
-                    </Border>
-
-                    <!-- Expanded View: Complete Chronological List of All Versions + Full Categorized Details -->
-                    <Grid Grid.Row="3" Visibility="{Binding ShowAllVersionHistory, Converter={StaticResource BoolToVis}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="360"/>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0"
-                                Background="{DynamicResource CardBackgroundBrush}"
-                                BorderBrush="{DynamicResource BorderBrushColor}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="8">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top"
-                                           Text="{Binding Loc[WhatsNew_AllVersionsHeading]}"
-                                           FontWeight="SemiBold"
-                                           Margin="4,0,4,8"
-                                           AutomationProperties.HeadingLevel="Level3"/>
-                                <ListBox x:Name="VersionHistoryListBox"
-                                         ItemsSource="{Binding VersionHistoryItems}"
-                                         SelectedItem="{Binding SelectedVersionHistoryItem, Mode=TwoWay}"
-                                         BorderThickness="0"
-                                         KeyboardNavigation.TabNavigation="Once"
-                                         AutomationProperties.Name="{Binding Loc[WhatsNew_AllVersionsHeading]}">
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
-                                            <Setter Property="Padding" Value="8,6"/>
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding ListDisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </DockPanel>
-                        </Border>
-
-                        <Border Grid.Column="2"
-                                Background="{DynamicResource CardBackgroundBrush}"
-                                BorderBrush="{DynamicResource BorderBrushColor}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="12">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top"
-                                           Text="{Binding Loc[WhatsNew_DetailsRegionName]}"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,8"
-                                           AutomationProperties.HeadingLevel="Level3"/>
-                                <TextBox x:Name="SelectedVersionDetailsTextBox"
-                                         Text="{Binding SelectedVersionDetailsText, Mode=OneWay}"
-                                         IsReadOnly="True"
-                                         TextWrapping="Wrap"
-                                         VerticalScrollBarVisibility="Auto"
-                                         BorderThickness="0"
-                                         Background="Transparent"
-                                         Foreground="{DynamicResource PrimaryTextBrush}"
-                                         AutomationProperties.Name="{Binding Loc[WhatsNew_DetailsRegionName]}"/>
-                            </DockPanel>
-                        </Border>
-                    </Grid>
+                    <!-- Complete Chronological Collapsible/Expandable Accordion of All Real Versions -->
+                    <!-- Latest version expanded by default; older versions collapsed by default; each independently toggleable -->
+                    <ScrollViewer Grid.Row="3"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  CanContentScroll="False">
+                        <ItemsControl x:Name="VersionHistoryExpanderList"
+                                      ItemsSource="{Binding VersionHistoryItems}"
+                                      AutomationProperties.Name="{Binding Loc[WhatsNew_AllVersionsHeading]}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushColor}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,8"
+                                            Margin="0,0,4,8">
+                                        <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                                  AutomationProperties.Name="{Binding AccessibleLabel}">
+                                            <Expander.Header>
+                                                <StackPanel Margin="4,2,0,2">
+                                                    <WrapPanel>
+                                                        <TextBlock Text="{Binding ListDisplayTitle}"
+                                                                   FontWeight="Bold"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,0,10,0"/>
+                                                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="4"
+                                                                Padding="6,1"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding ExpandedStateLabel}"
+                                                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                        </Border>
+                                                    </WrapPanel>
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="{DynamicResource AppSmallFontSize}"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Expander.Header>
+                                            <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="12,10"
+                                                    Margin="0,8,0,2">
+                                                <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
+                                                         IsReadOnly="True"
+                                                         TextWrapping="Wrap"
+                                                         BorderThickness="0"
+                                                         Background="Transparent"
+                                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                                         AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                            </Border>
+                                        </Expander>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
             </Grid>
         </Grid>

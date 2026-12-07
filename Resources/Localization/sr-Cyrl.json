@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Интернет радио-станице из Србије и целог света",
-  "App_Version": "Верзија 3.3.0",
+  "App_Version": "Верзија 3.4.0",
   "App_ReleaseDate": "Датум издања: 03.12.2026.",
   "App_Author": "Аутор: Дарко Тадић",
   "App_Copyright": "Ауторска права: © 2026 Дарко Тадић. Сва права задржана.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Додато у омиљене: {0} од {1} означених станица.",
   "Bulk_RemoveFavoritesConfirm": "Да ли сигурно желите да уклоните означене станице ({0}) из омиљених? Уклоњене станице биће сачуване у историји обрисаних 30 дана.",
   "Bulk_RemovedFromFavoritesAnnounce": "Уклоњено из омиљених: {0} означених станица.",
-  "Nav_WhatsNew": "Шта је ново",
-  "WhatsNew_HomeBannerTitle": "Шта је ново у верзији {0} ({1})",
+  "Nav_WhatsNew": "Шта је ново и измењено",
+  "WhatsNew_HomeBannerTitle": "Шта је ново и измењено — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Најновија верзија",
   "WhatsNew_FilterLabel": "Приказ измена:",
   "WhatsNew_Filter_All": "Све платформе",
@@ -698,8 +698,8 @@
   "WhatsNew_Filter_Shared": "Заједничке функције",
   "WhatsNew_Btn_ViewAllShort": "Погледај све измене",
   "WhatsNew_Btn_ViewAllChanges": "Погледај све измене ({0} верзија)",
-  "WhatsNew_Btn_HideOlder": "Сакриј старије верзије",
-  "WhatsNew_AllVersionsHeading": "Историја свих верзија (од најновије ка старијим)",
+  "WhatsNew_Btn_HideOlder": "Скупи старије верзије",
+  "WhatsNew_AllVersionsHeading": "Историја свих верзија (кликните на верзију за проширивање или скупљање)",
   "WhatsNew_DetailsRegionName": "Детаљи изабране верзије",
   "WhatsNew_Platform_Both": "Windows и Android",
   "WhatsNew_Platform_WindowsOnly": "Само Windows",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Остала побољшања и оптимизације",
   "WhatsNew_FilterAnnounce": "Приказано верзија у историји: {0}.",
   "WhatsNew_AllExpandedAnnounce": "Приказана је комплетна историја од {0} верзија.",
-  "WhatsNew_AllCollapsedAnnounce": "Приказана је само најновија верзија."
+  "WhatsNew_AllCollapsedAnnounce": "Приказана је само најновија верзија.",
+  "WhatsNew_State_Expanded": "Проширено",
+  "WhatsNew_State_Collapsed": "Скупљено",
+  "WhatsNew_Sec_Shared": "Заједничке измене (Windows и Android)",
+  "WhatsNew_Sec_Windows": "Windows измене (Само Windows)",
+  "WhatsNew_Sec_Android": "Android измене (Само Android)"
 }

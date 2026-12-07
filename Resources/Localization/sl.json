@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internetne radijske postaje iz Srbije in z vsega sveta",
-  "App_Version": "Različica 3.3.0",
+  "App_Version": "Različica 3.4.0",
   "App_ReleaseDate": "Datum izdaje: 2026-12-06",
   "App_Author": "Avtor: Darko Tadić",
   "App_Copyright": "Avtorske pravice: © 2026 Darko Tadić. Vse pravice pridržane.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Dodano med priljubljene: {0} od {1} označenih postaj.",
   "Bulk_RemoveFavoritesConfirm": "Ali res želite odstraniti označene postaje ({0}) iz priljubljenih? Odstranjene postaje bodo shranjene v zgodovini izbrisanih 30 dni.",
   "Bulk_RemovedFromFavoritesAnnounce": "Odstranjeno iz priljubljenih: {0} označenih postaj.",
-  "Nav_WhatsNew": "Kaj je novega",
-  "WhatsNew_HomeBannerTitle": "Kaj je novega v različici {0} ({1})",
+  "Nav_WhatsNew": "Kaj je novega in spremenjenega",
+  "WhatsNew_HomeBannerTitle": "Kaj je novega in spremenjenega — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Najnovejša različica",
   "WhatsNew_FilterLabel": "Prikaz sprememb:",
   "WhatsNew_Filter_All": "Vse platforme",
@@ -698,7 +698,7 @@
   "WhatsNew_Filter_Shared": "Skupne funkcije",
   "WhatsNew_Btn_ViewAllShort": "Poglej vse spremembe",
   "WhatsNew_Btn_ViewAllChanges": "Poglej vse spremembe ({0} različic)",
-  "WhatsNew_Btn_HideOlder": "Skrij starejše različice",
+  "WhatsNew_Btn_HideOlder": "Strni starejše različice",
   "WhatsNew_AllVersionsHeading": "Zgodovina vseh različic",
   "WhatsNew_DetailsRegionName": "Podrobnosti izbrane različice",
   "WhatsNew_Platform_Both": "Windows in Android",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Druge izboljšave in optimizacije",
   "WhatsNew_FilterAnnounce": "Prikazanih različic v zgodovini: {0}.",
   "WhatsNew_AllExpandedAnnounce": "Prikazana je celotna zgodovina ({0} različic).",
-  "WhatsNew_AllCollapsedAnnounce": "Prikazana je samo najnovejša različica."
+  "WhatsNew_AllCollapsedAnnounce": "Prikazana je samo najnovejša različica.",
+  "WhatsNew_State_Expanded": "Razširjeno",
+  "WhatsNew_State_Collapsed": "Strnjeno",
+  "WhatsNew_Sec_Shared": "Skupne spremembe (Windows in Android)",
+  "WhatsNew_Sec_Windows": "Windows spremembe (Samo Windows)",
+  "WhatsNew_Sec_Android": "Android spremembe (Samo Android)"
 }

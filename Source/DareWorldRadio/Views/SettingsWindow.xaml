@@ -85,7 +85,7 @@
                      Header="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.PositionInSet="1"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
@@ -110,7 +110,7 @@
                      Header="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.PositionInSet="2"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
@@ -145,7 +145,7 @@
                      Header="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.PositionInSet="3"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
@@ -194,7 +194,7 @@
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.PositionInSet="4"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
@@ -227,7 +227,7 @@
                      Header="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.PositionInSet="5"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
@@ -274,7 +274,7 @@
                      Header="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.PositionInSet="6"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
@@ -299,7 +299,7 @@
                      Header="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.PositionInSet="7"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
@@ -369,7 +369,7 @@
                      Header="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.PositionInSet="8"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,8"/>
@@ -426,7 +426,7 @@
                      Header="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.PositionInSet="9"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -543,7 +543,7 @@
                      Header="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.PositionInSet="10"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -706,7 +706,7 @@
                      Header="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.PositionInSet="11"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <TextBlock Text="{Binding Loc[Settings_Cat_SubmitStations]}"
@@ -771,7 +771,7 @@
                      Header="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.PositionInSet="12"
-                     AutomationProperties.SizeOfSet="12">
+                     AutomationProperties.SizeOfSet="13">
                 <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -925,6 +925,173 @@
                             </ScrollViewer>
                         </Border>
                     </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- 13. WHAT'S NEW & CHANGED (ŠTA JE NOVO I IZMENJENO) -->
+            <TabItem x:Name="TabWhatsNew"
+                     Header="{Binding Loc[Nav_WhatsNew]}"
+                     AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"
+                     AutomationProperties.PositionInSet="13"
+                     AutomationProperties.SizeOfSet="13">
+                <Grid Margin="10,8,10,6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Platform Filter Bar -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8"
+                            Margin="0,0,0,8">
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Loc[WhatsNew_FilterLabel]}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,2,10,2"/>
+                            <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_All]}"
+                                         IsChecked="{Binding IsVersionFilterAll, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="all"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_All]}"/>
+                            <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Windows]}"
+                                         IsChecked="{Binding IsVersionFilterWindows, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="windows"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Windows]}"/>
+                            <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Android]}"
+                                         IsChecked="{Binding IsVersionFilterAndroid, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="android"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Android]}"/>
+                            <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Shared]}"
+                                         IsChecked="{Binding IsVersionFilterShared, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="shared"
+                                         Margin="0,2,0,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Shared]}"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Latest Version Highlight Card -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="2"
+                            CornerRadius="8"
+                            Padding="12,8"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding HasLatestVersionBanner, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,4">
+                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="4" Padding="8,2" Margin="0,0,10,2">
+                                    <TextBlock Text="{Binding Loc[WhatsNew_Badge_Latest]}"
+                                               Foreground="White"
+                                               FontWeight="Bold"
+                                               FontSize="{DynamicResource AppSmallFontSize}"/>
+                                </Border>
+                                <TextBlock Text="{Binding LatestVersionBannerTitle}"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource AppLargeFontSize}"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.HeadingLevel="Level2"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding LatestVersionBannerSummary}"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Dedicated "Pogledaj sve izmene" Toggle Button -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="SettingsWhatsNewViewAllButton"
+                                Content="{Binding ToggleAllVersionHistoryButtonText}"
+                                Command="{Binding ToggleShowAllVersionHistoryCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                AutomationProperties.Name="{Binding ToggleAllVersionHistoryButtonText}"/>
+                    </StackPanel>
+
+                    <!-- Expandable / Collapsible Accordion of All Real Versions -->
+                    <ScrollViewer Grid.Row="3"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  CanContentScroll="False">
+                        <ItemsControl x:Name="SettingsVersionHistoryExpanderList"
+                                      ItemsSource="{Binding VersionHistoryItems}"
+                                      AutomationProperties.Name="{Binding Loc[WhatsNew_AllVersionsHeading]}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushColor}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,8"
+                                            Margin="0,0,4,8">
+                                        <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                                  AutomationProperties.Name="{Binding AccessibleLabel}">
+                                            <Expander.Header>
+                                                <StackPanel Margin="4,2,0,2">
+                                                    <WrapPanel>
+                                                        <TextBlock Text="{Binding ListDisplayTitle}"
+                                                                   FontWeight="Bold"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,0,10,0"/>
+                                                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="4"
+                                                                Padding="6,1"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding ExpandedStateLabel}"
+                                                                       FontSize="{DynamicResource AppSmallFontSize}"
+                                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                        </Border>
+                                                    </WrapPanel>
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="{DynamicResource AppSmallFontSize}"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Expander.Header>
+                                            <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="12,10"
+                                                    Margin="0,8,0,2">
+                                                <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
+                                                         IsReadOnly="True"
+                                                         TextWrapping="Wrap"
+                                                         BorderThickness="0"
+                                                         Background="Transparent"
+                                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                                         AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                            </Border>
+                                        </Expander>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
             </TabItem>
         </TabControl>

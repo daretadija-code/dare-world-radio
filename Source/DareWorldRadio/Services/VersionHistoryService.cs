@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DareWorldRadio.Services;
 
@@ -34,20 +35,35 @@ public sealed class VersionReleaseRecord
     public IReadOnlyList<VersionChangeItem> Entries { get; init; } = Array.Empty<VersionChangeItem>();
 }
 
-public sealed class VersionReleaseDisplayItem
+public sealed partial class VersionReleaseDisplayItem : ObservableObject
 {
     public string Version { get; init; } = string.Empty;
     public string ReleaseDate { get; init; } = string.Empty;
     public bool IsLatest { get; init; }
     public string PlatformBadge { get; init; } = string.Empty;
     public string LatestBadge { get; init; } = string.Empty;
+    public string StateExpandedText { get; init; } = "Prošireno";
+    public string StateCollapsedText { get; init; } = "Skupljeno";
     public string Title { get; init; } = string.Empty;
     public string Summary { get; init; } = string.Empty;
     public string FormattedDetails { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private bool _isExpanded;
+
+    public string ExpandedStateLabel => IsExpanded ? StateExpandedText : StateCollapsedText;
+
     public string ListDisplayTitle => IsLatest
         ? $"Dare World Radio {Version} ({ReleaseDate}) — {LatestBadge} [{PlatformBadge}]"
         : $"Dare World Radio {Version} ({ReleaseDate}) [{PlatformBadge}]";
+
     public string AccessibleLabel => $"{ListDisplayTitle}. {Title}";
+
+    partial void OnIsExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ExpandedStateLabel));
+    }
+
     public override string ToString() => AccessibleLabel;
 }
 
@@ -142,6 +158,8 @@ public sealed class VersionHistoryService
 
             var platformBadge = FormatReleasePlatformBadge(rel.Platforms, loc);
             var latestBadge = isLatest ? loc["WhatsNew_Badge_Latest"] : string.Empty;
+            var stateExpanded = loc["WhatsNew_State_Expanded"];
+            var stateCollapsed = loc["WhatsNew_State_Collapsed"];
             var details = FormatReleaseDetails(rel, title, summary, platformBadge, latestBadge, filteredEntries, useSerbian, useCyrillic, loc);
 
             list.Add(new VersionReleaseDisplayItem
@@ -149,8 +167,11 @@ public sealed class VersionHistoryService
                 Version = rel.Version,
                 ReleaseDate = rel.ReleaseDate,
                 IsLatest = isLatest,
+                IsExpanded = isLatest,
                 PlatformBadge = platformBadge,
                 LatestBadge = latestBadge,
+                StateExpandedText = stateExpanded,
+                StateCollapsedText = stateCollapsed,
                 Title = title,
                 Summary = summary,
                 FormattedDetails = details
@@ -238,19 +259,38 @@ public sealed class VersionHistoryService
             sb.AppendLine(summary);
         }
 
-        foreach (var cat in CategoryOrder)
+        (string PlatformKey, string HeadingKey)[] platformGroups =
+        [
+            ("both", "WhatsNew_Sec_Shared"),
+            ("windows", "WhatsNew_Sec_Windows"),
+            ("android", "WhatsNew_Sec_Android")
+        ];
+
+        foreach (var (platformKey, headingKey) in platformGroups)
         {
-            var catItems = entries.Where(e => string.Equals(e.Category, cat, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (catItems.Count == 0) continue;
+            var groupEntries = entries
+                .Where(e => string.Equals(e.Platform, platformKey, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (groupEntries.Count == 0) continue;
 
             sb.AppendLine();
-            sb.AppendLine($"=== {FormatCategoryHeading(cat, loc)} ===");
-            foreach (var item in catItems)
+            sb.AppendLine($"=== {loc[headingKey]} ===");
+
+            foreach (var cat in CategoryOrder)
             {
-                var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
-                var text = useCyrillic ? LatinToCyrillic(raw) : raw;
-                var badge = FormatItemPlatformBadge(item.Platform, loc);
-                sb.AppendLine($"• [{badge}] {text}");
+                var catItems = groupEntries
+                    .Where(e => string.Equals(e.Category, cat, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (catItems.Count == 0) continue;
+
+                sb.AppendLine($"  [{FormatCategoryHeading(cat, loc)}]");
+                foreach (var item in catItems)
+                {
+                    var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
+                    var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+                    var badge = FormatItemPlatformBadge(item.Platform, loc);
+                    sb.AppendLine($"  • [{badge}] {text}");
+                }
             }
         }
 

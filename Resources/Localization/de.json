@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet-Radiosender aus Serbien und aller Welt",
-  "App_Version": "Version 3.3.0",
+  "App_Version": "Version 3.4.0",
   "App_ReleaseDate": "Veröffentlichungsdatum: 03.12.2026",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Urheberrecht: © 2026 Darko Tadić. Alle Rechte vorbehalten.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Zu Favoriten hinzugefügt: {0} von {1} ausgewählten Sendern.",
   "Bulk_RemoveFavoritesConfirm": "Ausgewählte Sender ({0}) aus Favoriten entfernen? Entfernte Sender bleiben 30 Tage im Verlauf.",
   "Bulk_RemovedFromFavoritesAnnounce": "Aus Favoriten entfernt: {0} ausgewählte Sender.",
-  "Nav_WhatsNew": "Neuigkeiten",
-  "WhatsNew_HomeBannerTitle": "Neu in Version {0} ({1})",
+  "Nav_WhatsNew": "Was ist neu und geändert",
+  "WhatsNew_HomeBannerTitle": "Was ist neu und geändert — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Neueste Version",
   "WhatsNew_FilterLabel": "Änderungen anzeigen:",
   "WhatsNew_Filter_All": "Alle Plattformen",
@@ -698,8 +698,8 @@
   "WhatsNew_Filter_Shared": "Gemeinsame Funktionen",
   "WhatsNew_Btn_ViewAllShort": "Alle Änderungen anzeigen",
   "WhatsNew_Btn_ViewAllChanges": "Alle Änderungen anzeigen ({0} Versionen)",
-  "WhatsNew_Btn_HideOlder": "Ältere Versionen ausblenden",
-  "WhatsNew_AllVersionsHeading": "Versionsverlauf",
+  "WhatsNew_Btn_HideOlder": "Ältere Versionen einklappen",
+  "WhatsNew_AllVersionsHeading": "Vollständiger Versionsverlauf",
   "WhatsNew_DetailsRegionName": "Details der ausgewählten Version",
   "WhatsNew_Platform_Both": "Windows & Android",
   "WhatsNew_Platform_WindowsOnly": "Nur Windows",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Weitere Verbesserungen & Optimierungen",
   "WhatsNew_FilterAnnounce": "{0} Versionen im Verlauf angezeigt.",
   "WhatsNew_AllExpandedAnnounce": "Vollständiger Verlauf mit {0} Versionen geöffnet.",
-  "WhatsNew_AllCollapsedAnnounce": "Nur neueste Version angezeigt."
+  "WhatsNew_AllCollapsedAnnounce": "Nur neueste Version angezeigt.",
+  "WhatsNew_State_Expanded": "Erweitert",
+  "WhatsNew_State_Collapsed": "Eingeklappt",
+  "WhatsNew_Sec_Shared": "Gemeinsame Änderungen (Windows & Android)",
+  "WhatsNew_Sec_Windows": "Windows-Änderungen (Nur Windows)",
+  "WhatsNew_Sec_Android": "Android-Änderungen (Nur Android)"
 }

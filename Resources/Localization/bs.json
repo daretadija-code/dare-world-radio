@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio-stanice iz Srbije i cijelog svijeta",
-  "App_Version": "Verzija 3.3.0",
+  "App_Version": "Verzija 3.4.0",
   "App_ReleaseDate": "Datum izdanja: 03.12.2026.",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -688,8 +688,8 @@
   "Bulk_AddedToFavoritesAnnounce": "Dodato u omiljene: {0} od {1} označenih stanica.",
   "Bulk_RemoveFavoritesConfirm": "Da li sigurno želite ukloniti označene stanice ({0}) iz omiljenih? Uklonjene stanice bit će sačuvane u historiji obrisanih 30 dana.",
   "Bulk_RemovedFromFavoritesAnnounce": "Uklonjeno iz omiljenih: {0} označenih stanica.",
-  "Nav_WhatsNew": "Šta je novo",
-  "WhatsNew_HomeBannerTitle": "Šta je novo u verziji {0} ({1})",
+  "Nav_WhatsNew": "Šta je novo i izmijenjeno",
+  "WhatsNew_HomeBannerTitle": "Šta je novo i izmijenjeno — v{0} ({1})",
   "WhatsNew_Badge_Latest": "Najnovija verzija",
   "WhatsNew_FilterLabel": "Prikaz izmjena:",
   "WhatsNew_Filter_All": "Sve platforme",
@@ -698,7 +698,7 @@
   "WhatsNew_Filter_Shared": "Zajedničke funkcije",
   "WhatsNew_Btn_ViewAllShort": "Pogledaj sve izmjene",
   "WhatsNew_Btn_ViewAllChanges": "Pogledaj sve izmjene ({0} verzija)",
-  "WhatsNew_Btn_HideOlder": "Sakrij starije verzije",
+  "WhatsNew_Btn_HideOlder": "Skupi starije verzije",
   "WhatsNew_AllVersionsHeading": "Historija svih verzija",
   "WhatsNew_DetailsRegionName": "Detalji izabrane verzije",
   "WhatsNew_Platform_Both": "Windows i Android",
@@ -712,5 +712,10 @@
   "WhatsNew_Cat_Optimizations": "Ostala poboljšanja i optimizacije",
   "WhatsNew_FilterAnnounce": "Prikazano verzija u historiji: {0}.",
   "WhatsNew_AllExpandedAnnounce": "Prikazana je kompletna historija od {0} verzija.",
-  "WhatsNew_AllCollapsedAnnounce": "Prikazana je samo najnovija verzija."
+  "WhatsNew_AllCollapsedAnnounce": "Prikazana je samo najnovija verzija.",
+  "WhatsNew_State_Expanded": "Prošireno",
+  "WhatsNew_State_Collapsed": "Skupljeno",
+  "WhatsNew_Sec_Shared": "Zajedničke izmjene (Windows i Android)",
+  "WhatsNew_Sec_Windows": "Windows izmjene (Samo Windows)",
+  "WhatsNew_Sec_Android": "Android izmjene (Samo Android)"
 }

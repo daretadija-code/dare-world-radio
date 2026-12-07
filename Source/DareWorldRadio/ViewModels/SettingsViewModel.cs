@@ -64,6 +64,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<string> SubmissionCountryFilters { get; } = new();
     public ObservableCollection<OptionItem<bool>> SubmissionSortOptions { get; } = new();
 
+    // What's New & Changed (Tab 13 — shared central Windows + Android version history)
+    public ObservableCollection<VersionReleaseDisplayItem> VersionHistoryItems { get; } = new();
+    [ObservableProperty] private VersionReleaseDisplayItem? _latestVersionDisplayItem;
+    [ObservableProperty] private VersionPlatformFilter _versionPlatformFilter = VersionPlatformFilter.All;
+    [ObservableProperty] private bool _showAllVersionHistory;
+    public bool HasLatestVersionBanner => LatestVersionDisplayItem is not null;
+    public string LatestVersionBannerTitle => LatestVersionDisplayItem is null
+        ? _loc["Nav_WhatsNew"]
+        : _loc.Format("WhatsNew_HomeBannerTitle", LatestVersionDisplayItem.Version, LatestVersionDisplayItem.ReleaseDate);
+    public string LatestVersionBannerSummary => LatestVersionDisplayItem?.Summary ?? string.Empty;
+    public string ToggleAllVersionHistoryButtonText => ShowAllVersionHistory
+        ? _loc["WhatsNew_Btn_HideOlder"]
+        : _loc.Format("WhatsNew_Btn_ViewAllChanges", VersionHistoryItems.Count);
+    public bool IsVersionFilterAll => VersionPlatformFilter == VersionPlatformFilter.All;
+    public bool IsVersionFilterWindows => VersionPlatformFilter == VersionPlatformFilter.Windows;
+    public bool IsVersionFilterAndroid => VersionPlatformFilter == VersionPlatformFilter.Android;
+    public bool IsVersionFilterShared => VersionPlatformFilter == VersionPlatformFilter.Shared;
+
     [ObservableProperty] private StationSubmissionItem? _selectedSubmission;
     [ObservableProperty] private OptionItem<string>? _selectedSubmissionStatusFilter;
     [ObservableProperty] private string _selectedSubmissionCountryFilter = string.Empty;
@@ -176,6 +194,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         BuildSubmissionFilterOptions();
         LoadFromSettings(_settingsService.Current.Clone());
         RefreshHelpTopics();
+        RebuildVersionHistory();
     }
 
     private void BuildSubmissionFilterOptions()
@@ -995,5 +1014,63 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
         SubmissionCheckMessage = notice;
         _a11y.Announce(notice);
+    }
+
+    // ==================== TAB 13: WHAT'S NEW & CHANGED ====================
+
+    public void RebuildVersionHistory()
+    {
+        var allItems = _main.VersionHistoryService.BuildDisplayItems(VersionPlatformFilter.All, _loc);
+        LatestVersionDisplayItem = allItems.FirstOrDefault();
+
+        var filtered = _main.VersionHistoryService.BuildDisplayItems(VersionPlatformFilter, _loc);
+        VersionHistoryItems.Clear();
+        foreach (var item in filtered)
+        {
+            item.IsExpanded = ShowAllVersionHistory || item.IsLatest;
+            VersionHistoryItems.Add(item);
+        }
+
+        OnPropertyChanged(nameof(HasLatestVersionBanner));
+        OnPropertyChanged(nameof(LatestVersionBannerTitle));
+        OnPropertyChanged(nameof(LatestVersionBannerSummary));
+        OnPropertyChanged(nameof(ToggleAllVersionHistoryButtonText));
+        OnPropertyChanged(nameof(IsVersionFilterAll));
+        OnPropertyChanged(nameof(IsVersionFilterWindows));
+        OnPropertyChanged(nameof(IsVersionFilterAndroid));
+        OnPropertyChanged(nameof(IsVersionFilterShared));
+    }
+
+    partial void OnShowAllVersionHistoryChanged(bool value)
+    {
+        foreach (var item in VersionHistoryItems)
+            item.IsExpanded = value || item.IsLatest;
+        OnPropertyChanged(nameof(ToggleAllVersionHistoryButtonText));
+    }
+
+    [RelayCommand]
+    public void SetVersionPlatformFilter(string? filterName)
+    {
+        var parsed = filterName?.Trim().ToLowerInvariant() switch
+        {
+            "windows" => VersionPlatformFilter.Windows,
+            "android" => VersionPlatformFilter.Android,
+            "shared" => VersionPlatformFilter.Shared,
+            _ => VersionPlatformFilter.All
+        };
+        if (VersionPlatformFilter == parsed) return;
+        VersionPlatformFilter = parsed;
+        RebuildVersionHistory();
+        _a11y.Announce(_loc.Format("WhatsNew_FilterAnnounce", VersionHistoryItems.Count));
+    }
+
+    [RelayCommand]
+    public void ToggleShowAllVersionHistory()
+    {
+        ShowAllVersionHistory = !ShowAllVersionHistory;
+        var msg = ShowAllVersionHistory
+            ? _loc.Format("WhatsNew_AllExpandedAnnounce", VersionHistoryItems.Count)
+            : _loc["WhatsNew_AllCollapsedAnnounce"];
+        _a11y.Announce(msg);
     }
 }
