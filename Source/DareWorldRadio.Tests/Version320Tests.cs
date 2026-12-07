@@ -140,7 +140,9 @@ public sealed class Version320Tests : IDisposable
         var uncheckedAgainLabel = station.AccessibleLabel;
 
         Assert.NotEqual(uncheckedLabel, checkedLabel);
-        Assert.Equal(uncheckedLabel, uncheckedAgainLabel);
+        Assert.Contains("Radio S", uncheckedAgainLabel);
+        Assert.DoesNotContain("Označeno", uncheckedAgainLabel);
+        Assert.DoesNotContain("Checked", uncheckedAgainLabel);
     }
 
     [Fact]

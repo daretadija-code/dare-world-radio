@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.2.0"
+        Title="Dare World Radio 3.3.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -563,6 +563,42 @@
                                     Margin="0,0,0,4"
                                     AutomationProperties.Name="{Binding Loc[Sub_Btn_AddRadioStation]}"/>
                         </WrapPanel>
+
+                        <!-- Compact Latest Update Banner on Home Dashboard -->
+                        <Border x:Name="HomeWhatsNewBanner"
+                                Background="{DynamicResource CardAltBackgroundBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                Padding="14,10"
+                                Margin="0,0,0,14"
+                                Visibility="{Binding HasLatestVersionBanner, Converter={StaticResource BoolToVis}}">
+                            <DockPanel LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button x:Name="HomeWhatsNewButton"
+                                            Content="{Binding Loc[Nav_WhatsNew]}"
+                                            Command="{Binding OpenWhatsNewCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Margin="0,0,8,0"
+                                            AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"/>
+                                    <Button x:Name="HomeViewAllChangesButton"
+                                            Content="{Binding Loc[WhatsNew_Btn_ViewAllShort]}"
+                                            Command="{Binding OpenWhatsNewAllChangesCommand}"
+                                            AutomationProperties.Name="{Binding Loc[WhatsNew_Btn_ViewAllShort]}"/>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding LatestVersionBannerTitle}"
+                                               FontWeight="Bold"
+                                               FontSize="{DynamicResource AppLargeFontSize}"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock Text="{Binding LatestVersionBannerSummary}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
                         <!-- Stats Cards -->
                         <UniformGrid Columns="4" Margin="0,0,0,16">
@@ -1721,6 +1757,191 @@
                             </ListBox>
                         </DockPanel>
                     </Border>
+                </Grid>
+
+                <!-- ==================== 6. WHAT'S NEW / VERSION HISTORY VIEW ==================== -->
+                <Grid Grid.Row="3" Visibility="{Binding IsWhatsNewView, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Platform Filter Bar -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,8"
+                            Margin="0,0,0,10">
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Loc[WhatsNew_FilterLabel]}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,2,10,2"/>
+                            <RadioButton GroupName="WhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_All]}"
+                                         IsChecked="{Binding IsVersionFilterAll, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="all"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_All]}"/>
+                            <RadioButton GroupName="WhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Windows]}"
+                                         IsChecked="{Binding IsVersionFilterWindows, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="windows"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Windows]}"/>
+                            <RadioButton GroupName="WhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Android]}"
+                                         IsChecked="{Binding IsVersionFilterAndroid, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="android"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Android]}"/>
+                            <RadioButton GroupName="WhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Shared]}"
+                                         IsChecked="{Binding IsVersionFilterShared, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="shared"
+                                         Margin="0,2,0,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Shared]}"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Latest Version Highlight Card -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource CardAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="2"
+                            CornerRadius="8"
+                            Padding="14,10"
+                            Margin="0,0,0,10"
+                            Visibility="{Binding HasLatestVersionBanner, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,4">
+                                <Border Background="{DynamicResource AccentBrush}" CornerRadius="4" Padding="8,2" Margin="0,0,10,2">
+                                    <TextBlock Text="{Binding Loc[WhatsNew_Badge_Latest]}"
+                                               Foreground="White"
+                                               FontWeight="Bold"
+                                               FontSize="{DynamicResource AppSmallFontSize}"/>
+                                </Border>
+                                <TextBlock Text="{Binding LatestVersionBannerTitle}"
+                                           FontWeight="Bold"
+                                           FontSize="{DynamicResource AppLargeFontSize}"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.HeadingLevel="Level2"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding LatestVersionBannerSummary}"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Dedicated "Pogledaj sve izmene" Toggle Button -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button x:Name="WhatsNewViewAllButton"
+                                Content="{Binding ToggleAllVersionHistoryButtonText}"
+                                Command="{Binding ToggleShowAllVersionHistoryCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                AutomationProperties.Name="{Binding ToggleAllVersionHistoryButtonText}"/>
+                    </StackPanel>
+
+                    <!-- Default View: Latest Version Full Categorized Notes (Read-Only Focusable TextBox for NVDA/JAWS) -->
+                    <Border Grid.Row="3"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12"
+                            Visibility="{Binding IsLatestVersionSummaryOnly, Converter={StaticResource BoolToVis}}">
+                        <TextBox x:Name="LatestVersionDetailsTextBox"
+                                 Text="{Binding SelectedVersionDetailsText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 AutomationProperties.Name="{Binding Loc[WhatsNew_DetailsRegionName]}"/>
+                    </Border>
+
+                    <!-- Expanded View: Complete Chronological List of All Versions + Full Categorized Details -->
+                    <Grid Grid.Row="3" Visibility="{Binding ShowAllVersionHistory, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="360"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top"
+                                           Text="{Binding Loc[WhatsNew_AllVersionsHeading]}"
+                                           FontWeight="SemiBold"
+                                           Margin="4,0,4,8"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <ListBox x:Name="VersionHistoryListBox"
+                                         ItemsSource="{Binding VersionHistoryItems}"
+                                         SelectedItem="{Binding SelectedVersionHistoryItem, Mode=TwoWay}"
+                                         BorderThickness="0"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_AllVersionsHeading]}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                            <Setter Property="Padding" Value="8,6"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding ListDisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top"
+                                           Text="{Binding Loc[WhatsNew_DetailsRegionName]}"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,8"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBox x:Name="SelectedVersionDetailsTextBox"
+                                         Text="{Binding SelectedVersionDetailsText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_DetailsRegionName]}"/>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

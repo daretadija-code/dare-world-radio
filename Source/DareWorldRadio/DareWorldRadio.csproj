@@ -18,11 +18,11 @@
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić</Copyright>
-    <Version>3.2.0</Version>
-    <PackageVersion>3.2.0</PackageVersion>
-    <AssemblyVersion>3.2.0.0</AssemblyVersion>
-    <FileVersion>3.2.0.0</FileVersion>
-    <InformationalVersion>3.2.0</InformationalVersion>
+    <Version>3.3.0</Version>
+    <PackageVersion>3.3.0</PackageVersion>
+    <AssemblyVersion>3.3.0.0</AssemblyVersion>
+    <FileVersion>3.3.0.0</FileVersion>
+    <InformationalVersion>3.3.0</InformationalVersion>
     <NeutralLanguage>sr-Latn</NeutralLanguage>
   </PropertyGroup>
 
@@ -40,10 +40,14 @@
     <Resource Include="..\..\Assets\app.ico" Link="Assets\app.ico" />
     <Resource Include="..\..\Assets\app.png" Link="Assets\app.png" />
     <EmbeddedResource Include="..\..\Installer\Licenses\License_*.txt" LogicalName="DareWorldRadio.Licenses.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Catalog\version-history.json" LogicalName="DareWorldRadio.Catalog.version-history.json" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\..\Resources\Localization\*.json" Link="Resources\Localization\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\Catalog\version-history.json" Link="Resources\Catalog\version-history.json" Condition="Exists('..\..\Catalog\version-history.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\..\Resources\VoiceModels\*.bin" Link="Resources\VoiceModels\%(Filename)%(Extension)" Condition="Exists('..\..\Resources\VoiceModels')">

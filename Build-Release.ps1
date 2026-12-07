@@ -42,6 +42,23 @@ if (Test-Path $androidVersionFile) {
     }
     Write-Host "Verified unified version parity: Windows == Android == $Version (androidVersionCode=$($androidMeta.androidVersionCode))"
 }
+$historyFile = Join-Path $root "Catalog\version-history.json"
+if (-not (Test-Path $historyFile)) {
+    throw "Missing central Catalog\version-history.json!"
+}
+$historyDoc = Get-Content -Path $historyFile -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not ($historyDoc.releases | Where-Object { $_.version -eq $Version })) {
+    throw "Catalog\version-history.json is missing release entry for version $Version! Use Catalog\Add-VersionHistoryEntry.ps1 first."
+}
+$androidHistoryFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\app\src\main\assets\catalog\version-history.json"
+if (Test-Path $androidHistoryFile) {
+    $hWin = (Get-FileHash -Path $historyFile -Algorithm SHA256).Hash
+    $hAnd = (Get-FileHash -Path $androidHistoryFile -Algorithm SHA256).Hash
+    if ($hWin -ne $hAnd) {
+        throw "VERSION HISTORY MISMATCH: Windows Catalog\version-history.json != Android assets/catalog/version-history.json!"
+    }
+    Write-Host "Verified central version-history.json parity ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion))"
+}
 $stagingDir = Join-Path $root "Installer\Staging"
 $portableDir = Join-Path $root "Dare World Radio Portable"
 $installerScript = Join-Path $root "Installer\DareWorldRadio.iss"

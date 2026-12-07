@@ -47,6 +47,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly NavigationStateService? _navState;
     private readonly CentralCatalogSyncService _centralCatalogSync;
     private readonly bool _ownsCentralCatalogSync;
+    private readonly VersionHistoryService _versionHistory;
 
     private CancellationTokenSource? _syncCts;
     private CancellationTokenSource? _searchDebounceCts;
@@ -168,6 +169,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _isPlayingFavoritesQueue;
     public IReadOnlyList<RadioStation> ActivePlaybackQueue => _activePlaybackQueue;
     public bool IsPlayingFavoritesQueue => _isPlayingFavoritesQueue;
+
+    // Central What's New / Version History (Windows + Android)
+    public ObservableCollection<VersionReleaseDisplayItem> VersionHistoryItems { get; } = new();
+    [ObservableProperty] private VersionReleaseDisplayItem? _selectedVersionHistoryItem;
+    [ObservableProperty] private VersionReleaseDisplayItem? _latestVersionDisplayItem;
+    [ObservableProperty] private VersionPlatformFilter _versionPlatformFilter = VersionPlatformFilter.All;
+    [ObservableProperty] private bool _showAllVersionHistory;
+    public bool IsLatestVersionSummaryOnly => !ShowAllVersionHistory;
+    public bool HasLatestVersionBanner => LatestVersionDisplayItem is not null;
+    public string LatestVersionBannerTitle => LatestVersionDisplayItem is null
+        ? _loc["Nav_WhatsNew"]
+        : _loc.Format("WhatsNew_HomeBannerTitle", LatestVersionDisplayItem.Version, LatestVersionDisplayItem.ReleaseDate);
+    public string LatestVersionBannerSummary => LatestVersionDisplayItem?.Summary ?? string.Empty;
+    public string LatestVersionDetailsText => LatestVersionDisplayItem?.FormattedDetails ?? string.Empty;
+    public string SelectedVersionDetailsText => SelectedVersionHistoryItem?.FormattedDetails ?? LatestVersionDetailsText;
+    public string ToggleAllVersionHistoryButtonText => ShowAllVersionHistory
+        ? _loc["WhatsNew_Btn_HideOlder"]
+        : _loc.Format("WhatsNew_Btn_ViewAllChanges", VersionHistoryItems.Count);
+    public bool IsVersionFilterAll => VersionPlatformFilter == VersionPlatformFilter.All;
+    public bool IsVersionFilterWindows => VersionPlatformFilter == VersionPlatformFilter.Windows;
+    public bool IsVersionFilterAndroid => VersionPlatformFilter == VersionPlatformFilter.Android;
+    public bool IsVersionFilterShared => VersionPlatformFilter == VersionPlatformFilter.Shared;
+    public VersionHistoryService VersionHistoryService => _versionHistory;
 
     [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortOption;
     [ObservableProperty] private DeletedFavoriteEntry? _selectedDeletedFavorite;
@@ -347,6 +371,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsMyStationsView => ActiveSection == NavigationSection.MyStations;
     public bool IsRecordingsView => ActiveSection == NavigationSection.Recordings;
     public bool IsHistoryView => ActiveSection == NavigationSection.History;
+    public bool IsWhatsNewView => ActiveSection == NavigationSection.WhatsNew;
 
     public string PrimaryFacetHeader => ActiveSection switch
     {
@@ -424,6 +449,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _centralCatalogSync = new CentralCatalogSyncService(_db, _log);
             _ownsCentralCatalogSync = true;
         }
+        _versionHistory = new VersionHistoryService(_log);
 
         _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
@@ -442,6 +468,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildSortOptions();
         RebuildFavoriteSortOptions();
         RebuildRecordingOptions();
+        RebuildVersionHistory();
         Stations.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(ShowEmptyStationListNotice));
@@ -574,6 +601,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (NavigationSection.MyStations, "➕", "Nav_MyStations"),
             (NavigationSection.Recordings, "⏺", "Nav_Recordings"),
             (NavigationSection.History, "📜", "Nav_History"),
+            (NavigationSection.WhatsNew, "✨", "Nav_WhatsNew"),
             (NavigationSection.Settings, "⚙", "Nav_Settings"),
             (NavigationSection.Support, "❤", "Nav_Support"),
             (NavigationSection.About, "ℹ", "Nav_About"),
@@ -770,6 +798,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RebuildSortOptions();
             RebuildFavoriteSortOptions();
             RebuildRecordingOptions();
+            RebuildVersionHistory();
             OnPropertyChanged(nameof(EmptyStationListMessage));
             OnPropertyChanged(nameof(CheckedStationsSummaryText));
             OnPropertyChanged(nameof(PrimaryFacetHeader));
@@ -997,6 +1026,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsMyStationsView));
         OnPropertyChanged(nameof(IsRecordingsView));
         OnPropertyChanged(nameof(IsHistoryView));
+        OnPropertyChanged(nameof(IsWhatsNewView));
         OnPropertyChanged(nameof(PrimaryFacetHeader));
         OnPropertyChanged(nameof(SecondaryFacetHeader));
         OnPropertyChanged(nameof(StationListAccessibleName));
@@ -1066,12 +1096,102 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 case NavigationSection.History:
                     await LoadHistoryAsync();
                     break;
+
+                case NavigationSection.WhatsNew:
+                    RebuildVersionHistory();
+                    break;
             }
         }
         catch (Exception ex)
         {
             _log.Error($"Failed to load section {ActiveSection}.", ex);
         }
+    }
+
+    // ==================== WHAT'S NEW / VERSION HISTORY ====================
+
+    public void RebuildVersionHistory()
+    {
+        var allItems = _versionHistory.BuildDisplayItems(VersionPlatformFilter.All, _loc);
+        LatestVersionDisplayItem = allItems.FirstOrDefault();
+
+        var filtered = _versionHistory.BuildDisplayItems(VersionPlatformFilter, _loc);
+        var prevVersion = SelectedVersionHistoryItem?.Version;
+
+        VersionHistoryItems.Clear();
+        foreach (var item in filtered)
+            VersionHistoryItems.Add(item);
+
+        SelectedVersionHistoryItem = VersionHistoryItems.FirstOrDefault(x =>
+            string.Equals(x.Version, prevVersion, StringComparison.OrdinalIgnoreCase))
+            ?? VersionHistoryItems.FirstOrDefault();
+
+        NotifyVersionHistoryProperties();
+    }
+
+    partial void OnSelectedVersionHistoryItemChanged(VersionReleaseDisplayItem? value)
+    {
+        OnPropertyChanged(nameof(SelectedVersionDetailsText));
+    }
+
+    partial void OnShowAllVersionHistoryChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsLatestVersionSummaryOnly));
+        OnPropertyChanged(nameof(ToggleAllVersionHistoryButtonText));
+    }
+
+    private void NotifyVersionHistoryProperties()
+    {
+        OnPropertyChanged(nameof(HasLatestVersionBanner));
+        OnPropertyChanged(nameof(LatestVersionBannerTitle));
+        OnPropertyChanged(nameof(LatestVersionBannerSummary));
+        OnPropertyChanged(nameof(LatestVersionDetailsText));
+        OnPropertyChanged(nameof(SelectedVersionDetailsText));
+        OnPropertyChanged(nameof(ToggleAllVersionHistoryButtonText));
+        OnPropertyChanged(nameof(IsVersionFilterAll));
+        OnPropertyChanged(nameof(IsVersionFilterWindows));
+        OnPropertyChanged(nameof(IsVersionFilterAndroid));
+        OnPropertyChanged(nameof(IsVersionFilterShared));
+    }
+
+    [RelayCommand]
+    public void OpenWhatsNew()
+    {
+        ShowAllVersionHistory = false;
+        NavigateToSection(NavigationSection.WhatsNew);
+    }
+
+    [RelayCommand]
+    public void OpenWhatsNewAllChanges()
+    {
+        ShowAllVersionHistory = true;
+        NavigateToSection(NavigationSection.WhatsNew);
+    }
+
+    [RelayCommand]
+    public void SetVersionPlatformFilter(string? filterName)
+    {
+        var parsed = filterName?.Trim().ToLowerInvariant() switch
+        {
+            "windows" => VersionPlatformFilter.Windows,
+            "android" => VersionPlatformFilter.Android,
+            "shared" => VersionPlatformFilter.Shared,
+            _ => VersionPlatformFilter.All
+        };
+        if (VersionPlatformFilter == parsed) return;
+        VersionPlatformFilter = parsed;
+        RebuildVersionHistory();
+        _a11y.Announce(_loc.Format("WhatsNew_FilterAnnounce", VersionHistoryItems.Count));
+    }
+
+    [RelayCommand]
+    public void ToggleShowAllVersionHistory()
+    {
+        ShowAllVersionHistory = !ShowAllVersionHistory;
+        var msg = ShowAllVersionHistory
+            ? _loc.Format("WhatsNew_AllExpandedAnnounce", VersionHistoryItems.Count)
+            : _loc["WhatsNew_AllCollapsedAnnounce"];
+        _a11y.Announce(msg);
     }
 
     // ==================== DATABASE SYNC & AUTO-REFRESH ====================

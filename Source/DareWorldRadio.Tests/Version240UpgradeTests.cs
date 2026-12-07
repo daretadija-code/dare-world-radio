@@ -745,7 +745,7 @@ public sealed class Version240UpgradeTests : IDisposable
                     mainWin.FocusActiveNavigationTab();
                     var navLb = (System.Windows.Controls.ListBox?)mainWin.FindName("NavListBox");
                     Assert.NotNull(navLb);
-                    Assert.Equal(18, navLb!.Items.Count);
+                    Assert.Equal(19, navLb!.Items.Count);
                     Assert.Equal(0, navLb.SelectedIndex);
                     Assert.Equal(NavigationSection.Home, vm.SelectedNavItem?.Section);
                 }

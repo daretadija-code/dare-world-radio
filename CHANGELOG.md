@@ -4,6 +4,22 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.3.0] — 2026-12-07
+
+### Nova sekcija „Šta je novo / Istorija verzija“, centralna evidencija za Windows i Android i obaveštenje na početnom ekranu
+- **Kompletna hronološka sekcija „Šta je novo / Istorija verzija“ (Windows + Android):**
+  - Prikazuje sve stvarne verzije aplikacije od prvog javnog izdanja (`2.0.0` Windows / `2.6.1` Android) sve do najnovije verzije (`3.3.0`), sa brojem verzije, datumom objavljivanja i grupisanim izmenama po kategorijama (*Nove funkcije, Unapređene funkcije, Ispravljene greške, Promene u radu aplikacije, Uklonjeno, Ostala poboljšanja i optimizacije*).
+  - Najnovija verzija je uvek jasno vizuelno i govorno istaknuta na vrhu, uz posebno dugme **„Pogledaj sve izmene“** koje otvara celu hronološku listu starijih verzija.
+- **Kratko obaveštenje na početnom ekranu (Windows + Android):**
+  - Prikazuje sažetak poslednjeg ažuriranja direktno na Početnoj strani sa brzim dugmadima **„Šta je novo“** i **„Pogledaj sve izmene“**, bez potrebe za traženjem informacija po Telegram grupi ili GitHubu.
+- **Odvojeni pregledi po platformama:**
+  - Filteri za **Sve platforme**, **Windows**, **Android** i **Zajedničke funkcije**, uz jasne oznake pored svake stavke (*Windows i Android*, *Samo Windows*, *Samo Android*).
+- **Zajednička centralna evidencija i alat za buduće verzije:**
+  - Jedinstveni fajl `Catalog/version-history.json` sinhronizovan između Windows-a i Androida, alat `Catalog/Add-VersionHistoryEntry.ps1` za tačno evidentiranje stvarnih budućih izmena i automatska provera usklađenosti u `Build-Release.ps1`.
+- **Potpuna pristupačnost:** optimizovana navigacija tastaturom i čitanje za **NVDA, JAWS i Narrator** na Windows-u i **Android TalkBack** na Androidu, bez narušavanja postojećih funkcija radija.
+
+---
+
 ## [3.2.0] — 2026-12-07
 
 ### Grupno označavanje radio stanica i neograničeno Bluetooth Next/Previous prebacivanje kroz sve omiljene stanice (Windows + Android)

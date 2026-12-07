@@ -72,8 +72,8 @@ public sealed class UiAndAccessibilityTests
                 using var tray = new TrayIconService(log);
                 using var vm = new MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, log);
 
-                // Verify all 18 main navigation sections exist (including Categories, Recordings, Support, License)
-                Assert.Equal(18, vm.NavigationItems.Count);
+                // Verify all 19 main navigation sections exist (including Categories, Recordings, WhatsNew, Support, License)
+                Assert.Equal(19, vm.NavigationItems.Count);
 
                 // Instantiate MainWindow and audit UIA tree (Home + Recordings views)
                 var mainWin = new MainWindow(vm, tray, startMinimized: false);

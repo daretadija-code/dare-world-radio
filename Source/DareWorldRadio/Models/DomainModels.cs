@@ -16,6 +16,7 @@ public enum NavigationSection
     MyStations,
     Recordings,
     History,
+    WhatsNew,
     Settings,
     Support,
     About,
