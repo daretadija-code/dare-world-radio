@@ -17,6 +17,11 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 - **Zajednička centralna evidencija i alat za buduće verzije:**
   - Jedinstveni fajl `Catalog/version-history.json` sinhronizovan između Windows-a i Androida, alat `Catalog/Add-VersionHistoryEntry.ps1` za tačno evidentiranje stvarnih budućih izmena i automatska provera usklađenosti u `Build-Release.ps1`.
 - **Potpuna pristupačnost:** optimizovana navigacija tastaturom i čitanje za **NVDA, JAWS i Narrator** na Windows-u i **Android TalkBack** na Androidu, bez narušavanja postojećih funkcija radija.
+- **Popravka Windows instalacije, deinstalacije i pravilnog gašenja procesa:**
+  - Otklonjene poruke *„mapa već postoji“* (`DirExistsWarning=no`) i *„još neke aplikacije su otvorene“* pri ponovnoj instalaciji ili deinstalaciji (automatsko čisto gašenje pozadinskog `DareWorldRadio.exe` u `PrepareToInstall` i `InitializeUninstall` + `CloseApplications=force`).
+  - Dodat `[UninstallDelete]` i `[InstallDelete]` za potpuno uklanjanje zaostalih programskih datoteka i `libvlc` keša iz instalacione fascikle uz **100% očuvanje korisničkih podataka** (omiljene, podešavanja, baza, istorija i snimci u `%LOCALAPPDATA%\Dare World Radio`).
+  - Popravljen LibVLC deadlock pri zatvaranju (`RadioPlayerService` / `RecordingService` sa ograničenim vremenom gašenja + sigurnosni watchdog u `App.OnExit` kako nijedan proces nikada ne ostane u pozadini).
+  - Dodato vidljivo pristupačno dugme **„Izlaz“** u levoj traci i eksplicitna podrška za **`Alt+F4`** koja uvek potpuno zatvara aplikaciju i sve njene procese.
 
 ---
 

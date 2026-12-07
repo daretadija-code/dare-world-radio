@@ -144,6 +144,31 @@ public sealed class Version330Tests
         }
     }
 
+    [Fact]
+    public void InnoSetupScript_EnablesCleanUninstallReinstall_AndPreservesUserData()
+    {
+        var winRoot = FindRepoRoot();
+        var issPath = Path.Combine(winRoot, "Installer", "DareWorldRadio.iss");
+        var iss = File.ReadAllText(issPath);
+
+        Assert.Contains("DirExistsWarning=no", iss);
+        Assert.Contains("CloseApplications=force", iss);
+        Assert.Contains("[InstallDelete]", iss);
+        Assert.Contains("[UninstallDelete]", iss);
+        Assert.Contains("Type: dirifempty; Name: \"{app}\"", iss);
+        Assert.Contains("procedure StopRunningDareWorldRadio;", iss);
+        Assert.Contains("function PrepareToInstall(var NeedsRestart: Boolean): String;", iss);
+        Assert.Contains("function InitializeUninstall: Boolean;", iss);
+
+        // User data under LocalAppData MUST NEVER be deleted by [UninstallDelete]
+        var uninstallSectionIdx = iss.IndexOf("[UninstallDelete]", StringComparison.Ordinal);
+        var iconsSectionIdx = iss.IndexOf("[Icons]", uninstallSectionIdx, StringComparison.Ordinal);
+        var uninstallBlock = iss[uninstallSectionIdx..iconsSectionIdx];
+        Assert.DoesNotContain("{localappdata}", uninstallBlock, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("settings.json", uninstallBlock, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("dare_world_radio.db", uninstallBlock, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

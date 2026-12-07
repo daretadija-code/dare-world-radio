@@ -81,6 +81,25 @@ public sealed class UiAndAccessibilityTests
                 mainWin.Arrange(new Rect(0, 0, 1280, 820));
                 mainWin.UpdateLayout();
 
+                // Verify visible accessible Exit button exists and ForceExit (Alt+F4 / Exit) works cleanly even with MinimizeToTray
+                var exitBtn = mainWin.FindName("SidebarExitButton") as System.Windows.Controls.Button;
+                Assert.NotNull(exitBtn);
+                var exitEventFired = false;
+                vm.ExitApplicationRequested += (_, _) => exitEventFired = true;
+                vm.ExitApplicationCommand.Execute(null);
+                Assert.True(exitEventFired);
+                settings.Current.CloseBehavior = Models.CloseBehavior.MinimizeToTray;
+                var closedCleanly = false;
+                mainWin.Closed += (_, _) => closedCleanly = true;
+                mainWin.Show();
+                mainWin.ForceExit();
+                Assert.True(closedCleanly, "ForceExit (Alt+F4 / Exit button) must close MainWindow even with MinimizeToTray enabled.");
+                settings.Current.CloseBehavior = Models.CloseBehavior.ExitApplication;
+                mainWin = new MainWindow(vm, tray, startMinimized: false);
+                mainWin.Measure(new System.Windows.Size(1280, 820));
+                mainWin.Arrange(new Rect(0, 0, 1280, 820));
+                mainWin.UpdateLayout();
+
                 // Verify LiveRegions exist and are Visible (critical for NVDA & JAWS)
                 var polite = (TextBlock?)mainWin.FindName("LivePoliteText");
                 var assertive = (TextBlock?)mainWin.FindName("LiveAssertiveText");

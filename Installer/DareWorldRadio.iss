@@ -30,6 +30,7 @@ UsePreviousGroup=yes
 UsePreviousTasks=yes
 DisableWelcomePage=no
 DisableDirPage=no
+DirExistsWarning=no
 DisableProgramGroupPage=no
 AllowNoIcons=yes
 ; Automatic Windows OS language detection with NO blocking upfront prompt;
@@ -49,7 +50,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0
-CloseApplications=yes
+CloseApplications=force
 CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
 
@@ -212,12 +213,38 @@ danish.LicenseDeclinedCancel=&Annuller installationen
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Clean obsolete program binaries/caches on upgrade or reinstall (NEVER touches user data in %LOCALAPPDATA%\Dare World Radio)
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\*.deps.json"
+Type: files; Name: "{app}\*.runtimeconfig.json"
+Type: files; Name: "{app}\*.pdb"
+Type: filesandordirs; Name: "{app}\libvlc"
+Type: filesandordirs; Name: "{app}\runtimes"
+
 [Files]
 Source: "Staging\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Licenses\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 Source: "..\Documentation\Korisnicko_uputstvo.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 Source: "..\Documentation\Biblioteke_i_licence.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
+
+[UninstallDelete]
+; Remove all application binaries, native libraries, caches, and bundled resources on uninstall.
+; User data (%LOCALAPPDATA%\Dare World Radio: favorites, settings, database, history, recordings) is strictly preserved.
+Type: filesandordirs; Name: "{app}\libvlc"
+Type: filesandordirs; Name: "{app}\runtimes"
+Type: filesandordirs; Name: "{app}\Resources"
+Type: filesandordirs; Name: "{app}\Licenses"
+Type: filesandordirs; Name: "{app}\Documentation"
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\{#MyAppExeName}"
+Type: files; Name: "{app}\*.deps.json"
+Type: files; Name: "{app}\*.runtimeconfig.json"
+Type: files; Name: "{app}\*.pdb"
+Type: files; Name: "{app}\*.tmp"
+Type: files; Name: "{app}\*.bak"
+Type: dirifempty; Name: "{app}"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
@@ -237,6 +264,61 @@ var
   LangCodes: array of string;
   LangNativeNames: array of string;
   SuppressLangChange: Boolean;
+
+function IsDareWorldRadioRunning: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := False;
+  if Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq {#MyAppExeName}" /NH 2>NUL | find /I "{#MyAppExeName}" >NUL', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Result := (ResultCode = 0);
+  end;
+end;
+
+procedure StopRunningDareWorldRadio;
+var
+  ResultCode, Attempt: Integer;
+begin
+  if not IsDareWorldRadioRunning then
+    Exit;
+
+  // 1. Request clean graceful exit first so settings and recordings are saved cleanly
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM "{#MyAppExeName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  for Attempt := 1 to 10 do
+  begin
+    Sleep(200);
+    if not IsDareWorldRadioRunning then
+    begin
+      Sleep(300);
+      Exit;
+    end;
+  end;
+
+  // 2. Force-terminate any lingering hidden tray or LibVLC-blocked process so no DLL handles remain locked
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "{#MyAppExeName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  for Attempt := 1 to 15 do
+  begin
+    Sleep(200);
+    if not IsDareWorldRadioRunning then
+    begin
+      Sleep(400);
+      Exit;
+    end;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopRunningDareWorldRadio;
+  Result := '';
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  StopRunningDareWorldRadio;
+  Result := True;
+end;
 
 function HasCommandLineSwitch(SwitchPrefix: string): Boolean;
 var

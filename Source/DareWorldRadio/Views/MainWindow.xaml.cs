@@ -90,10 +90,18 @@ public partial class MainWindow : Window
     {
         const int WM_QUERYENDSESSION = 0x0011;
         const int WM_ENDSESSION = 0x0016;
-        if (msg is WM_QUERYENDSESSION or WM_ENDSESSION)
+        if (msg == WM_QUERYENDSESSION)
         {
             // Allow Windows shutdown and Inno Setup Restart Manager to close cleanly even when MinimizeToTray is enabled
             _forceClose = true;
+        }
+        else if (msg == WM_ENDSESSION)
+        {
+            _forceClose = true;
+            if (wParam != IntPtr.Zero)
+            {
+                Dispatcher.BeginInvoke(ForceExit);
+            }
         }
         else if (_mediaControls.HandleWindowMessage(msg, wParam, lParam))
         {
@@ -197,14 +205,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ForceExit()
+    public void ForceExit()
     {
         _forceClose = true;
         foreach (Window owned in OwnedWindows.Cast<Window>().ToList())
         {
             try { owned.Close(); } catch { }
         }
-        Close();
+        try { Close(); } catch { }
+
+        // Ensure complete application exit even if the window was hidden in the system tray
+        if (System.Windows.Application.Current is { } app &&
+            app.Dispatcher == Dispatcher &&
+            ReferenceEquals(app.MainWindow, this))
+        {
+            try { app.Shutdown(0); } catch { }
+        }
     }
 
     private void RestoreWindowBounds()
@@ -265,6 +281,14 @@ public partial class MainWindow : Window
     {
         var inTextInput = IsTextInputFocused(e.OriginalSource);
         var pressedKey = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        // Alt+F4 MUST always completely exit the application (never swallowed by controls or hidden to tray)
+        if (pressedKey == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            e.Handled = true;
+            ForceExit();
+            return;
+        }
 
         // Escape inside SearchTextBox: clear search text cleanly and keep keyboard focus in the search input
         if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)

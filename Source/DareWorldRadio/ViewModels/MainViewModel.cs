@@ -1155,6 +1155,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public void ExitApplication()
+    {
+        ExitApplicationRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
     public void OpenWhatsNew()
     {
         ShowAllVersionHistory = false;

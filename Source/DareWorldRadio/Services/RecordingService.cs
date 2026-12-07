@@ -1465,20 +1465,38 @@ public sealed class RecordingService : IDisposable
         _disposed = true;
         StopProgressTimer();
 
-        try
+        var recPlayer = _recordPlayer;
+        var recVlc = _recordVlc;
+        _recordPlayer = null;
+        _recordVlc = null;
+        if (recPlayer is not null || recVlc is not null)
         {
-            if (_recordPlayer is not null)
+            try
             {
-                _recordPlayer.EndReached -= OnRecordEndReached;
-                _recordPlayer.EncounteredError -= OnRecordEncounteredError;
-                try { _recordPlayer.Stop(); } catch { }
-                _recordPlayer.Dispose();
-            }
-        }
-        catch { }
+                Task.Run(() =>
+                {
+                    if (recPlayer is not null)
+                    {
+                        try
+                        {
+                            recPlayer.EndReached -= OnRecordEndReached;
+                            recPlayer.EncounteredError -= OnRecordEncounteredError;
+                            try { recPlayer.Stop(); } catch { }
+                            recPlayer.Dispose();
+                        }
+                        catch { }
+                    }
 
-        DisposeCurrentMediaUnlocked();
-        try { _recordVlc?.Dispose(); } catch { }
+                    DisposeCurrentMediaUnlocked();
+                    try { recVlc?.Dispose(); } catch { }
+                }).Wait(TimeSpan.FromMilliseconds(1500));
+            }
+            catch { }
+        }
+        else
+        {
+            DisposeCurrentMediaUnlocked();
+        }
         try { _opLock.Dispose(); } catch { }
     }
 }

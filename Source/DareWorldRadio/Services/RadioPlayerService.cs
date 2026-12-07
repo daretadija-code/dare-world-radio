@@ -1153,27 +1153,50 @@ public sealed class RadioPlayerService : IDisposable
         CancelActiveOperationCts();
         try { _elapsedTimer?.Dispose(); } catch { }
 
-        try
+        // LibVLC MediaPlayer.Stop/Dispose can deadlock if invoked synchronously on the WPF UI thread
+        // while a stream callback is active or hang waiting on an unreachable HTTP socket.
+        // Run native LibVLC teardown off-thread with a strict bounded timeout so shutdown NEVER hangs.
+        var playerToDispose = _mediaPlayer;
+        var vlcToDispose = _libVlc;
+        _mediaPlayer = null;
+        _libVlc = null;
+        if (playerToDispose is not null || vlcToDispose is not null)
         {
-            if (_mediaPlayer is not null)
+            try
             {
-                _mediaPlayer.Opening -= OnMediaOpening;
-                _mediaPlayer.Buffering -= OnMediaBuffering;
-                _mediaPlayer.Playing -= OnMediaPlaying;
-                _mediaPlayer.Paused -= OnMediaPaused;
-                _mediaPlayer.Stopped -= OnMediaStopped;
-                _mediaPlayer.EndReached -= OnMediaEndReached;
-                _mediaPlayer.EncounteredError -= OnMediaEncounteredError;
-                try { _mediaPlayer.Stop(); } catch { }
-                _mediaPlayer.Dispose();
+                var teardown = Task.Run(() =>
+                {
+                    if (playerToDispose is not null)
+                    {
+                        try
+                        {
+                            playerToDispose.Opening -= OnMediaOpening;
+                            playerToDispose.Buffering -= OnMediaBuffering;
+                            playerToDispose.Playing -= OnMediaPlaying;
+                            playerToDispose.Paused -= OnMediaPaused;
+                            playerToDispose.Stopped -= OnMediaStopped;
+                            playerToDispose.EndReached -= OnMediaEndReached;
+                            playerToDispose.EncounteredError -= OnMediaEncounteredError;
+                            try { playerToDispose.Stop(); } catch { }
+                            playerToDispose.Dispose();
+                        }
+                        catch { }
+                    }
+
+                    DisposeCurrentMedia();
+                    try { _eqEngine.Dispose(); } catch { }
+                    try { vlcToDispose?.Dispose(); } catch { }
+                });
+                teardown.Wait(TimeSpan.FromMilliseconds(1500));
             }
+            catch { }
         }
-        catch { }
+        else
+        {
+            DisposeCurrentMedia();
+            try { _eqEngine.Dispose(); } catch { }
+        }
 
-        DisposeCurrentMedia();
-
-        try { _eqEngine.Dispose(); } catch { }
-        try { _libVlc?.Dispose(); } catch { }
         try { _resolveHttp.Dispose(); } catch { }
         try { _opLock.Dispose(); } catch { }
     }

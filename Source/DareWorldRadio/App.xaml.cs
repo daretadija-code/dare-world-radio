@@ -317,6 +317,24 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _log?.Info("Shutting down Dare World Radio...");
+
+        // Hard safety watchdog: if any native audio/LibVLC/Whisper thread refuses to exit within 2.5 s,
+        // terminate the process cleanly so DareWorldRadio.exe NEVER stays lingering in the background
+        // locking DLLs during uninstall, reinstall, or update.
+        var exitCode = e.ApplicationExitCode;
+        var watchdog = new Thread(() =>
+        {
+            Thread.Sleep(2500);
+            Environment.Exit(exitCode);
+        })
+        {
+            IsBackground = true,
+            Name = "ShutdownWatchdog"
+        };
+        watchdog.Start();
+
+        // Hide and remove tray icon immediately so no ghost icon lingers in the notification area
+        try { _tray?.Dispose(); } catch { }
         try { _activateListenerCts?.Cancel(); } catch { }
         try { _activateListenerCts?.Dispose(); } catch { }
         try { _activateEvent?.Dispose(); } catch { }
@@ -328,7 +346,7 @@ public partial class App : System.Windows.Application
         try { _player?.Dispose(); } catch { }
         try { _updater?.Dispose(); } catch { }
         try { _api?.Dispose(); } catch { }
-        try { _tray?.Dispose(); } catch { }
+        try { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); } catch { }
         if (_ownsSingleInstanceMutex)
         {
             try { _singleInstanceMutex?.ReleaseMutex(); } catch { }

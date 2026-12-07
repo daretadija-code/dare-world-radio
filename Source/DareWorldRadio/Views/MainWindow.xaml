@@ -65,6 +65,12 @@
                             BorderBrush="{DynamicResource BorderBrushColor}"
                             BorderThickness="0,1,0,0">
                         <StackPanel>
+                            <Button x:Name="SidebarExitButton"
+                                    Content="{Binding Loc[Tray_Exit]}"
+                                    Command="{Binding ExitApplicationCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,8"
+                                    AutomationProperties.Name="{Binding Loc[Tray_Exit]}"/>
                             <TextBlock Text="{Binding Loc[App_Author]}"
                                        FontSize="{DynamicResource AppSmallFontSize}"
                                        FontWeight="SemiBold"
