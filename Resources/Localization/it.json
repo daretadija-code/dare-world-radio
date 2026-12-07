@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Stazioni radio internet dalla Serbia e da tutto il mondo",
-  "App_Version": "Version 3.1.0",
+  "App_Version": "Version 3.2.0",
   "App_ReleaseDate": "Data di rilascio: 2026-12-06",
   "App_Author": "Autore: Darko Tadić",
   "App_Copyright": "Copyright: © 2026 Darko Tadić. Tutti i diritti riservati.",
@@ -670,5 +670,22 @@
   "Fav_ClearAllDone": "Removed all {0} favorite stations.",
   "Fav_EmptyMessage": "You have no favorite stations yet.",
   "Search_NoResultsMessage": "No radio stations found matching '{0}'.",
-  "Search_NoStationsInView": "There are no stations in this list."
+  "Search_NoStationsInView": "There are no stations in this list.",
+  "A11y_CheckedBadge": "Selezionata",
+  "Bulk_Btn_SelectAll": "Seleziona tutto",
+  "Bulk_Btn_ClearSelection": "Deseleziona tutto",
+  "Bulk_Btn_AddToFavorites": "Aggiungi ai preferiti",
+  "Bulk_Btn_RemoveFromFavorites": "Rimuovi dai preferiti",
+  "Bulk_SelectedCount": "Selezionate: {0}",
+  "Bulk_ColumnTooltip": "Selezione multipla (Spazio)",
+  "Bulk_CheckboxTooltip": "Seleziona o deseleziona questa stazione (Spazio)",
+  "Bulk_Menu_ToggleCheck": "Seleziona / deseleziona stazione (Spazio)",
+  "Bulk_StationCheckedAnnounce": "Stazione {0} selezionata. Totale selezionate: {1}.",
+  "Bulk_StationUncheckedAnnounce": "Stazione {0} deselezionata. Totale selezionate: {1}.",
+  "Bulk_SelectAllAnnounce": "Tutte le stazioni visibili selezionate. Totale: {0}.",
+  "Bulk_ClearSelectionAnnounce": "Selezione annullata.",
+  "Bulk_NoStationsSelected": "Nessuna stazione selezionata.",
+  "Bulk_AddedToFavoritesAnnounce": "Aggiunte ai preferiti: {0} di {1} stazioni selezionate.",
+  "Bulk_RemoveFavoritesConfirm": "Rimuovere le stazioni selezionate ({0}) dai preferiti? Resteranno nella cronologia per 30 giorni.",
+  "Bulk_RemovedFromFavoritesAnnounce": "Rimosse dai preferiti: {0} stazioni selezionate."
 }

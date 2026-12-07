@@ -4,6 +4,22 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.2.0] — 2026-12-07
+
+### Grupno označavanje radio stanica i neograničeno Bluetooth Next/Previous prebacivanje kroz sve omiljene stanice (Windows + Android)
+- **Grupno označavanje radio stanica sa checkbox poljima (Windows + Android):**
+  - Pored svake radio-stanice u listama sada postoji polje za označavanje (checkbox) — korisnik može označiti jednu, više ili neograničen broj stanica.
+  - Dostupne akcije: **„Označi sve“**, **„Poništi označavanje“**, **„Dodaj u omiljene“** i **„Ukloni iz omiljenih“** (sa potvrdom i 30-dnevnom arhivom obrisanih stanica).
+  - Na Windowsu: brzo označavanje tastaturom (`Space` za označavanje fokusirane stanice, `Ctrl+A` za označavanje svih prikazanih stanica), bez kvarenja jednostavne navigacije strelicama i Tabom; na Androidu: jasno i veliko 48 dp polje za označavanje dodirom.
+  - Potpuna pristupačnost za **NVDA, JAWS, Narrator** i **Android TalkBack** sa preciznim nazivima, stanjima (*Označeno / Nije označeno*) i zvučnim potvrdama.
+- **Rešen problem Bluetooth Next / Previous prebacivanja kroz omiljene stanice bez ograničenja (Android + Windows):**
+  - Uklonjena ograničenja reda za reprodukciju (nema limita na 25, 50, 100 ili 500 stanica) i ispravljeno prepisivanje aktivne liste omiljenih pri osvežavanju ili otvaranju kataloga.
+  - Sve omiljene radio-stanice iz svih država, kategorija i foldera sada se tretiraju kao **jedna jedinstvena neograničena lista za reprodukciju** — više nije potrebno ručno otvarati foldere poput EX-YU.
+  - Radi pouzdano preko Bluetooth zvučnika, Bluetooth slušalica, auto multimedije, zaključanog ekrana, obaveštenja i hardverskih medijskih tastera (`WM_APPCOMMAND` + globalni medijski tasteri na Windows-u).
+- **Očuvani svi korisnički podaci i postojeće funkcije:** postojeće omiljene stanice, svih 5 režima sortiranja, kategorije, ekvilajzer i podešavanja ostaju potpuno netaknuti.
+
+---
+
 ## [3.1.0] — 2026-12-07
 
 ### Napredni stvarni 10-opsežni ekvilajzer, Bluetooth kontrola sa zaključanog ekrana (Android), napredno sortiranje omiljenih i pametnija pretraga (Windows + Android)

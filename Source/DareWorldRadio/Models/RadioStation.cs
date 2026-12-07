@@ -42,6 +42,9 @@ public partial class RadioStation : ObservableObject
     private bool _isFavorite;
 
     [ObservableProperty]
+    private bool _isChecked;
+
+    [ObservableProperty]
     private bool _isPlaying;
 
     [ObservableProperty]
@@ -102,6 +105,8 @@ public partial class RadioStation : ObservableObject
                 parts.Add(string.IsNullOrWhiteSpace(PlaybackStatusText) ? (loc?["Status_Playing"] ?? "Playing") : PlaybackStatusText);
             if (IsFavorite)
                 parts.Add(loc?["A11y_FavoriteBadge"] ?? "Favorite");
+            if (IsChecked)
+                parts.Add(loc?["A11y_CheckedBadge"] ?? "Selected");
             return string.Join(", ", parts);
         }
     }
@@ -115,6 +120,7 @@ public partial class RadioStation : ObservableObject
     }
 
     partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
+    partial void OnIsCheckedChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(AccessibleLabel));
     partial void OnPlaybackStatusTextChanged(string value) => OnPropertyChanged(nameof(AccessibleLabel));
 

@@ -2202,6 +2202,238 @@ public sealed class DatabaseService
         }
     }
 
+    /// <summary>
+    /// Adds multiple stations to favorites in a single atomic transaction, deduplicating by UUID and
+    /// normalized stream URL while preserving existing favorites and their order.
+    /// </summary>
+    public async Task<int> BulkAddFavoritesAsync(
+        IReadOnlyList<RadioStation> stations,
+        string categoryId = "default",
+        CancellationToken ct = default)
+    {
+        if (stations.Count == 0) return 0;
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                var existingUuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var existingUrlKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var sel = conn.CreateCommand())
+                {
+                    sel.Transaction = tx;
+                    sel.CommandText = "SELECT f.station_uuid, f.snapshot_url, COALESCE(s.url_resolved, s.url, '') FROM favorites f LEFT JOIN stations s ON s.station_uuid = f.station_uuid;";
+                    using var r = sel.ExecuteReader();
+                    while (r.Read())
+                    {
+                        existingUuids.Add(r.GetString(0));
+                        var k1 = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(1));
+                        var k2 = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(2));
+                        if (!string.IsNullOrEmpty(k1)) existingUrlKeys.Add(k1);
+                        if (!string.IsNullOrEmpty(k2)) existingUrlKeys.Add(k2);
+                    }
+                }
+
+                var toInsert = new List<RadioStation>(stations.Count);
+                foreach (var st in stations)
+                {
+                    if (st is null || string.IsNullOrWhiteSpace(st.StationUuid)) continue;
+                    if (existingUuids.Contains(st.StationUuid)) continue;
+                    var urlKey = RadioBrowserApiService.NormalizeStreamUrlKey(st.EffectiveStreamUrl);
+                    if (!string.IsNullOrEmpty(urlKey) && existingUrlKeys.Contains(urlKey)) continue;
+
+                    existingUuids.Add(st.StationUuid);
+                    if (!string.IsNullOrEmpty(urlKey)) existingUrlKeys.Add(urlKey);
+                    toInsert.Add(st);
+                }
+
+                if (toInsert.Count == 0)
+                {
+                    tx.Commit();
+                    return 0;
+                }
+
+                // Shift existing favorites down by toInsert.Count so newly added appear cleanly at the top
+                using (var shiftCmd = conn.CreateCommand())
+                {
+                    shiftCmd.Transaction = tx;
+                    shiftCmd.CommandText = "UPDATE favorites SET sort_order = sort_order + $delta;";
+                    shiftCmd.Parameters.AddWithValue("$delta", toInsert.Count);
+                    shiftCmd.ExecuteNonQuery();
+                }
+
+                var cleanCat = string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId;
+                var baseTime = DateTime.UtcNow;
+                using var ins = conn.CreateCommand();
+                ins.Transaction = tx;
+                ins.CommandText = """
+                    INSERT INTO favorites (
+                        station_uuid, category_id, sort_order, added_at_utc,
+                        snapshot_name, snapshot_url, snapshot_country, snapshot_country_code, snapshot_city,
+                        snapshot_tags, snapshot_language, snapshot_codec, snapshot_bitrate
+                    ) VALUES (
+                        $uuid, $catId, $order, $utc,
+                        $name, $url, $country, $cc, $city,
+                        $tags, $lang, $codec, $bitrate
+                    )
+                    ON CONFLICT(station_uuid) DO NOTHING;
+                    """;
+                var pUuid = ins.Parameters.Add("$uuid", SqliteType.Text);
+                var pCat = ins.Parameters.Add("$catId", SqliteType.Text);
+                var pOrder = ins.Parameters.Add("$order", SqliteType.Integer);
+                var pUtc = ins.Parameters.Add("$utc", SqliteType.Text);
+                var pName = ins.Parameters.Add("$name", SqliteType.Text);
+                var pUrl = ins.Parameters.Add("$url", SqliteType.Text);
+                var pCountry = ins.Parameters.Add("$country", SqliteType.Text);
+                var pCc = ins.Parameters.Add("$cc", SqliteType.Text);
+                var pCity = ins.Parameters.Add("$city", SqliteType.Text);
+                var pTags = ins.Parameters.Add("$tags", SqliteType.Text);
+                var pLang = ins.Parameters.Add("$lang", SqliteType.Text);
+                var pCodec = ins.Parameters.Add("$codec", SqliteType.Text);
+                var pBitrate = ins.Parameters.Add("$bitrate", SqliteType.Integer);
+
+                var inserted = 0;
+                for (var i = 0; i < toInsert.Count; i++)
+                {
+                    var s = toInsert[i];
+                    pUuid.Value = s.StationUuid;
+                    pCat.Value = cleanCat;
+                    pOrder.Value = i;
+                    pUtc.Value = baseTime.AddMilliseconds(toInsert.Count - i).ToString("O");
+                    pName.Value = s.Name ?? string.Empty;
+                    pUrl.Value = s.EffectiveStreamUrl ?? string.Empty;
+                    pCountry.Value = s.Country ?? string.Empty;
+                    pCc.Value = s.CountryCode ?? string.Empty;
+                    pCity.Value = s.City ?? string.Empty;
+                    pTags.Value = s.Tags ?? string.Empty;
+                    pLang.Value = s.Language ?? string.Empty;
+                    pCodec.Value = s.Codec ?? string.Empty;
+                    pBitrate.Value = s.Bitrate;
+                    inserted += ins.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                _statsCache = null;
+                return inserted;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Archives and removes multiple favorites in a single atomic transaction (30-day recovery preserved).
+    /// </summary>
+    public async Task<int> BulkRemoveFavoritesAsync(
+        IReadOnlyList<RadioStation> stations,
+        CancellationToken ct = default)
+    {
+        if (stations.Count == 0) return 0;
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                var targetUuids = new HashSet<string>(
+                    stations.Where(s => s is not null && !string.IsNullOrWhiteSpace(s.StationUuid))
+                            .Select(s => s.StationUuid),
+                    StringComparer.OrdinalIgnoreCase);
+                var targetUrlKeys = new HashSet<string>(
+                    stations.Where(s => s is not null)
+                            .Select(s => RadioBrowserApiService.NormalizeStreamUrlKey(s.EffectiveStreamUrl))
+                            .Where(k => !string.IsNullOrEmpty(k)),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var matchedUuids = new List<string>();
+                using (var sel = conn.CreateCommand())
+                {
+                    sel.Transaction = tx;
+                    sel.CommandText = "SELECT f.station_uuid, f.snapshot_url, COALESCE(s.url_resolved, s.url, '') FROM favorites f LEFT JOIN stations s ON s.station_uuid = f.station_uuid;";
+                    using var r = sel.ExecuteReader();
+                    while (r.Read())
+                    {
+                        var u = r.GetString(0);
+                        var k1 = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(1));
+                        var k2 = RadioBrowserApiService.NormalizeStreamUrlKey(r.GetString(2));
+                        if (targetUuids.Contains(u) ||
+                            (!string.IsNullOrEmpty(k1) && targetUrlKeys.Contains(k1)) ||
+                            (!string.IsNullOrEmpty(k2) && targetUrlKeys.Contains(k2)))
+                        {
+                            matchedUuids.Add(u);
+                        }
+                    }
+                }
+
+                if (matchedUuids.Count == 0)
+                {
+                    tx.Commit();
+                    return 0;
+                }
+
+                var nowUtc = DateTime.UtcNow.ToString("O");
+                using var archiveCmd = conn.CreateCommand();
+                archiveCmd.Transaction = tx;
+                archiveCmd.CommandText = """
+                    INSERT INTO deleted_favorites_history (
+                        station_uuid, category_id, snapshot_name, snapshot_url, snapshot_country,
+                        snapshot_country_code, snapshot_city, snapshot_tags, snapshot_language,
+                        snapshot_codec, snapshot_bitrate, deleted_at_utc
+                    )
+                    SELECT
+                        f.station_uuid,
+                        f.category_id,
+                        COALESCE(NULLIF(s.name, ''), f.snapshot_name),
+                        COALESCE(NULLIF(s.url_resolved, ''), NULLIF(s.url, ''), f.snapshot_url),
+                        COALESCE(NULLIF(s.country, ''), f.snapshot_country),
+                        COALESCE(NULLIF(s.country_code, ''), f.snapshot_country_code, ''),
+                        COALESCE(NULLIF(s.city, ''), f.snapshot_city),
+                        COALESCE(NULLIF(s.tags, ''), f.snapshot_tags),
+                        COALESCE(NULLIF(s.language, ''), f.snapshot_language),
+                        COALESCE(NULLIF(s.codec, ''), f.snapshot_codec),
+                        COALESCE(s.bitrate, f.snapshot_bitrate, 0),
+                        $deletedUtc
+                    FROM favorites f
+                    LEFT JOIN stations s ON s.station_uuid = f.station_uuid
+                    WHERE f.station_uuid = $uuid;
+                    """;
+                var pArchUuid = archiveCmd.Parameters.Add("$uuid", SqliteType.Text);
+                archiveCmd.Parameters.AddWithValue("$deletedUtc", nowUtc);
+
+                using var delCmd = conn.CreateCommand();
+                delCmd.Transaction = tx;
+                delCmd.CommandText = "DELETE FROM favorites WHERE station_uuid = $uuid;";
+                var pDelUuid = delCmd.Parameters.Add("$uuid", SqliteType.Text);
+
+                var removed = 0;
+                foreach (var u in matchedUuids)
+                {
+                    pArchUuid.Value = u;
+                    try { archiveCmd.ExecuteNonQuery(); } catch { }
+                    pDelUuid.Value = u;
+                    removed += delCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                _statsCache = null;
+                return removed;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     public async Task<bool> IsFavoriteAsync(string stationUuid, string? streamUrl = null, CancellationToken ct = default)
     {
         return await Task.Run(() =>

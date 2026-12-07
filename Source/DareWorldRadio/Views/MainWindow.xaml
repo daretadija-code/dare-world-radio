@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.1.0"
+        Title="Dare World Radio 3.2.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -858,65 +858,113 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Station Action Toolbar -->
-                    <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button x:Name="ToolbarPlayStopButton"
-                                Content="{Binding PlayStopButtonText}"
-                                Command="{Binding ToggleOrPlaySelectedCommand}"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
-                                AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
-                        <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,0">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Setter Property="Content" Value="{Binding Loc[Btn_AddFavorite]}"/>
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
-                                            <Setter Property="Content" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
-                                            <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
-                        <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
-                        <Button x:Name="CheckStreamToolbarButton"
-                                Content="{Binding Loc[Btn_CheckStream]}"
-                                Command="{Binding CheckSelectedStreamAvailabilityCommand}"
-                                IsEnabled="{Binding IsCheckingSelectedStream, Converter={StaticResource InvBool}}"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
-                        <Button x:Name="LoadNewStationsToolbarButton"
-                                Content="{Binding Loc[Btn_LoadNewStations]}"
-                                Command="{Binding LoadNewStationsCommand}"
-                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{Binding Loc[Btn_LoadNewStations]}"/>
-                        <Button x:Name="CleanupDbToolbarButton"
-                                Content="{Binding Loc[Btn_CleanupDb]}"
-                                Command="{Binding CleanupDatabaseCommand}"
-                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{Binding Loc[Btn_CleanupDb]}"/>
-                        <Button Content="{Binding Loc[Btn_RefreshCountry]}"
-                                Command="{Binding RefreshSelectedCountryCommand}"
-                                IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{Binding Loc[Btn_RefreshCountry]}"/>
-                    </WrapPanel>
+                    <!-- Station Action Toolbar + Bulk Selection Bar -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button x:Name="ToolbarPlayStopButton"
+                                    Content="{Binding PlayStopButtonText}"
+                                    Command="{Binding ToggleOrPlaySelectedCommand}"
+                                    Margin="0,0,8,2"
+                                    AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"
+                                    AutomationProperties.ItemStatus="{Binding PlayStopButtonItemStatus}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPlayStopButtonActive}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                            <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,2">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Content" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                <Setter Property="Content" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
+                            <Button Content="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
+                            <Button x:Name="CheckStreamToolbarButton"
+                                    Content="{Binding Loc[Btn_CheckStream]}"
+                                    Command="{Binding CheckSelectedStreamAvailabilityCommand}"
+                                    IsEnabled="{Binding IsCheckingSelectedStream, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,8,2"
+                                    AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
+                            <Button x:Name="LoadNewStationsToolbarButton"
+                                    Content="{Binding Loc[Btn_LoadNewStations]}"
+                                    Command="{Binding LoadNewStationsCommand}"
+                                    IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,8,2"
+                                    AutomationProperties.Name="{Binding Loc[Btn_LoadNewStations]}"/>
+                            <Button x:Name="CleanupDbToolbarButton"
+                                    Content="{Binding Loc[Btn_CleanupDb]}"
+                                    Command="{Binding CleanupDatabaseCommand}"
+                                    IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,8,2"
+                                    AutomationProperties.Name="{Binding Loc[Btn_CleanupDb]}"/>
+                            <Button Content="{Binding Loc[Btn_RefreshCountry]}"
+                                    Command="{Binding RefreshSelectedCountryCommand}"
+                                    IsEnabled="{Binding IsSyncing, Converter={StaticResource InvBool}}"
+                                    Margin="0,0,8,2"
+                                    AutomationProperties.Name="{Binding Loc[Btn_RefreshCountry]}"/>
+                        </WrapPanel>
+
+                        <!-- Accessible Bulk Multi-Select Bar (Unlimited stations across pages & folders) -->
+                        <Border x:Name="BulkSelectionBar"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,5">
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BulkSelectAllButton"
+                                        Content="{Binding Loc[Bulk_Btn_SelectAll]}"
+                                        Command="{Binding SelectAllVisibleStationsCommand}"
+                                        Margin="0,1,6,1"
+                                        Padding="10,4"
+                                        AutomationProperties.Name="{Binding Loc[Bulk_Btn_SelectAll]}"/>
+                                <Button x:Name="BulkClearSelectionButton"
+                                        Content="{Binding Loc[Bulk_Btn_ClearSelection]}"
+                                        Command="{Binding ClearStationSelectionCommand}"
+                                        IsEnabled="{Binding HasCheckedStations}"
+                                        Margin="0,1,10,1"
+                                        Padding="10,4"
+                                        AutomationProperties.Name="{Binding Loc[Bulk_Btn_ClearSelection]}"/>
+                                <TextBlock x:Name="BulkSelectedCountText"
+                                           Text="{Binding CheckedStationsSummaryText}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="0,1,12,1"
+                                           AutomationProperties.LiveSetting="Polite"/>
+                                <Button x:Name="BulkAddFavoritesButton"
+                                        Content="{Binding Loc[Bulk_Btn_AddToFavorites]}"
+                                        Command="{Binding BulkAddCheckedToFavoritesCommand}"
+                                        IsEnabled="{Binding HasCheckedStations}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Margin="0,1,6,1"
+                                        Padding="10,4"
+                                        AutomationProperties.Name="{Binding Loc[Bulk_Btn_AddToFavorites]}"/>
+                                <Button x:Name="BulkRemoveFavoritesButton"
+                                        Content="{Binding Loc[Bulk_Btn_RemoveFromFavorites]}"
+                                        Command="{Binding BulkRemoveCheckedFromFavoritesCommand}"
+                                        IsEnabled="{Binding HasCheckedStations}"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        Margin="0,1,0,1"
+                                        Padding="10,4"
+                                        AutomationProperties.Name="{Binding Loc[Bulk_Btn_RemoveFromFavorites]}"/>
+                            </WrapPanel>
+                        </Border>
+                    </StackPanel>
 
                     <!-- Main Split: Optional Facets + Station List -->
                     <Grid Grid.Row="2">
@@ -1024,17 +1072,19 @@
                                 <!-- Column Header Row -->
                                 <Grid DockPanel.Dock="Top" Background="{DynamicResource CardAltBackgroundBrush}" Height="34">
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="38"/>
                                         <ColumnDefinition Width="2.4*"/>
                                         <ColumnDefinition Width="1.4*"/>
                                         <ColumnDefinition Width="1.4*"/>
                                         <ColumnDefinition Width="1.0*"/>
                                         <ColumnDefinition Width="75"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding Loc[Col_Station]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Loc[Col_Country]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Loc[Col_Genre]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
-                                    <TextBlock Grid.Column="3" Text="{Binding Loc[Col_Format]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
-                                    <TextBlock Grid.Column="4" Text="★" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="0" Text="☑" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding Loc[Bulk_ColumnTooltip]}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Loc[Col_Station]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Loc[Col_Country]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Loc[Col_Genre]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="4" Text="{Binding Loc[Col_Format]}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBlock Grid.Column="5" Text="★" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
 
                                 <!-- Clear Empty Search / Empty List Notice -->
@@ -1069,6 +1119,7 @@
                                     <ListBox.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="{Binding PlayStopButtonText}" Command="{Binding ToggleOrPlaySelectedCommand}" AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"/>
+                                            <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <Separator/>
                                             <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
@@ -1132,6 +1183,7 @@
                                         <DataTemplate>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38"/>
                                                     <ColumnDefinition Width="2.4*"/>
                                                     <ColumnDefinition Width="1.4*"/>
                                                     <ColumnDefinition Width="1.4*"/>
@@ -1139,7 +1191,18 @@
                                                     <ColumnDefinition Width="75"/>
                                                 </Grid.ColumnDefinitions>
 
-                                                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="6,0">
+                                                <CheckBox Grid.Column="0"
+                                                          IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                          Command="{Binding DataContext.ToggleStationCheckedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          CommandParameter="{Binding}"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          IsTabStop="False"
+                                                          Focusable="False"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          ToolTip="{Binding DataContext.Loc[Bulk_CheckboxTooltip], RelativeSource={RelativeSource AncestorType=Window}}"/>
+
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0">
                                                     <TextBlock Text="▶ "
                                                                FontWeight="Bold"
                                                                Foreground="{DynamicResource SuccessBrush}"
@@ -1150,13 +1213,13 @@
                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                                 </StackPanel>
 
-                                                <TextBlock Grid.Column="1" Text="{Binding DisplayLocation}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                <TextBlock Grid.Column="2" Text="{Binding DisplayLocation}" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding DisplayGenre}" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                <TextBlock Grid.Column="3" Text="{Binding DisplayGenre}" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                                <TextBlock Grid.Column="3" Text="{Binding DisplayFormat}" FlowDirection="LeftToRight" TextTrimming="CharacterEllipsis" Margin="6,0"
+                                                <TextBlock Grid.Column="4" Text="{Binding DisplayFormat}" FlowDirection="LeftToRight" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                                <Button Grid.Column="4"
+                                                <Button Grid.Column="5"
                                                         HorizontalAlignment="Center"
                                                         VerticalAlignment="Center"
                                                         Padding="6,1"
@@ -1264,11 +1327,26 @@
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Url}" FlowDirection="LeftToRight" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="32"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                      Command="{Binding DataContext.ToggleStationCheckedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      CommandParameter="{Binding}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      IsTabStop="False"
+                                                      Focusable="False"
+                                                      AutomationProperties.Name="{Binding Name}"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Url}" FlowDirection="LeftToRight" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding DisplayLocation}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>

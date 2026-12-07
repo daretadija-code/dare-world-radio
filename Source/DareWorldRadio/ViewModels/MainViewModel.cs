@@ -157,6 +157,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<DeletedFavoriteEntry> DeletedFavorites { get; } = new();
     public ObservableCollection<OptionItem<FavoriteSortMode>> FavoriteSortOptions { get; } = new();
 
+    // Bulk checkbox multi-selection (unlimited across pages, views & searches)
+    private readonly Dictionary<string, RadioStation> _checkedStations = new(StringComparer.OrdinalIgnoreCase);
+    public int CheckedStationsCount => _checkedStations.Count;
+    public bool HasCheckedStations => _checkedStations.Count > 0;
+    public string CheckedStationsSummaryText => _loc.Format("Bulk_SelectedCount", _checkedStations.Count);
+
+    // Unlimited playback queue (unified across all countries & folders when playing favorites)
+    private List<RadioStation> _activePlaybackQueue = new();
+    private bool _isPlayingFavoritesQueue;
+    public IReadOnlyList<RadioStation> ActivePlaybackQueue => _activePlaybackQueue;
+    public bool IsPlayingFavoritesQueue => _isPlayingFavoritesQueue;
+
     [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortOption;
     [ObservableProperty] private DeletedFavoriteEntry? _selectedDeletedFavorite;
     [ObservableProperty] private bool _isDeletedFavoritesPanelVisible;
@@ -759,6 +771,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RebuildFavoriteSortOptions();
             RebuildRecordingOptions();
             OnPropertyChanged(nameof(EmptyStationListMessage));
+            OnPropertyChanged(nameof(CheckedStationsSummaryText));
             OnPropertyChanged(nameof(PrimaryFacetHeader));
             OnPropertyChanged(nameof(SecondaryFacetHeader));
             OnPropertyChanged(nameof(StationListAccessibleName));
@@ -2530,6 +2543,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var recent = await _db.GetRecentlyPlayedStationsAsync(15);
         var favs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
 
+        if (_isPlayingFavoritesQueue)
+        {
+            _activePlaybackQueue = favs.ToList();
+        }
+
         RunOnUi(() =>
         {
             TotalStationsCount = stats.TotalStations;
@@ -2830,6 +2848,155 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private async Task ToggleCurrentFavoriteAsync() => await ToggleFavoriteAsync(CurrentStation);
+
+    // ==================== BULK STATION CHECKBOX SELECTION ====================
+
+    private void NotifyCheckedStateChanged()
+    {
+        RunOnUi(() =>
+        {
+            OnPropertyChanged(nameof(CheckedStationsCount));
+            OnPropertyChanged(nameof(HasCheckedStations));
+            OnPropertyChanged(nameof(CheckedStationsSummaryText));
+            foreach (var s in Stations) s.IsChecked = _checkedStations.ContainsKey(s.StationUuid);
+            foreach (var s in CustomStations) s.IsChecked = _checkedStations.ContainsKey(s.StationUuid);
+            foreach (var s in HomePopularStations) s.IsChecked = _checkedStations.ContainsKey(s.StationUuid);
+            foreach (var s in HomeRecentStations) s.IsChecked = _checkedStations.ContainsKey(s.StationUuid);
+            foreach (var s in HomeFavoriteStations) s.IsChecked = _checkedStations.ContainsKey(s.StationUuid);
+        });
+    }
+
+    [RelayCommand]
+    public void ToggleStationChecked(RadioStation? station)
+    {
+        var target = station
+            ?? (ActiveSection == NavigationSection.MyStations ? SelectedCustomStation : null)
+            ?? SelectedStation;
+        if (target is null || string.IsNullOrWhiteSpace(target.StationUuid)) return;
+
+        bool nowChecked;
+        if (_checkedStations.ContainsKey(target.StationUuid))
+        {
+            _checkedStations.Remove(target.StationUuid);
+            nowChecked = false;
+        }
+        else
+        {
+            _checkedStations[target.StationUuid] = target;
+            nowChecked = true;
+        }
+
+        NotifyCheckedStateChanged();
+        var stateKey = nowChecked ? "Bulk_StationCheckedAnnounce" : "Bulk_StationUncheckedAnnounce";
+        _a11y.Announce(_loc.Format(stateKey, target.Name, _checkedStations.Count));
+    }
+
+    [RelayCommand]
+    public void SelectAllVisibleStations()
+    {
+        IEnumerable<RadioStation> source = ActiveSection == NavigationSection.MyStations
+            ? CustomStations
+            : Stations;
+
+        var added = 0;
+        foreach (var st in source)
+        {
+            if (string.IsNullOrWhiteSpace(st.StationUuid)) continue;
+            if (_checkedStations.TryAdd(st.StationUuid, st))
+                added++;
+        }
+
+        NotifyCheckedStateChanged();
+        var msg = _loc.Format("Bulk_SelectAllAnnounce", _checkedStations.Count);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void ClearStationSelection()
+    {
+        if (_checkedStations.Count == 0) return;
+        _checkedStations.Clear();
+        NotifyCheckedStateChanged();
+        var msg = _loc["Bulk_ClearSelectionAnnounce"];
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public async Task BulkAddCheckedToFavoritesAsync()
+    {
+        if (_checkedStations.Count == 0)
+        {
+            var emptyMsg = _loc["Bulk_NoStationsSelected"];
+            ShowNotification(emptyMsg, isError: false);
+            _a11y.Announce(emptyMsg);
+            return;
+        }
+
+        var selectedList = _checkedStations.Values.ToList();
+        var catId = ActiveSection == NavigationSection.Favorites &&
+                    SelectedFavoriteCategory is not null &&
+                    !string.IsNullOrWhiteSpace(SelectedFavoriteCategory.Id)
+            ? SelectedFavoriteCategory.Id
+            : "default";
+
+        var addedCount = await _db.BulkAddFavoritesAsync(selectedList, catId);
+        foreach (var st in selectedList)
+            SyncFavoriteStateInMemory(st, isFavorite: true);
+
+        _checkedStations.Clear();
+        NotifyCheckedStateChanged();
+
+        await LoadFavoriteCategoriesAsync();
+        await RefreshStatsAndHomeAsync();
+        if (ActiveSection == NavigationSection.Favorites)
+        {
+            await LoadFavoritesListAsync();
+        }
+
+        var msg = _loc.Format("Bulk_AddedToFavoritesAnnounce", addedCount, selectedList.Count);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public async Task BulkRemoveCheckedFromFavoritesAsync()
+    {
+        if (_checkedStations.Count == 0)
+        {
+            var emptyMsg = _loc["Bulk_NoStationsSelected"];
+            ShowNotification(emptyMsg, isError: false);
+            _a11y.Announce(emptyMsg);
+            return;
+        }
+
+        var selectedList = _checkedStations.Values.ToList();
+        if (ConfirmRequested is not null)
+        {
+            var prompt = _loc.Format("Bulk_RemoveFavoritesConfirm", selectedList.Count);
+            if (!ConfirmRequested.Invoke(prompt))
+                return;
+        }
+
+        var removedCount = await _db.BulkRemoveFavoritesAsync(selectedList);
+        foreach (var st in selectedList)
+            SyncFavoriteStateInMemory(st, isFavorite: false);
+
+        _checkedStations.Clear();
+        NotifyCheckedStateChanged();
+
+        await LoadFavoriteCategoriesAsync();
+        await RefreshStatsAndHomeAsync();
+        if (ActiveSection == NavigationSection.Favorites)
+        {
+            await LoadFavoritesListAsync();
+        }
+
+        var msg = _loc.Format("Bulk_RemovedFromFavoritesAnnounce", removedCount);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
 
     [RelayCommand]
     public async Task ClearAllFavoritesAsync()
@@ -3794,11 +3961,54 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await ToggleOrPlayStationAsync(station);
     }
 
+    /// <summary>
+    /// Starts playback of a station using ALL favorites across all countries and folders as a single
+    /// unlimited playback queue (zero 50/100/etc. cap).
+    /// </summary>
+    public async Task PlayFromFavoritesAsync(RadioStation? station)
+    {
+        if (station is null) return;
+        var allFavs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
+        if (allFavs.Count > 0)
+        {
+            _activePlaybackQueue = allFavs;
+            _isPlayingFavoritesQueue = true;
+        }
+        await PlayStationInternalAsync(station, preserveQueue: true);
+    }
+
     [RelayCommand]
     public async Task PlayStationAsync(RadioStation? station)
     {
         if (station is null) return;
 
+        if (ActiveSection == NavigationSection.Favorites)
+        {
+            await PlayFromFavoritesAsync(station);
+            return;
+        }
+
+        // Capture the active list as playback queue when playing outside Favorites
+        IReadOnlyList<RadioStation> contextList = ActiveSection switch
+        {
+            NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
+            NavigationSection.Home when HomeFavoriteStations.Any(s => IsSameStation(s, station)) =>
+                await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode),
+            NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
+            _ when Stations.Count > 0 => Stations,
+            _ => [station]
+        };
+
+        var fromHomeFavs = ActiveSection == NavigationSection.Home &&
+                           HomeFavoriteStations.Any(s => IsSameStation(s, station));
+        _isPlayingFavoritesQueue = fromHomeFavs;
+        _activePlaybackQueue = contextList.ToList();
+
+        await PlayStationInternalAsync(station, preserveQueue: true);
+    }
+
+    private async Task PlayStationInternalAsync(RadioStation station, bool preserveQueue)
+    {
         UpdateCurrentStationDisplay(station);
 
         _settings.Current.LastPlayedStationUuid = station.StationUuid;
@@ -3888,14 +4098,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task PlayAdjacentStationAsync(int step)
     {
-        IReadOnlyList<RadioStation> list = ActiveSection switch
+        IReadOnlyList<RadioStation> list;
+
+        if (_isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites)
         {
-            NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
-            NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
-            _ when Stations.Count > 0 => Stations,
-            _ when HomePopularStations.Count > 0 => HomePopularStations,
-            _ => []
-        };
+            // Always traverse ALL favorites across every country/folder as one unified, unlimited queue
+            var allFavs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
+            if (allFavs.Count > 0)
+            {
+                _activePlaybackQueue = allFavs;
+                _isPlayingFavoritesQueue = true;
+                list = allFavs;
+            }
+            else
+            {
+                list = _activePlaybackQueue;
+            }
+        }
+        else if (_activePlaybackQueue.Count > 1)
+        {
+            list = _activePlaybackQueue;
+        }
+        else
+        {
+            list = ActiveSection switch
+            {
+                NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
+                NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
+                _ when Stations.Count > 0 => Stations,
+                _ when HomePopularStations.Count > 0 => HomePopularStations,
+                _ => []
+            };
+        }
 
         if (list.Count == 0)
         {
@@ -3908,6 +4142,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
             list = top.Items;
+            _activePlaybackQueue = top.Items.ToList();
         }
 
         var currentUuid = CurrentStation?.StationUuid ?? SelectedStation?.StationUuid;
@@ -3937,7 +4172,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 SelectedStation = target;
         });
 
-        await PlayStationAsync(target);
+        await PlayStationInternalAsync(target, preserveQueue: true);
     }
 
     [RelayCommand]
@@ -4895,6 +5130,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var active = !string.IsNullOrEmpty(targetUuid) && st.StationUuid == targetUuid && _player.Status != PlaybackStatus.Stopped;
         st.IsPlaying = active;
         st.PlaybackStatusText = active ? PlaybackStatusText : string.Empty;
+        st.IsChecked = _checkedStations.ContainsKey(st.StationUuid);
     }
 
     public void ShowNotification(string message, bool isError)

@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
     private readonly TrayIconService _tray;
+    private readonly WindowsMediaControlsService _mediaControls;
     private readonly bool _startMinimized;
     private bool _forceClose;
     private UpdateReleaseInfo? _pendingStartupUpdateRelease;
@@ -21,6 +22,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         _vm = vm;
         _tray = tray;
+        _mediaControls = new WindowsMediaControlsService(_vm.LogService);
+        _mediaControls.NextTrackRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayNextStationAsync());
+        _mediaControls.PreviousTrackRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPreviousStationAsync());
+        _mediaControls.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
+        _mediaControls.StopRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.StopPlaybackAsync());
         _startMinimized = startMinimized;
         DataContext = _vm;
         Language = _vm.Loc.CurrentXmlLanguage;
@@ -76,6 +82,7 @@ public partial class MainWindow : Window
         if (System.Windows.Interop.HwndSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
         {
             source.AddHook(WndProcHook);
+            _mediaControls.Attach(source.Handle);
         }
     }
 
@@ -87,6 +94,11 @@ public partial class MainWindow : Window
         {
             // Allow Windows shutdown and Inno Setup Restart Manager to close cleanly even when MinimizeToTray is enabled
             _forceClose = true;
+        }
+        else if (_mediaControls.HandleWindowMessage(msg, wParam, lParam))
+        {
+            handled = true;
+            return new IntPtr(1);
         }
         return IntPtr.Zero;
     }
@@ -158,6 +170,7 @@ public partial class MainWindow : Window
         }
 
         // Safely stop voice recognition and finalize any active recording before closing the application
+        _mediaControls.Dispose();
         _vm.StopVoiceListening();
         _vm.StopRecordingSafelyForShutdown();
     }
@@ -295,8 +308,29 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+E opens the 10-band Equalizer & Audio Effects window
-        if (pressedKey == Key.E && Keyboard.Modifiers == ModifierKeys.Control && !inTextInput)
+        // Hardware / Bluetooth multimedia keys (work regardless of keyboard focus)
+        switch (pressedKey)
+        {
+            case Key.MediaNextTrack:
+                _ = _vm.PlayNextStationAsync();
+                e.Handled = true;
+                return;
+            case Key.MediaPreviousTrack:
+                _ = _vm.PlayPreviousStationAsync();
+                e.Handled = true;
+                return;
+            case Key.MediaPlayPause:
+                _ = _vm.PlayPauseAsync();
+                e.Handled = true;
+                return;
+            case Key.MediaStop:
+                _ = _vm.StopPlaybackAsync();
+                e.Handled = true;
+                return;
+        }
+
+        // Ctrl+Shift+E opens the 10-band Equalizer & Audio Effects window (preserving Ctrl+E for Recordings)
+        if (pressedKey == Key.E && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && !inTextInput)
         {
             OpenEqualizerWindow();
             e.Handled = true;
@@ -640,6 +674,16 @@ public partial class MainWindow : Window
             if (e.IsRepeat || _vm.SelectedStation is null) return;
             await _vm.ToggleOrPlaySelectedAsync();
         }
+        else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedStation is not null)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) _vm.ToggleStationChecked(_vm.SelectedStation);
+        }
+        else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            _vm.SelectAllVisibleStations();
+        }
         else if (e.Key == Key.Back && _vm.IsFacetPaneVisible)
         {
             e.Handled = true;
@@ -667,7 +711,10 @@ public partial class MainWindow : Window
         if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
         {
             _vm.SelectedStation = st;
-            await _vm.PlayStationAsync(st);
+            if (ReferenceEquals(lb, HomeFavoriteListBox))
+                await _vm.PlayFromFavoritesAsync(st);
+            else
+                await _vm.PlayStationAsync(st);
         }
     }
 
@@ -680,8 +727,17 @@ public partial class MainWindow : Window
             if (sender is System.Windows.Controls.ListBox lb && lb.SelectedItem is RadioStation st)
             {
                 _vm.SelectedStation = st;
-                await _vm.ToggleOrPlaySelectedAsync();
+                if (ReferenceEquals(lb, HomeFavoriteListBox))
+                    await _vm.PlayFromFavoritesAsync(st);
+                else
+                    await _vm.ToggleOrPlaySelectedAsync();
             }
+        }
+        else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None &&
+                 sender is System.Windows.Controls.ListBox listBox && listBox.SelectedItem is RadioStation checkedSt)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) _vm.ToggleStationChecked(checkedSt);
         }
     }
 
@@ -700,6 +756,11 @@ public partial class MainWindow : Window
             e.Handled = true;
             if (e.IsRepeat || _vm.SelectedCustomStation is null) return;
             await _vm.ToggleOrPlaySelectedAsync();
+        }
+        else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedCustomStation is not null)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) _vm.ToggleStationChecked(_vm.SelectedCustomStation);
         }
     }
 

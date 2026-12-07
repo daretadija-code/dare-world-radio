@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Интернет-радиостанции из Сербии и со всего мира",
-  "App_Version": "Version 3.1.0",
+  "App_Version": "Version 3.2.0",
   "App_ReleaseDate": "Дата выпуска: 03.12.2026",
   "App_Author": "Автор: Darko Tadić",
   "App_Copyright": "Авторские права: © 2026 Darko Tadić. Все права защищены.",
@@ -670,5 +670,22 @@
   "Fav_ClearAllDone": "Removed all {0} favorite stations.",
   "Fav_EmptyMessage": "You have no favorite stations yet.",
   "Search_NoResultsMessage": "No radio stations found matching '{0}'.",
-  "Search_NoStationsInView": "There are no stations in this list."
+  "Search_NoStationsInView": "There are no stations in this list.",
+  "A11y_CheckedBadge": "Выбрано",
+  "Bulk_Btn_SelectAll": "Выбрать все",
+  "Bulk_Btn_ClearSelection": "Снять выделение",
+  "Bulk_Btn_AddToFavorites": "Добавить в избранное",
+  "Bulk_Btn_RemoveFromFavorites": "Удалить из избранного",
+  "Bulk_SelectedCount": "Выбрано: {0}",
+  "Bulk_ColumnTooltip": "Групповой выбор станций (Пробел)",
+  "Bulk_CheckboxTooltip": "Отметить или снять отметку со станции (Пробел)",
+  "Bulk_Menu_ToggleCheck": "Отметить / снять отметку (Пробел)",
+  "Bulk_StationCheckedAnnounce": "Станция {0} отмечена. Всего выбрано: {1}.",
+  "Bulk_StationUncheckedAnnounce": "Отметка со станции {0} снята. Всего выбрано: {1}.",
+  "Bulk_SelectAllAnnounce": "Выбраны все отображаемые станции. Всего: {0}.",
+  "Bulk_ClearSelectionAnnounce": "Выделение снято.",
+  "Bulk_NoStationsSelected": "Станции не выбраны.",
+  "Bulk_AddedToFavoritesAnnounce": "Добавлено в избранное: {0} из {1} выбранных станций.",
+  "Bulk_RemoveFavoritesConfirm": "Удалить выбранные станции ({0}) из избранного? Они сохранятся в истории на 30 дней.",
+  "Bulk_RemovedFromFavoritesAnnounce": "Удалено из избранного: {0} выбранных станций."
 }

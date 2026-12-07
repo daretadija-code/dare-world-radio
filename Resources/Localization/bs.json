@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio-stanice iz Srbije i cijelog svijeta",
-  "App_Version": "Verzija 3.1.0",
+  "App_Version": "Verzija 3.2.0",
   "App_ReleaseDate": "Datum izdanja: 03.12.2026.",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -670,5 +670,22 @@
   "Fav_ClearAllDone": "Obrisane su sve omiljene radio-stanice ({0}).",
   "Fav_EmptyMessage": "Trenutno nemate omiljenih radio-stanica.",
   "Search_NoResultsMessage": "Nema pronađenih radio-stanica za upit „{0}“.",
-  "Search_NoStationsInView": "Nema radio-stanica u ovoj listi."
+  "Search_NoStationsInView": "Nema radio-stanica u ovoj listi.",
+  "A11y_CheckedBadge": "Označeno",
+  "Bulk_Btn_SelectAll": "Označi sve",
+  "Bulk_Btn_ClearSelection": "Poništi označavanje",
+  "Bulk_Btn_AddToFavorites": "Dodaj u omiljene",
+  "Bulk_Btn_RemoveFromFavorites": "Ukloni iz omiljenih",
+  "Bulk_SelectedCount": "Označeno: {0}",
+  "Bulk_ColumnTooltip": "Grupno označavanje stanica (razmak / Space)",
+  "Bulk_CheckboxTooltip": "Označi ili poništi ovu stanicu (razmak / Space)",
+  "Bulk_Menu_ToggleCheck": "Označi / poništi označavanje stanice (Space)",
+  "Bulk_StationCheckedAnnounce": "Stanica {0} je označena. Ukupno označeno: {1}.",
+  "Bulk_StationUncheckedAnnounce": "Poništeno označavanje za stanicu {0}. Ukupno označeno: {1}.",
+  "Bulk_SelectAllAnnounce": "Označene su sve prikazane stanice. Ukupno označeno: {0}.",
+  "Bulk_ClearSelectionAnnounce": "Označavanje je poništeno.",
+  "Bulk_NoStationsSelected": "Nijedna stanica nije označena.",
+  "Bulk_AddedToFavoritesAnnounce": "Dodato u omiljene: {0} od {1} označenih stanica.",
+  "Bulk_RemoveFavoritesConfirm": "Da li sigurno želite ukloniti označene stanice ({0}) iz omiljenih? Uklonjene stanice bit će sačuvane u historiji obrisanih 30 dana.",
+  "Bulk_RemovedFromFavoritesAnnounce": "Uklonjeno iz omiljenih: {0} označenih stanica."
 }

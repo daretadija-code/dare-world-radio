@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Sırbistan'dan ve dünyanın dört bir yanından internet radyo istasyonları",
-  "App_Version": "Version 3.1.0",
+  "App_Version": "Version 3.2.0",
   "App_ReleaseDate": "Yayın Tarihi: 2026-12-06",
   "App_Author": "Geliştirici: Darko Tadić",
   "App_Copyright": "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
@@ -670,5 +670,22 @@
   "Fav_ClearAllDone": "Removed all {0} favorite stations.",
   "Fav_EmptyMessage": "You have no favorite stations yet.",
   "Search_NoResultsMessage": "No radio stations found matching '{0}'.",
-  "Search_NoStationsInView": "There are no stations in this list."
+  "Search_NoStationsInView": "There are no stations in this list.",
+  "A11y_CheckedBadge": "Checked",
+  "Bulk_Btn_SelectAll": "Select all",
+  "Bulk_Btn_ClearSelection": "Clear selection",
+  "Bulk_Btn_AddToFavorites": "Add to favorites",
+  "Bulk_Btn_RemoveFromFavorites": "Remove from favorites",
+  "Bulk_SelectedCount": "Selected: {0}",
+  "Bulk_ColumnTooltip": "Bulk station selection (Space)",
+  "Bulk_CheckboxTooltip": "Check or uncheck this station (Space)",
+  "Bulk_Menu_ToggleCheck": "Check / uncheck station (Space)",
+  "Bulk_StationCheckedAnnounce": "Station {0} checked. Total selected: {1}.",
+  "Bulk_StationUncheckedAnnounce": "Station {0} unchecked. Total selected: {1}.",
+  "Bulk_SelectAllAnnounce": "All visible stations selected. Total selected: {0}.",
+  "Bulk_ClearSelectionAnnounce": "Selection cleared.",
+  "Bulk_NoStationsSelected": "No stations are selected.",
+  "Bulk_AddedToFavoritesAnnounce": "Added to favorites: {0} of {1} selected stations.",
+  "Bulk_RemoveFavoritesConfirm": "Remove selected stations ({0}) from favorites? Removed stations are kept in Deleted History for 30 days.",
+  "Bulk_RemovedFromFavoritesAnnounce": "Removed from favorites: {0} selected stations."
 }
