@@ -57,6 +57,7 @@ public partial class MainWindow : Window
             };
             dlg.ShowDialog();
         };
+        _vm.OpenEqualizerDialogRequested += (_, _) => OpenEqualizerWindow();
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
@@ -290,6 +291,14 @@ public partial class MainWindow : Window
         if (e.Key == Key.F6 && Keyboard.Modifiers == ModifierKeys.None)
         {
             CycleMajorFocusPane();
+            e.Handled = true;
+            return;
+        }
+
+        // Ctrl+E opens the 10-band Equalizer & Audio Effects window
+        if (pressedKey == Key.E && Keyboard.Modifiers == ModifierKeys.Control && !inTextInput)
+        {
+            OpenEqualizerWindow();
             e.Handled = true;
             return;
         }
@@ -779,6 +788,16 @@ public partial class MainWindow : Window
     private void OpenSettingsWindow()
     {
         var dialog = new SettingsWindow(_vm) { Owner = this };
+        dialog.ShowDialog();
+        Activate();
+    }
+
+    private void OpenEqualizerWindow()
+    {
+        var dialog = new EqualizerWindow(_vm.SettingsService, _vm.PlayerService, _vm.Loc, _vm.AccessibilityService)
+        {
+            Owner = this
+        };
         dialog.ShowDialog();
         Activate();
     }

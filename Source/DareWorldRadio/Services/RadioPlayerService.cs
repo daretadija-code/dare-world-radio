@@ -23,6 +23,7 @@ public sealed class RadioPlayerService : IDisposable
     private readonly string? _libVlcDirectory;
     private readonly SemaphoreSlim _opLock = new(1, 1);
     private readonly HttpClient _resolveHttp;
+    private readonly AudioEqualizerEngine _eqEngine;
 
     private LibVLC? _libVlc;
     private MediaPlayer? _mediaPlayer;
@@ -65,6 +66,7 @@ public sealed class RadioPlayerService : IDisposable
         _database = database;
         _settings = settings;
         _libVlcDirectory = libVlcDirectory;
+        _eqEngine = new AudioEqualizerEngine(log);
         Volume = Math.Clamp(settings.Current.LastVolume, 0, 100);
 
         var handler = new SocketsHttpHandler
@@ -103,7 +105,8 @@ public sealed class RadioPlayerService : IDisposable
                 _libVlc = new LibVLC(
                     "--no-video",
                     "--quiet",
-                    "--network-caching=1500",
+                    "--network-caching=2000",
+                    "--live-caching=2000",
                     "--http-reconnect"
                 );
                 _mediaPlayer = new MediaPlayer(_libVlc)
@@ -111,6 +114,7 @@ public sealed class RadioPlayerService : IDisposable
                     Volume = Volume,
                     Mute = IsMuted
                 };
+                _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
                 _mediaPlayer.Opening += OnMediaOpening;
                 _mediaPlayer.Buffering += OnMediaBuffering;
@@ -291,11 +295,13 @@ public sealed class RadioPlayerService : IDisposable
                 DisposeCurrentMedia();
 
                 var media = new Media(_libVlc, filePath, FromType.FromPath);
+                _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
                 media.MetaChanged += OnMediaMetaChanged;
                 _currentMedia = media;
 
                 _mediaPlayer.Volume = Volume;
                 _mediaPlayer.Mute = IsMuted;
+                _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
                 if (!_mediaPlayer.Play(media))
                 {
@@ -647,13 +653,16 @@ public sealed class RadioPlayerService : IDisposable
             DisposeCurrentMedia();
 
             var media = new Media(_libVlc, streamUrl, FromType.FromLocation);
-            media.AddOption(":network-caching=1500");
+            media.AddOption(":network-caching=2000");
+            media.AddOption(":live-caching=2000");
             media.AddOption(":http-reconnect");
+            _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
             media.MetaChanged += OnMediaMetaChanged;
             _currentMedia = media;
 
             _mediaPlayer.Volume = Volume;
             _mediaPlayer.Mute = IsMuted;
+            _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
             if (!_mediaPlayer.Play(media))
             {
@@ -719,8 +728,37 @@ public sealed class RadioPlayerService : IDisposable
         _hasReachedPlayingInSession = true;
         _reconnectAttempt = 0;
         _playbackStartedUtc = DateTime.UtcNow;
+        _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
+    }
+
+    public void ApplyEqualizerSettings(EqualizerSettings settings)
+    {
+        if (_disposed) return;
+        var needsRestart = _eqEngine.NeedsMediaFilterRestart(settings);
+        _eqEngine.ApplyLive(_mediaPlayer, settings);
+
+        if (needsRestart && Status == PlaybackStatus.Playing && CurrentStation is not null && !_userStopped)
+        {
+            var st = CurrentStation;
+            var localPath = CurrentLocalFilePath;
+            var isLocal = _isLocalFile;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (isLocal && !string.IsNullOrWhiteSpace(localPath))
+                        await PlayLocalFileAsync(localPath, st.Name);
+                    else
+                        await PlayStationAsync(st);
+                }
+                catch (Exception ex)
+                {
+                    _log.Warn("Could not reapply audio filter to active stream.", ex);
+                }
+            });
+        }
     }
 
     private void OnMediaPaused(object? sender, EventArgs e)
@@ -1134,6 +1172,7 @@ public sealed class RadioPlayerService : IDisposable
 
         DisposeCurrentMedia();
 
+        try { _eqEngine.Dispose(); } catch { }
         try { _libVlc?.Dispose(); } catch { }
         try { _resolveHttp.Dispose(); } catch { }
         try { _opLock.Dispose(); } catch { }

@@ -1,0 +1,346 @@
+<Window x:Class="DareWorldRadio.Views.EqualizerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Loc[Eq_WindowTitle]}"
+        Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
+        Width="860" Height="740"
+        MinWidth="700" MinHeight="580"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FlowDirection="{Binding Loc.CurrentFlowDirection}"
+        ShowInTaskbar="False"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Closing="Window_Closing">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Invisible UIA Live Region for NVDA/JAWS/Narrator announcements -->
+        <TextBlock x:Name="EqLivePoliteText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.Name="{Binding Loc[A11y_StatusLiveRegion]}"/>
+
+        <!-- TOP BAR: Enable Toggle + Active Status Badge + Reset Defaults -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource CardBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushColor}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,10"
+                Margin="0,0,0,12">
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="EqEnabledCheckBox"
+                          DockPanel.Dock="Left"
+                          Content="{Binding Loc[Eq_Enable]}"
+                          FontSize="{DynamicResource AppLargeFontSize}"
+                          FontWeight="Bold"
+                          VerticalAlignment="Center"
+                          Checked="EqEnabledCheckBox_Changed"
+                          Unchecked="EqEnabledCheckBox_Changed"
+                          AutomationProperties.Name="{Binding Loc[Eq_Enable]}"/>
+
+                <Border DockPanel.Dock="Left"
+                        Background="{DynamicResource CardAltBackgroundBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,3"
+                        Margin="14,0,0,0"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="EqStatusBadgeText"
+                               FontWeight="SemiBold"
+                               AutomationProperties.LiveSetting="Polite"/>
+                </Border>
+
+                <Button x:Name="ResetDefaultsButton"
+                        DockPanel.Dock="Right"
+                        Content="{Binding Loc[Eq_ResetDefaults]}"
+                        Click="ResetDefaultsButton_Click"
+                        AutomationProperties.Name="{Binding Loc[Eq_ResetDefaults]}"/>
+            </DockPanel>
+        </Border>
+
+        <!-- MAIN SCROLLABLE CONTENT -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,6,0">
+
+                <!-- 1. BUILT-IN PRESETS & CUSTOM NAMED PROFILES -->
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Loc[Eq_PresetsSectionTitle]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                            <Label Content="{Binding Loc[Eq_BuiltInPresetLabel]}"
+                                   Target="{Binding ElementName=BuiltInPresetComboBox}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0"/>
+                            <ComboBox x:Name="BuiltInPresetComboBox"
+                                      Width="230"
+                                      Margin="0,2,14,2"
+                                      SelectionChanged="BuiltInPresetComboBox_SelectionChanged"
+                                      AutomationProperties.Name="{Binding Loc[Eq_BuiltInPresetLabel]}"/>
+
+                            <TextBlock x:Name="ActiveProfileSummaryText"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontWeight="SemiBold"/>
+                        </WrapPanel>
+
+                        <Separator Margin="0,4,0,10"/>
+
+                        <TextBlock Text="{Binding Loc[Eq_CustomProfilesTitle]}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6"/>
+
+                        <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                            <Label Content="{Binding Loc[Eq_SavedProfilesLabel]}"
+                                   Target="{Binding ElementName=CustomProfilesComboBox}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0"/>
+                            <ComboBox x:Name="CustomProfilesComboBox"
+                                      Width="220"
+                                      Margin="0,2,8,2"
+                                      SelectionChanged="CustomProfilesComboBox_SelectionChanged"
+                                      AutomationProperties.Name="{Binding Loc[Eq_SavedProfilesLabel]}"/>
+                            <Button x:Name="LoadCustomProfileButton"
+                                    Content="{Binding Loc[Eq_Btn_LoadProfile]}"
+                                    Margin="0,2,6,2"
+                                    Click="LoadCustomProfileButton_Click"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_LoadProfile]}"/>
+                            <Button x:Name="DeleteCustomProfileButton"
+                                    Content="{Binding Loc[Eq_Btn_DeleteProfile]}"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Margin="0,2,0,2"
+                                    Click="DeleteCustomProfileButton_Click"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_DeleteProfile]}"/>
+                        </WrapPanel>
+
+                        <WrapPanel VerticalAlignment="Center">
+                            <Label Content="{Binding Loc[Eq_NewProfileNameLabel]}"
+                                   Target="{Binding ElementName=CustomProfileNameTextBox}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0"/>
+                            <TextBox x:Name="CustomProfileNameTextBox"
+                                     Width="240"
+                                     Margin="0,2,8,2"
+                                     AutomationProperties.Name="{Binding Loc[Eq_NewProfileNameLabel]}"
+                                     AutomationProperties.HelpText="{Binding Loc[Eq_NewProfileNameHint]}"/>
+                            <Button x:Name="SaveCustomProfileButton"
+                                    Content="{Binding Loc[Eq_Btn_SaveProfile]}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Margin="0,2,0,2"
+                                    Click="SaveCustomProfileButton_Click"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_SaveProfile]}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. PREAMP & QUICK TONE (BASS / MID / TREBLE) -->
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Loc[Eq_ToneSectionTitle]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding Loc[Eq_PreampLabel]}" Target="{Binding ElementName=PreampSlider}" VerticalAlignment="Center"/>
+                            <Slider x:Name="PreampSlider" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="2" TickFrequency="1"
+                                    VerticalAlignment="Center" ValueChanged="ToneSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_PreampLabel]}"/>
+                            <TextBlock x:Name="PreampValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding Loc[Eq_BassLabel]}" Target="{Binding ElementName=BassSlider}" VerticalAlignment="Center"/>
+                            <Slider x:Name="BassSlider" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="2" TickFrequency="1"
+                                    VerticalAlignment="Center" ValueChanged="ToneSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_BassLabel]}"/>
+                            <TextBlock x:Name="BassValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding Loc[Eq_MidLabel]}" Target="{Binding ElementName=MidSlider}" VerticalAlignment="Center"/>
+                            <Slider x:Name="MidSlider" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="2" TickFrequency="1"
+                                    VerticalAlignment="Center" ValueChanged="ToneSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_MidLabel]}"/>
+                            <TextBlock x:Name="MidValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding Loc[Eq_TrebleLabel]}" Target="{Binding ElementName=TrebleSlider}" VerticalAlignment="Center"/>
+                            <Slider x:Name="TrebleSlider" Grid.Column="1" Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="2" TickFrequency="1"
+                                    VerticalAlignment="Center" ValueChanged="ToneSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_TrebleLabel]}"/>
+                            <TextBlock x:Name="TrebleValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. 10-BAND GRAPHIC EQUALIZER (31 Hz - 16 kHz) -->
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Loc[Eq_BandsSectionTitle]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <StackPanel x:Name="BandsPanel"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. ADVANCED AUDIO EFFECTS -->
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14"
+                        Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Loc[Eq_EffectsSectionTitle]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <!-- Bass Boost -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="BassBoostCheckBox" Grid.Column="0" Content="{Binding Loc[Eq_BassBoost]}" VerticalAlignment="Center"
+                                      Checked="EffectControl_Changed" Unchecked="EffectControl_Changed"
+                                      AutomationProperties.Name="{Binding Loc[Eq_BassBoost]}"/>
+                            <Slider x:Name="BassBoostSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="15" TickFrequency="5"
+                                    VerticalAlignment="Center" ValueChanged="EffectSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_BassBoostStrength]}"/>
+                            <TextBlock x:Name="BassBoostValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <!-- Virtual Surround -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="VirtualSurroundCheckBox" Grid.Column="0" Content="{Binding Loc[Eq_VirtualSurround]}" VerticalAlignment="Center"
+                                      Checked="EffectControl_Changed" Unchecked="EffectControl_Changed"
+                                      AutomationProperties.Name="{Binding Loc[Eq_VirtualSurround]}"/>
+                            <Slider x:Name="VirtualSurroundSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="15" TickFrequency="5"
+                                    VerticalAlignment="Center" ValueChanged="EffectSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_VirtualSurroundStrength]}"/>
+                            <TextBlock x:Name="VirtualSurroundValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <!-- Loudness -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="LoudnessCheckBox" Grid.Column="0" Content="{Binding Loc[Eq_Loudness]}" VerticalAlignment="Center"
+                                      Checked="EffectControl_Changed" Unchecked="EffectControl_Changed"
+                                      AutomationProperties.Name="{Binding Loc[Eq_Loudness]}"/>
+                            <Slider x:Name="LoudnessSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="15" TickFrequency="5"
+                                    VerticalAlignment="Center" ValueChanged="EffectSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_LoudnessStrength]}"/>
+                            <TextBlock x:Name="LoudnessValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </Grid>
+
+                        <!-- Balance (Left / Right) -->
+                        <Grid Margin="0,4,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Label Grid.Column="0" Content="{Binding Loc[Eq_BalanceLabel]}" Target="{Binding ElementName=BalanceSlider}" VerticalAlignment="Center"/>
+                            <Slider x:Name="BalanceSlider" Grid.Column="1" Minimum="-100" Maximum="100" SmallChange="5" LargeChange="20" TickFrequency="10"
+                                    VerticalAlignment="Center" ValueChanged="EffectSlider_ValueChanged"
+                                    AutomationProperties.Name="{Binding Loc[Eq_BalanceLabel]}"/>
+                            <TextBlock x:Name="BalanceValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0"/>
+                            <Button x:Name="CenterBalanceButton" Grid.Column="3" Content="{Binding Loc[Eq_Btn_CenterBalance]}" Padding="10,4"
+                                    Click="CenterBalanceButton_Click" AutomationProperties.Name="{Binding Loc[Eq_Btn_CenterBalance]}"/>
+                        </Grid>
+
+                        <!-- Output Mode (Stereo / Mono) -->
+                        <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
+                            <Label Content="{Binding Loc[Eq_OutputModeLabel]}" Target="{Binding ElementName=OutputModeComboBox}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="OutputModeComboBox"
+                                      Width="220"
+                                      SelectionChanged="OutputModeComboBox_SelectionChanged"
+                                      AutomationProperties.Name="{Binding Loc[Eq_OutputModeLabel]}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- BOTTOM BAR -->
+        <DockPanel Grid.Row="2" Margin="0,12,0,0" LastChildFill="False">
+            <TextBlock x:Name="StatusFooterText"
+                       DockPanel.Dock="Left"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       Text="{Binding Loc[Eq_LiveApplyHint]}"/>
+            <Button x:Name="CloseButton"
+                    DockPanel.Dock="Right"
+                    Content="{Binding Loc[Btn_Close]}"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    IsCancel="True"
+                    Click="CloseButton_Click"
+                    AutomationProperties.Name="{Binding Loc[Btn_Close]}"/>
+        </DockPanel>
+    </Grid>
+</Window>

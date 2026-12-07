@@ -46,6 +46,8 @@ public sealed class AppSettings
     public bool AutoFallbackStream { get; set; } = true;
     public CloseBehavior CloseBehavior { get; set; } = CloseBehavior.ExitApplication;
     public bool ShowSongMetadata { get; set; } = true;
+    public FavoriteSortMode FavoriteSortMode { get; set; } = FavoriteSortMode.AddedNewestFirst;
+    public EqualizerSettings Equalizer { get; set; } = new();
 
     // Database
     public bool AutoRefreshDatabase { get; set; } = true;
@@ -125,6 +127,8 @@ public sealed class AppSettings
             AutoFallbackStream = AutoFallbackStream,
             CloseBehavior = CloseBehavior,
             ShowSongMetadata = ShowSongMetadata,
+            FavoriteSortMode = FavoriteSortMode,
+            Equalizer = Equalizer?.Clone() ?? new EqualizerSettings(),
             AutoRefreshDatabase = AutoRefreshDatabase,
             RefreshInterval = RefreshInterval,
             LastDatabaseRefreshUtc = LastDatabaseRefreshUtc,
@@ -158,6 +162,8 @@ public sealed class AppSettings
         if (RecordingBitrateKbps is not (128 or 192 or 320)) RecordingBitrateKbps = 192;
         if (RecordingSegmentMinutes is not (0 or 30 or 60 or 120)) RecordingSegmentMinutes = 0;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
+        Equalizer ??= new EqualizerSettings();
+        Equalizer.EnsureValidDefaults();
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();
         foreach (var pair in CreateDefaultShortcuts())
         {

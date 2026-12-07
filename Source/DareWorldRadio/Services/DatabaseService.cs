@@ -663,6 +663,69 @@ public sealed class DatabaseService
         return [normalizedTerm];
     }
 
+    /// <summary>
+    /// Generates bounded diacritic/digraph search variants so typing plain 'd' matches 'đ'/'dj'
+    /// (e.g. "dorde" -> "djordje", "indija" -> "indjija", "arandelovac" -> "arandjelovac") and vice versa.
+    /// </summary>
+    public static IReadOnlyList<string> ExpandDiacriticSearchVariants(string normalizedTerm)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedTerm)) return [];
+        var variants = new List<string>(4) { normalizedTerm };
+
+        // dj -> d (for records indexed with plain 'd' when user typed 'đ' or 'dj')
+        if (normalizedTerm.Contains("dj", StringComparison.Ordinal))
+        {
+            var withoutJ = normalizedTerm.Replace("dj", "d", StringComparison.Ordinal);
+            if (!variants.Contains(withoutJ))
+                variants.Add(withoutJ);
+        }
+
+        // d -> dj (for records indexed with 'đ' -> 'dj' when user typed plain 'd' on English keyboard)
+        var dIdx = normalizedTerm.IndexOf('d');
+        if (dIdx >= 0 && variants.Count < 4)
+        {
+            var allExpanded = new System.Text.StringBuilder(normalizedTerm.Length + 4);
+            var replacedAny = false;
+            for (var i = 0; i < normalizedTerm.Length; i++)
+            {
+                var ch = normalizedTerm[i];
+                allExpanded.Append(ch);
+                if (ch == 'd' && (i + 1 >= normalizedTerm.Length || normalizedTerm[i + 1] != 'j'))
+                {
+                    // Expand 'd' before vowels (a,e,i,o,u) or end-of-word, matching Serbian đ positions
+                    if (i + 1 < normalizedTerm.Length && "aeiou".IndexOf(normalizedTerm[i + 1]) >= 0)
+                    {
+                        allExpanded.Append('j');
+                        replacedAny = true;
+                    }
+                }
+            }
+            if (replacedAny)
+            {
+                var expandedStr = allExpanded.ToString();
+                if (!variants.Contains(expandedStr))
+                    variants.Add(expandedStr);
+            }
+
+            // Also expand just the first 'd' before a vowel if there are multiple 'd's (e.g. "madarska" -> "madjarska", "dorde")
+            if (variants.Count < 4)
+            {
+                for (var i = 0; i + 1 < normalizedTerm.Length; i++)
+                {
+                    if (normalizedTerm[i] == 'd' && normalizedTerm[i + 1] != 'j' && "aeiou".IndexOf(normalizedTerm[i + 1]) >= 0)
+                    {
+                        var single = normalizedTerm.Insert(i + 1, "j");
+                        if (!variants.Contains(single))
+                            variants.Add(single);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return variants;
+    }
+
     private static string? TryBuildFts5Query(SearchField field, string[] normalizedTerms)
     {
         if (normalizedTerms.Length == 0) return null;
@@ -691,7 +754,15 @@ public sealed class DatabaseService
                     continue;
                 }
             }
-            parts.Add($"{columnPrefix}\"{clean}\"*");
+            var variants = ExpandDiacriticSearchVariants(clean);
+            if (variants.Count > 1)
+            {
+                parts.Add("(" + string.Join(" OR ", variants.Select(v => $"{columnPrefix}\"{v}\"*")) + ")");
+            }
+            else
+            {
+                parts.Add($"{columnPrefix}\"{clean}\"*");
+            }
         }
         return parts.Count > 0 ? string.Join(" AND ", parts) : null;
     }
@@ -1060,6 +1131,7 @@ public sealed class DatabaseService
                     var normTerm = CountryLocalizationService.NormalizeSearchFieldText(rawTerms[i]);
                     if (string.IsNullOrEmpty(normTerm))
                         normTerm = CountryLocalizationService.NormalizeSearchText(rawTerms[i]);
+                    var diacriticVariants = ExpandDiacriticSearchVariants(normTerm);
                     var matchingCodes = CountryLocalizationService.FindMatchingCountryCodes(rawTerms[i]);
 
                     var subClauses = new List<string>();
@@ -1068,6 +1140,12 @@ public sealed class DatabaseService
                         case SearchField.Name:
                             subClauses.Add($"s.name_lower LIKE {pRaw}");
                             subClauses.Add($"s.name_norm LIKE {pNorm}");
+                            for (var vIdx = 1; vIdx < diacriticVariants.Count; vIdx++)
+                            {
+                                var vp = $"$qv{i}_{vIdx}";
+                                subClauses.Add($"s.name_norm LIKE {vp}");
+                                targetParams.Add((vp, $"%{diacriticVariants[vIdx]}%"));
+                            }
                             break;
                         case SearchField.Country:
                             subClauses.Add($"LOWER(s.country) LIKE {pRaw}");
@@ -1088,10 +1166,22 @@ public sealed class DatabaseService
                             subClauses.Add($"LOWER(s.city) LIKE {pRaw}");
                             subClauses.Add($"s.city_norm LIKE {pNorm}");
                             subClauses.Add($"LOWER(s.state) LIKE {pRaw}");
+                            for (var vIdx = 1; vIdx < diacriticVariants.Count; vIdx++)
+                            {
+                                var vp = $"$qv{i}_{vIdx}";
+                                subClauses.Add($"s.city_norm LIKE {vp}");
+                                targetParams.Add((vp, $"%{diacriticVariants[vIdx]}%"));
+                            }
                             break;
                         case SearchField.Genre:
                             subClauses.Add($"LOWER(s.tags) LIKE {pRaw}");
                             subClauses.Add($"s.tags_norm LIKE {pNorm}");
+                            for (var vIdx = 1; vIdx < diacriticVariants.Count; vIdx++)
+                            {
+                                var vp = $"$qv{i}_{vIdx}";
+                                subClauses.Add($"s.tags_norm LIKE {vp}");
+                                targetParams.Add((vp, $"%{diacriticVariants[vIdx]}%"));
+                            }
                             break;
                         case SearchField.Language:
                             subClauses.Add($"LOWER(s.language) LIKE {pRaw}");
@@ -1107,6 +1197,13 @@ public sealed class DatabaseService
                             subClauses.Add($"s.search_blob LIKE {pNorm}");
                             subClauses.Add($"s.name_norm LIKE {pNorm}");
                             subClauses.Add($"s.name_lower LIKE {pRaw}");
+                            for (var vIdx = 1; vIdx < diacriticVariants.Count; vIdx++)
+                            {
+                                var vp = $"$qv{i}_{vIdx}";
+                                subClauses.Add($"s.search_blob LIKE {vp}");
+                                subClauses.Add($"s.name_norm LIKE {vp}");
+                                targetParams.Add((vp, $"%{diacriticVariants[vIdx]}%"));
+                            }
                             if (matchingCodes.Count > 0)
                             {
                                 var codeParams = new List<string>(matchingCodes.Count);
@@ -1951,13 +2048,22 @@ public sealed class DatabaseService
         }
     }
 
-    public async Task<List<RadioStation>> GetFavoritesAsync(string? categoryId = null, CancellationToken ct = default)
+    public Task<List<RadioStation>> GetFavoritesAsync(string? categoryId = null, CancellationToken ct = default)
+        => GetFavoritesAsync(categoryId, FavoriteSortMode.Manual, ct);
+
+    public async Task<List<RadioStation>> GetFavoritesAsync(string? categoryId, FavoriteSortMode sortMode, CancellationToken ct = default)
     {
         return await Task.Run(() =>
         {
             using var conn = CreateConnection();
             using var cmd = conn.CreateCommand();
             var filter = string.IsNullOrWhiteSpace(categoryId) ? string.Empty : "WHERE f.category_id = $catId";
+            var orderSql = sortMode switch
+            {
+                FavoriteSortMode.AddedNewestFirst => "ORDER BY f.added_at_utc DESC, f.sort_order ASC",
+                FavoriteSortMode.AddedOldestFirst => "ORDER BY f.added_at_utc ASC, f.sort_order ASC",
+                _ => "ORDER BY f.sort_order ASC, f.added_at_utc ASC"
+            };
             cmd.CommandText = $"""
                 SELECT
                     f.station_uuid,
@@ -1990,7 +2096,7 @@ public sealed class DatabaseService
                 LEFT JOIN stations s ON s.station_uuid = f.station_uuid
                 LEFT JOIN favorite_categories c ON c.id = f.category_id
                 {filter}
-                ORDER BY f.sort_order ASC, f.added_at_utc ASC;
+                {orderSql};
                 """;
             if (!string.IsNullOrWhiteSpace(categoryId))
                 cmd.Parameters.AddWithValue("$catId", categoryId);
@@ -2005,8 +2111,95 @@ public sealed class DatabaseService
                 st.FavoriteCategoryName = reader.GetString(25);
                 list.Add(st);
             }
+
+            if (sortMode is FavoriteSortMode.NameAsc or FavoriteSortMode.NameDesc)
+            {
+                var comparer = StringComparer.Create(
+                    System.Globalization.CultureInfo.GetCultureInfo("sr-Latn-RS"),
+                    ignoreCase: true);
+                list.Sort((a, b) =>
+                {
+                    var cmp = comparer.Compare(a.Name ?? string.Empty, b.Name ?? string.Empty);
+                    return sortMode == FavoriteSortMode.NameAsc ? cmp : -cmp;
+                });
+            }
+
             return list;
         }, ct);
+    }
+
+    public async Task<int> ClearAllFavoritesAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                var uuids = new List<string>();
+                using (var sel = conn.CreateCommand())
+                {
+                    sel.Transaction = tx;
+                    sel.CommandText = "SELECT station_uuid FROM favorites;";
+                    using var r = sel.ExecuteReader();
+                    while (r.Read())
+                        uuids.Add(r.GetString(0));
+                }
+
+                if (uuids.Count == 0)
+                {
+                    tx.Commit();
+                    return 0;
+                }
+
+                using (var archiveCmd = conn.CreateCommand())
+                {
+                    archiveCmd.Transaction = tx;
+                    archiveCmd.CommandText = """
+                        INSERT INTO deleted_favorites_history (
+                            station_uuid, category_id, snapshot_name, snapshot_url, snapshot_country,
+                            snapshot_country_code, snapshot_city, snapshot_tags, snapshot_language,
+                            snapshot_codec, snapshot_bitrate, deleted_at_utc
+                        )
+                        SELECT
+                            f.station_uuid,
+                            f.category_id,
+                            COALESCE(NULLIF(s.name, ''), f.snapshot_name),
+                            COALESCE(NULLIF(s.url_resolved, ''), NULLIF(s.url, ''), f.snapshot_url),
+                            COALESCE(NULLIF(s.country, ''), f.snapshot_country),
+                            COALESCE(NULLIF(s.country_code, ''), f.snapshot_country_code, ''),
+                            COALESCE(NULLIF(s.city, ''), f.snapshot_city),
+                            COALESCE(NULLIF(s.tags, ''), f.snapshot_tags),
+                            COALESCE(NULLIF(s.language, ''), f.snapshot_language),
+                            COALESCE(NULLIF(s.codec, ''), f.snapshot_codec),
+                            COALESCE(s.bitrate, f.snapshot_bitrate, 0),
+                            $deletedUtc
+                        FROM favorites f
+                        LEFT JOIN stations s ON s.station_uuid = f.station_uuid;
+                        """;
+                    archiveCmd.Parameters.AddWithValue("$deletedUtc", DateTime.UtcNow.ToString("O"));
+                    try { archiveCmd.ExecuteNonQuery(); } catch { }
+                }
+
+                int removed;
+                using (var del = conn.CreateCommand())
+                {
+                    del.Transaction = tx;
+                    del.CommandText = "DELETE FROM favorites;";
+                    removed = del.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                _statsCache = null;
+                return removed;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     public async Task<bool> IsFavoriteAsync(string stationUuid, string? streamUrl = null, CancellationToken ct = default)

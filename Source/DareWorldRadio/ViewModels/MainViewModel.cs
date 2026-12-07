@@ -99,6 +99,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public LocalizationService Loc => _loc;
     public SettingsService SettingsService => _settings;
     public DatabaseService DatabaseService => _db;
+    public RadioPlayerService PlayerService => _player;
     public RadioBrowserApiService ApiService => _api;
     public RecordingService RecordingService => _recorder;
     public UpdateService UpdateService => _updater;
@@ -126,6 +127,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string, string?>? SaveFavoritesFileRequested;
     public event Func<string?>? OpenFavoritesFileRequested;
     public event EventHandler? OpenSubmitStationRequested;
+    public event EventHandler? OpenEqualizerDialogRequested;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
     public BulkObservableCollection<RadioStation> Stations { get; } = new();
@@ -153,10 +155,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<FavoriteCategory> FavoriteCategories { get; } = new();
     public ObservableCollection<FavoriteCategory> AssignableCategories { get; } = new();
     public ObservableCollection<DeletedFavoriteEntry> DeletedFavorites { get; } = new();
+    public ObservableCollection<OptionItem<FavoriteSortMode>> FavoriteSortOptions { get; } = new();
 
+    [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortOption;
     [ObservableProperty] private DeletedFavoriteEntry? _selectedDeletedFavorite;
     [ObservableProperty] private bool _isDeletedFavoritesPanelVisible;
     public bool HasDeletedFavorites => DeletedFavorites.Count > 0;
+
+    public bool ShowEmptyStationListNotice => IsStationBrowseView && !IsLoadingContent && Stations.Count == 0;
+    public string EmptyStationListMessage
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                return _loc.Format("Search_NoResultsMessage", SearchText.Trim());
+            if (ActiveSection == NavigationSection.Favorites)
+                return _loc["Fav_EmptyMessage"];
+            return _loc["Search_NoStationsInView"];
+        }
+    }
 
     // History
     public ObservableCollection<ListeningHistoryEntry> HistoryEntries { get; } = new();
@@ -411,7 +428,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         BuildNavigationItems();
         RebuildSearchFieldOptions();
         RebuildSortOptions();
+        RebuildFavoriteSortOptions();
         RebuildRecordingOptions();
+        Stations.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShowEmptyStationListNotice));
+            OnPropertyChanged(nameof(EmptyStationListMessage));
+        };
         SelectedNavItem = NavigationItems[0];
 
         _player.StateChanged += OnPlayerStateChanged;
@@ -586,6 +609,45 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _suppressFilterReload = false;
     }
 
+    private void RebuildFavoriteSortOptions()
+    {
+        var currentFavSort = SelectedFavoriteSortOption?.Value ?? _settings.Current.FavoriteSortMode;
+        FavoriteSortOptions.Clear();
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedNewestFirst, _loc["Fav_Sort_NewestFirst"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedOldestFirst, _loc["Fav_Sort_OldestFirst"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameAsc, _loc["Fav_Sort_NameAsc"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameDesc, _loc["Fav_Sort_NameDesc"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.Manual, _loc["Fav_Sort_Manual"]));
+        _suppressFavoriteCategoryReload = true;
+        SelectedFavoriteSortOption = FavoriteSortOptions.FirstOrDefault(o => o.Value == currentFavSort) ?? FavoriteSortOptions[0];
+        _suppressFavoriteCategoryReload = false;
+    }
+
+    partial void OnSelectedFavoriteSortOptionChanged(OptionItem<FavoriteSortMode>? value)
+    {
+        if (value is null || _suppressFavoriteCategoryReload) return;
+        if (_settings.Current.FavoriteSortMode != value.Value)
+        {
+            _settings.Current.FavoriteSortMode = value.Value;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+        if (!_isInitializing)
+        {
+            _ = RefreshStatsAndHomeAsync();
+            if (ActiveSection == NavigationSection.Favorites)
+            {
+                _ = LoadFavoritesListAsync();
+            }
+            _a11y.Announce($"{_loc["Fav_SortLabel"]}: {value.DisplayName}");
+        }
+    }
+
+    partial void OnIsLoadingContentChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowEmptyStationListNotice));
+        OnPropertyChanged(nameof(EmptyStationListMessage));
+    }
+
     private void RebuildRecordingOptions()
     {
         var currentFormat = SelectedRecordingFormat?.Value ?? _settings.Current.RecordingFormat;
@@ -694,7 +756,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             RebuildSearchFieldOptions();
             RebuildSortOptions();
+            RebuildFavoriteSortOptions();
             RebuildRecordingOptions();
+            OnPropertyChanged(nameof(EmptyStationListMessage));
             OnPropertyChanged(nameof(PrimaryFacetHeader));
             OnPropertyChanged(nameof(SecondaryFacetHeader));
             OnPropertyChanged(nameof(StationListAccessibleName));
@@ -2464,7 +2528,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var stats = await _db.GetStatsAsync();
         var popular = await _db.QueryStationsAsync(new StationQuery { SortBy = StationSortBy.Popularity, Page = 1, PageSize = 15 });
         var recent = await _db.GetRecentlyPlayedStationsAsync(15);
-        var favs = await _db.GetFavoritesAsync();
+        var favs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
 
         RunOnUi(() =>
         {
@@ -2545,7 +2609,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var loadId = Interlocked.Increment(ref _favoritesLoadVersion);
         var catId = SelectedFavoriteCategory?.Id;
-        var favs = await _db.GetFavoritesAsync(string.IsNullOrWhiteSpace(catId) ? null : catId);
+        var favs = await _db.GetFavoritesAsync(
+            string.IsNullOrWhiteSpace(catId) ? null : catId,
+            _settings.Current.FavoriteSortMode);
         if (Volatile.Read(ref _favoritesLoadVersion) != loadId) return;
 
         if (!string.IsNullOrWhiteSpace(SearchText))
@@ -2556,7 +2622,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 var blob = CountryLocalizationService.BuildSearchBlob(
                     s.Name, s.CountryCode, s.Country, s.City, s.State, s.Continent, s.Tags, s.Language, s.Codec);
-                return terms.All(t => blob.Contains(t, StringComparison.Ordinal));
+                return terms.All(t =>
+                {
+                    var variants = DatabaseService.ExpandDiacriticSearchVariants(t);
+                    return variants.Any(v => blob.Contains(v, StringComparison.Ordinal));
+                });
             }).ToList();
         }
 
@@ -2641,6 +2711,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenSubmitStation()
     {
         OpenSubmitStationRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void OpenEqualizer()
+    {
+        OpenEqualizerDialogRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task PlayStationFromSubmissionAsync(StationSubmissionItem item)
@@ -2756,16 +2832,80 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task ToggleCurrentFavoriteAsync() => await ToggleFavoriteAsync(CurrentStation);
 
     [RelayCommand]
+    public async Task ClearAllFavoritesAsync()
+    {
+        var existing = await _db.GetFavoritesAsync();
+        if (existing.Count == 0)
+        {
+            var emptyMsg = _loc["Fav_EmptyMessage"];
+            ShowNotification(emptyMsg, isError: false);
+            _a11y.Announce(emptyMsg);
+            return;
+        }
+
+        if (ConfirmRequested is not null)
+        {
+            var prompt = _loc.Format("Fav_ClearAllConfirm", existing.Count);
+            if (!ConfirmRequested.Invoke(prompt))
+                return;
+        }
+
+        var removed = await _db.ClearAllFavoritesAsync();
+        RunOnUi(() =>
+        {
+            foreach (var s in Stations) s.IsFavorite = false;
+            foreach (var s in CustomStations) s.IsFavorite = false;
+            foreach (var s in HomePopularStations) s.IsFavorite = false;
+            foreach (var s in HomeRecentStations) s.IsFavorite = false;
+            HomeFavoriteStations.Clear();
+            if (CurrentStation is not null)
+            {
+                CurrentStation.IsFavorite = false;
+                IsCurrentStationFavorite = false;
+            }
+        });
+
+        await LoadFavoriteCategoriesAsync();
+        await RefreshStatsAndHomeAsync();
+        if (ActiveSection == NavigationSection.Favorites)
+        {
+            await LoadFavoritesListAsync();
+        }
+
+        var msg = _loc.Format("Fav_ClearAllDone", removed);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    private void SwitchFavoritesSortToManual()
+    {
+        if (_settings.Current.FavoriteSortMode != FavoriteSortMode.Manual)
+        {
+            _settings.Current.FavoriteSortMode = FavoriteSortMode.Manual;
+            try { _settings.Save(_settings.Current); } catch { }
+        }
+        var manualOpt = FavoriteSortOptions.FirstOrDefault(o => o.Value == FavoriteSortMode.Manual);
+        if (manualOpt is not null && SelectedFavoriteSortOption?.Value != FavoriteSortMode.Manual)
+        {
+            _suppressFavoriteCategoryReload = true;
+            SelectedFavoriteSortOption = manualOpt;
+            _suppressFavoriteCategoryReload = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task MoveFavoriteUpAsync()
     {
         if (ActiveSection != NavigationSection.Favorites || SelectedStation is null) return;
         var idx = Stations.IndexOf(SelectedStation);
         if (idx <= 0) return;
 
+        SwitchFavoritesSortToManual();
         var st = SelectedStation;
         Stations.Move(idx, idx - 1);
         SelectedStation = st;
         await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        await RefreshStatsAndHomeAsync();
         _a11y.Announce($"{_loc["Btn_MoveUp"]}: {st.Name}");
     }
 
@@ -2776,10 +2916,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var idx = Stations.IndexOf(SelectedStation);
         if (idx < 0 || idx >= Stations.Count - 1) return;
 
+        SwitchFavoritesSortToManual();
         var st = SelectedStation;
         Stations.Move(idx, idx + 1);
         SelectedStation = st;
         await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        await RefreshStatsAndHomeAsync();
         _a11y.Announce($"{_loc["Btn_MoveDown"]}: {st.Name}");
     }
 

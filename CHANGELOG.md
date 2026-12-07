@@ -4,6 +4,26 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.1.0] — 2026-12-07
+
+### Napredni stvarni 10-opsežni ekvilajzer, Bluetooth kontrola sa zaključanog ekrana (Android), napredno sortiranje omiljenih i pametnija pretraga (Windows + Android)
+- **Stvarni 10-opsežni ekvilajzer i zvučni efekti (Windows + Android):**
+  - 10 frekvencijskih opsega (`31 Hz, 62 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz, 16 kHz`, `-12 dB` do `+12 dB`), Pretpojačanje (Preamp), Bas/Srednji/Visoki tonovi, **18 gotovih profila zvuka** (*Normal, Pop, Rock, Jazz, Classical, Dance, Electronic, Hip-Hop, Bass Boost, Deep Bass, Vocal, Treble Boost, Acoustic, Podcast, Speech, Radio, Soft, Loudness*) i vraćanje na fabrička podešavanja.
+  - **Više ličnih imenovanih profila** (*Moj radio*, *Jak bas*, *Čist govor*...) sa čuvanjem, učitavanjem, brisanjem i pamćenjem aktivnog profila.
+  - Napredni efekti: **Bass Boost**, **Virtual Surround**, **Loudness**, **Balans (Levo/Desno)** i **Mono / Stereo** režim — prava DSP obrada zvuka direktno u aplikaciji (`LibVLC` 10-band EQ + `stereo_widen` + `remap` + per-process WASAPI balans na Windows-u; `DynamicsProcessing` 10-band PreEq + `RadioAudioDspProcessor` na Android-u).
+  - Potpuna pristupačnost za **NVDA, JAWS, Narrator** (prečica `Ctrl+E` + dugme **Ekvilajzer** u gornjoj traci) i **Android TalkBack** (`-1 dB` / `+1 dB` dugmići pored svakog opsega).
+- **Napredno sortiranje i lakše upravljanje omiljenim stanicama (Windows + Android):**
+  - 5 režima sortiranja (*Poslednja dodata prvo, Prva dodata prvo, Azbučno A–Š, Obrnuto azbučno Š–A, Ručni redosled*) sa automatskim pamćenjem izbora.
+  - Direktno dugme za uklanjanje stanice i opcija **„Obriši sve omiljene stanice“** sa obaveznom potvrdom i 30-dnevnom arhivom za oporavak.
+- **Pametnija pretraga bez dijakritika (Windows + Android):**
+  - Brza pretraga po nazivu, državi, gradu i žanru sa prepoznavanjem `č, ć, š, ž, đ` uključujući `d` ↔ `dj` ↔ `đ` i ćirilicu/latinicu (npr. `dorde` pronalazi *Radio Đorđe Balašević*), uz jasno obaveštenje kada nema rezultata.
+- **Ispravljena Android Bluetooth kontrola sa zaključanog ekrana:**
+  - Registrovan `MediaButtonReceiver`, dodat `RadioSessionForwardingPlayer` sa `REPEAT_MODE_ALL` i proširen red na 500 stanica — prelazak na sledeću/prethodnu stanicu i Play/Pause sada rade pouzdano sa Bluetooth zvučnika i slušalica bez otključavanja telefona.
+- **Stabilniji audio motor (Windows + Android):** unapređeno baferovanje strima, manje prekida i strogo zaustavljanje prethodnog strima pre pokretanja novog.
+- **Zajednički katalog (63.247 stanica):** dodate proverene srpske stanice (*Radio 014 Valjevo, Radio 4 Bajina Bašta, Radio Đorđe Balašević, Radio 12 Kruševac, Radio Bum 018 Niš, Focus Radio Beograd, Focus Folk Radio Beograd, Radio AS Šabac*).
+
+---
+
 ## [3.0.0] — 2026-12-07
 
 ### Ujedinjeno izdanje Windows + Android 3.0.0: Zajednički centralni katalog, sistem predlaganja stanica bez servera, Istorija obrisanih omiljenih i reorganizovana Android podešavanja

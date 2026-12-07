@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.0.0"
+        Title="Dare World Radio 3.1.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -184,6 +184,11 @@
                                    AutomationProperties.HeadingLevel="Level1"/>
 
                         <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="HeaderEqualizerButton"
+                                    Content="{Binding Loc[Eq_Btn_Open]}"
+                                    Command="{Binding OpenEqualizerCommand}"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_Open]}"/>
                             <Button x:Name="HeaderRecordButton"
                                     Content="{Binding Loc[Rec_Menu_StartStop]}"
                                     Command="{Binding ToggleRecordingCommand}"
@@ -764,31 +769,44 @@
                         <WrapPanel Orientation="Horizontal">
                             <Label Content="{Binding Loc[Col_Category]}" Target="{Binding ElementName=FavoriteCategoryComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                             <ComboBox x:Name="FavoriteCategoryComboBox"
-                                      Width="180"
+                                      Width="165"
                                       ItemsSource="{Binding FavoriteCategories}"
                                       SelectedItem="{Binding SelectedFavoriteCategory}"
                                       DisplayMemberPath="DisplayNameWithCount"
                                       Margin="0,2,8,2"
                                       AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
+                            <Label Content="{Binding Loc[Fav_SortLabel]}" Target="{Binding ElementName=FavoriteSortComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <ComboBox x:Name="FavoriteSortComboBox"
+                                      Width="195"
+                                      ItemsSource="{Binding FavoriteSortOptions}"
+                                      SelectedItem="{Binding SelectedFavoriteSortOption}"
+                                      Margin="0,2,10,2"
+                                      AutomationProperties.Name="{Binding Loc[Fav_SortLabel]}"/>
                             <Button Content="{Binding Loc[Btn_NewCategory]}" Command="{Binding CreateFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_NewCategory]}"/>
                             <Button Content="{Binding Loc[Btn_RenameCategory]}" Command="{Binding RenameFavoriteCategoryCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_RenameCategory]}"/>
-                            <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
                             <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
-                            <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
-                            <ComboBox Width="150"
+                            <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
+                            <ComboBox Width="145"
                                       ItemsSource="{Binding AssignableCategories}"
                                       SelectedItem="{Binding TargetAssignCategory}"
                                       DisplayMemberPath="Name"
                                       Margin="0,2,6,2"
                                       AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
-                            <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,12,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
+                            <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
                             <Button Content="{Binding Loc[Favorites_Export]}" Command="{Binding ExportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Export]}"/>
                             <Button Content="{Binding Loc[Favorites_Import]}" Command="{Binding ImportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Import]}"/>
                             <Button x:Name="FavoritesDeletedHistoryButton"
                                     Content="{Binding Loc[Fav_Btn_DeletedHistory]}"
                                     Command="{Binding ToggleDeletedFavoritesHistoryCommand}"
-                                    Margin="0,2,0,2"
+                                    Margin="0,2,8,2"
                                     AutomationProperties.Name="{Binding Loc[Fav_Btn_DeletedHistory]}"/>
+                            <Button x:Name="ClearAllFavoritesButton"
+                                    Content="{Binding Loc[Fav_Btn_ClearAll]}"
+                                    Command="{Binding ClearAllFavoritesCommand}"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Margin="0,2,0,2"
+                                    AutomationProperties.Name="{Binding Loc[Fav_Btn_ClearAll]}"/>
                         </WrapPanel>
 
                         <!-- Deleted Favorites History Panel (30-day retention, Restore or Permanently Delete) -->
@@ -1019,6 +1037,22 @@
                                     <TextBlock Grid.Column="4" Text="★" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
 
+                                <!-- Clear Empty Search / Empty List Notice -->
+                                <Border x:Name="EmptyStationListBanner"
+                                        DockPanel.Dock="Top"
+                                        Background="{DynamicResource CardAltBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrushColor}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="16,14"
+                                        Visibility="{Binding ShowEmptyStationListNotice, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding EmptyStationListMessage}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               HorizontalAlignment="Center"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                </Border>
+
                                 <ListBox x:Name="StationsListBox"
                                          ItemsSource="{Binding Stations}"
                                          SelectedItem="{Binding SelectedStation, Mode=TwoWay}"
@@ -1122,19 +1156,33 @@
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                                 <TextBlock Grid.Column="3" Text="{Binding DisplayFormat}" FlowDirection="LeftToRight" TextTrimming="CharacterEllipsis" Margin="6,0"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                                <TextBlock Grid.Column="4" HorizontalAlignment="Center"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Text" Value="☆"/>
+                                                <Button Grid.Column="4"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Padding="6,1"
+                                                        MinWidth="34"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        IsTabStop="False"
+                                                        Cursor="Hand"
+                                                        Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Content" Value="☆"/>
+                                                            <Setter Property="ToolTip" Value="{Binding DataContext.Loc[Btn_AddFavorite], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                            <Setter Property="AutomationProperties.Name" Value="{Binding DataContext.Loc[Btn_AddFavorite], RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                                    <Setter Property="Text" Value="★"/>
+                                                                    <Setter Property="Content" Value="★"/>
+                                                                    <Setter Property="ToolTip" Value="{Binding DataContext.Loc[Btn_RemoveFavorite], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                    <Setter Property="AutomationProperties.Name" Value="{Binding DataContext.Loc[Btn_RemoveFavorite], RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
+                                                    </Button.Style>
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
