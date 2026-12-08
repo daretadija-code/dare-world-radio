@@ -27,12 +27,10 @@
         <!-- Modal UIA Live Regions so NVDA & JAWS announce the completion/error message immediately -->
         <TextBlock x:Name="ResultLivePoliteText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Polite"
-                   AutomationProperties.Name="{Binding [A11y_StatusLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Polite"/>
         <TextBlock x:Name="ResultLiveAssertiveText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Assertive"
-                   AutomationProperties.Name="{Binding [A11y_AlertLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Assertive"/>
 
         <!-- Icon + Primary Message -->
         <Grid Grid.Row="0" Margin="0,0,0,12">

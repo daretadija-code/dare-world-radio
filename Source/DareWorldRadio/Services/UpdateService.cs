@@ -108,7 +108,9 @@ public sealed class UpdateService : IDisposable
     public const string RepoName = "dare-world-radio";
     public const string OfficialRepoUrl = "https://github.com/daretadija-code/dare-world-radio";
     public const string OfficialLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest";
+    public const string OfficialAndroidLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio-android/releases/latest";
     public const string OfficialLatestReleaseApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases/latest";
+    public const string OfficialReleasesListApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases?per_page=15";
     public const string ActiveUpdateMutexName = @"Local\DareWorldRadio_Updater_Active_Lock";
     public const string InnoAppId = "{8D6B4A31-5E10-4D2B-A9A5-1F7C20260100}";
 
@@ -601,46 +603,84 @@ public sealed class UpdateService : IDisposable
             _log.Info($"Checking GitHub Releases for updates (current={CurrentVersion}, portable={IsPortableMode})...");
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(18));
 
-            using var req = new HttpRequestMessage(HttpMethod.Get, OfficialLatestReleaseApiUrl);
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
-            if (!resp.IsSuccessStatusCode)
+            UpdateReleaseInfo? bestRelease = null;
+            string? lastHttpError = null;
+
+            // 1. Primary: GitHub Releases latest endpoint (no-cache so proxies never serve stale release metadata)
+            try
             {
-                var status = (int)resp.StatusCode;
-                _log.Warn($"GitHub update check returned HTTP {status}.");
+                using var req = new HttpRequestMessage(HttpMethod.Get, OfficialLatestReleaseApiUrl);
+                req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
+                    var candidate = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, allowSmallPatchZip: false, timeoutCts.Token);
+                    if (candidate is not null)
+                        bestRelease = candidate;
+                }
+                else
+                {
+                    lastHttpError = $"HTTP {(int)resp.StatusCode}";
+                    _log.Warn($"GitHub /releases/latest returned {lastHttpError}.");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastHttpError = ex.Message;
+                _log.Warn("GitHub /releases/latest request failed; trying releases list.", ex);
+            }
+
+            // 2. Cross-check recent releases list so even if 'latest' flag lags or a newer stable tag exists, we never miss it
+            try
+            {
+                using var listReq = new HttpRequestMessage(HttpMethod.Get, OfficialReleasesListApiUrl);
+                listReq.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+                using var listResp = await _http.SendAsync(listReq, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
+                if (listResp.IsSuccessStatusCode)
+                {
+                    var listJson = await listResp.Content.ReadAsStringAsync(timeoutCts.Token);
+                    var fromList = await ParseHighestStableReleaseFromListAsync(listJson, IsPortableMode, CurrentVersion, timeoutCts.Token);
+                    if (fromList is not null &&
+                        (bestRelease is null || IsNewerVersion(bestRelease.Version, fromList.Version)))
+                    {
+                        bestRelease = fromList;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.Warn("GitHub /releases list cross-check skipped.", ex);
+            }
+
+            // 3. Rate-limit-free fallback via github.com/.../releases/latest redirect (zero API quota)
+            if (bestRelease is null)
+            {
+                bestRelease = await TryResolveReleaseFromLatestRedirectAsync(IsPortableMode, CurrentVersion, timeoutCts.Token);
+            }
+
+            if (bestRelease is null)
+            {
                 return new UpdateCheckResult
                 {
                     Success = false,
                     CurrentVersion = CurrentVersion,
-                    ErrorKey = "Update_Err_CheckFailed",
-                    ErrorDetail = $"HTTP {status}"
+                    ErrorKey = lastHttpError is not null ? "Update_Err_CheckFailed" : "Update_Err_InvalidRelease",
+                    ErrorDetail = lastHttpError
                 };
             }
 
-            var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
-            // Always prefer the complete silent Setup.exe installer for installed Windows editions
-            // so .NET runtime / NuGet DLLs and .deps.json are always 100% synchronized.
-            var release = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, allowSmallPatchZip: false, timeoutCts.Token);
-            if (release is null)
-            {
-                return new UpdateCheckResult
-                {
-                    Success = false,
-                    CurrentVersion = CurrentVersion,
-                    ErrorKey = "Update_Err_InvalidRelease"
-                };
-            }
-
-            var isNewer = IsNewerVersion(CurrentVersion, release.Version);
-            _log.Info($"Update check complete: current={CurrentVersion}, latest={release.Version}, kind={release.UpdateKind}, mode={release.DeliveryMode}, updateAvailable={isNewer}");
+            var isNewer = IsNewerVersion(CurrentVersion, bestRelease.Version);
+            _log.Info($"Update check complete: current={CurrentVersion}, latest={bestRelease.Version}, kind={bestRelease.UpdateKind}, mode={bestRelease.DeliveryMode}, updateAvailable={isNewer}");
 
             return new UpdateCheckResult
             {
                 Success = true,
                 IsUpdateAvailable = isNewer,
                 CurrentVersion = CurrentVersion,
-                LatestRelease = release
+                LatestRelease = bestRelease
             };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -683,6 +723,91 @@ public sealed class UpdateService : IDisposable
         finally
         {
             Interlocked.Exchange(ref _isBusyFlag, 0);
+        }
+    }
+
+    public async Task<UpdateReleaseInfo?> ParseHighestStableReleaseFromListAsync(
+        string jsonArray,
+        bool isPortableMode,
+        string currentVersion,
+        CancellationToken ct = default)
+    {
+        using var doc = JsonDocument.Parse(jsonArray);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            return null;
+
+        UpdateReleaseInfo? highest = null;
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var dEl) && dEl.ValueKind == JsonValueKind.True) continue;
+            if (item.TryGetProperty("prerelease", out var pEl) && pEl.ValueKind == JsonValueKind.True) continue;
+            var tag = item.TryGetProperty("tag_name", out var tEl) ? tEl.GetString() ?? string.Empty : string.Empty;
+            if (string.IsNullOrWhiteSpace(tag) || tag.Contains('-')) continue;
+
+            var candidate = await ParseReleaseJsonAsync(item.GetRawText(), isPortableMode, currentVersion, allowSmallPatchZip: false, ct);
+            if (candidate is null) continue;
+            if (highest is null || IsNewerVersion(highest.Version, candidate.Version))
+                highest = candidate;
+        }
+        return highest;
+    }
+
+    private async Task<UpdateReleaseInfo?> TryResolveReleaseFromLatestRedirectAsync(
+        bool isPortableMode,
+        string currentVersion,
+        CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, OfficialLatestReleasePageUrl);
+            req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            var finalUri = resp.RequestMessage?.RequestUri;
+            if (!resp.IsSuccessStatusCode || finalUri is null)
+                return null;
+
+            const string marker = "/releases/tag/";
+            var path = finalUri.AbsolutePath;
+            var idx = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) return null;
+
+            var tagName = path[(idx + marker.Length)..].Trim('/');
+            if (!TryParseVersion(tagName, out var parsedVer))
+                return null;
+
+            var versionStr = $"{parsedVer.Major}.{parsedVer.Minor}.{parsedVer.Build}";
+            var fileName = isPortableMode
+                ? $"Dare.World.Radio.{versionStr}.Portable.zip"
+                : $"Dare.World.Radio.{versionStr}.Setup.exe";
+            var downloadUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{tagName}/{fileName}";
+            var shaUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{tagName}/SHA256SUMS.txt";
+
+            var expectedSha = string.Empty;
+            try
+            {
+                var sums = await _http.GetStringAsync(shaUrl, ct);
+                expectedSha = ExtractSha256FromText(sums, fileName) ?? string.Empty;
+            }
+            catch { }
+
+            return new UpdateReleaseInfo
+            {
+                TagName = tagName,
+                Version = versionStr,
+                ReleaseName = $"Dare World Radio {versionStr}",
+                ReleaseNotes = string.Empty,
+                HtmlUrl = finalUri.ToString(),
+                UpdateKind = ClassifyUpdateKind(currentVersion, versionStr),
+                DeliveryMode = isPortableMode ? UpdateDeliveryMode.PortableZip : UpdateDeliveryMode.SilentInstaller,
+                PackageFileName = fileName,
+                PackageDownloadUrl = downloadUrl,
+                ExpectedSha256 = expectedSha
+            };
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Fallback releases/latest redirect check failed.", ex);
+            return null;
         }
     }
 

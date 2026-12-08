@@ -42,6 +42,8 @@ public partial class App : System.Windows.Application
 
         var updatedFromVersion = ExtractNamedArg(e.Args, "--updated-from");
         var updatedToVersion = ExtractNamedArg(e.Args, "--updated-to");
+        var deepLinkArg = e.Args.FirstOrDefault(a =>
+            a.StartsWith($"{StationShareService.DeepLinkScheme}://", StringComparison.OrdinalIgnoreCase));
         var isPostUpdateRelaunch = !string.IsNullOrWhiteSpace(updatedFromVersion);
 
         try
@@ -73,11 +75,22 @@ public partial class App : System.Windows.Application
             // 2. Enforce strict single-instance policy (prevents two instances from running simultaneously)
             if (!TryAcquireSingleInstanceMutex(isPostUpdateRelaunch: isPostUpdateRelaunch))
             {
+                if (!string.IsNullOrWhiteSpace(deepLinkArg))
+                {
+                    try
+                    {
+                        var dlFile = System.IO.Path.Combine(_paths.DataDirectory, "pending_deeplink.txt");
+                        System.IO.File.WriteAllText(dlFile, deepLinkArg);
+                    }
+                    catch { }
+                }
                 _log.Info("Second instance detected; activating existing Dare World Radio window and exiting.");
                 SignalExistingInstanceToActivate();
                 Shutdown(0);
                 return;
             }
+
+            StationShareService.TryRegisterPerUserProtocolHandler(_log);
 
             _log.Info($"Starting Dare World Radio {LicenseContentProvider.AppVersion} (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
 
@@ -104,7 +117,8 @@ public partial class App : System.Windows.Application
             _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _voice, _settings, _loc, _a11y, _theme, _log, _navState)
             {
                 UpdatedFromVersion = updatedFromVersion,
-                UpdatedToVersion = updatedToVersion
+                UpdatedToVersion = updatedToVersion,
+                PendingDeepLinkUri = deepLinkArg
             };
 
             var startMinimized = _settings.Current.StartMinimized ||
@@ -289,7 +303,27 @@ public partial class App : System.Windows.Application
                         var signaled = WaitHandle.WaitAny(handles);
                         if (signaled == 0 && !ct.IsCancellationRequested)
                         {
-                            Dispatcher.BeginInvoke(() => mainWindow.RestoreAndActivate());
+                            Dispatcher.BeginInvoke(() =>
+                            {
+                                mainWindow.RestoreAndActivate();
+                                if (_paths is not null && _mainViewModel is not null)
+                                {
+                                    try
+                                    {
+                                        var dlFile = System.IO.Path.Combine(_paths.DataDirectory, "pending_deeplink.txt");
+                                        if (System.IO.File.Exists(dlFile))
+                                        {
+                                            var pendingUri = System.IO.File.ReadAllText(dlFile).Trim();
+                                            System.IO.File.Delete(dlFile);
+                                            if (!string.IsNullOrWhiteSpace(pendingUri))
+                                            {
+                                                _ = _mainViewModel.OpenDeepLinkAsync(pendingUri);
+                                            }
+                                        }
+                                    }
+                                    catch { }
+                                }
+                            });
                         }
                         else
                         {

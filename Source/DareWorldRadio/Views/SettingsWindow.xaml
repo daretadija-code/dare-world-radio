@@ -21,15 +21,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Modal UIA Live Regions so NVDA and JAWS announce shortcut/save feedback immediately -->
+        <!-- Modal UIA Live Regions (no static AutomationProperties.Name so UIA speaks actual text only) -->
         <TextBlock x:Name="SettingsLivePoliteText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Polite"
-                   AutomationProperties.Name="{Binding Loc[A11y_StatusLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Polite"/>
         <TextBlock x:Name="SettingsLiveAssertiveText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Assertive"
-                   AutomationProperties.Name="{Binding Loc[A11y_AlertLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Assertive"/>
 
         <!-- Single-Row Scrollable TabControl (NEVER wraps/reorders rows; strict Left/Right 1..10 navigation) -->
         <TabControl x:Name="SettingsTabControl"
@@ -415,8 +413,56 @@
                                    Text="{Binding UpdateStatusMessage}"
                                    FontWeight="SemiBold"
                                    TextWrapping="Wrap"
-                                   Margin="0,8,0,0"
+                                   Margin="0,8,0,10"
                                    Visibility="{Binding HasUpdateStatusMessage, Converter={StaticResource BoolToVis}}"/>
+
+                        <!-- Direct Manual Download Links for Windows and Android -->
+                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Update_DirectLinksHeading]}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,8"
+                                           AutomationProperties.HeadingLevel="Level2"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button x:Name="SetDirectDownloadWindowsButton"
+                                            Content="{Binding Loc[Update_Btn_DirectWindows]}"
+                                            Command="{Binding OpenManualDownloadPageCommand}"
+                                            Margin="0,0,10,6"
+                                            AutomationProperties.Name="{Binding Loc[Update_Btn_DirectWindows]}"/>
+                                    <Button x:Name="SetDirectDownloadAndroidButton"
+                                            Content="{Binding Loc[Update_Btn_DirectAndroid]}"
+                                            Command="{Binding OpenAndroidDownloadPageCommand}"
+                                            Margin="0,0,0,6"
+                                            AutomationProperties.Name="{Binding Loc[Update_Btn_DirectAndroid]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Loc[Update_DirectWindowsUrlLabel]}"
+                                           FontSize="{DynamicResource AppSmallFontSize}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                <TextBox Text="{Binding WindowsDirectDownloadUrl, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         FlowDirection="LeftToRight"
+                                         Foreground="{DynamicResource AccentBrush}"
+                                         Margin="0,0,0,6"
+                                         AutomationProperties.Name="{Binding Loc[Update_DirectWindowsUrlLabel]}"/>
+                                <TextBlock Text="{Binding Loc[Update_DirectAndroidUrlLabel]}"
+                                           FontSize="{DynamicResource AppSmallFontSize}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                <TextBox Text="{Binding AndroidDirectDownloadUrl, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         FlowDirection="LeftToRight"
+                                         Foreground="{DynamicResource AccentBrush}"
+                                         AutomationProperties.Name="{Binding Loc[Update_DirectAndroidUrlLabel]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

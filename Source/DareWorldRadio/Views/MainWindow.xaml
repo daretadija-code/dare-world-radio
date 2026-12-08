@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.4.0"
+        Title="Dare World Radio 3.5.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -22,15 +22,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Invisible UIA Live Regions for NVDA and JAWS announcements (must stay Visible, never Collapsed) -->
+        <!-- Invisible UIA Live Regions for NVDA and JAWS announcements (NO static AutomationProperties.Name so UIA reads TextBlock.Text directly, never 'Status obaveštenja') -->
         <TextBlock x:Name="LivePoliteText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Polite"
-                   AutomationProperties.Name="{Binding Loc[A11y_StatusLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Polite"/>
         <TextBlock x:Name="LiveAssertiveText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
-                   AutomationProperties.LiveSetting="Assertive"
-                   AutomationProperties.Name="{Binding Loc[A11y_AlertLiveRegion]}"/>
+                   AutomationProperties.LiveSetting="Assertive"/>
 
         <!-- Main Workspace: Left Sidebar + Right Content -->
         <Grid Grid.Row="0">
@@ -659,6 +657,7 @@
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                                 <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
                                                     <Style TargetType="MenuItem">
@@ -711,6 +710,7 @@
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                                 <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
                                                     <Style TargetType="MenuItem">
@@ -763,6 +763,7 @@
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_RemoveFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_RemoveFavorite]}"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
@@ -920,6 +921,7 @@
                                 </Button.Style>
                             </Button>
                             <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                            <Button x:Name="ShareStationToolbarButton" Content="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                             <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,2">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -1163,6 +1165,7 @@
                                             <MenuItem Header="{Binding PlayStopButtonText}" Command="{Binding ToggleOrPlaySelectedCommand}" AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"/>
                                             <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                             <Separator/>
                                             <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
@@ -1339,6 +1342,7 @@
                                         </Button.Style>
                                     </Button>
                                     <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                    <Button Content="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                     <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_AddStation]}"/>
                                     <Button Content="{Binding Loc[ImportStations_Btn]}" Command="{Binding ImportLocalStationsCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[ImportStations_Btn]}"/>
                                     <Button Content="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
@@ -1357,6 +1361,7 @@
                                     <ContextMenu>
                                         <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                         <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                         <MenuItem Header="{Binding Loc[Btn_DeleteStation]}" Command="{Binding DeleteCustomStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_DeleteStation]}"/>
                                     </ContextMenu>
                                 </ListBox.ContextMenu>
@@ -2046,6 +2051,12 @@
                             Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource InvBoolToVis}}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Rec_Btn_Start]}"/>
+                    <Button x:Name="PlayerShareStationButton"
+                            Content="{Binding Loc[Btn_ShareStation]}"
+                            Command="{Binding ShareStationCommand}"
+                            CommandParameter="{Binding CurrentStation}"
+                            Margin="0,0,6,0"
+                            AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                     <Button x:Name="PlayerRecPauseButton"
                             Content="{Binding RecordingPauseResumeText}"
                             Command="{Binding TogglePauseRecordingCommand}"

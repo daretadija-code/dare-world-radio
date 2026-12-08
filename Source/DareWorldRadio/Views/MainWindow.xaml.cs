@@ -64,6 +64,14 @@ public partial class MainWindow : Window
             dlg.ShowDialog();
         };
         _vm.OpenEqualizerDialogRequested += (_, _) => OpenEqualizerWindow();
+        _vm.ShareStationRequested += station =>
+        {
+            var dlg = new ShareStationWindow(station, _vm.Loc, _vm.AccessibilityService, _vm.LogService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        };
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());

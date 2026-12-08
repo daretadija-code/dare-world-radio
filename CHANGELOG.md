@@ -4,6 +4,22 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.5.0] — 2026-12-08
+
+### Ispravka automatskog ažuriranja, deljenje radio-stanica, TalkBack/NVDA ispravke i slovenačka dvojina
+- **Automatsko ažuriranje i direktni linkovi za preuzimanje (Windows + Android):**
+  - Ispravljen sistem provere novih verzija (na Androidu sada proverava `dare-world-radio-android` kao primarni izvor uz uniju sa glavnim repozitorijumom i rate-limit-free fallback; na Windowsu proverava `/releases/latest`, `/releases?per_page=15` i redirect fallback bez keširanja).
+  - Aplikacija više nikada ne prikazuje poruku da je ažurirana ukoliko provera nije uspešno završena, već jasno prikazuje grešku.
+  - Dodati direktni linkovi za ručno preuzimanje najnovijih verzija za **Android** i **Windows** direktno u sekciji Ažuriranja i u dijalogu za ažuriranje.
+- **Deljenje radio-stanica (Windows + Android):**
+  - Dodata opcija **„Podeli radio-stanicu“** sa nazivom stanice, državom/gradom, direktnim strimom, posebnim **`dareworldradio://station?...`** linkom koji otvara stanicu direktno u aplikaciji (ukoliko je instalirana) i direktnim linkovima za preuzimanje aplikacije (Android i Windows).
+  - Na Androidu otvara standardni sistemski meni za deljenje (Telegram, Viber, WhatsApp, SMS...), a na Windowsu pristupačan dijalog za deljenje (kopiranje poruke, Telegram, WhatsApp, e-pošta, kopiranje linka).
+- **Android — Uklonjeno duplirano čitanje TalkBacka:** uklonjen duplirani `contentDescription` sa `mergeDescendants` u podešavanjima i na karticama foldera kako bi TalkBack svaku stavku čitao tačno jednom.
+- **Android — Slovenačka dvojina (`dvojina`):** dodata pravilna slovenačka gramatika za sve brojeve stanica, država, gradova, omiljenih i verzija (*1 postaja, 2 postaji, 3 postaje, 4 postaje, 5 postaj...*).
+- **Windows — Uklonjeno izgovaranje „Status obaveštenja“:** uklonjen statični `AutomationProperties.Name` sa UIA LiveRegion kontrola i utišane pasivne najave pri kretanju kroz listu država kako bi NVDA i JAWS čitali isključivo naziv države/stavke, dok prava statusna obaveštenja i dalje rade.
+
+---
+
 ## [3.4.0] — 2026-12-08
 
 ### Kompletno unapređena funkcija „Šta je novo i izmenjeno“ (Windows + Android) i pouzdana Windows deinstalacija i izlaz

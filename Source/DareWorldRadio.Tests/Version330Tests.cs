@@ -13,12 +13,12 @@ public sealed class Version330Tests
     {
         var svc = new VersionHistoryService();
         Assert.NotEmpty(svc.Releases);
-        Assert.True(svc.Releases.Count >= 20, $"Expected >= 20 real releases, got {svc.Releases.Count}");
+        Assert.True(svc.Releases.Count >= 21, $"Expected >= 21 real releases, got {svc.Releases.Count}");
 
-        // Newest release is first (3.4.0), oldest public release is last (2.0.0)
-        Assert.Equal("3.4.0", svc.Releases[0].Version);
+        // Newest release is first (3.5.0), oldest public release is last (2.0.0)
+        Assert.Equal("3.5.0", svc.Releases[0].Version);
         Assert.Equal("2.0.0", svc.Releases[^1].Version);
-        Assert.Equal("3.4.0", svc.LatestRelease?.Version);
+        Assert.Equal("3.5.0", svc.LatestRelease?.Version);
 
         foreach (var rel in svc.Releases)
         {

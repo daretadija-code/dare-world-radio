@@ -159,6 +159,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool HasUpdateStatusMessage => !string.IsNullOrWhiteSpace(UpdateStatusMessage);
     public string CurrentVersionDisplay => LicenseContentProvider.AppVersion;
     public string InstallModeDisplay => _main.UpdateService.IsPortableMode ? _loc["Update_Mode_Portable"] : _loc["Update_Mode_Installer"];
+    public string WindowsDirectDownloadUrl => UpdateService.OfficialLatestReleasePageUrl;
+    public string AndroidDirectDownloadUrl => UpdateService.OfficialAndroidLatestReleasePageUrl;
 
     // Help (Tab 9)
     [ObservableProperty] private HelpTopicItem? _selectedHelpTopic;
@@ -823,6 +825,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(_main.NotificationMessage))
         {
             UpdateStatusMessage = _main.NotificationMessage;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenAndroidDownloadPage()
+    {
+        if (LicenseContentProvider.TryOpenExternalUri(UpdateService.OfficialAndroidLatestReleasePageUrl, _main.LogService))
+        {
+            UpdateStatusMessage = _loc["Update_Msg_ManualPageOpened"];
+            _a11y.Announce(UpdateStatusMessage);
         }
     }
 

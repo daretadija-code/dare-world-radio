@@ -129,6 +129,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string?>? OpenFavoritesFileRequested;
     public event EventHandler? OpenSubmitStationRequested;
     public event EventHandler? OpenEqualizerDialogRequested;
+    public event Action<RadioStation>? ShareStationRequested;
+    public string? PendingDeepLinkUri { get; set; }
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
     public BulkObservableCollection<RadioStation> Stations { get; } = new();
@@ -565,7 +567,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _ = CheckForUpdatesStartupAsync(prefetchedUpdateTask);
             }
 
-            if (_settings.Current.AutoConnectLastStation &&
+            if (!string.IsNullOrWhiteSpace(PendingDeepLinkUri))
+            {
+                var uri = PendingDeepLinkUri;
+                PendingDeepLinkUri = null;
+                await OpenDeepLinkAsync(uri);
+            }
+            else if (_settings.Current.AutoConnectLastStation &&
                 !string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationUuid))
             {
                 var last = await _db.GetStationByUuidAsync(_settings.Current.LastPlayedStationUuid);
@@ -2137,7 +2145,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (ActiveSection == NavigationSection.Continents)
         {
-            _ = LoadCountriesForContinentAsync(value.Key, restoreCountryKey: null, announce: true);
+            _ = LoadCountriesForContinentAsync(value.Key, restoreCountryKey: null, announce: false);
         }
         else if (ActiveSection == NavigationSection.Countries)
         {
@@ -2153,7 +2161,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     OnPropertyChanged(nameof(SecondaryFacetHeader));
                     OnPropertyChanged(nameof(StationListAccessibleName));
                 });
-                _a11y.Announce(_loc.Format("A11y_ContinentSelected", CountryMenuOrganizer.XyuGroupDisplayName, _cachedXyuSubCountries.Count));
             }
             else
             {
@@ -2168,11 +2175,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     OnPropertyChanged(nameof(StationListAccessibleName));
                 });
             }
-            _ = QueryStationsCurrentViewAsync(announceCount: true);
+            _ = QueryStationsCurrentViewAsync(announceCount: false);
         }
         else
         {
-            _ = QueryStationsCurrentViewAsync(announceCount: true);
+            _ = QueryStationsCurrentViewAsync(announceCount: false);
         }
     }
 
@@ -2236,7 +2243,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_suppressFacetReload || (ActiveSection != NavigationSection.Continents && ActiveSection != NavigationSection.Countries) || value is null) return;
         CurrentPage = 1;
         ScheduleSaveNavigationState();
-        _ = QueryStationsCurrentViewAsync(announceCount: true);
+        _ = QueryStationsCurrentViewAsync(announceCount: false);
     }
 
     [RelayCommand]
@@ -3956,6 +3963,75 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var msg = string.IsNullOrWhiteSpace(stationName)
             ? _loc["Msg_StreamUrlCopiedGeneric"]
             : _loc.Format("Msg_StreamUrlCopied", stationName);
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void ShareStation(object? parameter = null)
+    {
+        RadioStation? target = null;
+        if (parameter is RadioStation paramStation)
+        {
+            target = paramStation;
+        }
+        else if (parameter is ListeningHistoryEntry paramHistory && !string.IsNullOrWhiteSpace(paramHistory.StreamUrl))
+        {
+            target = new RadioStation
+            {
+                StationUuid = paramHistory.StationUuid,
+                Name = paramHistory.StationName,
+                Url = paramHistory.StreamUrl,
+                UrlResolved = paramHistory.StreamUrl,
+                Country = paramHistory.Country
+            };
+        }
+        else if (ActiveSection == NavigationSection.MyStations && SelectedCustomStation is not null)
+        {
+            target = SelectedCustomStation;
+        }
+        else if (ActiveSection == NavigationSection.History && SelectedHistoryEntry is not null && !string.IsNullOrWhiteSpace(SelectedHistoryEntry.StreamUrl))
+        {
+            target = new RadioStation
+            {
+                StationUuid = SelectedHistoryEntry.StationUuid,
+                Name = SelectedHistoryEntry.StationName,
+                Url = SelectedHistoryEntry.StreamUrl,
+                UrlResolved = SelectedHistoryEntry.StreamUrl,
+                Country = SelectedHistoryEntry.Country
+            };
+        }
+        else
+        {
+            target = SelectedStation ?? CurrentStation;
+        }
+
+        if (target is null ||
+            target.StationUuid.StartsWith("recording-", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(StationShareService.GetEffectiveUrl(target)))
+        {
+            var err = _loc["Msg_StreamUrlUnavailable"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
+        }
+
+        ShareStationRequested?.Invoke(target);
+    }
+
+    public async Task OpenDeepLinkAsync(string? rawUri)
+    {
+        var parsed = StationShareService.TryParseDeepLink(rawUri);
+        if (parsed is null) return;
+
+        RadioStation? resolved = null;
+        if (!string.IsNullOrWhiteSpace(parsed.StationUuid))
+        {
+            resolved = await _db.GetStationByUuidAsync(parsed.StationUuid);
+        }
+        var stationToPlay = resolved ?? parsed;
+        await PlayStationAsync(stationToPlay);
+        var msg = _loc.Format("Share_Msg_DeepLinkOpened", stationToPlay.Name);
         ShowNotification(msg, isError: false);
         _a11y.Announce(msg);
     }
