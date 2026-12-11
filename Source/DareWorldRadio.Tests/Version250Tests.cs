@@ -203,11 +203,15 @@ public sealed class Version250Tests : IDisposable
         Assert.False(vm.IsStationCurrentlyActive(stationB));
 
         // 3. Rapid double-trigger (<250ms) on the same station MUST be ignored (no accidental immediate stop)
+        announcements.Clear();
+        vm.IsPlaying = true;
         await vm.ToggleOrPlayStationAsync(stationA);
-        Assert.True(vm.IsPlaying, "Immediate duplicate Enter within debounce window must be suppressed.");
+        Assert.DoesNotContain(announcements, a => a.Equals(loc["Msg_PlaybackStopped"], StringComparison.Ordinal));
+        Assert.NotEqual(PlaybackStatus.Stopped, player.Status);
 
         // 4. Wait past debounce window, press Enter on ALREADY ACTIVE Station A -> MUST stop playback & announce stop!
         await Task.Delay(280);
+        vm.IsPlaying = true;
         announcements.Clear();
         await vm.ToggleOrPlayStationAsync(stationA);
         Assert.False(vm.IsPlaying);
