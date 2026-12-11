@@ -289,7 +289,7 @@ Svih 34 .pls/.m3u fajlova je učitano, upoređeno sa centralnim katalogom i test
 - **Ukupno odbijenih duplikata:** **511** (56 internih + 241 tačnih URL/host podudaranja + 214 aktivnih mirrora postojećih stanica).
 - **Ukupno neispravnih/nedostupnih/odbačenih strimova:** **780** (8 neispravnih URL-ova + 758 nedostupnih/mrtvih + 10 prenamenjenih portova + 3 prazna demo-servera + 1 nepovezana meksička stanica).
 - **Klik FM Kula (`a8e12e86-f5f7-4a2b-a122-a4c1248ce834`):** domen `stream.radioklikfm.rs` ne postoji u DNS-u (`NXDOMAIN`); na zvaničnom sajtu `https://radioklikfm.rs/` potvrđen je zvanični aktivni strim `https://radio.dukahosting.com:7046/;` (`icy-name: KLIK FM KULA`, MP3 128 kbps), koji je u bazi već postojao pogrešno zaveden pod državom `Indonesia` bez grada — zapis je ispravljen na `Klik FM Kula`, grad `Kula`, država `Serbia` (`RS`), čime je izbegnuto dupliranje i ukupno ispravljeno **44** stanice.
-- **Konačno stanje zajedničkog centralnog kataloga (Windows + Android):** **63.165 stanica**, **233 države**, **3.891 grad**, `gzip_sha256 = ebbb713686db3bc0ccc08a84989682e3139ba613c6283aa5b670fb12356e357f`.
+- **Konačno stanje zajedničkog centralnog kataloga (Windows + Android):** **63.165 stanica**, **233 države**, **3.891 grad**, `gzip_sha256 = 304c1ba68aa03dfdeec70910b8b1d429f7b1f7e600fec2f0918c87b33f7dc92f`.
 
 ### Spisak svih 77 dodatih radio-stanica iz `EX_YU_radio_stanice.7z`
 
