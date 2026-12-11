@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "updated_at_utc": "2026-12-11T18:30:00Z",
+  "admin_contact": "dare.tadija@gmail.com",
+  "entries": [
+    {
+      "report_id": "DWR-REP-0-AUDIT-370",
+      "issue_number": 0,
+      "station_uuid": "c97e2821-9f9e-4ee3-b043-25823e459832",
+      "station_name": "OK Radio (Beograd, Srbija)",
+      "problem_type": "duplicate",
+      "action": "approved",
+      "processed_at_utc": "2026-12-11T18:30:00Z",
+      "processed_by": "daretadija-code",
+      "summary": "Uklonjena 2 potvrđena duplikata OK Radio Beograd (stream.okradio.net:8054 i agregatorski zapis stream1.okradio.net) i 1 duplikat OK Radio Boem nakon žive ICY provere; zadržan kanonski OK Radio (Beograd) uz očuvanje posebnih stanica OK Radio Prelo i OK Radio Plus."
+    },
+    {
+      "report_id": "DWR-REP-0-CATALOG-370",
+      "issue_number": 0,
+      "station_uuid": "catalog-3.7.0",
+      "station_name": "Centralni katalog 3.7.0 (Windows + Android)",
+      "problem_type": "duplicate",
+      "action": "resolved",
+      "processed_at_utc": "2026-12-11T18:30:00Z",
+      "processed_by": "daretadija-code",
+      "summary": "Završena kompletna revizija kataloga (63.247 -> 63.088 stanica): uklonjeno 159 potvrđenih duplikata (globalni URL duplikati + živo verifikovani EX-YU/MK duplikati), ispravljene 43 stanice i obrađen paket od 34 makedonske radio-stanice."
+    }
+  ]
+}

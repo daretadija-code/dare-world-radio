@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.6.0"
+        Title="Dare World Radio 3.7.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -658,6 +658,7 @@
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                                            <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                                 <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
                                                     <Style TargetType="MenuItem">
@@ -711,6 +712,7 @@
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                                            <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                                 <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
                                                     <Style TargetType="MenuItem">
@@ -764,6 +766,7 @@
                                                 <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlaySelectedCommand}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                                            <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_RemoveFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_RemoveFavorite]}"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
@@ -1166,6 +1169,7 @@
                                             <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                                            <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                             <Separator Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}"/>
                                             <MenuItem Header="{Binding Loc[Btn_MoveToTop]}" Command="{Binding MoveFavoriteToTopCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveToTop]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
@@ -1872,14 +1876,25 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Dedicated "Pogledaj sve izmene" Toggle Button -->
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+                    <!-- Dedicated "Pogledaj sve izmene" + Copy Buttons (3.7.0) -->
+                    <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
                         <Button x:Name="WhatsNewViewAllButton"
                                 Content="{Binding ToggleAllVersionHistoryButtonText}"
                                 Command="{Binding ToggleShowAllVersionHistoryCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,0,8,4"
                                 AutomationProperties.Name="{Binding ToggleAllVersionHistoryButtonText}"/>
-                    </StackPanel>
+                        <Button x:Name="WhatsNewCopyCurrentButton"
+                                Content="{Binding Loc[WhatsNew_Btn_CopyCurrent]}"
+                                Command="{Binding CopyWhatsNewCommand}"
+                                Margin="0,0,8,4"
+                                AutomationProperties.Name="{Binding Loc[WhatsNew_Btn_CopyCurrent]}"/>
+                        <Button x:Name="WhatsNewCopyAllButton"
+                                Content="{Binding Loc[WhatsNew_Btn_CopyAll]}"
+                                Command="{Binding CopyAllVersionHistoryCommand}"
+                                Margin="0,0,0,4"
+                                AutomationProperties.Name="{Binding Loc[WhatsNew_Btn_CopyAll]}"/>
+                    </WrapPanel>
 
                     <!-- Complete Chronological Collapsible/Expandable Accordion of All Real Versions -->
                     <!-- Latest version expanded by default; older versions collapsed by default; each independently toggleable -->
@@ -1932,13 +1947,40 @@
                                                     CornerRadius="6"
                                                     Padding="12,10"
                                                     Margin="0,8,0,2">
-                                                <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
-                                                         IsReadOnly="True"
-                                                         TextWrapping="Wrap"
-                                                         BorderThickness="0"
-                                                         Background="Transparent"
-                                                         Foreground="{DynamicResource PrimaryTextBrush}"
-                                                         AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                                <StackPanel>
+                                                    <WrapPanel Margin="0,0,0,8">
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyWhatsNewCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyAddedSectionText}"
+                                                                Visibility="{Binding HasAddedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyFixedSectionText}"
+                                                                Visibility="{Binding HasFixedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyChangedSectionText}"
+                                                                Visibility="{Binding HasChangedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                    </WrapPanel>
+                                                    <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
+                                                             IsReadOnly="True"
+                                                             TextWrapping="Wrap"
+                                                             BorderThickness="0"
+                                                             Background="Transparent"
+                                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                                             AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                                </StackPanel>
                                             </Border>
                                         </Expander>
                                     </Border>
@@ -2074,6 +2116,12 @@
                             CommandParameter="{Binding CurrentStation}"
                             Margin="0,0,6,0"
                             AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                    <Button x:Name="PlayerReportProblemButton"
+                            Content="{Binding Loc[Rep_Btn_ReportProblem]}"
+                            Command="{Binding ReportStationProblemCommand}"
+                            CommandParameter="{Binding CurrentStation}"
+                            Margin="0,0,6,0"
+                            AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                     <Button x:Name="PlayerRecPauseButton"
                             Content="{Binding RecordingPauseResumeText}"
                             Command="{Binding TogglePauseRecordingCommand}"

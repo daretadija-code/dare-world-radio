@@ -130,6 +130,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenSubmitStationRequested;
     public event EventHandler? OpenEqualizerDialogRequested;
     public event Action<RadioStation>? ShareStationRequested;
+    public event Action<RadioStation>? ReportStationProblemRequested;
+    public event EventHandler? OpenAdminReportsRequested;
     public event Action<string?, string?, string?, PlaybackStatus>? MediaDisplayChanged;
     public string? PendingDeepLinkUri { get; set; }
 
@@ -1221,6 +1223,74 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? _loc.Format("WhatsNew_AllExpandedAnnounce", VersionHistoryItems.Count)
             : _loc["WhatsNew_AllCollapsedAnnounce"];
         _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void CopyWhatsNew(VersionReleaseDisplayItem? item = null)
+    {
+        var target = item
+            ?? VersionHistoryItems.FirstOrDefault(x => x.IsExpanded)
+            ?? VersionHistoryItems.FirstOrDefault();
+        var text = target?.CopyableText;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            var latest = _versionHistory.LatestRelease;
+            if (latest is not null)
+                text = _versionHistory.FormatSingleVersionForCopy(latest, VersionPlatformFilter, _loc);
+        }
+        CopyTextWithAnnouncement(text);
+    }
+
+    [RelayCommand]
+    public void CopyAllVersionHistory()
+    {
+        var text = _versionHistory.FormatAllVersionsForCopy(VersionPlatformFilter, _loc);
+        CopyTextWithAnnouncement(text);
+    }
+
+    [RelayCommand]
+    public void CopyVersionSection(string? sectionText)
+    {
+        CopyTextWithAnnouncement(sectionText);
+    }
+
+    private void CopyTextWithAnnouncement(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            var msg = _loc["WhatsNew_Msg_Copied"];
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not copy version history to clipboard.", ex);
+            var err = _loc["Err_Generic"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
+    [RelayCommand]
+    public void ReportStationProblem(RadioStation? station = null)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null)
+        {
+            var msg = _loc["Msg_SelectStationFirst"];
+            ShowNotification(msg, isError: true);
+            _a11y.AnnounceError(msg);
+            return;
+        }
+        ReportStationProblemRequested?.Invoke(target);
+    }
+
+    [RelayCommand]
+    public void OpenAdminReports()
+    {
+        OpenAdminReportsRequested?.Invoke(this, EventArgs.Empty);
     }
 
     // ==================== DATABASE SYNC & AUTO-REFRESH ====================

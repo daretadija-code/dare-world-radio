@@ -81,6 +81,16 @@ public partial class SettingsWindow : Window
             }
         };
 
+        _vm.OpenAdminReportsRequested += (_, _) =>
+        {
+            using var reportSvc = new StationProblemReportService(mainViewModel.LogService, new AppPaths());
+            var dlg = new AdminReportsWindow(reportSvc, _vm.Loc, _vm.AccessibilityService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        };
+
         _vm.SaveManualDialogRequested += (suggestedFileName, preferredFormat) =>
         {
             var dlg = new Microsoft.Win32.SaveFileDialog

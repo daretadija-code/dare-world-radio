@@ -192,7 +192,7 @@ public sealed class Version300Tests
 
         var doc = CentralCatalogSyncService.ParseCuratedCatalogJson(await File.ReadAllTextAsync(curatedPath));
         Assert.NotNull(doc);
-        Assert.Equal("3.0.0", doc!.CatalogVersion);
+        Assert.True(Version.Parse(doc!.CatalogVersion) >= new Version(3, 0, 0));
         Assert.Contains(doc.UpsertStations, s => s.StationUuid == "dwr-v27-b9ffc1d2681ea781" && s.Name == "Radio Kranj" && s.Url == "https://live.radio.si/Kranj");
         Assert.Contains(doc.UpsertStations, s => s.StationUuid == "dwr-v27-c9f9af83df553a5f" && s.Name.Contains("Skopsko Radio"));
         Assert.Contains("dwr-v27-b2d5b928994000d5", doc.RemoveUuids);

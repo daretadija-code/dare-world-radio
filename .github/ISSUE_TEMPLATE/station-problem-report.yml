@@ -1,0 +1,110 @@
+name: Prijava problema sa radio-stanicom / Report Station Problem
+description: Prijavite dupliranu, neispravnu ili nedostupnu radio-stanicu ili predložite ispravku naziva, grada, države ili URL adrese strima.
+title: "[Problem] "
+labels: ["station-problem-report", "pending"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Prijava problema sa radio-stanicom (Dare World Radio 3.7.0)
+        Sve prijave stižu u centralnu bazu za **Windows i Android** i ručno ih proverava administrator (`dare.tadija@gmail.com`) pre bilo kakve izmene javnog kataloga.
+
+  - type: dropdown
+    id: problem_type
+    attributes:
+      label: Vrsta problema / Problem type
+      options:
+        - Duplirana radio-stanica (duplicate)
+        - Neispravna radio-stanica (broken)
+        - Stanica koja ne emituje program (offline)
+        - Pogrešan naziv (wrong_name)
+        - Pogrešan grad (wrong_city)
+        - Pogrešna država (wrong_country)
+        - Pogrešan URL strima (wrong_url)
+        - Ostali problemi (other)
+    validations:
+      required: true
+
+  - type: input
+    id: station_uuid
+    attributes:
+      label: ID radio-stanice (UUID)
+      placeholder: "c97e2821-9f9e-4ee3-b043-25823e459832"
+    validations:
+      required: false
+
+  - type: input
+    id: station_name
+    attributes:
+      label: Naziv radio-stanice / Station name
+      placeholder: "Npr. Radio Beograd 1"
+    validations:
+      required: true
+
+  - type: input
+    id: current_country
+    attributes:
+      label: Trenutna država / Current country
+      placeholder: "Npr. Serbia"
+    validations:
+      required: false
+
+  - type: input
+    id: current_city
+    attributes:
+      label: Trenutni grad / Current city
+      placeholder: "Npr. Beograd"
+    validations:
+      required: false
+
+  - type: input
+    id: current_url
+    attributes:
+      label: Trenutni URL strima / Current stream URL
+      placeholder: "https://..."
+    validations:
+      required: false
+
+  - type: input
+    id: proposed_name
+    attributes:
+      label: Predloženi naziv stanice (opciono) / Proposed station name
+    validations:
+      required: false
+
+  - type: input
+    id: proposed_city
+    attributes:
+      label: Predloženi grad (opciono) / Proposed city
+    validations:
+      required: false
+
+  - type: input
+    id: proposed_country
+    attributes:
+      label: Predložena država (opciono) / Proposed country
+    validations:
+      required: false
+
+  - type: input
+    id: proposed_url
+    attributes:
+      label: Predloženi URL strima (opciono) / Proposed stream URL
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Opis problema / Problem description
+      placeholder: "Opišite problem ili dodatne detalje za administratora..."
+    validations:
+      required: false
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platforma / Platform
+      value: "Windows / Android"
+    validations:
+      required: false

@@ -4,6 +4,27 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.7.0] — 2026-12-11
+
+### Revizija zajedničkog kataloga, centralni sistem prijava problema i administracija, i kopiranje istorije verzija (Windows + Android)
+- **Šta je novo:**
+  - **Prijavljivanje problema sa radio-stanicama (Windows + Android):** nova pristupačna forma (*Prijavi problem sa stanicom*) sa svih 8 vrsta problema (*Duplirana radio-stanica, Neispravna radio-stanica, Stanica koja ne emituje program, Pogrešan naziv, Pogrešan grad, Pogrešna država, Pogrešan URL strima, Ostali problemi*) i predlogom ispravki za naziv, grad, državu i URL strima, uz jasnu potvrdu slanja ili poruku o grešci ako nema interneta.
+  - **Centralni sistem prijava i zaštićeni administratorski sistem:** zajednička baza prijava (`station-problem-report` na GitHub Issues) sa jedinstvenim ID-jem (`DWR-REP-#`), datumom/vremenom, automatskim obaveštenjima administratoru (`dare.tadija@gmail.com`) i trajnom istorijom obrade (`Catalog/problem-reports-audit.json`). Obični korisnici nikada ne mogu menjati javni katalog; samo autentifikovani administrator (`daretadija-code`) može izmeniti, odobriti, odbiti ili označiti prijavu kao rešenu.
+  - **Opcioni bezserverski relay (`Server/cloudflare-report-relay`):** spreman Cloudflare Worker bez ugrađenih tajni u aplikacijama.
+  - **Kopiranje izmena verzija u kartici „Šta je novo“:** dodata pristupačna dugmad **„Kopiraj šta je novo“**, **„Kopiraj istoriju svih verzija“** i kopiranje pojedinačnih odeljaka (*Šta je novo, Šta je popravljeno, Šta je izmenjeno*) uz potvrdu **„Sadržaj je uspešno kopiran.“** za **NVDA, JAWS, Narrator i TalkBack**.
+- **Šta je popravljeno:**
+  - **Detaljna revizija i proširenje zajedničkog centralnog kataloga (63.247 → 63.165 stanica, identičan SHA-256 na Windowsu i Androidu):**
+    - Uklonjeno **159 potvrđenih duplikata** (63 globalna tačna normalizovana URL duplikata + 96 živo verifikovanih EX-YU / MK duplikata sa identičnim ICY strimom ili neispravnim duplikatom pored aktivne stanice).
+    - **OK Radio (Srbija):** uživo forenzički provereni svi zapisi — uklonjena 2 potvrđena duplikata glavnog programa OK Radija Beograd (`stream.okradio.net:8054` i agregatorski zapis `stream1.okradio.net` koji emituju identičnu pesmu u realnom vremenu) i 1 duplikat *OK Radio Boem*, zadržan kanonski **OK Radio** (`Beograd`, `c97e2821-9f9e-4ee3-b043-25823e459832`) uz puno očuvanje zasebnih stanica *OK Radio Prelo* i *OK Radio Plus*.
+    - Ispravljene **44 stanice** (standardizacija naziva, dopuna gradova, čišćenje URL-ova, uključujući ispravku **Klik FM Kula** iz pogrešne države na **Kula / Srbija** sa zvaničnim uživo potvrđenim strimom `https://radio.dukahosting.com:7046/;`).
+    - **Obrada kompletne arhive `EX_YU_radio_stanice.7z` (1.368 fajlova u 9 foldera: BiH, Crna Gora, Dijaspora, Hrvatska, Inostrane, KiM, Makedonija, Slovenija, Srbija):** uživo provereni svi kandidati — dodato **77 novih uživo potvrđenih radio-stanica** (45 Srbija, 9 BiH, 8 Hrvatska, 6 Dijaspora, 6 KiM, 1 Crna Gora, 1 Slovenija, 1 Grčka), dok su 511 duplikata i 780 neispravnih/nedostupnih/prenamenjenih strimova odbijeni.
+    - Kompletna evidencija revizije i razvojni plan dokumentovani u [Documentation/Catalog_Audit_and_Plan_3.7.0.md](Documentation/Catalog_Audit_and_Plan_3.7.0.md).
+- **Šta je izmenjeno:**
+  - Unapređena organizacija istorije verzija po 4 jasne kategorije (*Šta je novo, Šta je popravljeno, Šta je izmenjeno, Šta je uklonjeno*) sa formatiranjem pogodnim za Telegram, e-poštu i čitače ekrana.
+  - Ažurirani `README.md` fajlovi na obe platforme i sačuvane sve funkcionalnosti iz `3.6.0` i svi korisnički podaci.
+
+---
+
 ## [3.6.0] — 2026-12-11
 
 ### Bolji kvalitet zvuka, popravljen ekvilajzer, pouzdano Android ažuriranje, kontekstni meni omiljenih i pronalaženje strima sa sajta

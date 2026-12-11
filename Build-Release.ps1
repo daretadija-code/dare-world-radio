@@ -169,6 +169,13 @@ try {
         Copy-Item -Path $stagedBundledDb -Destination (Join-Path $patchDb "dare_world_radio.db") -Force
     }
 
+    $stagedCatalogDir = Join-Path $stagingDir "Resources\Catalog"
+    if (Test-Path $stagedCatalogDir) {
+        $patchCat = Join-Path $patchTemp "Resources\Catalog"
+        New-Item -ItemType Directory -Path $patchCat -Force | Out-Null
+        Copy-Item -Path (Join-Path $stagedCatalogDir "*") -Destination $patchCat -Recurse -Force
+    }
+
     $patchDocs = Join-Path $patchTemp "Documentation"
     $patchLic = Join-Path $patchTemp "Licenses"
     New-Item -ItemType Directory -Path $patchDocs -Force | Out-Null

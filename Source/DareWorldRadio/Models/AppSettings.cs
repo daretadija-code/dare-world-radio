@@ -87,6 +87,9 @@ public sealed class AppSettings
     // Updates
     public bool CheckUpdatesOnStartup { get; set; } = true;
 
+    // Central Problem Report Relay (optional; empty = zero-secret serverless GitHub Issue Form)
+    public string ReportRelayUrl { get; set; } = string.Empty;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -157,7 +160,8 @@ public sealed class AppSettings
             RecordingMode = RecordingMode,
             RecordingBitrateKbps = RecordingBitrateKbps,
             RecordingSegmentMinutes = RecordingSegmentMinutes,
-            CheckUpdatesOnStartup = CheckUpdatesOnStartup
+            CheckUpdatesOnStartup = CheckUpdatesOnStartup,
+            ReportRelayUrl = ReportRelayUrl
         };
     }
 

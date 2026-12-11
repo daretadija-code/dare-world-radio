@@ -775,8 +775,13 @@
                                     Content="{Binding Loc[Admin_Btn_Refresh]}"
                                     Command="{Binding RefreshSubmissionsCommand}"
                                     IsEnabled="{Binding IsLoadingSubmissions, Converter={StaticResource InvBool}}"
-                                    Margin="0,0,0,6"
+                                    Margin="0,0,10,6"
                                     AutomationProperties.Name="{Binding Loc[Admin_Btn_Refresh]}"/>
+                            <Button x:Name="SetOpenAdminReportsButton"
+                                    Content="{Binding Loc[Admin_Btn_OpenReports]}"
+                                    Command="{Binding OpenAdminReportsFromSettingsCommand}"
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenReports]}"/>
                         </WrapPanel>
 
                         <TextBlock Text="{Binding Loc[Sub_UserTab_PublicStatusHeading]}" FontWeight="SemiBold" Margin="0,4,0,6"/>
@@ -1065,14 +1070,25 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Dedicated "Pogledaj sve izmene" Toggle Button -->
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                    <!-- Dedicated "Pogledaj sve izmene" + Copy Buttons (3.7.0) -->
+                    <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
                         <Button x:Name="SettingsWhatsNewViewAllButton"
                                 Content="{Binding ToggleAllVersionHistoryButtonText}"
                                 Command="{Binding ToggleShowAllVersionHistoryCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,0,8,4"
                                 AutomationProperties.Name="{Binding ToggleAllVersionHistoryButtonText}"/>
-                    </StackPanel>
+                        <Button x:Name="SettingsWhatsNewCopyCurrentButton"
+                                Content="{Binding Loc[WhatsNew_Btn_CopyCurrent]}"
+                                Command="{Binding CopyWhatsNewCommand}"
+                                Margin="0,0,8,4"
+                                AutomationProperties.Name="{Binding Loc[WhatsNew_Btn_CopyCurrent]}"/>
+                        <Button x:Name="SettingsWhatsNewCopyAllButton"
+                                Content="{Binding Loc[WhatsNew_Btn_CopyAll]}"
+                                Command="{Binding CopyAllVersionHistoryCommand}"
+                                Margin="0,0,0,4"
+                                AutomationProperties.Name="{Binding Loc[WhatsNew_Btn_CopyAll]}"/>
+                    </WrapPanel>
 
                     <!-- Expandable / Collapsible Accordion of All Real Versions -->
                     <ScrollViewer Grid.Row="3"
@@ -1124,13 +1140,40 @@
                                                     CornerRadius="6"
                                                     Padding="12,10"
                                                     Margin="0,8,0,2">
-                                                <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
-                                                         IsReadOnly="True"
-                                                         TextWrapping="Wrap"
-                                                         BorderThickness="0"
-                                                         Background="Transparent"
-                                                         Foreground="{DynamicResource PrimaryTextBrush}"
-                                                         AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                                <StackPanel>
+                                                    <WrapPanel Margin="0,0,0,8">
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyWhatsNewCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyAddedSectionText}"
+                                                                Visibility="{Binding HasAddedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyFixedSectionText}"
+                                                                Visibility="{Binding HasFixedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding CopyChangedSectionText}"
+                                                                Visibility="{Binding HasChangedSection, Converter={StaticResource BoolToVis}}"
+                                                                Margin="0,0,6,4"
+                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                    </WrapPanel>
+                                                    <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
+                                                             IsReadOnly="True"
+                                                             TextWrapping="Wrap"
+                                                             BorderThickness="0"
+                                                             Background="Transparent"
+                                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                                             AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                                </StackPanel>
                                             </Border>
                                         </Expander>
                                     </Border>

@@ -1,0 +1,8 @@
+name = "dare-world-radio-report-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Do NOT put secrets here! Set them securely with:
+#   wrangler secret put GITHUB_TOKEN
+#   wrangler secret put RESEND_API_KEY
+#   wrangler secret put MAIL_FROM

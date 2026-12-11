@@ -98,6 +98,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string PendingSubmissionsBadge => _loc.Format("Admin_PendingCount", PendingSubmissionsCount);
 
     public event EventHandler? OpenSubmitStationRequested;
+    public event EventHandler? OpenAdminReportsRequested;
 
     public event EventHandler<bool>? CloseRequested;
     public event Func<string, bool>? ConfirmRequested;
@@ -884,6 +885,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenAdminReportsFromSettings()
+    {
+        OpenAdminReportsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
     public async Task RefreshSubmissionsAsync()
     {
         if (IsLoadingSubmissions) return;
@@ -1084,5 +1091,42 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? _loc.Format("WhatsNew_AllExpandedAnnounce", VersionHistoryItems.Count)
             : _loc["WhatsNew_AllCollapsedAnnounce"];
         _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void CopyWhatsNew(VersionReleaseDisplayItem? item = null)
+    {
+        var target = item
+            ?? VersionHistoryItems.FirstOrDefault(x => x.IsExpanded)
+            ?? VersionHistoryItems.FirstOrDefault();
+        var text = target?.CopyableText;
+        if (string.IsNullOrWhiteSpace(text) && _main.VersionHistoryService.LatestRelease is { } latest)
+            text = _main.VersionHistoryService.FormatSingleVersionForCopy(latest, VersionPlatformFilter, _loc);
+        CopyVersionTextToClipboard(text);
+    }
+
+    [RelayCommand]
+    public void CopyAllVersionHistory()
+    {
+        var text = _main.VersionHistoryService.FormatAllVersionsForCopy(VersionPlatformFilter, _loc);
+        CopyVersionTextToClipboard(text);
+    }
+
+    [RelayCommand]
+    public void CopyVersionSection(string? sectionText)
+    {
+        CopyVersionTextToClipboard(sectionText);
+    }
+
+    private void CopyVersionTextToClipboard(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            var msg = _loc["WhatsNew_Msg_Copied"];
+            _a11y.Announce(msg);
+        }
+        catch { }
     }
 }

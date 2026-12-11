@@ -72,6 +72,29 @@ public partial class MainWindow : Window
             };
             dlg.ShowDialog();
         };
+        _vm.ReportStationProblemRequested += station =>
+        {
+            using var reportSvc = new StationProblemReportService(_vm.LogService, new AppPaths());
+            var dlg = new ReportStationProblemWindow(
+                station,
+                reportSvc,
+                _vm.Loc,
+                _vm.AccessibilityService,
+                _vm.SettingsService.Current.ReportRelayUrl)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        };
+        _vm.OpenAdminReportsRequested += (_, _) =>
+        {
+            using var reportSvc = new StationProblemReportService(_vm.LogService, new AppPaths());
+            var dlg = new AdminReportsWindow(reportSvc, _vm.Loc, _vm.AccessibilityService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        };
         _vm.MediaDisplayChanged += (station, artist, song, status) =>
             _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
 

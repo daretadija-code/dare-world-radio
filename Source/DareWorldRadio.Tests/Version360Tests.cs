@@ -211,7 +211,7 @@ public sealed class Version360Tests
                 Assert.True(root.TryGetProperty(key, out var prop) && !string.IsNullOrWhiteSpace(prop.GetString()),
                     $"Missing key '{key}' in {Path.GetFileName(file)}");
             }
-            Assert.Contains("3.6.0", root.GetProperty("App_Version").GetString() ?? string.Empty);
+            Assert.Contains(LicenseContentProvider.AppVersion, root.GetProperty("App_Version").GetString() ?? string.Empty);
         }
     }
 
@@ -283,14 +283,14 @@ public sealed class Version360Tests
                 {
                   "schema_version": 1,
                   "platform": "windows",
-                  "version": "3.7.0",
-                  "tag_name": "v3.7.0",
+                  "version": "3.8.0",
+                  "tag_name": "v3.8.0",
                   "published_at_utc": "2026-12-11T16:00:00Z",
                   "prerelease": false,
-                  "setup_file": "Dare.World.Radio.3.7.0.Setup.exe",
+                  "setup_file": "Dare.World.Radio.3.8.0.Setup.exe",
                   "setup_sha256": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
                   "setup_size_bytes": 190000000,
-                  "portable_file": "Dare.World.Radio.3.7.0.Portable.zip",
+                  "portable_file": "Dare.World.Radio.3.8.0.Portable.zip",
                   "portable_sha256": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
                   "portable_size_bytes": 240000000
                 }
@@ -312,7 +312,7 @@ public sealed class Version360Tests
                 var res = await updater.CheckForUpdatesAsync();
                 Assert.True(res.Success);
                 Assert.True(res.IsUpdateAvailable);
-                Assert.Equal("3.7.0", res.LatestRelease?.Version);
+                Assert.Equal("3.8.0", res.LatestRelease?.Version);
                 Assert.Equal(sha, res.LatestRelease?.ExpectedSha256);
             }
 

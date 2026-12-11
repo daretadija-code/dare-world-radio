@@ -47,6 +47,15 @@ public sealed partial class VersionReleaseDisplayItem : ObservableObject
     public string Title { get; init; } = string.Empty;
     public string Summary { get; init; } = string.Empty;
     public string FormattedDetails { get; init; } = string.Empty;
+    public string CopyableText { get; init; } = string.Empty;
+    public string CopyAddedSectionText { get; init; } = string.Empty;
+    public string CopyFixedSectionText { get; init; } = string.Empty;
+    public string CopyChangedSectionText { get; init; } = string.Empty;
+    public string CopyRemovedSectionText { get; init; } = string.Empty;
+    public bool HasAddedSection => !string.IsNullOrWhiteSpace(CopyAddedSectionText);
+    public bool HasFixedSection => !string.IsNullOrWhiteSpace(CopyFixedSectionText);
+    public bool HasChangedSection => !string.IsNullOrWhiteSpace(CopyChangedSectionText);
+    public bool HasRemovedSection => !string.IsNullOrWhiteSpace(CopyRemovedSectionText);
 
     [ObservableProperty]
     private bool _isExpanded;
@@ -161,6 +170,7 @@ public sealed class VersionHistoryService
             var stateExpanded = loc["WhatsNew_State_Expanded"];
             var stateCollapsed = loc["WhatsNew_State_Collapsed"];
             var details = FormatReleaseDetails(rel, title, summary, platformBadge, latestBadge, filteredEntries, useSerbian, useCyrillic, loc);
+            var copyText = FormatSingleVersionForCopy(rel, filter, loc);
 
             list.Add(new VersionReleaseDisplayItem
             {
@@ -174,7 +184,12 @@ public sealed class VersionHistoryService
                 StateCollapsedText = stateCollapsed,
                 Title = title,
                 Summary = summary,
-                FormattedDetails = details
+                FormattedDetails = details,
+                CopyableText = copyText,
+                CopyAddedSectionText = FormatSectionForCopy(rel, "added", filter, loc),
+                CopyFixedSectionText = FormatSectionForCopy(rel, "fixed", filter, loc),
+                CopyChangedSectionText = FormatSectionForCopy(rel, "changed", filter, loc),
+                CopyRemovedSectionText = FormatSectionForCopy(rel, "removed", filter, loc)
             });
         }
 
@@ -295,6 +310,120 @@ public sealed class VersionHistoryService
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    public static string NormalizeToFourSectionBucket(string category) => (category ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "added" => "added",
+        "fixed" => "fixed",
+        "removed" => "removed",
+        _ => "changed" // improved, changed, optimizations -> Šta je izmenjeno
+    };
+
+    private static string GetFourSectionHeading(string bucket, LocalizationService loc) => bucket switch
+    {
+        "added" => loc["WhatsNew_Sec4_New"],
+        "fixed" => loc["WhatsNew_Sec4_Fixed"],
+        "removed" => loc["WhatsNew_Sec4_Removed"],
+        _ => loc["WhatsNew_Sec4_Changed"]
+    };
+
+    /// <summary>
+    /// Formats a single version cleanly for Telegram, email, and screen readers (without technical clutter),
+    /// organized into the 4 standard sections: Šta je novo, Šta je popravljeno, Šta je izmenjeno, Šta je uklonjeno.
+    /// </summary>
+    public string FormatSingleVersionForCopy(
+        VersionReleaseRecord rel,
+        VersionPlatformFilter filter,
+        LocalizationService loc)
+    {
+        var useSerbian = IsRegionalSerbianLanguage(loc.CurrentLanguageCode);
+        var useCyrillic = string.Equals(loc.CurrentLanguageCode, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+        var entries = FilterEntries(rel.Entries, filter);
+        var rawTitle = useSerbian && !string.IsNullOrWhiteSpace(rel.TitleSr) ? rel.TitleSr : rel.TitleEn;
+        var rawSummary = useSerbian && !string.IsNullOrWhiteSpace(rel.SummarySr) ? rel.SummarySr : rel.SummaryEn;
+        var title = useCyrillic ? LatinToCyrillic(rawTitle) : rawTitle;
+        var summary = useCyrillic ? LatinToCyrillic(rawSummary) : rawSummary;
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Dare World Radio {rel.Version} ({rel.ReleaseDate})");
+        if (!string.IsNullOrWhiteSpace(title))
+            sb.AppendLine(title);
+        if (!string.IsNullOrWhiteSpace(summary))
+        {
+            sb.AppendLine();
+            sb.AppendLine(summary);
+        }
+
+        string[] buckets = ["added", "fixed", "changed", "removed"];
+        foreach (var bucket in buckets)
+        {
+            var bucketItems = entries.Where(e => NormalizeToFourSectionBucket(e.Category) == bucket).ToList();
+            if (bucketItems.Count == 0) continue;
+
+            sb.AppendLine();
+            sb.AppendLine($"{GetFourSectionHeading(bucket, loc)}:");
+            foreach (var item in bucketItems)
+            {
+                var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
+                var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+                var badge = FormatItemPlatformBadge(item.Platform, loc);
+                sb.AppendLine($"- [{badge}] {text}");
+            }
+        }
+
+        return sb.ToString().Trim();
+    }
+
+    public string FormatSectionForCopy(
+        VersionReleaseRecord rel,
+        string sectionBucket,
+        VersionPlatformFilter filter,
+        LocalizationService loc)
+    {
+        var useSerbian = IsRegionalSerbianLanguage(loc.CurrentLanguageCode);
+        var useCyrillic = string.Equals(loc.CurrentLanguageCode, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+        var bucket = NormalizeToFourSectionBucket(sectionBucket);
+        var entries = FilterEntries(rel.Entries, filter)
+            .Where(e => NormalizeToFourSectionBucket(e.Category) == bucket)
+            .ToList();
+        if (entries.Count == 0) return string.Empty;
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Dare World Radio {rel.Version} ({rel.ReleaseDate}) — {GetFourSectionHeading(bucket, loc)}:");
+        foreach (var item in entries)
+        {
+            var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
+            var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+            var badge = FormatItemPlatformBadge(item.Platform, loc);
+            sb.AppendLine($"- [{badge}] {text}");
+        }
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>
+    /// Formats the complete history of all versions cleanly separated by version headers,
+    /// ready to paste into Telegram, email, or notes.
+    /// </summary>
+    public string FormatAllVersionsForCopy(VersionPlatformFilter filter, LocalizationService loc)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Dare World Radio — {loc["WhatsNew_AllVersionsHeading"]}");
+        sb.AppendLine(new string('=', 48));
+
+        foreach (var rel in _releases)
+        {
+            var entries = FilterEntries(rel.Entries, filter);
+            if (entries.Count == 0 && !MatchesReleasePlatform(rel, filter))
+                continue;
+
+            sb.AppendLine();
+            sb.AppendLine(FormatSingleVersionForCopy(rel, filter, loc));
+            sb.AppendLine();
+            sb.AppendLine(new string('-', 40));
+        }
+
+        return sb.ToString().Trim();
     }
 
     public static IReadOnlyList<VersionReleaseRecord> ParseJson(string json)

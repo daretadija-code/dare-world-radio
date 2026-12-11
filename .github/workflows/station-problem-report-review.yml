@@ -1,0 +1,298 @@
+name: Station Problem Report Intake, Notification & Admin Approval
+
+on:
+  issues:
+    types: [opened, edited, labeled, closed]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  validate-and-notify:
+    if: >
+      (github.event.action == 'opened' || github.event.action == 'edited') &&
+      (contains(github.event.issue.labels.*.name, 'station-problem-report') || startsWith(github.event.issue.title, '[Problem]'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate report, assign unique ID & probe stream
+        id: validate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const cp = require('child_process');
+            const issue = context.payload.issue;
+            const body = issue.body || '';
+            const reportId = `DWR-REP-${issue.number}`;
+
+            function extract(headings) {
+              for (const h of headings) {
+                const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(`###\\s*${escaped}\\s*\\r?\\n+([\\s\\S]*?)(?=\\r?\\n###\\s|$)`, 'i');
+                const m = body.match(re);
+                if (m) {
+                  const val = m[1].trim();
+                  if (val && val !== '_No response_') return val;
+                }
+              }
+              return '';
+            }
+
+            const problemType = extract(['Vrsta problema / Problem type', 'Vrsta problema', 'Problem type']);
+            const stationUuid = extract(['ID radio-stanice (UUID)', 'Station UUID']);
+            const stationName = extract(['Naziv radio-stanice / Station name', 'Naziv radio-stanice', 'Station name']);
+            const currentCountry = extract(['Trenutna država / Current country', 'Trenutna država']);
+            const currentCity = extract(['Trenutni grad / Current city', 'Trenutni grad']);
+            const currentUrl = extract(['Trenutni URL strima / Current stream URL', 'Trenutni URL strima']);
+            const proposedName = extract(['Predloženi naziv stanice (opciono) / Proposed station name', 'Predloženi naziv stanice']);
+            const proposedCity = extract(['Predloženi grad (opciono) / Proposed city', 'Predloženi grad']);
+            const proposedCountry = extract(['Predložena država (opciono) / Proposed country', 'Predložena država']);
+            const proposedUrl = extract(['Predloženi URL strima (opciono) / Proposed stream URL', 'Predloženi URL strima']);
+            const description = extract(['Opis problema / Problem description', 'Opis problema']);
+            const platform = extract(['Platforma / Platform', 'Platforma']) || 'Web / GitHub';
+
+            function probeUrl(u) {
+              if (!/^https?:\/\/\S+/i.test(u)) return 'Nije unet važeći URL.';
+              try {
+                const out = cp.execFileSync('curl', ['-sS', '-L', '-D', '-', '-o', '/dev/null', '--max-time', '6', u], { encoding: 'utf8', timeout: 8000 });
+                const lines = out.split(/\r?\n/).filter(l => /^(HTTP\/|content-type:|icy-name:|icy-br:)/i.test(l));
+                return lines.length > 0 ? lines.slice(0, 5).join(' | ') : 'Odgovor primljen.';
+              } catch (e) {
+                return `Nedostupan / timeout (${(e.stderr || e.message).toString().trim().slice(0, 120)})`;
+              }
+            }
+
+            const currentProbe = currentUrl ? probeUrl(currentUrl) : 'Nije naveden.';
+            const proposedProbe = proposedUrl ? probeUrl(proposedUrl) : 'Nije predložen novi URL.';
+
+            const currentLabels = (issue.labels || []).map(l => l.name);
+            const hasStatus = currentLabels.some(l => ['pending', 'reviewing', 'approved', 'rejected', 'resolved'].includes(l));
+            const addLabels = [];
+            if (!currentLabels.includes('station-problem-report')) addLabels.push('station-problem-report');
+            if (!hasStatus) addLabels.push('pending');
+            if (addLabels.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: addLabels
+              });
+            }
+
+            const summary = [
+              `### Centralna evidencija prijave problema — \`${reportId}\``,
+              '',
+              `Obaveštenje za administratora (@${context.repo.owner} / \`dare.tadija@gmail.com\`):`,
+              '',
+              `- **Jedinstveni ID prijave:** \`${reportId}\``,
+              `- **Datum i vreme (UTC):** ${issue.created_at}`,
+              `- **Vrsta problema:** ${problemType || '(nije navedena)'}`,
+              `- **Stanica:** ${stationName || '(prazno)'} (\`${stationUuid || 'bez UUID'}\`)`,
+              `- **Trenutna lokacija:** ${currentCity || '-'}, ${currentCountry || '-'}`,
+              `- **Trenutni URL:** \`${currentUrl || '-'}\` — *Provera:* ${currentProbe}`,
+              `- **Predložene izmene:** naziv=\`${proposedName || '-'}\`, grad=\`${proposedCity || '-'}\`, država=\`${proposedCountry || '-'}\`, URL=\`${proposedUrl || '-'}\``,
+              proposedUrl ? `- **Provera predloženog URL-a:** ${proposedProbe}` : '',
+              `- **Opis:** ${description || '(bez opisa)'}`,
+              `- **Platforma:** ${platform}`,
+              '',
+              '> **Sigurnosna politika (Dare World Radio 3.7.0):** Obični korisnici ne mogu direktno menjati javni katalog. Samo vlasnik repozitorijuma može dodati oznaku **`approved`** (primenjuje izmenu u `Catalog/curated_stations.json`), **`rejected`** ili **`resolved`**.'
+            ].filter(Boolean).join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: summary
+            });
+
+            core.setOutput('report_id', reportId);
+            core.setOutput('station_name', stationName || issue.title);
+            core.setOutput('problem_type', problemType || 'other');
+            core.setOutput('issue_url', issue.html_url);
+
+      - name: Send optional SMTP email notification to dare.tadija@gmail.com
+        if: env.SMTP_HOST != '' && env.SMTP_USER != '' && env.SMTP_PASS != ''
+        env:
+          SMTP_HOST: ${{ secrets.ADMIN_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.ADMIN_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.ADMIN_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.ADMIN_SMTP_PASS }}
+          ADMIN_EMAIL: dare.tadija@gmail.com
+          REPORT_ID: ${{ steps.validate.outputs.report_id }}
+          STATION_NAME: ${{ steps.validate.outputs.station_name }}
+          PROBLEM_TYPE: ${{ steps.validate.outputs.problem_type }}
+          ISSUE_URL: ${{ steps.validate.outputs.issue_url }}
+        run: |
+          python3 - <<'EOF'
+          import os, smtplib
+          from email.message import EmailMessage
+
+          msg = EmailMessage()
+          msg["Subject"] = f"[Dare World Radio 3.7.0] Nova prijava {os.environ['REPORT_ID']}: {os.environ['STATION_NAME']}"
+          msg["From"] = os.environ["SMTP_USER"]
+          msg["To"] = os.environ["ADMIN_EMAIL"]
+          msg.set_content(
+              f"Stigla je nova prijava problema u centralni sistem Dare World Radio 3.7.0.\n\n"
+              f"ID prijave: {os.environ['REPORT_ID']}\n"
+              f"Radio-stanica: {os.environ['STATION_NAME']}\n"
+              f"Vrsta problema: {os.environ['PROBLEM_TYPE']}\n"
+              f"Link za administratorski pregled: {os.environ['ISSUE_URL']}\n"
+          )
+
+          port = int(os.environ.get("SMTP_PORT") or "587")
+          with smtplib.SMTP(os.environ["SMTP_HOST"], port, timeout=15) as s:
+              s.starttls()
+              s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
+              s.send_message(msg)
+          print(f"Sent administrator email notification for {os.environ['REPORT_ID']} to {os.environ['ADMIN_EMAIL']}")
+          EOF
+
+  admin-process-report:
+    if: >
+      github.event.action == 'labeled' &&
+      contains(github.event.issue.labels.*.name, 'station-problem-report') &&
+      (github.event.label.name == 'approved' || github.event.label.name == 'rejected' || github.event.label.name == 'resolved') &&
+      github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply approved catalog change & write permanent audit log
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const cp = require('child_process');
+            const issue = context.payload.issue;
+            const action = context.payload.label.name; // approved | rejected | resolved
+            const adminUser = context.actor;
+            const nowUtc = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+            const reportId = `DWR-REP-${issue.number}`;
+            const body = issue.body || '';
+
+            function extract(headings) {
+              for (const h of headings) {
+                const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(`###\\s*${escaped}\\s*\\r?\\n+([\\s\\S]*?)(?=\\r?\\n###\\s|$)`, 'i');
+                const m = body.match(re);
+                if (m) {
+                  const val = m[1].trim();
+                  if (val && val !== '_No response_') return val;
+                }
+              }
+              return '';
+            }
+
+            const problemType = extract(['Vrsta problema / Problem type', 'Vrsta problema', 'Problem type']);
+            const stationUuid = extract(['ID radio-stanice (UUID)', 'Station UUID']);
+            const stationName = extract(['Naziv radio-stanice / Station name', 'Naziv radio-stanice', 'Station name']);
+            const currentCountry = extract(['Trenutna država / Current country', 'Trenutna država']);
+            const currentCity = extract(['Trenutni grad / Current city', 'Trenutni grad']);
+            const currentUrl = extract(['Trenutni URL strima / Current stream URL', 'Trenutni URL strima']);
+            const proposedName = extract(['Predloženi naziv stanice (opciono) / Proposed station name', 'Predloženi naziv stanice']);
+            const proposedCity = extract(['Predloženi grad (opciono) / Proposed city', 'Predloženi grad']);
+            const proposedCountry = extract(['Predložena država (opciono) / Proposed country', 'Predložena država']);
+            const proposedUrl = extract(['Predloženi URL strima (opciono) / Proposed stream URL', 'Predloženi URL strima']);
+
+            let catalogActionSummary = `Prijava označena kao '${action}' od strane administratora ${adminUser}.`;
+
+            if (action === 'approved') {
+              const curatedPath = 'Catalog/curated_stations.json';
+              const curated = JSON.parse(fs.readFileSync(curatedPath, 'utf8'));
+              curated.updated_at_utc = nowUtc;
+
+              const isRemoval = /duplicate|dupliran|broken|neispravn/i.test(problemType) && !proposedUrl && !proposedName && !proposedCity && !proposedCountry;
+              if (isRemoval && stationUuid) {
+                curated.remove_uuids = curated.remove_uuids || [];
+                if (!curated.remove_uuids.includes(stationUuid)) {
+                  curated.remove_uuids.push(stationUuid);
+                }
+                catalogActionSummary = `Odobreno uklanjanje duplikata/neispravne stanice '${stationName}' (${stationUuid}) u Catalog/curated_stations.json.`;
+              } else if (stationUuid && (proposedName || proposedCity || proposedCountry || proposedUrl)) {
+                curated.upsert_stations = curated.upsert_stations || [];
+                const idx = curated.upsert_stations.findIndex(s => (s.station_uuid || '').toLowerCase() === stationUuid.toLowerCase());
+                const base = idx >= 0 ? curated.upsert_stations[idx] : {
+                  station_uuid: stationUuid,
+                  name: stationName,
+                  url: currentUrl,
+                  url_resolved: currentUrl,
+                  homepage: '',
+                  country: currentCountry,
+                  country_code: '',
+                  continent: 'Europe',
+                  state: '',
+                  city: currentCity,
+                  tags: '',
+                  language: '',
+                  codec: 'MP3',
+                  bitrate: 128,
+                  votes: 50,
+                  is_hls: (proposedUrl || currentUrl).toLowerCase().includes('.m3u8'),
+                  categories: 'music',
+                  source: 'dare-curated'
+                };
+                if (proposedName) base.name = proposedName;
+                if (proposedCity) base.city = proposedCity;
+                if (proposedCountry) base.country = proposedCountry;
+                if (proposedUrl && /^https?:\/\/\S+/i.test(proposedUrl)) {
+                  base.url = proposedUrl;
+                  base.url_resolved = proposedUrl;
+                  base.is_hls = proposedUrl.toLowerCase().includes('.m3u8');
+                }
+                if (idx >= 0) curated.upsert_stations[idx] = base;
+                else curated.upsert_stations.push(base);
+                catalogActionSummary = `Odobrena ispravka stanice '${base.name}' (${stationUuid}) u Catalog/curated_stations.json.`;
+              }
+              fs.writeFileSync(curatedPath, JSON.stringify(curated, null, 2) + '\n', 'utf8');
+            }
+
+            // Append immutable audit record
+            const auditPath = 'Catalog/problem-reports-audit.json';
+            let auditDoc = { schema_version: 1, updated_at_utc: nowUtc, entries: [] };
+            if (fs.existsSync(auditPath)) {
+              auditDoc = JSON.parse(fs.readFileSync(auditPath, 'utf8'));
+            }
+            auditDoc.updated_at_utc = nowUtc;
+            auditDoc.entries = auditDoc.entries || [];
+            auditDoc.entries.unshift({
+              report_id: reportId,
+              issue_number: issue.number,
+              station_uuid: stationUuid,
+              station_name: proposedName || stationName || issue.title,
+              problem_type: problemType,
+              action: action,
+              processed_at_utc: nowUtc,
+              processed_by: adminUser,
+              summary: catalogActionSummary
+            });
+            fs.writeFileSync(auditPath, JSON.stringify(auditDoc, null, 2) + '\n', 'utf8');
+
+            cp.execFileSync('git', ['config', 'user.name', 'github-actions[bot]']);
+            cp.execFileSync('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
+            cp.execFileSync('git', ['add', 'Catalog/curated_stations.json', 'Catalog/problem-reports-audit.json']);
+            try {
+              cp.execFileSync('git', ['commit', '-m', `Admin ${action} ${reportId}: ${stationName || issue.title}`]);
+              cp.execFileSync('git', ['push', 'origin', 'HEAD:main']);
+            } catch (e) {
+              console.log('No git diff to commit:', e.message);
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              body: `✅ **${reportId}** obrađeno (${nowUtc}) — administrator: **@${adminUser}**.\n\n${catalogActionSummary}`
+            });
+
+            if (issue.state === 'open') {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                state: 'closed'
+              });
+            }
