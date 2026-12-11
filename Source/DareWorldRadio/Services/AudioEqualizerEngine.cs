@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using DareWorldRadio.Models;
 using LibVLCSharp.Shared;
@@ -7,13 +8,24 @@ namespace DareWorldRadio.Services;
 
 /// <summary>
 /// Real-time Windows audio DSP controller for Dare World Radio:
-/// - True 10-band LibVLC Equalizer + Preamp + Bass/Mid/Treble + Bass Boost + Loudness contour applied LIVE.
+/// - True 10-band LibVLC Equalizer mapped accurately from UI octave bands (31 Hz..16 kHz)
+///   onto LibVLC's ISO bands (60 Hz..16 kHz) using log-frequency interpolation so vocals/midrange remain natural.
+/// - Preamp + Bass/Mid/Treble + Bass Boost + Loudness contour applied LIVE off the native callback thread.
 /// - Per-application Left/Right Balance (-100..+100) via Windows WASAPI IChannelAudioVolume scoped ONLY to this process.
-/// - Virtual Surround (LibVLC stereo_widen filter) and Mono/Stereo output control via LibVLC media options & audio channels.
+/// - Virtual Surround (LibVLC stereo_widen filter) and Mono/Stereo output control via LibVLC media options &amp; audio channels.
 /// </summary>
 public sealed class AudioEqualizerEngine : IDisposable
 {
+    /// <summary>
+    /// Exact center frequencies (Hz) of LibVLC 3.0's built-in 10-band ISO equalizer (libequalizer_plugin.dll).
+    /// </summary>
+    public static readonly float[] LibVlcIsoBandFrequenciesHz =
+    [
+        60f, 170f, 310f, 600f, 1000f, 3000f, 6000f, 12000f, 14000f, 16000f
+    ];
+
     private readonly LogService _log;
+    private readonly object _eqLock = new();
     private Equalizer? _vlcEqualizer;
     private EqualizerSettings _current = new();
     private bool _disposed;
@@ -26,30 +38,91 @@ public sealed class AudioEqualizerEngine : IDisposable
     public EqualizerSettings CurrentSettings => _current.Clone();
 
     /// <summary>
-    /// Returns true if toggling Virtual Surround or Mono/Stereo requires re-applying LibVLC media audio filters.
+    /// Maps 10 UI octave-band dB values (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz) onto
+    /// LibVLC's 10 ISO center frequencies (60, 170, 310, 600, 1k, 3k, 6k, 12k, 14k, 16k Hz)
+    /// using log-frequency linear interpolation so bass/mid/vocal bands land on their true frequencies.
     /// </summary>
-    public bool NeedsMediaFilterRestart(EqualizerSettings next)
+    public static float[] MapUiBandsToLibVlcIsoBands(float[] uiBands)
     {
-        var prevSurround = _current.Enabled && _current.VirtualSurroundEnabled;
-        var nextSurround = next.Enabled && next.VirtualSurroundEnabled;
-        var prevMono = _current.OutputMode == AudioOutputMode.Mono;
-        var nextMono = next.OutputMode == AudioOutputMode.Mono;
-        return prevSurround != nextSurround || prevMono != nextMono;
+        var result = new float[LibVlcIsoBandFrequenciesHz.Length];
+        if (uiBands is null || uiBands.Length == 0) return result;
+
+        var srcFreqs = EqualizerPresets.BandFrequenciesHz;
+        var count = Math.Min(uiBands.Length, srcFreqs.Length);
+
+        for (var i = 0; i < LibVlcIsoBandFrequenciesHz.Length; i++)
+        {
+            var targetFreq = LibVlcIsoBandFrequenciesHz[i];
+            if (targetFreq <= srcFreqs[0])
+            {
+                result[i] = Math.Clamp(uiBands[0], -20f, 20f);
+                continue;
+            }
+            if (targetFreq >= srcFreqs[count - 1])
+            {
+                result[i] = Math.Clamp(uiBands[count - 1], -20f, 20f);
+                continue;
+            }
+
+            var logTarget = MathF.Log2(targetFreq);
+            for (var j = 0; j < count - 1; j++)
+            {
+                if (targetFreq >= srcFreqs[j] && targetFreq <= srcFreqs[j + 1])
+                {
+                    var logLow = MathF.Log2(srcFreqs[j]);
+                    var logHigh = MathF.Log2(srcFreqs[j + 1]);
+                    var t = (logTarget - logLow) / (logHigh - logLow);
+                    var interpolated = uiBands[j] + (uiBands[j + 1] - uiBands[j]) * t;
+                    result[i] = Math.Clamp(interpolated, -20f, 20f);
+                    break;
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
-    /// Attaches LibVLC media-level DSP filter options (Virtual Surround & Mono downmix) before starting a stream.
+    /// Returns true if toggling Virtual Surround, Mono/Stereo, or enabling EQ alongside other media audio filters
+    /// requires re-applying LibVLC media-level audio filter options.
+    /// </summary>
+    public bool NeedsMediaFilterRestart(EqualizerSettings next)
+    {
+        var prevSurround = _current.Enabled && _current.VirtualSurroundEnabled && _current.OutputMode == AudioOutputMode.Stereo;
+        var nextSurround = next.Enabled && next.VirtualSurroundEnabled && next.OutputMode == AudioOutputMode.Stereo;
+        var prevMono = _current.OutputMode == AudioOutputMode.Mono;
+        var nextMono = next.OutputMode == AudioOutputMode.Mono;
+        var hasOtherMediaFilter = prevSurround || nextSurround || prevMono || nextMono;
+        var eqToggleWithOtherFilter = hasOtherMediaFilter && (_current.Enabled != next.Enabled);
+        return prevSurround != nextSurround || prevMono != nextMono || eqToggleWithOtherFilter;
+    }
+
+    /// <summary>
+    /// Attaches LibVLC media-level DSP filter options (Equalizer, Virtual Surround &amp; Mono downmix)
+    /// before starting a stream. When EQ is disabled and output is Stereo, attaches ZERO filters so
+    /// the original decoded audio signal passes through untouched.
     /// </summary>
     public void ConfigureMediaOptions(Media media, EqualizerSettings settings)
     {
         settings.EnsureValidDefaults();
         var filters = new List<string>();
+
+        if (settings.Enabled)
+        {
+            filters.Add("equalizer");
+            var vlcBands = MapUiBandsToLibVlcIsoBands(settings.ComputeEffective10Bands());
+            var effectivePreamp = settings.ComputeEffectivePreampDb();
+            media.AddOption($":equalizer-preamp={effectivePreamp.ToString("0.00", CultureInfo.InvariantCulture)}");
+            var bandsStr = string.Join(' ', vlcBands.Select(b => b.ToString("0.00", CultureInfo.InvariantCulture)));
+            media.AddOption($":equalizer-bands={bandsStr}");
+        }
+
         if (settings.Enabled && settings.VirtualSurroundEnabled && settings.OutputMode == AudioOutputMode.Stereo)
         {
             filters.Add("stereo_widen");
             var strength = Math.Clamp(settings.VirtualSurroundStrength / 100.0, 0.05, 1.0);
-            var crossfeed = (0.15 + strength * 0.45).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            var feedback = (0.15 + strength * 0.45).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            var crossfeed = (0.15 + strength * 0.45).ToString("0.00", CultureInfo.InvariantCulture);
+            var feedback = (0.15 + strength * 0.45).ToString("0.00", CultureInfo.InvariantCulture);
             media.AddOption($":stereo-widen-crossfeed={crossfeed}");
             media.AddOption($":stereo-widen-feedback={feedback}");
         }
@@ -76,14 +149,16 @@ public sealed class AudioEqualizerEngine : IDisposable
     {
         if (_disposed) return;
         settings.EnsureValidDefaults();
-        _current = settings.Clone();
-
-        ApplyLibVlcEqualizer(mediaPlayer, _current);
-        ApplyLibVlcChannelMode(mediaPlayer, _current);
-        ApplyPerAppWasapiBalance(_current.Balance);
+        lock (_eqLock)
+        {
+            _current = settings.Clone();
+            ApplyLibVlcEqualizerLocked(mediaPlayer, _current);
+            ApplyLibVlcChannelModeLocked(mediaPlayer, _current);
+        }
+        ApplyPerAppWasapiBalance(settings.Balance);
     }
 
-    private void ApplyLibVlcEqualizer(MediaPlayer? mediaPlayer, EqualizerSettings settings)
+    private void ApplyLibVlcEqualizerLocked(MediaPlayer? mediaPlayer, EqualizerSettings settings)
     {
         if (mediaPlayer is null) return;
         try
@@ -95,17 +170,33 @@ public sealed class AudioEqualizerEngine : IDisposable
             }
 
             _vlcEqualizer ??= new Equalizer();
-            var effectiveBands = settings.ComputeEffective10Bands();
+            var uiEffectiveBands = settings.ComputeEffective10Bands();
+            var vlcBands = MapUiBandsToLibVlcIsoBands(uiEffectiveBands);
             var effectivePreamp = settings.ComputeEffectivePreampDb();
 
             _vlcEqualizer.SetPreamp(effectivePreamp);
-            var bandCount = (int)Math.Min(_vlcEqualizer.BandCount, (uint)effectiveBands.Length);
+            var bandCount = (int)Math.Min(_vlcEqualizer.BandCount, (uint)vlcBands.Length);
             for (var i = 0; i < bandCount; i++)
             {
-                _vlcEqualizer.SetAmp(effectiveBands[i], (uint)i);
+                _vlcEqualizer.SetAmp(vlcBands[i], (uint)i);
             }
 
-            mediaPlayer.SetEqualizer(_vlcEqualizer);
+            var applied = mediaPlayer.SetEqualizer(_vlcEqualizer);
+            if (!applied)
+            {
+                _log.Warn("LibVLC SetEqualizer returned false; retrying with fresh Equalizer instance.");
+                try { _vlcEqualizer.Dispose(); } catch { }
+                _vlcEqualizer = new Equalizer();
+                _vlcEqualizer.SetPreamp(effectivePreamp);
+                for (var i = 0; i < bandCount; i++)
+                {
+                    _vlcEqualizer.SetAmp(vlcBands[i], (uint)i);
+                }
+                if (!mediaPlayer.SetEqualizer(_vlcEqualizer))
+                {
+                    _log.Warn("LibVLC SetEqualizer retry also returned false.");
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -113,7 +204,7 @@ public sealed class AudioEqualizerEngine : IDisposable
         }
     }
 
-    private void ApplyLibVlcChannelMode(MediaPlayer? mediaPlayer, EqualizerSettings settings)
+    private void ApplyLibVlcChannelModeLocked(MediaPlayer? mediaPlayer, EqualizerSettings settings)
     {
         if (mediaPlayer is null) return;
         try

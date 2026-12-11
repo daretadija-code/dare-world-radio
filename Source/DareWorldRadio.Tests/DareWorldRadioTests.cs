@@ -359,7 +359,7 @@ public sealed class DareWorldRadioTests : IDisposable
     public async Task UpdateService_VersionCompare_TrustPolicy_Sha256_And_PortableRollback_Work()
     {
         // 1. Version comparison
-        Assert.Equal("3.5.0", LicenseContentProvider.AppVersion);
+        Assert.Equal("3.6.0", LicenseContentProvider.AppVersion);
         Assert.True(UpdateService.IsNewerVersion("2.5.0", "2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.1", "v2.6.2"));
         Assert.True(UpdateService.IsNewerVersion("2.6.2", "v2.6.3"));

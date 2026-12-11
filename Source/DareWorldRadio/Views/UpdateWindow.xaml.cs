@@ -92,7 +92,9 @@ public partial class UpdateWindow : Window
 
     private void OpenGitHubButton_Click(object sender, RoutedEventArgs e)
     {
-        var url = !string.IsNullOrWhiteSpace(_release.HtmlUrl) ? _release.HtmlUrl : UpdateService.OfficialRepoUrl;
+        var url = !string.IsNullOrWhiteSpace(_release.PackageDownloadUrl)
+            ? _release.PackageDownloadUrl
+            : (!string.IsNullOrWhiteSpace(_release.HtmlUrl) ? _release.HtmlUrl : UpdateService.OfficialLatestReleasePageUrl);
         LicenseContentProvider.TryOpenExternalUri(url, _log);
     }
 

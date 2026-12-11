@@ -41,6 +41,11 @@ public sealed class AppSettings
     public int LastVolume { get; set; } = 75;
     public bool AutoConnectLastStation { get; set; }
     public string LastPlayedStationUuid { get; set; } = string.Empty;
+    public string LastPlayedStationName { get; set; } = string.Empty;
+    public string LastPlayedStationUrl { get; set; } = string.Empty;
+    public string LastPlayedStationCountry { get; set; } = string.Empty;
+    public string LastPlayedStationCity { get; set; } = string.Empty;
+    public bool LastPlayedWasFavoritesQueue { get; set; }
     public bool AutoReconnect { get; set; } = true;
     public int MaxReconnectAttempts { get; set; } = 4;
     public bool AutoFallbackStream { get; set; } = true;
@@ -122,6 +127,11 @@ public sealed class AppSettings
             LastVolume = LastVolume,
             AutoConnectLastStation = AutoConnectLastStation,
             LastPlayedStationUuid = LastPlayedStationUuid,
+            LastPlayedStationName = LastPlayedStationName,
+            LastPlayedStationUrl = LastPlayedStationUrl,
+            LastPlayedStationCountry = LastPlayedStationCountry,
+            LastPlayedStationCity = LastPlayedStationCity,
+            LastPlayedWasFavoritesQueue = LastPlayedWasFavoritesQueue,
             AutoReconnect = AutoReconnect,
             MaxReconnectAttempts = MaxReconnectAttempts,
             AutoFallbackStream = AutoFallbackStream,

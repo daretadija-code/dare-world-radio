@@ -4,6 +4,36 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.6.0] — 2026-12-11
+
+### Bolji kvalitet zvuka, popravljen ekvilajzer, pouzdano Android ažuriranje, kontekstni meni omiljenih i pronalaženje strima sa sajta
+- **Kvalitet zvuka i prisutniji vokali (Windows + Android):**
+  - Windows: isključen LibVLC `--audio-time-stretch` (WSOLA `scaletempo` koji je zamućivao vokale na live strimovima), podignut kvalitet resamplinga (`speex_resampler` 10/10), eksplicitan čist stereo WASAPI (`--aout=mmdevice`, `--stereo-mode=1`, `--audio-replay-gain-mode=none`), tačno log-frekvencijsko mapiranje 10-pojasnog EQ-a na LibVLC ISO opsege.
+  - Android: bit-veran 32-bit float PCM pipeline bez sukoba sa OEM `DynamicsProcessing` efektima.
+- **Kompatibilnost radio-strimova na Windowsu (uključujući BH Radio 1 i Radio Romano Ilo Obrenovac):**
+  - Postavljen standardan HTTP `User-Agent` i prosleđivanje kolačića za servere koji odbijaju `VLC/*` greškom `HTTP 403`.
+  - Optimizovan HLS bafer (4s) za stabilnu reprodukciju segmentnih `.m3u8` strimova.
+  - Implementiran opšti lokalni Windows Schannel HTTP/ICY bridge (`LocalStreamProxyService`) koji automatski prevodi SHOUTcast v1 `ICY 200 OK` preko HTTPS-a i GnuTLS nekompatibilne strimove u čist HTTP/1.0 strim za LibVLC uz izvlačenje ICY metapodataka uživo.
+- **Kritična ispravka sistema ažuriranja i lažne poruke „Nema internet konekcije“ (Windows + Android):**
+  - Razdvojeno stvarno offline stanje od grešaka GitHub servera (API ograničenje 403/429, privremena nedostupnost servera, timeout, TLS/HTTPS greška, neispravan manifest) uz nezavisnu proveru stvarne dostupnosti interneta.
+  - Uveden direktni `update-manifest.json` bez GitHub API ograničenja (CGNAT/403) na **obe** platforme, pojedinačni timeout-i po zahtevu, eksplicitno praćenje preusmeravanja, automatski ponovni pokušaji sa HTTP `Range` nastavkom prekinutog preuzimanja i direktan link za ručno preuzimanje pri grešci.
+  - Na Androidu: ispravno poređenje `versionCode` (30600) i semantičke verzije, rešen cold-start klik na notifikaciju, automatski retry na povratak u aplikaciju i stroga zabrana lažnog `UP_TO_DATE` kad provera ne uspe.
+- **Stvarno čujan 10-pojasni ekvilajzer (Windows + Android):**
+  - Pomeranje bilo kog klizača automatski uključuje EQ i odmah čujno menja zvuk u realnom vremenu.
+  - Android: kompletan 32-bit float PCM biquad DSP motor direktno u `RadioAudioDspProcessor` (radi na svim uređajima uključujući Samsung Galaxy A55, zvučnik, slušalice i Bluetooth).
+  - Windows: bezbedno primenjivanje EQ filtera van LibVLC event niti i očuvanje `equalizer` filtera uz modalne UIA live-regione za NVDA/Narrator.
+- **Dodavanje više omiljenih stanica i nastavak posle poziva (Android):**
+  - Ispravljeno čuvanje svih označenih stanica odjednom; traka za masovne akcije pomerena na dno iznad mini-plejera.
+  - Ispravljen Audio Focus (`isInternalFocusPause`, `AUDIOFOCUS_LOSS_TRANSIENT_EXCLUSIVE`, delayed focus, live reconnect) za pouzdan automatski nastavak nakon telefonskog poziva.
+- **Unapređenja (Prioritet 2 i 3 — Windows + Android):**
+  - Automatsko pokretanje poslednje slušane stanice pri pokretanju aplikacije (uz fallback snapshot).
+  - Pojednostavljen kontekstni meni omiljenih stanica (*Premesti na početak, Pomeri gore, Pomeri dole, Premesti na kraj, Ukloni iz omiljenih*).
+  - Swipe navigacija na Android mini-plejeru i Now Playing prikazu (udesno = sledeća, ulevo = prethodna), automatski isključena kad je uključen TalkBack.
+  - Prikaz izvođača i naziva pesme iz ICY/ID3 metapodataka uz Windows SMTC i Android MediaSession.
+  - Pronalaženje radio-strima preko URL-a zvanične internet-stranice (analiza javnog HTML-a i ugrađenih plejera sa izborom između više strimova).
+
+---
+
 ## [3.5.0] — 2026-12-08
 
 ### Ispravka automatskog ažuriranja, deljenje radio-stanica, TalkBack/NVDA ispravke i slovenačka dvojina

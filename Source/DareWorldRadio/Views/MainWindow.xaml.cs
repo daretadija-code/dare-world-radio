@@ -72,6 +72,8 @@ public partial class MainWindow : Window
             };
             dlg.ShowDialog();
         };
+        _vm.MediaDisplayChanged += (station, artist, song, status) =>
+            _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());

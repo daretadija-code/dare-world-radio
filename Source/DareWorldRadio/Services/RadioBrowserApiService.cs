@@ -640,6 +640,7 @@ public sealed class RadioBrowserApiService : IDisposable
             cts.CancelAfter(TimeSpan.FromSeconds(10));
 
             using var req = new HttpRequestMessage(HttpMethod.Get, targetUrl);
+            req.Headers.TryAddWithoutValidation("User-Agent", RadioPlayerService.StreamUserAgent);
             req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
 
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
@@ -655,11 +656,12 @@ public sealed class RadioBrowserApiService : IDisposable
             var contentType = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
             var resolved = resp.RequestMessage?.RequestUri?.ToString() ?? targetUrl;
 
-            // If it's an M3U or PLS playlist, parse first playable stream URL inside it
-            if (targetUrl.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) ||
-                targetUrl.EndsWith(".pls", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("scpls", StringComparison.OrdinalIgnoreCase))
+            // If it's an M3U or PLS playlist (not HLS .m3u8), parse first playable stream URL inside it
+            if (!targetUrl.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) &&
+                (targetUrl.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) ||
+                 targetUrl.EndsWith(".pls", StringComparison.OrdinalIgnoreCase) ||
+                 (contentType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) && !contentType.Contains("apple", StringComparison.OrdinalIgnoreCase)) ||
+                 contentType.Contains("scpls", StringComparison.OrdinalIgnoreCase)))
             {
                 var body = await resp.Content.ReadAsStringAsync(cts.Token);
                 var extracted = ExtractFirstStreamFromPlaylist(body);
@@ -680,13 +682,27 @@ public sealed class RadioBrowserApiService : IDisposable
             {
                 Success = true,
                 ContentType = contentType,
-                StationHeaderName = icyName,
+                StationHeaderName = NowPlayingMetadataParser.RepairMojibake(icyName),
                 BitrateKbps = bitrate,
                 ResolvedUrl = resolved
             };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            // Fallback for SHOUTcast v1 "ICY 200 OK" streams over HTTPS/HTTP that HttpClient rejects as invalid HTTP status line
+            var rawProbe = await LocalStreamProxyService.ProbeRawStreamAsync(url.Trim(), ct);
+            if (rawProbe.Success)
+            {
+                return new StreamTestResult
+                {
+                    Success = true,
+                    ContentType = rawProbe.ContentType,
+                    StationHeaderName = rawProbe.IcyName,
+                    BitrateKbps = rawProbe.BitrateKbps,
+                    ResolvedUrl = rawProbe.FinalUrl
+                };
+            }
+
             _log.Warn($"Stream test failed for {url}.", ex);
             return new StreamTestResult
             {

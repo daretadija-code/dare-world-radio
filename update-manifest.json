@@ -1,0 +1,17 @@
+{
+    "schema_version":  1,
+    "platform":  "windows",
+    "version":  "3.6.0",
+    "tag_name":  "v3.6.0",
+    "published_at_utc":  "2026-12-11T15:11:14Z",
+    "prerelease":  false,
+    "setup_file":  "Dare.World.Radio.3.6.0.Setup.exe",
+    "setup_sha256":  "2224618674B699731B7EA9DF26A45578BA305843E0CE643ED1767803FA64697D",
+    "setup_size_bytes":  186868881,
+    "portable_file":  "Dare.World.Radio.3.6.0.Portable.zip",
+    "portable_sha256":  "BA9DCC231B09D6A777D83F18F379EB3594D44B457BA2B4349972AFE68515C9A2",
+    "portable_size_bytes":  247578345,
+    "update_file":  "Dare.World.Radio.3.6.0.Update.zip",
+    "update_sha256":  "B39093F31F7AED70E0788B5313B31C18B29D61E07D7C69A91EA9366678445FE6",
+    "update_size_bytes":  27980152
+}

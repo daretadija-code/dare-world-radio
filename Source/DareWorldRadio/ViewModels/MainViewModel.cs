@@ -130,6 +130,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenSubmitStationRequested;
     public event EventHandler? OpenEqualizerDialogRequested;
     public event Action<RadioStation>? ShareStationRequested;
+    public event Action<string?, string?, string?, PlaybackStatus>? MediaDisplayChanged;
     public string? PendingDeepLinkUri { get; set; }
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
@@ -283,6 +284,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _currentStationGenre = string.Empty;
     [ObservableProperty] private string _currentStationFormat = string.Empty;
     [ObservableProperty] private string _nowPlayingText = string.Empty;
+    [ObservableProperty] private string _nowPlayingArtist = string.Empty;
+    [ObservableProperty] private string _nowPlayingSongTitle = string.Empty;
+    [ObservableProperty] private string _nowPlayingAccessibleLabel = string.Empty;
     [ObservableProperty] private string _playbackStatusText = string.Empty;
     [ObservableProperty] private string _elapsedTimeText = "00:00:00";
     [ObservableProperty] private int _volume = 75;
@@ -302,6 +306,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _customLanguage = string.Empty;
     [ObservableProperty] private string _streamTestStatus = string.Empty;
     [ObservableProperty] private bool _isTestingStream;
+    [ObservableProperty] private bool _isDiscoveringWebsiteStreams;
+    [ObservableProperty] private DiscoveredAudioStream? _selectedDiscoveredStream;
+    public ObservableCollection<DiscoveredAudioStream> DiscoveredWebsiteStreams { get; } = new();
+    public bool HasMultipleDiscoveredStreams => DiscoveredWebsiteStreams.Count > 1;
 
     // Recording UI properties
     [ObservableProperty] private bool _isRecording;
@@ -480,6 +488,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _player.StateChanged += OnPlayerStateChanged;
         _player.NowPlayingChanged += OnPlayerNowPlayingChanged;
+        _player.NowPlayingInfoChanged += OnPlayerNowPlayingInfoChanged;
         _player.ElapsedChanged += OnPlayerElapsedChanged;
         _player.VolumeChanged += OnPlayerVolumeChanged;
         _player.MuteChanged += OnPlayerMuteChanged;
@@ -573,14 +582,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 PendingDeepLinkUri = null;
                 await OpenDeepLinkAsync(uri);
             }
-            else if (_settings.Current.AutoConnectLastStation &&
-                !string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationUuid))
+            else if (_settings.Current.AutoConnectLastStation)
             {
-                var last = await _db.GetStationByUuidAsync(_settings.Current.LastPlayedStationUuid);
-                if (last is not null)
-                {
-                    await PlayStationAsync(last);
-                }
+                await TryAutoPlayLastStationAsync();
             }
         }
         catch (Exception ex)
@@ -3205,6 +3209,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task MoveFavoriteToTopAsync()
+    {
+        if (ActiveSection != NavigationSection.Favorites || SelectedStation is null) return;
+        var idx = Stations.IndexOf(SelectedStation);
+        if (idx <= 0) return;
+
+        SwitchFavoritesSortToManual();
+        var st = SelectedStation;
+        Stations.Move(idx, 0);
+        SelectedStation = st;
+        await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        await RefreshStatsAndHomeAsync();
+        _a11y.Announce($"{_loc["Btn_MoveToTop"]}: {st.Name}");
+    }
+
+    [RelayCommand]
     private async Task MoveFavoriteUpAsync()
     {
         if (ActiveSection != NavigationSection.Favorites || SelectedStation is null) return;
@@ -3234,6 +3254,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
         await RefreshStatsAndHomeAsync();
         _a11y.Announce($"{_loc["Btn_MoveDown"]}: {st.Name}");
+    }
+
+    [RelayCommand]
+    private async Task MoveFavoriteToBottomAsync()
+    {
+        if (ActiveSection != NavigationSection.Favorites || SelectedStation is null) return;
+        var idx = Stations.IndexOf(SelectedStation);
+        if (idx < 0 || idx >= Stations.Count - 1) return;
+
+        SwitchFavoritesSortToManual();
+        var st = SelectedStation;
+        Stations.Move(idx, Stations.Count - 1);
+        SelectedStation = st;
+        await _db.ReorderFavoritesAsync(Stations.Select(s => s.StationUuid).ToList());
+        await RefreshStatsAndHomeAsync();
+        _a11y.Announce($"{_loc["Btn_MoveToBottom"]}: {st.Name}");
     }
 
     [RelayCommand]
@@ -3671,6 +3707,70 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var msg = _loc.Format("Msg_CustomDeleted", name);
         ShowNotification(msg, isError: false);
         _a11y.Announce(msg);
+    }
+
+    partial void OnSelectedDiscoveredStreamChanged(DiscoveredAudioStream? value)
+    {
+        if (value is not null)
+        {
+            CustomUrl = value.Url;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DiscoverWebsiteStreamsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CustomUrl))
+        {
+            StreamTestStatus = _loc["Err_InvalidStreamUrl"];
+            _a11y.AnnounceError(StreamTestStatus);
+            return;
+        }
+
+        IsDiscoveringWebsiteStreams = true;
+        StreamTestStatus = _loc["WebDiscovery_Searching"];
+        _a11y.Announce(StreamTestStatus);
+        try
+        {
+            var result = await WebsiteStreamDiscoveryService.DiscoverAsync(CustomUrl);
+            RunOnUi(() =>
+            {
+                DiscoveredWebsiteStreams.Clear();
+                foreach (var st in result.Streams)
+                {
+                    DiscoveredWebsiteStreams.Add(st);
+                }
+                OnPropertyChanged(nameof(HasMultipleDiscoveredStreams));
+            });
+
+            if (result.Success)
+            {
+                var first = result.Streams[0];
+                RunOnUi(() =>
+                {
+                    SelectedDiscoveredStream = first;
+                    CustomUrl = first.Url;
+                    if (string.IsNullOrWhiteSpace(CustomName) && !string.IsNullOrWhiteSpace(result.SuggestedStationName))
+                    {
+                        CustomName = result.SuggestedStationName;
+                    }
+                });
+
+                StreamTestStatus = result.Streams.Count == 1
+                    ? _loc.Format("WebDiscovery_FoundSingle", first.FormatLabel)
+                    : _loc.Format("WebDiscovery_FoundMultiple", result.Streams.Count);
+                _a11y.Announce(StreamTestStatus);
+            }
+            else
+            {
+                StreamTestStatus = _loc["WebDiscovery_NotFound"];
+                _a11y.AnnounceError(StreamTestStatus);
+            }
+        }
+        finally
+        {
+            IsDiscoveringWebsiteStreams = false;
+        }
     }
 
     [RelayCommand]
@@ -4220,11 +4320,63 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await PlayStationInternalAsync(station, preserveQueue: true);
     }
 
+    private async Task TryAutoPlayLastStationAsync()
+    {
+        try
+        {
+            RadioStation? last = null;
+            if (!string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationUuid))
+            {
+                last = await _db.GetStationByUuidAsync(_settings.Current.LastPlayedStationUuid);
+            }
+
+            if (last is null && RadioBrowserApiService.IsValidStreamUrl(_settings.Current.LastPlayedStationUrl))
+            {
+                last = new RadioStation
+                {
+                    StationUuid = string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationUuid)
+                        ? $"last-{Guid.NewGuid():N}"
+                        : _settings.Current.LastPlayedStationUuid,
+                    Name = string.IsNullOrWhiteSpace(_settings.Current.LastPlayedStationName)
+                        ? _loc["Player_NoStation"]
+                        : _settings.Current.LastPlayedStationName,
+                    Url = _settings.Current.LastPlayedStationUrl,
+                    UrlResolved = _settings.Current.LastPlayedStationUrl,
+                    Country = _settings.Current.LastPlayedStationCountry,
+                    City = _settings.Current.LastPlayedStationCity
+                };
+            }
+
+            if (last is null) return;
+
+            if (_settings.Current.LastPlayedWasFavoritesQueue)
+            {
+                await PlayFromFavoritesAsync(last);
+            }
+            else
+            {
+                await PlayStationAsync(last);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not auto-play last listened station on startup.", ex);
+            var err = _loc["Err_StreamUnavailable"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
     private async Task PlayStationInternalAsync(RadioStation station, bool preserveQueue)
     {
         UpdateCurrentStationDisplay(station);
 
         _settings.Current.LastPlayedStationUuid = station.StationUuid;
+        _settings.Current.LastPlayedStationName = station.Name;
+        _settings.Current.LastPlayedStationUrl = station.EffectiveStreamUrl;
+        _settings.Current.LastPlayedStationCountry = station.Country ?? string.Empty;
+        _settings.Current.LastPlayedStationCity = station.City ?? string.Empty;
+        _settings.Current.LastPlayedWasFavoritesQueue = _isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites;
         try { _settings.Save(_settings.Current); } catch { }
 
         if (_settings.Current.SaveListeningHistory)
@@ -5256,6 +5408,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ShowNotification(err, isError: true);
                 _a11y.AnnounceError(err);
             }
+            NotifySystemMediaDisplay(e.Status);
         });
     }
 
@@ -5273,11 +5426,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RunOnUi(() =>
         {
             NowPlayingText = nowPlaying;
-            if (!string.IsNullOrWhiteSpace(nowPlaying))
+            if (string.IsNullOrWhiteSpace(nowPlaying))
             {
-                _a11y.AnnounceSong($"{_loc["Player_NowPlaying"]}: {nowPlaying}");
+                NowPlayingArtist = string.Empty;
+                NowPlayingSongTitle = string.Empty;
+                NowPlayingAccessibleLabel = string.Empty;
             }
+            else
+            {
+                NowPlayingAccessibleLabel = $"{_loc["Player_NowPlaying"]}: {nowPlaying}";
+                _a11y.AnnounceSong(NowPlayingAccessibleLabel);
+            }
+            NotifySystemMediaDisplay(_player.Status);
         });
+    }
+
+    private void OnPlayerNowPlayingInfoChanged(object? sender, ParsedNowPlaying parsed)
+    {
+        RunOnUi(() =>
+        {
+            NowPlayingArtist = parsed.Artist;
+            NowPlayingSongTitle = parsed.Title;
+            NowPlayingAccessibleLabel = parsed.HasTrackInfo
+                ? (!string.IsNullOrWhiteSpace(parsed.Artist)
+                    ? $"{_loc["Player_Artist"]}: {parsed.Artist}, {_loc["Player_Song"]}: {parsed.Title}"
+                    : $"{_loc["Player_NowPlaying"]}: {parsed.Title}")
+                : string.Empty;
+            NotifySystemMediaDisplay(_player.Status);
+        });
+    }
+
+    private void NotifySystemMediaDisplay(PlaybackStatus status)
+    {
+        MediaDisplayChanged?.Invoke(
+            CurrentStation?.Name,
+            NowPlayingArtist,
+            NowPlayingSongTitle,
+            status);
     }
 
     private void OnPlayerElapsedChanged(object? sender, TimeSpan elapsed)
@@ -5307,7 +5492,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentStationFormat = station.DisplayFormat;
         IsCurrentStationFavorite = station.IsFavorite;
         NowPlayingText = string.Empty;
+        NowPlayingArtist = string.Empty;
+        NowPlayingSongTitle = string.Empty;
+        NowPlayingAccessibleLabel = string.Empty;
         RefreshPlayingIndicatorsInLists();
+        NotifySystemMediaDisplay(_player.Status);
     }
 
     private void UpdatePlaybackStatusLocalization(PlaybackStatus status, string? keyOverride = null, string? detail = null)
@@ -5429,6 +5618,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _player.StateChanged -= OnPlayerStateChanged;
         _player.NowPlayingChanged -= OnPlayerNowPlayingChanged;
+        _player.NowPlayingInfoChanged -= OnPlayerNowPlayingInfoChanged;
         _player.ElapsedChanged -= OnPlayerElapsedChanged;
         _player.VolumeChanged -= OnPlayerVolumeChanged;
         _player.MuteChanged -= OnPlayerMuteChanged;

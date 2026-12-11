@@ -1,8 +1,13 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,6 +26,22 @@ public enum UpdateDeliveryMode
     SilentInstaller,
     SmallPatchZip,
     PortableZip
+}
+
+public enum UpdateErrorKind
+{
+    None,
+    NoInternet,
+    GitHubRateLimited,
+    GitHubUnavailable,
+    Timeout,
+    TlsError,
+    ManifestInvalid,
+    ChecksumInvalid,
+    DownloadFailed,
+    Cancelled,
+    AlreadyRunning,
+    Other
 }
 
 public sealed record UpdateProgressReport(double Percent, string StageKey);
@@ -48,6 +69,7 @@ public sealed class UpdateCheckResult
     public bool IsUpdateAvailable { get; init; }
     public string CurrentVersion { get; init; } = string.Empty;
     public UpdateReleaseInfo? LatestRelease { get; init; }
+    public UpdateErrorKind ErrorKind { get; init; } = UpdateErrorKind.None;
     public string? ErrorKey { get; init; }
     public string? ErrorDetail { get; init; }
 }
@@ -58,6 +80,7 @@ public sealed class UpdateDownloadResult
     public string DownloadedFilePath { get; init; } = string.Empty;
     public string ComputedSha256 { get; init; } = string.Empty;
     public bool ChecksumVerified { get; init; }
+    public UpdateErrorKind ErrorKind { get; init; } = UpdateErrorKind.None;
     public string? ErrorKey { get; init; }
     public string? ErrorDetail { get; init; }
 }
@@ -111,6 +134,8 @@ public sealed class UpdateService : IDisposable
     public const string OfficialAndroidLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio-android/releases/latest";
     public const string OfficialLatestReleaseApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases/latest";
     public const string OfficialReleasesListApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases?per_page=15";
+    public const string OfficialDirectManifestUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest/download/update-manifest.json";
+    public const string ConnectivityProbeUrl = "https://www.msftconnecttest.com/connecttest.txt";
     public const string ActiveUpdateMutexName = @"Local\DareWorldRadio_Updater_Active_Lock";
     public const string InnoAppId = "{8D6B4A31-5E10-4D2B-A9A5-1F7C20260100}";
 
@@ -134,6 +159,7 @@ public sealed class UpdateService : IDisposable
     private readonly LogService _log;
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
+    private readonly Func<CancellationToken, Task<bool>>? _connectivityProbeOverride;
     private int _isBusyFlag;
 
     public bool IsBusy => Volatile.Read(ref _isBusyFlag) != 0;
@@ -143,10 +169,15 @@ public sealed class UpdateService : IDisposable
     public string UpdateFailureMarkerPath => Path.Combine(_paths.UpdatesDirectory, "update_failed.json");
     public string UpdateCompletedMarkerPath => Path.Combine(_paths.UpdatesDirectory, "update_completed.json");
 
-    public UpdateService(AppPaths paths, LogService log, HttpClient? httpClient = null)
+    public UpdateService(
+        AppPaths paths,
+        LogService log,
+        HttpClient? httpClient = null,
+        Func<CancellationToken, Task<bool>>? connectivityProbeOverride = null)
     {
         _paths = paths;
         _log = log;
+        _connectivityProbeOverride = connectivityProbeOverride;
         if (httpClient is not null)
         {
             _http = httpClient;
@@ -154,10 +185,17 @@ public sealed class UpdateService : IDisposable
         }
         else
         {
-            var handler = new HttpClientHandler
+            var handler = new SocketsHttpHandler
             {
                 AllowAutoRedirect = true,
-                AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
+                MaxAutomaticRedirections = 10,
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+                SslOptions = new SslClientAuthenticationOptions
+                {
+                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+                }
             };
             _http = new HttpClient(handler)
             {
@@ -165,7 +203,6 @@ public sealed class UpdateService : IDisposable
             };
             _http.DefaultRequestHeaders.UserAgent.Clear();
             _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("DareWorldRadio", CurrentVersion));
-            _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             _ownsHttp = true;
         }
     }
@@ -594,6 +631,7 @@ public sealed class UpdateService : IDisposable
             {
                 Success = false,
                 CurrentVersion = CurrentVersion,
+                ErrorKind = UpdateErrorKind.AlreadyRunning,
                 ErrorKey = "Update_Status_AlreadyRunning"
             };
         }
@@ -602,73 +640,178 @@ public sealed class UpdateService : IDisposable
         {
             _log.Info($"Checking GitHub Releases for updates (current={CurrentVersion}, portable={IsPortableMode})...");
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(18));
-
             UpdateReleaseInfo? bestRelease = null;
-            string? lastHttpError = null;
+            Exception? lastException = null;
+            HttpStatusCode? lastFailureStatus = null;
+            bool sawRateLimit = false;
+            bool sawInvalidManifest = false;
 
-            // 1. Primary: GitHub Releases latest endpoint (no-cache so proxies never serve stale release metadata)
+            // 1. Primary rate-limit-free source: direct update-manifest.json on latest release (zero GitHub API quota)
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, OfficialLatestReleaseApiUrl);
-                req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
-                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
-                if (resp.IsSuccessStatusCode)
+                var (manifestJson, status, ex) = await FetchTextWithRetryAsync(
+                    OfficialDirectManifestUrl,
+                    acceptGitHubApi: false,
+                    perAttemptTimeout: TimeSpan.FromSeconds(10),
+                    maxAttempts: 2,
+                    ct: ct);
+
+                if (!string.IsNullOrWhiteSpace(manifestJson))
                 {
-                    var json = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
-                    var candidate = await ParseReleaseJsonAsync(json, IsPortableMode, CurrentVersion, allowSmallPatchZip: false, timeoutCts.Token);
-                    if (candidate is not null)
-                        bestRelease = candidate;
+                    var fromManifest = ParseWindowsManifest(manifestJson, IsPortableMode, CurrentVersion);
+                    if (fromManifest is not null)
+                    {
+                        bestRelease = fromManifest;
+                    }
                 }
                 else
                 {
-                    lastHttpError = $"HTTP {(int)resp.StatusCode}";
-                    _log.Warn($"GitHub /releases/latest returned {lastHttpError}.");
+                    if (status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) sawRateLimit = true;
+                    if (status is not null && status != HttpStatusCode.NotFound) lastFailureStatus ??= status;
+                    if (ex is not null) lastException ??= ex;
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                lastHttpError = ex.Message;
-                _log.Warn("GitHub /releases/latest request failed; trying releases list.", ex);
+                throw;
+            }
+            catch (JsonException jex)
+            {
+                sawInvalidManifest = true;
+                lastException ??= jex;
+                _log.Warn("Direct Windows update-manifest.json could not be parsed; falling back to GitHub API.", jex);
+            }
+            catch (Exception ex)
+            {
+                lastException ??= ex;
+                _log.Warn("Direct Windows update-manifest.json check failed; falling back to GitHub API.", ex);
             }
 
-            // 2. Cross-check recent releases list so even if 'latest' flag lags or a newer stable tag exists, we never miss it
-            try
+            // 2. GitHub Releases /releases/latest API (enrich release notes or primary source on older releases without manifest)
+            if (bestRelease is null)
             {
-                using var listReq = new HttpRequestMessage(HttpMethod.Get, OfficialReleasesListApiUrl);
-                listReq.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
-                using var listResp = await _http.SendAsync(listReq, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
-                if (listResp.IsSuccessStatusCode)
+                var (latestJson, status, ex) = await FetchTextWithRetryAsync(
+                    OfficialLatestReleaseApiUrl,
+                    acceptGitHubApi: true,
+                    perAttemptTimeout: TimeSpan.FromSeconds(12),
+                    maxAttempts: 2,
+                    ct: ct);
+
+                if (!string.IsNullOrWhiteSpace(latestJson))
                 {
-                    var listJson = await listResp.Content.ReadAsStringAsync(timeoutCts.Token);
-                    var fromList = await ParseHighestStableReleaseFromListAsync(listJson, IsPortableMode, CurrentVersion, timeoutCts.Token);
-                    if (fromList is not null &&
-                        (bestRelease is null || IsNewerVersion(bestRelease.Version, fromList.Version)))
+                    try
                     {
-                        bestRelease = fromList;
+                        using var parseCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        parseCts.CancelAfter(TimeSpan.FromSeconds(10));
+                        var candidate = await ParseReleaseJsonAsync(latestJson, IsPortableMode, CurrentVersion, allowSmallPatchZip: false, parseCts.Token);
+                        if (candidate is not null)
+                            bestRelease = candidate;
+                        else
+                            sawInvalidManifest = true;
+                    }
+                    catch (JsonException jex)
+                    {
+                        sawInvalidManifest = true;
+                        lastException = jex;
+                        _log.Warn("GitHub /releases/latest JSON was invalid.", jex);
                     }
                 }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.Warn("GitHub /releases list cross-check skipped.", ex);
-            }
-
-            // 3. Rate-limit-free fallback via github.com/.../releases/latest redirect (zero API quota)
-            if (bestRelease is null)
-            {
-                bestRelease = await TryResolveReleaseFromLatestRedirectAsync(IsPortableMode, CurrentVersion, timeoutCts.Token);
+                else
+                {
+                    if (status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) sawRateLimit = true;
+                    if (status is not null) lastFailureStatus = status;
+                    if (ex is not null) lastException = ex;
+                    _log.Warn($"GitHub /releases/latest check failed (status={status}, err={ex?.Message}).");
+                }
             }
 
+            // 3. Cross-check recent releases list so if 'latest' lags or a newer stable tag exists we never miss it (also enriches release notes)
+            {
+                var (listJson, status, ex) = await FetchTextWithRetryAsync(
+                    OfficialReleasesListApiUrl,
+                    acceptGitHubApi: true,
+                    perAttemptTimeout: TimeSpan.FromSeconds(bestRelease is null ? 12 : 7),
+                    maxAttempts: bestRelease is null ? 2 : 1,
+                    ct: ct);
+
+                if (!string.IsNullOrWhiteSpace(listJson))
+                {
+                    try
+                    {
+                        using var parseCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        parseCts.CancelAfter(TimeSpan.FromSeconds(10));
+                        var fromList = await ParseHighestStableReleaseFromListAsync(listJson, IsPortableMode, CurrentVersion, parseCts.Token);
+                        if (fromList is not null)
+                        {
+                            if (bestRelease is null || IsNewerVersion(bestRelease.Version, fromList.Version))
+                            {
+                                bestRelease = fromList;
+                            }
+                            else if (string.IsNullOrWhiteSpace(bestRelease.ReleaseNotes) &&
+                                     !string.IsNullOrWhiteSpace(fromList.ReleaseNotes) &&
+                                     bestRelease.Version.Equals(fromList.Version, StringComparison.OrdinalIgnoreCase))
+                            {
+                                bestRelease = new UpdateReleaseInfo
+                                {
+                                    TagName = bestRelease.TagName,
+                                    Version = bestRelease.Version,
+                                    ReleaseName = string.IsNullOrWhiteSpace(bestRelease.ReleaseName) ? fromList.ReleaseName : bestRelease.ReleaseName,
+                                    ReleaseNotes = fromList.ReleaseNotes,
+                                    HtmlUrl = string.IsNullOrWhiteSpace(bestRelease.HtmlUrl) ? fromList.HtmlUrl : bestRelease.HtmlUrl,
+                                    PublishedAtUtc = bestRelease.PublishedAtUtc ?? fromList.PublishedAtUtc,
+                                    PackageFileName = bestRelease.PackageFileName,
+                                    PackageDownloadUrl = bestRelease.PackageDownloadUrl,
+                                    PackageSizeBytes = bestRelease.PackageSizeBytes > 0 ? bestRelease.PackageSizeBytes : fromList.PackageSizeBytes,
+                                    ExpectedSha256 = !string.IsNullOrWhiteSpace(bestRelease.ExpectedSha256) ? bestRelease.ExpectedSha256 : fromList.ExpectedSha256,
+                                    IsPortablePackage = bestRelease.IsPortablePackage,
+                                    UpdateKind = bestRelease.UpdateKind,
+                                    DeliveryMode = bestRelease.DeliveryMode
+                                };
+                            }
+                        }
+                    }
+                    catch (JsonException jex)
+                    {
+                        if (bestRelease is null)
+                        {
+                            sawInvalidManifest = true;
+                            lastException ??= jex;
+                        }
+                    }
+                }
+                else if (bestRelease is null)
+                {
+                    if (status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) sawRateLimit = true;
+                    if (status is not null) lastFailureStatus ??= status;
+                    if (ex is not null) lastException ??= ex;
+                }
+            }
+
+            // 4. Rate-limit-free fallback via github.com/.../releases/latest redirect (zero API quota)
             if (bestRelease is null)
             {
+                using var redirectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                redirectCts.CancelAfter(TimeSpan.FromSeconds(12));
+                bestRelease = await TryResolveReleaseFromLatestRedirectAsync(IsPortableMode, CurrentVersion, redirectCts.Token);
+            }
+
+            if (bestRelease is null)
+            {
+                var (errorKind, errorKey, detail) = await ClassifyFailureAsync(
+                    lastException,
+                    sawRateLimit ? HttpStatusCode.Forbidden : lastFailureStatus,
+                    sawInvalidManifest,
+                    ct);
+
+                _log.Warn($"Update check failed across all sources: kind={errorKind}, key={errorKey}, detail={detail}");
                 return new UpdateCheckResult
                 {
                     Success = false,
+                    IsUpdateAvailable = false,
                     CurrentVersion = CurrentVersion,
-                    ErrorKey = lastHttpError is not null ? "Update_Err_CheckFailed" : "Update_Err_InvalidRelease",
-                    ErrorDetail = lastHttpError
+                    ErrorKind = errorKind,
+                    ErrorKey = errorKey,
+                    ErrorDetail = detail
                 };
             }
 
@@ -680,50 +823,283 @@ public sealed class UpdateService : IDisposable
                 Success = true,
                 IsUpdateAvailable = isNewer,
                 CurrentVersion = CurrentVersion,
-                LatestRelease = bestRelease
+                LatestRelease = bestRelease,
+                ErrorKind = UpdateErrorKind.None
             };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new UpdateCheckResult { Success = false, CurrentVersion = CurrentVersion, ErrorKey = "Update_Err_Cancelled" };
-        }
-        catch (OperationCanceledException)
-        {
-            _log.Warn("GitHub update check timed out.");
             return new UpdateCheckResult
             {
                 Success = false,
+                IsUpdateAvailable = false,
                 CurrentVersion = CurrentVersion,
-                ErrorKey = "Update_Err_NoNetwork",
-                ErrorDetail = "Timeout"
-            };
-        }
-        catch (HttpRequestException ex)
-        {
-            _log.Warn("Network error during update check.", ex);
-            return new UpdateCheckResult
-            {
-                Success = false,
-                CurrentVersion = CurrentVersion,
-                ErrorKey = "Update_Err_NoNetwork",
-                ErrorDetail = ex.Message
+                ErrorKind = UpdateErrorKind.Cancelled,
+                ErrorKey = "Update_Err_Cancelled"
             };
         }
         catch (Exception ex)
         {
-            _log.Error("Unexpected error during update check.", ex);
+            var (errorKind, errorKey, detail) = await ClassifyFailureAsync(ex, null, false, ct);
+            _log.Warn($"Update check failed ({errorKind}): {detail}", ex);
             return new UpdateCheckResult
             {
                 Success = false,
+                IsUpdateAvailable = false,
                 CurrentVersion = CurrentVersion,
-                ErrorKey = "Update_Err_CheckFailed",
-                ErrorDetail = ex.Message
+                ErrorKind = errorKind,
+                ErrorKey = errorKey,
+                ErrorDetail = detail
             };
         }
         finally
         {
             Interlocked.Exchange(ref _isBusyFlag, 0);
         }
+    }
+
+    private async Task<(string? Body, HttpStatusCode? Status, Exception? Error)> FetchTextWithRetryAsync(
+        string url,
+        bool acceptGitHubApi,
+        TimeSpan perAttemptTimeout,
+        int maxAttempts,
+        CancellationToken ct)
+    {
+        HttpStatusCode? lastStatus = null;
+        Exception? lastError = null;
+
+        for (var attempt = 1; attempt <= Math.Max(1, maxAttempts); attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attemptCts.CancelAfter(perAttemptTimeout);
+
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+                req.Headers.Accept.Clear();
+                req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(
+                    acceptGitHubApi ? "application/vnd.github+json" : "application/json"));
+
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, attemptCts.Token);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var text = await resp.Content.ReadAsStringAsync(attemptCts.Token);
+                    return (text, resp.StatusCode, null);
+                }
+
+                lastStatus = resp.StatusCode;
+                // Do not retry deterministic 4xx (except 408/429)
+                var code = (int)resp.StatusCode;
+                if (code >= 400 && code < 500 && resp.StatusCode != HttpStatusCode.RequestTimeout && resp.StatusCode != HttpStatusCode.TooManyRequests)
+                {
+                    return (null, resp.StatusCode, null);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException ex)
+            {
+                lastError = new TimeoutException($"Request timed out after {perAttemptTimeout.TotalSeconds:0}s: {url}", ex);
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+                if (IsTlsException(ex))
+                {
+                    return (null, lastStatus, ex);
+                }
+            }
+
+            if (attempt < maxAttempts)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+            }
+        }
+
+        return (null, lastStatus, lastError);
+    }
+
+    public static UpdateReleaseInfo? ParseWindowsManifest(string json, bool isPortableMode, string currentVersion)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+        var root = doc.RootElement;
+
+        // Require explicit manifest fields so GitHub Release API JSON is never mistaken for a Windows manifest
+        if (!root.TryGetProperty("schema_version", out _)) return null;
+        if (root.TryGetProperty("prerelease", out var preEl) && preEl.ValueKind == JsonValueKind.True) return null;
+
+        var rawVersion = root.TryGetProperty("version", out var vEl) ? vEl.GetString() : null;
+        if (string.IsNullOrWhiteSpace(rawVersion) && root.TryGetProperty("tag_name", out var tEl))
+            rawVersion = tEl.GetString();
+        if (!TryParseVersion(rawVersion, out var parsedVer)) return null;
+
+        var versionStr = $"{parsedVer.Major}.{parsedVer.Minor}.{parsedVer.Build}";
+        var tagName = root.TryGetProperty("tag_name", out var tagEl) && !string.IsNullOrWhiteSpace(tagEl.GetString())
+            ? tagEl.GetString()!.Trim()
+            : $"v{versionStr}";
+
+        var pkgFile = isPortableMode
+            ? (root.TryGetProperty("portable_file", out var pf) ? pf.GetString() : null)
+            : (root.TryGetProperty("setup_file", out var sf) ? sf.GetString() : null);
+        var pkgSha = isPortableMode
+            ? (root.TryGetProperty("portable_sha256", out var ps) ? ps.GetString() : null)
+            : (root.TryGetProperty("setup_sha256", out var ss) ? ss.GetString() : null);
+        var pkgSize = isPortableMode
+            ? (root.TryGetProperty("portable_size_bytes", out var psz) && psz.TryGetInt64(out var pBytes) ? pBytes : 0L)
+            : (root.TryGetProperty("setup_size_bytes", out var ssz) && ssz.TryGetInt64(out var sBytes) ? sBytes : 0L);
+
+        if (string.IsNullOrWhiteSpace(pkgFile)) return null;
+
+        var githubAssetName = pkgFile.Trim().Replace(' ', '.');
+        var downloadUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{tagName}/{githubAssetName}";
+        if (!IsTrustedOfficialDownloadUrl(downloadUrl)) return null;
+
+        DateTime? publishedAt = null;
+        if (root.TryGetProperty("published_at_utc", out var pubEl) &&
+            DateTime.TryParse(pubEl.GetString(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt))
+        {
+            publishedAt = dt;
+        }
+
+        var releaseNotes = root.TryGetProperty("release_notes", out var rnEl) ? rnEl.GetString() ?? string.Empty : string.Empty;
+
+        return new UpdateReleaseInfo
+        {
+            TagName = tagName,
+            Version = versionStr,
+            ReleaseName = $"Dare World Radio {versionStr}",
+            ReleaseNotes = releaseNotes,
+            HtmlUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/{tagName}",
+            PublishedAtUtc = publishedAt,
+            PackageFileName = githubAssetName,
+            PackageDownloadUrl = downloadUrl,
+            PackageSizeBytes = pkgSize,
+            ExpectedSha256 = (pkgSha ?? string.Empty).Trim().ToUpperInvariant(),
+            IsPortablePackage = isPortableMode,
+            UpdateKind = ClassifyUpdateKind(currentVersion, versionStr),
+            DeliveryMode = isPortableMode ? UpdateDeliveryMode.PortableZip : UpdateDeliveryMode.SilentInstaller
+        };
+    }
+
+    private async Task<(UpdateErrorKind Kind, string ErrorKey, string Detail)> ClassifyFailureAsync(
+        Exception? ex,
+        HttpStatusCode? status,
+        bool invalidManifest,
+        CancellationToken ct)
+    {
+        if (status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            return (UpdateErrorKind.GitHubRateLimited, "Update_Err_GitHubRateLimit", $"HTTP {(int)status}");
+        }
+
+        if (ex is not null && IsTlsException(ex))
+        {
+            return (UpdateErrorKind.TlsError, "Update_Err_Tls", ex.Message);
+        }
+
+        if (ex is TimeoutException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return (UpdateErrorKind.Timeout, "Update_Err_Timeout", ex.Message);
+        }
+
+        if (status is not null)
+        {
+            return (UpdateErrorKind.GitHubUnavailable, "Update_Err_ServerUnavailable", $"HTTP {(int)status}");
+        }
+
+        if (invalidManifest || ex is JsonException)
+        {
+            return (UpdateErrorKind.ManifestInvalid, "Update_Err_ManifestInvalid", ex?.Message ?? "Invalid release manifest");
+        }
+
+        if (ex is HttpRequestException || ex is SocketException || ex is IOException)
+        {
+            var hasInternet = await IsGeneralInternetReachableAsync(ct);
+            if (!hasInternet)
+            {
+                return (UpdateErrorKind.NoInternet, "Update_Err_NoNetwork", ex.Message);
+            }
+
+            // Internet works, so GitHub/update endpoint specifically failed — NEVER falsely report "No internet"!
+            return (UpdateErrorKind.GitHubUnavailable, "Update_Err_ServerUnavailable", ex.Message);
+        }
+
+        return (UpdateErrorKind.Other, "Update_Err_CheckFailed", ex?.Message ?? "Update check failed");
+    }
+
+    private async Task<bool> IsGeneralInternetReachableAsync(CancellationToken ct)
+    {
+        if (_connectivityProbeOverride is not null)
+        {
+            try
+            {
+                return await _connectivityProbeOverride(ct);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        try
+        {
+            if (!NetworkInterface.GetIsNetworkAvailable())
+                return false;
+        }
+        catch
+        {
+            // Continue with probe if OS network interface query fails
+        }
+
+        if (!_ownsHttp)
+        {
+            // When using an injected test HttpClient without a custom probe, trust OS interface state
+            return true;
+        }
+
+        try
+        {
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(TimeSpan.FromSeconds(4));
+            using var req = new HttpRequestMessage(HttpMethod.Head, ConnectivityProbeUrl);
+            req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, probeCts.Token);
+            return (int)resp.StatusCode is >= 200 and < 500;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsTlsException(Exception ex)
+    {
+        for (Exception? cur = ex; cur is not null; cur = cur.InnerException)
+        {
+            if (cur is AuthenticationException)
+                return true;
+            var msg = cur.Message ?? string.Empty;
+            if (msg.Contains("SSL", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("TLS", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("certificate", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public async Task<UpdateReleaseInfo?> ParseHighestStableReleaseFromListAsync(
@@ -1056,34 +1432,118 @@ public sealed class UpdateService : IDisposable
 
             try
             {
-                if (File.Exists(tempPath)) File.Delete(tempPath);
+                const int maxDownloadAttempts = 3;
+                Exception? lastDownloadEx = null;
+                HttpStatusCode? lastDownloadStatus = null;
+                var downloadSucceeded = false;
 
-                _log.Info($"Downloading update package from official GitHub Release: {release.PackageDownloadUrl}");
-                using var resp = await _http.GetAsync(release.PackageDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-                resp.EnsureSuccessStatusCode();
-
-                var totalBytes = resp.Content.Headers.ContentLength ?? release.PackageSizeBytes;
-                await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
-                await using (var localStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                for (var attempt = 1; attempt <= maxDownloadAttempts; attempt++)
                 {
-                    var buffer = new byte[81920];
-                    long received = 0;
-                    int read;
-                    while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
+                    ct.ThrowIfCancellationRequested();
+                    try
                     {
-                        await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                        received += read;
-                        if (totalBytes > 0)
+                        var existingBytes = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0L;
+                        if (release.PackageSizeBytes > 0 && existingBytes > release.PackageSizeBytes)
                         {
-                            progress?.Report(Math.Clamp((double)received / totalBytes * 100.0, 0, 100));
+                            try { File.Delete(tempPath); } catch { }
+                            existingBytes = 0L;
+                        }
+
+                        _log.Info($"Downloading update package (attempt {attempt}/{maxDownloadAttempts}, resumeFrom={existingBytes}): {release.PackageDownloadUrl}");
+                        using var dlReq = new HttpRequestMessage(HttpMethod.Get, release.PackageDownloadUrl);
+                        if (existingBytes > 0)
+                        {
+                            dlReq.Headers.Range = new RangeHeaderValue(existingBytes, null);
+                        }
+
+                        using var resp = await _http.SendAsync(dlReq, HttpCompletionOption.ResponseHeadersRead, ct);
+                        if (resp.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && existingBytes > 0)
+                        {
+                            try { File.Delete(tempPath); } catch { }
+                            continue;
+                        }
+
+                        if (!resp.IsSuccessStatusCode)
+                        {
+                            lastDownloadStatus = resp.StatusCode;
+                            var statusCode = (int)resp.StatusCode;
+                            if (statusCode >= 400 && statusCode < 500 && resp.StatusCode != HttpStatusCode.RequestTimeout && resp.StatusCode != HttpStatusCode.TooManyRequests)
+                            {
+                                break;
+                            }
+                            throw new HttpRequestException($"HTTP {statusCode}", null, resp.StatusCode);
+                        }
+
+                        var appendMode = resp.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
+                        var startOffset = appendMode ? existingBytes : 0L;
+                        var remainingLength = resp.Content.Headers.ContentLength;
+                        var totalBytes = appendMode
+                            ? (remainingLength.HasValue ? existingBytes + remainingLength.Value : release.PackageSizeBytes)
+                            : (remainingLength ?? release.PackageSizeBytes);
+
+                        await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
+                        await using (var localStream = new FileStream(
+                            tempPath,
+                            appendMode ? FileMode.Append : FileMode.Create,
+                            FileAccess.Write,
+                            FileShare.None,
+                            81920,
+                            useAsync: true))
+                        {
+                            var buffer = new byte[81920];
+                            long received = startOffset;
+                            int read;
+                            while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
+                            {
+                                await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                                received += read;
+                                if (totalBytes > 0)
+                                {
+                                    progress?.Report(Math.Clamp((double)received / totalBytes * 100.0, 0, 100));
+                                }
+                            }
+                        }
+
+                        downloadSucceeded = true;
+                        break;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastDownloadEx = ex;
+                        if (IsTlsException(ex)) break;
+                        _log.Warn($"Update download attempt {attempt}/{maxDownloadAttempts} interrupted: {ex.Message}");
+                        if (attempt < maxDownloadAttempts)
+                        {
+                            await Task.Delay(TimeSpan.FromMilliseconds(900 * attempt), ct);
                         }
                     }
                 }
 
-                if (new FileInfo(tempPath).Length == 0)
+                if (!downloadSucceeded)
                 {
-                    try { File.Delete(tempPath); } catch { }
-                    return new UpdateDownloadResult { Success = false, ErrorKey = "Update_Err_DownloadFailed" };
+                    var (errKind, errKey, detail) = await ClassifyFailureAsync(lastDownloadEx, lastDownloadStatus, false, ct);
+                    return new UpdateDownloadResult
+                    {
+                        Success = false,
+                        ErrorKind = errKind == UpdateErrorKind.Other ? UpdateErrorKind.DownloadFailed : errKind,
+                        ErrorKey = errKind == UpdateErrorKind.Other ? "Update_Err_DownloadFailed" : errKey,
+                        ErrorDetail = detail
+                    };
+                }
+
+                if (!File.Exists(tempPath) || new FileInfo(tempPath).Length == 0)
+                {
+                    try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                    return new UpdateDownloadResult
+                    {
+                        Success = false,
+                        ErrorKind = UpdateErrorKind.DownloadFailed,
+                        ErrorKey = "Update_Err_DownloadFailed"
+                    };
                 }
 
                 // Compute and verify SHA-256 checksum strictly before accepting the package

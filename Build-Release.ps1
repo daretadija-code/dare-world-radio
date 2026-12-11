@@ -205,15 +205,43 @@ if (-not (Test-Path $setupExe)) {
     throw "Expected installer output not found: $setupExe"
 }
 
-# 6. Generate SHA256SUMS.txt for strict updater integrity verification
-Write-Host "=== Generating SHA256SUMS.txt ==="
+# 6. Generate SHA256SUMS.txt and update-manifest.json for strict rate-limit-free updater verification
+Write-Host "=== Generating SHA256SUMS.txt and update-manifest.json ==="
 $artifacts = @($setupExe, $portableZip, $smallUpdateZip)
+$hashes = @{}
+$sizes = @{}
 $shaLines = foreach ($artifact in $artifacts) {
     $hash = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToUpperInvariant()
     $name = [System.IO.Path]::GetFileName($artifact)
+    $hashes[$name] = $hash
+    $sizes[$name] = (Get-Item $artifact).Length
     "$hash  $name"
 }
 [System.IO.File]::WriteAllLines($shaFile, $shaLines, (New-Object System.Text.UTF8Encoding($false)))
+
+$setupName = [System.IO.Path]::GetFileName($setupExe)
+$portableName = [System.IO.Path]::GetFileName($portableZip)
+$updateName = [System.IO.Path]::GetFileName($smallUpdateZip)
+$manifestFile = Join-Path $root "update-manifest.json"
+$manifestObj = [ordered]@{
+    schema_version      = 1
+    platform            = "windows"
+    version             = $Version
+    tag_name            = "v$Version"
+    published_at_utc    = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    prerelease          = $false
+    setup_file          = $setupName.Replace(' ', '.')
+    setup_sha256        = $hashes[$setupName]
+    setup_size_bytes    = $sizes[$setupName]
+    portable_file       = $portableName.Replace(' ', '.')
+    portable_sha256     = $hashes[$portableName]
+    portable_size_bytes = $sizes[$portableName]
+    update_file         = $updateName.Replace(' ', '.')
+    update_sha256       = $hashes[$updateName]
+    update_size_bytes   = $sizes[$updateName]
+}
+$manifestJson = $manifestObj | ConvertTo-Json -Depth 4
+[System.IO.File]::WriteAllText($manifestFile, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host "=== Release $Version Packaging Complete ==="
 foreach ($artifact in $artifacts) {
@@ -221,4 +249,5 @@ foreach ($artifact in $artifacts) {
     $mb = [Math]::Round($fi.Length / 1MB, 2)
     Write-Host ("  - {0} ({1} MB)" -f $fi.Name, $mb)
 }
+Write-Host ("  - {0}" -f [System.IO.Path]::GetFileName($manifestFile))
 Get-Content $shaFile | ForEach-Object { Write-Host "  SHA256: $_" }

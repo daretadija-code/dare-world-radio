@@ -20,10 +20,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Invisible UIA Live Region for NVDA/JAWS/Narrator announcements -->
+        <!-- Invisible UIA Live Regions for NVDA/JAWS/Narrator announcements -->
         <TextBlock x:Name="EqLivePoliteText"
                    Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
                    AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="EqLiveAssertiveText"
+                   Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False" Focusable="False"
+                   AutomationProperties.LiveSetting="Assertive"/>
 
         <!-- TOP BAR: Enable Toggle + Active Status Badge + Reset Defaults -->
         <Border Grid.Row="0"

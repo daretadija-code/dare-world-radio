@@ -24,6 +24,7 @@ public sealed class RadioPlayerService : IDisposable
     private readonly SemaphoreSlim _opLock = new(1, 1);
     private readonly HttpClient _resolveHttp;
     private readonly AudioEqualizerEngine _eqEngine;
+    private readonly LocalStreamProxyService _streamProxy;
 
     private LibVLC? _libVlc;
     private MediaPlayer? _mediaPlayer;
@@ -38,6 +39,7 @@ public sealed class RadioPlayerService : IDisposable
     private int _reconnectAttempt;
     private long _playbackSessionId;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _bridgedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private bool _userStopped;
     private bool _userPausedLiveStream;
     private bool _hasReachedPlayingInSession;
@@ -49,6 +51,9 @@ public sealed class RadioPlayerService : IDisposable
     public string? ActiveResolvedStreamUrl { get; private set; }
     public PlaybackStatus Status { get; private set; } = PlaybackStatus.Stopped;
     public string NowPlaying { get; private set; } = string.Empty;
+    public string NowPlayingArtist { get; private set; } = string.Empty;
+    public string NowPlayingTitle { get; private set; } = string.Empty;
+    public ParsedNowPlaying CurrentTrackInfo { get; private set; } = ParsedNowPlaying.Empty;
     public int Volume { get; private set; } = 75;
     public bool IsMuted { get; private set; }
     public TimeSpan Elapsed { get; private set; } = TimeSpan.Zero;
@@ -56,9 +61,31 @@ public sealed class RadioPlayerService : IDisposable
 
     public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
     public event EventHandler<string>? NowPlayingChanged;
+    public event EventHandler<ParsedNowPlaying>? NowPlayingInfoChanged;
     public event EventHandler<TimeSpan>? ElapsedChanged;
     public event EventHandler<int>? VolumeChanged;
     public event EventHandler<bool>? MuteChanged;
+
+    public static string StreamUserAgent =>
+        $"{LocalStreamProxyService.BrowserUserAgent} DareWorldRadio/{LicenseContentProvider.AppVersion}";
+
+    public static string[] BuildLibVlcInitOptions() =>
+    [
+        "--no-video",
+        "--quiet",
+        "--network-caching=2500",
+        "--live-caching=2500",
+        "--http-reconnect",
+        "--no-audio-time-stretch",
+        "--aout=mmdevice",
+        "--audio-resampler=speex_resampler",
+        "--speex-resampler-quality=10",
+        "--stereo-mode=1",
+        "--audio-replay-gain-mode=none",
+        "--no-volume-save",
+        "--mmdevice-passthrough=0",
+        $"--http-user-agent={StreamUserAgent}"
+    ];
 
     public RadioPlayerService(LogService log, DatabaseService database, SettingsService settings, string? libVlcDirectory = null)
     {
@@ -67,6 +94,8 @@ public sealed class RadioPlayerService : IDisposable
         _settings = settings;
         _libVlcDirectory = libVlcDirectory;
         _eqEngine = new AudioEqualizerEngine(log);
+        _streamProxy = new LocalStreamProxyService(log);
+        _streamProxy.IcyMetadataReceived += OnBridgeIcyMetadataReceived;
         Volume = Math.Clamp(settings.Current.LastVolume, 0, 100);
 
         var handler = new SocketsHttpHandler
@@ -79,7 +108,7 @@ public sealed class RadioPlayerService : IDisposable
         {
             Timeout = TimeSpan.FromSeconds(6)
         };
-        _resolveHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"DareWorldRadio/{LicenseContentProvider.AppVersion}");
+        _resolveHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", StreamUserAgent);
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -102,13 +131,7 @@ public sealed class RadioPlayerService : IDisposable
                     Core.Initialize();
                 }
 
-                _libVlc = new LibVLC(
-                    "--no-video",
-                    "--quiet",
-                    "--network-caching=2000",
-                    "--live-caching=2000",
-                    "--http-reconnect"
-                );
+                _libVlc = new LibVLC(BuildLibVlcInitOptions());
                 _mediaPlayer = new MediaPlayer(_libVlc)
                 {
                     Volume = Volume,
@@ -192,12 +215,13 @@ public sealed class RadioPlayerService : IDisposable
             CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
             _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { primaryUrl };
+            _bridgedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             CurrentStation = station;
             ActiveResolvedStreamUrl = primaryUrl;
             _accumulatedElapsed = TimeSpan.Zero;
             Elapsed = TimeSpan.Zero;
             ElapsedChanged?.Invoke(this, Elapsed);
-            SetNowPlaying(string.Empty);
+            SetParsedNowPlaying(ParsedNowPlaying.Empty);
 
             RaiseState(PlaybackStatus.Connecting, station, "Status_Connecting");
 
@@ -643,6 +667,10 @@ public sealed class RadioPlayerService : IDisposable
         catch { }
     }
 
+    private static bool IsHlsStreamUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase);
+
     private async Task StartMediaInternalAsync(string streamUrl, CancellationToken ct)
     {
         if (_libVlc is null || _mediaPlayer is null) return;
@@ -652,10 +680,19 @@ public sealed class RadioPlayerService : IDisposable
             StopMediaPlayerSafe();
             DisposeCurrentMedia();
 
+            var isHls = IsHlsStreamUrl(streamUrl);
+            var cachingMs = isHls ? 4000 : 2500;
+
             var media = new Media(_libVlc, streamUrl, FromType.FromLocation);
-            media.AddOption(":network-caching=2000");
-            media.AddOption(":live-caching=2000");
+            media.AddOption($":network-caching={cachingMs}");
+            media.AddOption($":live-caching={cachingMs}");
             media.AddOption(":http-reconnect");
+            media.AddOption($":http-user-agent={StreamUserAgent}");
+            media.AddOption(":http-forward-cookies");
+            if (isHls)
+            {
+                media.AddOption(":adaptive-logic=highest");
+            }
             _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
             media.MetaChanged += OnMediaMetaChanged;
             _currentMedia = media;
@@ -725,12 +762,24 @@ public sealed class RadioPlayerService : IDisposable
     {
         if (_userStopped || _userPausedLiveStream) return;
         CancelConnectWatchdog();
+        var sessionId = Volatile.Read(ref _playbackSessionId);
         _hasReachedPlayingInSession = true;
         _reconnectAttempt = 0;
         _playbackStartedUtc = DateTime.UtcNow;
-        _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
+
+        // LibVLC 3.0 forbids re-entrant SetEqualizer/SetChannel calls on native event callback threads.
+        // Dispatch off-thread immediately and once more after WASAPI render session opens.
+        var eqSnapshot = _settings.Current.Equalizer.Clone();
+        _ = Task.Run(async () =>
+        {
+            if (_disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+            _eqEngine.ApplyLive(_mediaPlayer, eqSnapshot);
+            await Task.Delay(200);
+            if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+            _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
+        });
     }
 
     public void ApplyEqualizerSettings(EqualizerSettings settings)
@@ -870,6 +919,13 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
+    private void OnBridgeIcyMetadataReceived(object? sender, string rawStreamTitle)
+    {
+        if (_disposed || _userStopped || !_settings.Current.ShowSongMetadata) return;
+        var parsed = NowPlayingMetadataParser.Parse(rawStreamTitle, stationName: CurrentStation?.Name);
+        SetParsedNowPlaying(parsed);
+    }
+
     private void OnMediaMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
         if (e.MetadataType is MetadataType.NowPlaying or MetadataType.Title or MetadataType.Artist)
@@ -886,25 +942,31 @@ public sealed class RadioPlayerService : IDisposable
             var media = _currentMedia;
             if (media is null) return;
 
-            var nowPlaying = media.Meta(MetadataType.NowPlaying)?.Trim();
-            if (!string.IsNullOrWhiteSpace(nowPlaying))
+            // For local HTTP/ICY bridged streams, real ICY metadata is pushed directly by LocalStreamProxyService
+            if (_streamProxy.IsBridgeUrl(media.Mrl))
             {
-                SetNowPlaying(nowPlaying);
+                var bridgeNowPlaying = media.Meta(MetadataType.NowPlaying)?.Trim();
+                if (!string.IsNullOrWhiteSpace(bridgeNowPlaying))
+                {
+                    var bridgeParsed = NowPlayingMetadataParser.Parse(bridgeNowPlaying, stationName: CurrentStation?.Name);
+                    if (bridgeParsed.HasTrackInfo) SetParsedNowPlaying(bridgeParsed);
+                }
                 return;
             }
 
+            var nowPlaying = media.Meta(MetadataType.NowPlaying)?.Trim();
             var artist = media.Meta(MetadataType.Artist)?.Trim();
             var title = media.Meta(MetadataType.Title)?.Trim();
 
-            if (!string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(title))
+            var parsed = NowPlayingMetadataParser.Parse(nowPlaying, artist, title, CurrentStation?.Name);
+            if (parsed.HasTrackInfo)
             {
-                SetNowPlaying($"{artist} - {title}");
+                SetParsedNowPlaying(parsed);
             }
-            else if (!string.IsNullOrWhiteSpace(title) &&
-                     !title.Equals(CurrentStation?.Name, StringComparison.OrdinalIgnoreCase) &&
-                     !title.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            else if (!_streamProxy.IsBridgeUrl(media.Mrl))
             {
-                SetNowPlaying(title);
+                // Clear stale track info when the station stops broadcasting track metadata
+                SetParsedNowPlaying(ParsedNowPlaying.Empty);
             }
         }
         catch
@@ -930,6 +992,42 @@ public sealed class RadioPlayerService : IDisposable
                 RaiseState(PlaybackStatus.Error, station, "Err_NoInternet");
             }
             return;
+        }
+
+        // General compatibility bridge: if LibVLC failed before playback started on an HTTP/HTTPS non-HLS stream
+        // (e.g. SHOUTcast v1 "ICY 200 OK" over HTTPS/TLS or GnuTLS incompatibility), transparently relay via
+        // our local Schannel HTTP/ICY bridge so LibVLC receives clean HTTP/1.0 200 OK audio + live ICY metadata.
+        var currentActiveUrl = ActiveResolvedStreamUrl;
+        if (!_hasReachedPlayingInSession &&
+            !string.IsNullOrWhiteSpace(currentActiveUrl) &&
+            !_streamProxy.IsBridgeUrl(currentActiveUrl) &&
+            !IsHlsStreamUrl(currentActiveUrl) &&
+            (currentActiveUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+             currentActiveUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) &&
+            _bridgedStreamUrls.Add(currentActiveUrl))
+        {
+            _log.Info($"Direct LibVLC connection failed for '{station.Name}'; switching to local HTTP/ICY compatibility bridge for {currentActiveUrl}");
+            RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting");
+            try
+            {
+                var bridgeUrl = _streamProxy.CreateBridgeUrl(currentActiveUrl, sessionId);
+                await _opLock.WaitAsync();
+                try
+                {
+                    if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
+                    await StartMediaInternalAsync(bridgeUrl, CancellationToken.None);
+                    StartConnectWatchdog(sessionId, station);
+                }
+                finally
+                {
+                    _opLock.Release();
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Local HTTP/ICY bridge failed for '{station.Name}': {ex.Message}");
+            }
         }
 
         // Before burning reconnect attempts, try secondary station.Url if different from UrlResolved
@@ -1073,11 +1171,27 @@ public sealed class RadioPlayerService : IDisposable
         ElapsedChanged?.Invoke(this, current);
     }
 
+    private void SetParsedNowPlaying(ParsedNowPlaying parsed)
+    {
+        var changed = !string.Equals(NowPlaying, parsed.DisplayText, StringComparison.Ordinal) ||
+                      !string.Equals(NowPlayingArtist, parsed.Artist, StringComparison.Ordinal) ||
+                      !string.Equals(NowPlayingTitle, parsed.Title, StringComparison.Ordinal);
+        if (!changed) return;
+
+        CurrentTrackInfo = parsed;
+        NowPlayingArtist = parsed.Artist;
+        NowPlayingTitle = parsed.Title;
+        NowPlaying = parsed.DisplayText;
+        NowPlayingChanged?.Invoke(this, parsed.DisplayText);
+        NowPlayingInfoChanged?.Invoke(this, parsed);
+    }
+
     private void SetNowPlaying(string value)
     {
-        if (string.Equals(NowPlaying, value, StringComparison.Ordinal)) return;
-        NowPlaying = value;
-        NowPlayingChanged?.Invoke(this, value);
+        var parsed = string.IsNullOrWhiteSpace(value)
+            ? ParsedNowPlaying.Empty
+            : NowPlayingMetadataParser.Parse(value, stationName: CurrentStation?.Name);
+        SetParsedNowPlaying(parsed);
     }
 
     private void RaiseState(PlaybackStatus status, RadioStation? station, string? messageKey = null, string? detail = null)
@@ -1197,6 +1311,8 @@ public sealed class RadioPlayerService : IDisposable
             try { _eqEngine.Dispose(); } catch { }
         }
 
+        try { _streamProxy.IcyMetadataReceived -= OnBridgeIcyMetadataReceived; } catch { }
+        try { _streamProxy.Dispose(); } catch { }
         try { _resolveHttp.Dispose(); } catch { }
         try { _opLock.Dispose(); } catch { }
     }

@@ -54,6 +54,9 @@ public partial class EqualizerWindow : Window
         PopulateStaticDropdowns();
         PopulateCustomProfilesDropdown();
         SyncControlsFromModel();
+
+        Loaded += (_, _) => _a11y.PushModalLiveRegions(EqLivePoliteText, EqLiveAssertiveText);
+        Closed += (_, _) => _a11y.PopModalLiveRegions(EqLivePoliteText, EqLiveAssertiveText);
     }
 
     private void BuildBandRows()
@@ -312,13 +315,33 @@ public partial class EqualizerWindow : Window
         AutomationProperties.SetHelpText(BalanceSlider, BalanceValueText.Text);
     }
 
+    private void EnsureEnabledForUserAdjustment()
+    {
+        if (_working.Enabled) return;
+        _working.Enabled = true;
+        _suppressUiEvents = true;
+        try
+        {
+            EqEnabledCheckBox.IsChecked = true;
+        }
+        finally
+        {
+            _suppressUiEvents = false;
+        }
+        UpdateEnabledBadge();
+        AnnounceEq(_loc["Eq_Status_On"]);
+    }
+
     private void ScheduleApplyAndSave()
     {
         try
         {
             _player.ApplyEqualizerSettings(_working.Clone());
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"EQ live apply failed: {ex.Message}");
+        }
 
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Start();
@@ -335,12 +358,14 @@ public partial class EqualizerWindow : Window
         {
             _player.ApplyEqualizerSettings(s.Equalizer);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"EQ persist apply failed: {ex.Message}");
+        }
     }
 
     private void AnnounceEq(string message)
     {
-        EqLivePoliteText.Text = message;
         _a11y.Announce(message);
     }
 
@@ -448,6 +473,7 @@ public partial class EqualizerWindow : Window
     private void ToneSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_suppressUiEvents) return;
+        EnsureEnabledForUserAdjustment();
         _working.PreampDb = (float)Math.Round(PreampSlider.Value, 1);
         _working.BassDb = (float)Math.Round(BassSlider.Value, 1);
         _working.MidDb = (float)Math.Round(MidSlider.Value, 1);
@@ -459,6 +485,7 @@ public partial class EqualizerWindow : Window
     private void OnBandSliderChanged(int bandIndex)
     {
         if (_suppressUiEvents) return;
+        EnsureEnabledForUserAdjustment();
         _working.BandsDb[bandIndex] = (float)Math.Round(_bandSliders[bandIndex].Value, 1);
         _working.ActivePresetName = "Custom";
         _working.IsCustomProfile = true;
@@ -473,6 +500,10 @@ public partial class EqualizerWindow : Window
         _working.BassBoostEnabled = BassBoostCheckBox.IsChecked == true;
         _working.VirtualSurroundEnabled = VirtualSurroundCheckBox.IsChecked == true;
         _working.LoudnessEnabled = LoudnessCheckBox.IsChecked == true;
+        if (_working.BassBoostEnabled || _working.VirtualSurroundEnabled || _working.LoudnessEnabled)
+        {
+            EnsureEnabledForUserAdjustment();
+        }
         UpdateEffectReadouts();
         PersistAndApply();
     }
@@ -480,6 +511,10 @@ public partial class EqualizerWindow : Window
     private void EffectSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_suppressUiEvents) return;
+        if (!ReferenceEquals(sender, BalanceSlider))
+        {
+            EnsureEnabledForUserAdjustment();
+        }
         _working.BassBoostStrength = (int)Math.Round(BassBoostSlider.Value);
         _working.VirtualSurroundStrength = (int)Math.Round(VirtualSurroundSlider.Value);
         _working.LoudnessStrength = (int)Math.Round(LoudnessSlider.Value);

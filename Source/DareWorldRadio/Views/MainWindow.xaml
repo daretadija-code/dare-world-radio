@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.5.0"
+        Title="Dare World Radio 3.6.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -1166,6 +1166,11 @@
                                             <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
+                                            <Separator Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_MoveToTop]}" Command="{Binding MoveFavoriteToTopCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveToTop]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_MoveToBottom]}" Command="{Binding MoveFavoriteToBottomCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveToBottom]}"/>
                                             <Separator/>
                                             <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
                                                 <MenuItem.Style>
@@ -1408,7 +1413,17 @@
                                 <TextBox x:Name="CustomNameBox" Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StationName]}"/>
 
                                 <Label Content="{Binding Loc[Field_StreamUrl]}" Target="{Binding ElementName=CustomUrlBox}"/>
-                                <TextBox x:Name="CustomUrlBox" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_StreamUrl]}"/>
+                                <TextBox x:Name="CustomUrlBox" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" FlowDirection="LeftToRight" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Field_StreamUrl]}"/>
+
+                                <StackPanel Margin="0,0,0,8" Visibility="{Binding HasMultipleDiscoveredStreams, Converter={StaticResource BoolToVis}}">
+                                    <Label Content="{Binding Loc[WebDiscovery_SelectStream]}" Target="{Binding ElementName=DiscoveredStreamsComboBox}"/>
+                                    <ComboBox x:Name="DiscoveredStreamsComboBox"
+                                              ItemsSource="{Binding DiscoveredWebsiteStreams}"
+                                              SelectedItem="{Binding SelectedDiscoveredStream, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayLabel"
+                                              FlowDirection="LeftToRight"
+                                              AutomationProperties.Name="{Binding Loc[WebDiscovery_SelectStream]}"/>
+                                </StackPanel>
 
                                 <Label Content="{Binding Loc[Field_Country]}" Target="{Binding ElementName=CustomCountryBox}"/>
                                 <TextBox x:Name="CustomCountryBox" Text="{Binding CustomCountry, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[Field_Country]}"/>
@@ -1424,6 +1439,7 @@
 
                                 <WrapPanel Margin="0,0,0,10">
                                     <Button Content="{Binding Loc[Btn_Save]}" Command="{Binding SaveCustomStationCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_Save]}"/>
+                                    <Button Content="{Binding Loc[Btn_DiscoverFromWebsite]}" Command="{Binding DiscoverWebsiteStreamsCommand}" IsEnabled="{Binding IsDiscoveringWebsiteStreams, Converter={StaticResource InvBool}}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_DiscoverFromWebsite]}"/>
                                     <Button Content="{Binding Loc[Btn_TestStream]}" Command="{Binding TestCustomStreamCommand}" IsEnabled="{Binding IsTestingStream, Converter={StaticResource InvBool}}" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Btn_TestStream]}"/>
                                     <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedCustomStation}" Margin="0,0,8,6">
                                         <Button.Style>
@@ -1981,6 +1997,7 @@
                                Foreground="{DynamicResource AccentBrush}"
                                TextTrimming="CharacterEllipsis"
                                Margin="0,3,0,0"
+                               AutomationProperties.Name="{Binding NowPlayingAccessibleLabel}"
                                Visibility="{Binding NowPlayingText, Converter={StaticResource StrToVis}}"/>
 
                     <!-- Live Recording Indicator in Player Bar -->
