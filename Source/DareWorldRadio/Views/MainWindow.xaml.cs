@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly WindowsMediaControlsService _mediaControls;
     private readonly bool _startMinimized;
     private bool _forceClose;
+    private bool _restoreMaximizedOnUnminimize;
+    private bool _pendingInitialFocusOnRestore;
     private UpdateReleaseInfo? _pendingStartupUpdateRelease;
 
     public MainWindow(MainViewModel vm, TrayIconService tray, bool startMinimized)
@@ -42,6 +44,14 @@ public partial class MainWindow : Window
         });
 
         RestoreWindowBounds();
+        StateChanged += Window_StateChanged;
+        if (_startMinimized)
+        {
+            _pendingInitialFocusOnRestore = true;
+            ShowActivated = false;
+            ShowInTaskbar = true;
+            WindowState = WindowState.Minimized;
+        }
 
         _vm.FocusSearchRequested += (_, _) => FocusSearchBox();
         _vm.FocusStationListRequested += (_, _) => FocusStationList();
@@ -63,7 +73,14 @@ public partial class MainWindow : Window
         _vm.OpenFavoritesFileRequested += ShowOpenFavoritesFileDialog;
         _vm.OpenSubmitStationRequested += (_, _) =>
         {
-            var dlg = new SubmitStationWindow(_vm.Loc, _vm.AccessibilityService, _vm.LogService)
+            var dlg = new SubmitStationWindow(
+                _vm.Loc,
+                _vm.AccessibilityService,
+                _vm.LogService,
+                _vm.DatabaseService,
+                _vm.PlayerService,
+                _vm.SettingsService.Current.ReportRelayUrl,
+                _vm.GetOrCreateAdminService().VerifiedAdminToken)
             {
                 Owner = this
             };
@@ -80,10 +97,9 @@ public partial class MainWindow : Window
         };
         _vm.ReportStationProblemRequested += station =>
         {
-            using var reportSvc = new StationProblemReportService(_vm.LogService, new AppPaths());
             var dlg = new ReportStationProblemWindow(
                 station,
-                reportSvc,
+                _vm.GetOrCreateAdminService(),
                 _vm.Loc,
                 _vm.AccessibilityService,
                 _vm.SettingsService.Current.ReportRelayUrl)
@@ -94,12 +110,19 @@ public partial class MainWindow : Window
         };
         _vm.OpenAdminReportsRequested += (_, _) =>
         {
-            using var reportSvc = new StationProblemReportService(_vm.LogService, new AppPaths());
-            var dlg = new AdminReportsWindow(reportSvc, _vm.Loc, _vm.AccessibilityService)
+            var adminSvc = _vm.GetOrCreateAdminService();
+            var dlg = new AdminReportsWindow(
+                adminSvc,
+                _vm.Loc,
+                _vm.AccessibilityService,
+                _vm.LogService,
+                _vm.PlayerService,
+                async (upserted, removedUuid) => await _vm.ApplyAdminCatalogChangeLocallyAsync(upserted, removedUuid))
             {
                 Owner = this
             };
             dlg.ShowDialog();
+            _ = _vm.RefreshAdminAuthStateAsync(adminSvc);
         };
         _vm.MediaDisplayChanged += (station, artist, song, status) =>
             _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
@@ -154,9 +177,15 @@ public partial class MainWindow : Window
     {
         _vm.AccessibilityService.RegisterLiveRegions(LivePoliteText, LiveAssertiveText);
 
-        if (_startMinimized && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.MinimizeToTray)
+        if (_startMinimized)
         {
-            Hide();
+            // Keep the window genuinely minimized on the taskbar (never steal focus or pop up,
+            // and never hide from taskbar on startup so users can easily restore it while radio plays).
+            ShowInTaskbar = true;
+            if (WindowState != WindowState.Minimized)
+            {
+                WindowState = WindowState.Minimized;
+            }
         }
         else
         {
@@ -166,13 +195,45 @@ public partial class MainWindow : Window
 
         await _vm.InitializeAsync();
 
-        if (!_startMinimized && IsVisible)
+        if (!_startMinimized && IsVisible && WindowState != WindowState.Minimized)
         {
             ScrollRestoredSelectionsIntoView();
             if (!_vm.IsUpdateDialogOpen)
             {
                 FocusActiveNavigationTab();
             }
+        }
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized) return;
+
+        ShowActivated = true;
+        if (_restoreMaximizedOnUnminimize)
+        {
+            _restoreMaximizedOnUnminimize = false;
+            WindowState = WindowState.Maximized;
+        }
+
+        if (_pendingInitialFocusOnRestore)
+        {
+            _pendingInitialFocusOnRestore = false;
+            Dispatcher.BeginInvoke(() =>
+            {
+                ScrollRestoredSelectionsIntoView();
+                if (!_vm.IsUpdateDialogOpen)
+                {
+                    FocusActiveNavigationTab();
+                }
+            });
+        }
+
+        if (_pendingStartupUpdateRelease is not null)
+        {
+            var pending = _pendingStartupUpdateRelease;
+            _pendingStartupUpdateRelease = null;
+            Dispatcher.BeginInvoke(() => _vm.PromptPendingStartupUpdate(pending));
         }
     }
 
@@ -285,7 +346,14 @@ public partial class MainWindow : Window
 
         if (s.WindowMaximized)
         {
-            WindowState = WindowState.Maximized;
+            if (_startMinimized)
+            {
+                _restoreMaximizedOnUnminimize = true;
+            }
+            else
+            {
+                WindowState = WindowState.Maximized;
+            }
         }
     }
 
@@ -298,7 +366,10 @@ public partial class MainWindow : Window
 
             if (s.RememberWindowBounds)
             {
-                s.WindowMaximized = WindowState == WindowState.Maximized;
+                if (WindowState != WindowState.Minimized)
+                {
+                    s.WindowMaximized = WindowState == WindowState.Maximized;
+                }
                 var rect = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
                 if (rect.Width >= MinWidth && rect.Height >= MinHeight)
                 {
@@ -729,6 +800,37 @@ public partial class MainWindow : Window
         return true;
     }
 
+    private void StationList_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var isApps = e.Key == Key.Apps;
+        var isShiftF10 = (e.Key == Key.F10 || (e.Key == Key.System && e.SystemKey == Key.F10)) &&
+                         Keyboard.Modifiers == ModifierKeys.Shift;
+        if (!isApps && !isShiftF10) return;
+
+        if (sender is System.Windows.Controls.ListBox lb && lb.ContextMenu is { } cm)
+        {
+            if (lb.SelectedItem is RadioStation st)
+            {
+                _vm.SelectedStation = st;
+            }
+            if (_vm.SelectedStation is null && lb.Items.Count > 0)
+            {
+                lb.SelectedIndex = 0;
+                if (lb.SelectedItem is RadioStation firstSt)
+                    _vm.SelectedStation = firstSt;
+            }
+
+            cm.DataContext = _vm;
+            var container = lb.SelectedItem is not null
+                ? lb.ItemContainerGenerator.ContainerFromItem(lb.SelectedItem) as UIElement
+                : null;
+            cm.PlacementTarget = container ?? lb;
+            cm.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            cm.IsOpen = true;
+            e.Handled = true;
+        }
+    }
+
     private async void StationsListBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (ShouldHandleStationListEnter(e))
@@ -966,7 +1068,7 @@ public partial class MainWindow : Window
 
     private bool ShowUpdatePromptDialog(UpdateReleaseInfo release)
     {
-        if (!IsVisible)
+        if (!IsVisible || WindowState == WindowState.Minimized)
         {
             _pendingStartupUpdateRelease = release;
             return false;

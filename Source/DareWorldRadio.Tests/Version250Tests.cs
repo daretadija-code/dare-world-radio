@@ -50,7 +50,7 @@ public sealed class Version250Tests : IDisposable
     public void Version250_MetadataIsConsistentAcrossCodeInstallerAndLocalizations()
     {
         var ver = LicenseContentProvider.AppVersion;
-        Assert.Equal("3.7.1", ver);
+        Assert.Equal("3.7.2", ver);
         var repoRoot = GetRepoRoot();
 
         var csproj = File.ReadAllText(Path.Combine(repoRoot, "Source", "DareWorldRadio", "DareWorldRadio.csproj"), Encoding.UTF8);
@@ -106,7 +106,7 @@ public sealed class Version250Tests : IDisposable
         var sputnik = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Sputnik Srbija", CountryCode = "RS", OnlyWorking = true });
         Assert.Equal(1, sputnik.TotalCount);
         var kula = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Kula", CountryCode = "RS", OnlyWorking = true });
-        Assert.True(kula.TotalCount >= 2);
+        Assert.Equal(1, kula.TotalCount);
         var rcg = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Radio Crne Gore", CountryCode = "ME", OnlyWorking = true });
         Assert.True(rcg.TotalCount >= 1);
 

@@ -27,6 +27,99 @@ public sealed class CuratedCatalogDocument
 
     [JsonPropertyName("remove_uuids")]
     public List<string> RemoveUuids { get; set; } = [];
+
+    [JsonPropertyName("archived_stations")]
+    public List<ArchivedStationEntry> ArchivedStations { get; set; } = [];
+}
+
+public sealed class ArchivedStationEntry
+{
+    [JsonPropertyName("station_uuid")]
+    public string StationUuid { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("url")]
+    public string Url { get; set; } = string.Empty;
+
+    [JsonPropertyName("url_resolved")]
+    public string UrlResolved { get; set; } = string.Empty;
+
+    [JsonPropertyName("homepage")]
+    public string Homepage { get; set; } = string.Empty;
+
+    [JsonPropertyName("country")]
+    public string Country { get; set; } = string.Empty;
+
+    [JsonPropertyName("country_code")]
+    public string CountryCode { get; set; } = string.Empty;
+
+    [JsonPropertyName("continent")]
+    public string Continent { get; set; } = "Europe";
+
+    [JsonPropertyName("state")]
+    public string State { get; set; } = string.Empty;
+
+    [JsonPropertyName("city")]
+    public string City { get; set; } = string.Empty;
+
+    [JsonPropertyName("tags")]
+    public string Tags { get; set; } = string.Empty;
+
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = string.Empty;
+
+    [JsonPropertyName("codec")]
+    public string Codec { get; set; } = "MP3";
+
+    [JsonPropertyName("bitrate")]
+    public int Bitrate { get; set; } = 128;
+
+    [JsonPropertyName("votes")]
+    public int Votes { get; set; } = 50;
+
+    [JsonPropertyName("is_hls")]
+    public bool IsHls { get; set; }
+
+    [JsonPropertyName("categories")]
+    public string Categories { get; set; } = string.Empty;
+
+    [JsonPropertyName("deleted_by")]
+    public string DeletedBy { get; set; } = string.Empty;
+
+    [JsonPropertyName("deleted_at_utc")]
+    public string DeletedAtUtc { get; set; } = string.Empty;
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; set; } = string.Empty;
+
+    public CuratedStationEntry ToCuratedStationEntry() => new()
+    {
+        StationUuid = StationUuid,
+        Name = Name,
+        Url = Url,
+        UrlResolved = string.IsNullOrWhiteSpace(UrlResolved) ? Url : UrlResolved,
+        Homepage = Homepage,
+        Country = Country,
+        CountryCode = CountryCode,
+        Continent = string.IsNullOrWhiteSpace(Continent) ? "Europe" : Continent,
+        State = State,
+        City = City,
+        Tags = Tags,
+        Language = Language,
+        Codec = string.IsNullOrWhiteSpace(Codec) ? "MP3" : Codec,
+        Bitrate = Bitrate,
+        Votes = Math.Max(50, Votes),
+        IsHls = IsHls,
+        Categories = Categories,
+        Source = "dare-curated"
+    };
+
+    public string AccessibleLabel =>
+        $"{Name} ({City}, {Country}) — obrisao {DeletedBy} ({DeletedAtUtc})";
+
+    public override string ToString() => AccessibleLabel;
 }
 
 public sealed class CuratedStationEntry

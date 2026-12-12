@@ -46,7 +46,7 @@ public sealed class Version370Tests
         Assert.True(File.Exists(winManifest));
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(winManifest));
-        Assert.Equal("3.7.0", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("3.7.2", mDoc.RootElement.GetProperty("catalog_version").GetString());
         var expectedGzSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString()!;
         var expectedCount = mDoc.RootElement.GetProperty("station_count").GetInt32();
 
@@ -81,7 +81,7 @@ public sealed class Version370Tests
             Assert.Equal("Serbia", kr.GetString(1));
             Assert.Equal("RS", kr.GetString(2));
             Assert.Equal("Kula", kr.GetString(3));
-            Assert.Equal("https://radio.dukahosting.com:7046/;", kr.GetString(4));
+            Assert.Equal("https://radio.dukahosting.com:7046/", kr.GetString(4));
         }
 
         using var v37Cmd = conn.CreateCommand();

@@ -11,7 +11,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.7.1"
+        Title="Dare World Radio 3.7.2"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -659,6 +659,7 @@
                                              AutomationProperties.Name="{Binding Loc[Home_QuickPopular]}"
                                              SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
+                                             PreviewKeyDown="StationList_PreviewKeyDown"
                                              KeyDown="QuickStationList_KeyDown">
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
@@ -680,6 +681,12 @@
                                                     </Style>
                                                 </MenuItem.Style>
                                             </MenuItem>
+                                                <Separator Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"/>
+                                                <MenuItem Header="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"
+                                                          Command="{Binding AdminDeleteStationFromSharedCatalogCommand}"
+                                                          CommandParameter="{Binding SelectedStation}"
+                                                          Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"
+                                                          AutomationProperties.Name="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
@@ -713,6 +720,7 @@
                                              AutomationProperties.Name="{Binding Loc[Home_QuickRecent]}"
                                              SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
+                                             PreviewKeyDown="StationList_PreviewKeyDown"
                                              KeyDown="QuickStationList_KeyDown">
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
@@ -734,6 +742,12 @@
                                                     </Style>
                                                 </MenuItem.Style>
                                             </MenuItem>
+                                                <Separator Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"/>
+                                                <MenuItem Header="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"
+                                                          Command="{Binding AdminDeleteStationFromSharedCatalogCommand}"
+                                                          CommandParameter="{Binding SelectedStation}"
+                                                          Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"
+                                                          AutomationProperties.Name="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
@@ -767,6 +781,7 @@
                                              AutomationProperties.Name="{Binding Loc[Home_QuickFavorites]}"
                                              SelectionChanged="QuickStationList_SelectionChanged"
                                              MouseDoubleClick="QuickStationList_DoubleClick"
+                                             PreviewKeyDown="StationList_PreviewKeyDown"
                                              KeyDown="QuickStationList_KeyDown">
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
@@ -775,6 +790,12 @@
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                             <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                                 <MenuItem Header="{Binding Loc[Btn_RemoveFavorite]}" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_RemoveFavorite]}"/>
+                                                <Separator Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"/>
+                                                <MenuItem Header="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"
+                                                          Command="{Binding AdminDeleteStationFromSharedCatalogCommand}"
+                                                          CommandParameter="{Binding SelectedStation}"
+                                                          Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"
+                                                          AutomationProperties.Name="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemContainerStyle>
@@ -1169,6 +1190,7 @@
                                          KeyboardNavigation.DirectionalNavigation="Contained"
                                          AutomationProperties.Name="{Binding StationListAccessibleName}"
                                          MouseDoubleClick="StationsListBox_DoubleClick"
+                                         PreviewKeyDown="StationList_PreviewKeyDown"
                                          KeyDown="StationsListBox_KeyDown">
                                     <ListBox.ContextMenu>
                                         <ContextMenu>
@@ -1200,6 +1222,12 @@
                                             <MenuItem Header="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CheckStream]}" Command="{Binding CheckSelectedStreamAvailabilityCommand}" AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
+                                            <Separator Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"/>
+                                            <MenuItem Header="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"
+                                                      Command="{Binding AdminDeleteStationFromSharedCatalogCommand}"
+                                                      CommandParameter="{Binding SelectedStation}"
+                                                      Visibility="{Binding IsAdminAuthenticated, Converter={StaticResource BoolToVis}}"
+                                                      AutomationProperties.Name="{Binding Loc[Admin_Menu_DeleteFromSharedCatalog]}"/>
                                         </ContextMenu>
                                     </ListBox.ContextMenu>
                                     <ListBox.ItemContainerStyle>

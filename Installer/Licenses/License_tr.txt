@@ -1,7 +1,7 @@
 YAZILIM LİSANSI VE TELİF HAKKI BİLDİRİMİ — DARE WORLD RADIO
 
 Uygulama Adı: Dare World Radio
-Sürüm: 3.7.1
+Sürüm: 3.7.2
 Yayın Tarihi: 2026-12-12
 Orijinal Yazar ve Telif Hakkı Sahibi: Darko Tadić – Dare
 Telif Hakkı: Copyright © 2026 Darko Tadić – Dare

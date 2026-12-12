@@ -140,6 +140,8 @@ public partial class App : System.Windows.Application
             }
             else
             {
+                mainWindow.ShowActivated = false;
+                mainWindow.ShowInTaskbar = true;
                 mainWindow.WindowState = WindowState.Minimized;
                 mainWindow.Show();
             }

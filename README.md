@@ -1,8 +1,8 @@
-# Dare World Radio 3.7.1
+# Dare World Radio 3.7.2
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.7.1 (synchronized with Android `3.7.1` / `versionCode 30701`)
+- **Version:** 3.7.2 (synchronized with Android `3.7.2` / `versionCode 30702`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -15,7 +15,18 @@
 
 ---
 
-## What's New in 3.7.1
+## What's New in 3.7.2
+
+- **Simplified Zero-GitHub Station Submission (`Dodaj radio-stanicu`):**
+  - Clean 6-field blind-friendly form (*Station name, Country, City, Genres, Stream URL, Stream quality (optional)*) with full **NVDA, JAWS, and Windows Narrator** accessibility, automatic live stream verification, codec/bitrate detection, local duplicate checking, live audio preview before sending, and one-button `Pošalji predlog` with notifications to `dare.tadija@gmail.com` — **zero GitHub account required**.
+- **Admin Shared-Catalog Archive Delete & 1-Click Restore:**
+  - Authenticated owner/admin (`daretadija-code`) can open any station's context menu via **Apps key**, **Shift+F10**, or **Right-click** and choose **Obriši radio-stanicu iz zajedničkog kataloga**; server-side GitHub authorization prevents regular users from global deletion, soft-archives the station with audit logging, syncs Windows & Android, and supports 1-click restore in the upgraded 4-tab Admin Center (*New Proposals, Problem Reports, Archived Stations, Audit History*).
+- **Fixed `StartMinimized` on Windows:**
+  - *Pokreni program u minimizovanom stanju* now genuinely launches minimized on the taskbar without stealing focus or popping up (including with `--minimized` Windows startup), keeps radio playing while minimized, and restores cleanly.
+- **Kula (Serbia) Catalog Cleanup (`63,163` stations, identical SHA-256 on Windows & Android):**
+  - Removed obsolete *Radio Kulska Komuna* and *Radio Kula Medija (Q Radio)* and verified **Klik FM Kula** (`Serbia, Kula, pop, hits, MP3 128 kbps, https://radio.dukahosting.com:7046/`).
+
+## Highlights from 3.7.1
 
 - **Official Community Section (`Naša zajednica`):**
   - Added a dedicated, screen-reader-accessible **Naša zajednica** (*Our Community*) window directly in the main navigation menu and in *About* (*O programu*), localized in all 18 languages.

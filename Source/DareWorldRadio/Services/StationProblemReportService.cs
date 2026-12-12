@@ -152,6 +152,8 @@ public sealed class StationProblemReportService : IDisposable
     public const string NewIssueBaseUrl = $"https://github.com/{RepoOwner}/{RepoName}/issues/new";
     public const string PublicReportsApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/issues?labels=station-problem-report&state=all&per_page=100";
     public const string AuditHistoryRawUrl = $"https://raw.githubusercontent.com/{RepoOwner}/{RepoName}/main/Catalog/problem-reports-audit.json";
+    public const string CuratedCatalogContentsApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/contents/Catalog/curated_stations.json";
+    public const string AuditHistoryContentsApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/contents/Catalog/problem-reports-audit.json";
 
     private static readonly string[] BlockedNonStreamHosts =
     [
@@ -168,6 +170,7 @@ public sealed class StationProblemReportService : IDisposable
 
     public bool IsAdminAuthenticated => !string.IsNullOrWhiteSpace(_verifiedAdminToken) && !string.IsNullOrWhiteSpace(_verifiedAdminLogin);
     public string VerifiedAdminLogin => _verifiedAdminLogin ?? string.Empty;
+    internal string? VerifiedAdminToken => _verifiedAdminToken;
 
     public StationProblemReportService(LogService log, AppPaths? paths = null, HttpClient? httpClient = null)
     {
@@ -804,6 +807,405 @@ public sealed class StationProblemReportService : IDisposable
         {
             _log.Warn($"Admin decision '{action}' failed for {report.ReportId}.", ex);
             return new AdminActionResult(false, "Greška pri obradi administratorske akcije.", ex.Message);
+        }
+    }
+
+    public async Task<List<ArchivedStationEntry>> FetchArchivedStationsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            string? json = null;
+            if (IsAdminAuthenticated && !string.IsNullOrWhiteSpace(_verifiedAdminToken))
+            {
+                var (content, _) = await FetchGitHubFileContentAsync(CuratedCatalogContentsApiUrl, ct);
+                json = content;
+            }
+            json ??= await _http.GetStringAsync(CentralCatalogSyncService.OfficialCuratedCatalogUrl, ct);
+            var doc = JsonSerializer.Deserialize<CuratedCatalogDocument>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            return doc?.ArchivedStations ?? [];
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not load archived stations from curated_stations.json.", ex);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Server-side authenticated soft-delete (archive) of a station from the shared Windows &amp; Android catalog.
+    /// GitHub enforces repository owner write permissions; regular users are strictly rejected on both client and server.
+    /// </summary>
+    public async Task<AdminActionResult> ArchiveDeleteStationFromSharedCatalogAsync(
+        RadioStation station,
+        string? reason = null,
+        CancellationToken ct = default)
+    {
+        if (!IsAdminAuthenticated || string.IsNullOrWhiteSpace(_verifiedAdminToken) ||
+            !string.Equals(_verifiedAdminLogin, RepoOwner, StringComparison.OrdinalIgnoreCase))
+        {
+            return new AdminActionResult(false, "Samo ovlašćeni administrator može ukloniti stanicu iz zajedničkog kataloga.", "Unauthorized");
+        }
+
+        if (station is null || string.IsNullOrWhiteSpace(station.StationUuid))
+            return new AdminActionResult(false, "Izabrana stanica nema validan ID.", "InvalidStation");
+
+        try
+        {
+            var (rawJson, sha) = await FetchGitHubFileContentAsync(CuratedCatalogContentsApiUrl, ct);
+            if (string.IsNullOrWhiteSpace(rawJson) || string.IsNullOrWhiteSpace(sha))
+                return new AdminActionResult(false, "Nije moguće učitati zajednički katalog sa servera.", "FetchFailed");
+
+            var doc = JsonSerializer.Deserialize<CuratedCatalogDocument>(rawJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                      ?? new CuratedCatalogDocument();
+            var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+
+            doc.CatalogVersion = LicenseContentProvider.AppVersion;
+            doc.UpdatedAtUtc = nowUtc;
+            doc.UpsertStations.RemoveAll(s => string.Equals(s.StationUuid, station.StationUuid, StringComparison.OrdinalIgnoreCase));
+            if (!doc.RemoveUuids.Any(u => string.Equals(u, station.StationUuid, StringComparison.OrdinalIgnoreCase)))
+                doc.RemoveUuids.Add(station.StationUuid);
+
+            doc.ArchivedStations.RemoveAll(a => string.Equals(a.StationUuid, station.StationUuid, StringComparison.OrdinalIgnoreCase));
+            doc.ArchivedStations.Insert(0, new ArchivedStationEntry
+            {
+                StationUuid = station.StationUuid,
+                Name = station.Name,
+                Url = station.Url,
+                UrlResolved = station.EffectiveStreamUrl,
+                Homepage = station.Homepage,
+                Country = station.Country,
+                CountryCode = station.CountryCode,
+                Continent = string.IsNullOrWhiteSpace(station.Continent) ? "Europe" : station.Continent,
+                State = station.State,
+                City = station.City,
+                Tags = station.Tags,
+                Language = station.Language,
+                Codec = string.IsNullOrWhiteSpace(station.Codec) ? "MP3" : station.Codec,
+                Bitrate = station.Bitrate,
+                Votes = station.Votes,
+                IsHls = station.IsHls,
+                Categories = station.Categories,
+                DeletedBy = _verifiedAdminLogin!,
+                DeletedAtUtc = nowUtc,
+                Reason = string.IsNullOrWhiteSpace(reason) ? "Uklonjeno od strane administratora iz zajedničkog kataloga" : reason.Trim()
+            });
+
+            var updatedJson = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+            var putOk = await CommitGitHubFileContentAsync(
+                CuratedCatalogContentsApiUrl,
+                updatedJson,
+                sha,
+                $"Admin archive-delete station: {station.Name} ({station.StationUuid})",
+                ct);
+            if (!putOk.Success)
+                return putOk;
+
+            await AppendAuditEntryBestEffortAsync(new ProblemReportAuditEntry
+            {
+                ReportId = $"DWR-DEL-{DateTime.UtcNow:yyyyMMddHHmmss}",
+                IssueNumber = 0,
+                StationUuid = station.StationUuid,
+                StationName = station.Name,
+                ProblemType = "admin_delete",
+                Action = "archived",
+                ProcessedAtUtc = nowUtc,
+                ProcessedBy = _verifiedAdminLogin!,
+                Summary = $"Administrator {_verifiedAdminLogin} arhivirao i uklonio stanicu '{station.Name}' ({station.City}, {station.Country}) iz zajedničkog kataloga."
+            }, ct);
+
+            return new AdminActionResult(true, $"Radio-stanica „{station.Name}“ je arhivirana i uklonjena iz zajedničkog kataloga.");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Admin archive-delete station failed.", ex);
+            return new AdminActionResult(false, "Brisanje stanice iz zajedničkog kataloga nije uspelo.", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Server-side authenticated restore of an accidentally archived station back into the shared catalog.
+    /// </summary>
+    public async Task<AdminActionResult> RestoreArchivedStationToSharedCatalogAsync(
+        ArchivedStationEntry archived,
+        CancellationToken ct = default)
+    {
+        if (!IsAdminAuthenticated || string.IsNullOrWhiteSpace(_verifiedAdminToken) ||
+            !string.Equals(_verifiedAdminLogin, RepoOwner, StringComparison.OrdinalIgnoreCase))
+        {
+            return new AdminActionResult(false, "Samo ovlašćeni administrator može vratiti arhiviranu stanicu.", "Unauthorized");
+        }
+
+        if (archived is null || string.IsNullOrWhiteSpace(archived.StationUuid))
+            return new AdminActionResult(false, "Arhivirana stanica nema validan ID.", "InvalidStation");
+
+        try
+        {
+            var (rawJson, sha) = await FetchGitHubFileContentAsync(CuratedCatalogContentsApiUrl, ct);
+            if (string.IsNullOrWhiteSpace(rawJson) || string.IsNullOrWhiteSpace(sha))
+                return new AdminActionResult(false, "Nije moguće učitati zajednički katalog sa servera.", "FetchFailed");
+
+            var doc = JsonSerializer.Deserialize<CuratedCatalogDocument>(rawJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                      ?? new CuratedCatalogDocument();
+            var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+
+            doc.CatalogVersion = LicenseContentProvider.AppVersion;
+            doc.UpdatedAtUtc = nowUtc;
+            doc.RemoveUuids.RemoveAll(u => string.Equals(u, archived.StationUuid, StringComparison.OrdinalIgnoreCase));
+            doc.ArchivedStations.RemoveAll(a => string.Equals(a.StationUuid, archived.StationUuid, StringComparison.OrdinalIgnoreCase));
+            doc.UpsertStations.RemoveAll(s => string.Equals(s.StationUuid, archived.StationUuid, StringComparison.OrdinalIgnoreCase));
+            doc.UpsertStations.Add(archived.ToCuratedStationEntry());
+
+            var updatedJson = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+            var putOk = await CommitGitHubFileContentAsync(
+                CuratedCatalogContentsApiUrl,
+                updatedJson,
+                sha,
+                $"Admin restore archived station: {archived.Name} ({archived.StationUuid})",
+                ct);
+            if (!putOk.Success)
+                return putOk;
+
+            await AppendAuditEntryBestEffortAsync(new ProblemReportAuditEntry
+            {
+                ReportId = $"DWR-RST-{DateTime.UtcNow:yyyyMMddHHmmss}",
+                IssueNumber = 0,
+                StationUuid = archived.StationUuid,
+                StationName = archived.Name,
+                ProblemType = "admin_restore",
+                Action = "restored",
+                ProcessedAtUtc = nowUtc,
+                ProcessedBy = _verifiedAdminLogin!,
+                Summary = $"Administrator {_verifiedAdminLogin} vratio arhiviranu stanicu '{archived.Name}' ({archived.City}, {archived.Country}) u zajednički katalog."
+            }, ct);
+
+            return new AdminActionResult(true, $"Radio-stanica „{archived.Name}“ je uspešno vraćena u zajednički katalog.");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Admin restore station failed.", ex);
+            return new AdminActionResult(false, "Vraćanje stanice nije uspelo.", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Server-side authenticated administrator action for incoming new station proposals:
+    /// approve (adds directly to shared curated_stations.json + closes issue), reject, or delete duplicate/invalid.
+    /// </summary>
+    public async Task<AdminActionResult> ProcessStationSubmissionDecisionAsync(
+        StationSubmissionItem submission,
+        string action, // "approve" | "reject" | "delete" | "edit"
+        StationSubmissionDraft? edited = null,
+        string? adminNote = null,
+        CancellationToken ct = default)
+    {
+        if (!IsAdminAuthenticated || string.IsNullOrWhiteSpace(_verifiedAdminToken) ||
+            !string.Equals(_verifiedAdminLogin, RepoOwner, StringComparison.OrdinalIgnoreCase))
+        {
+            return new AdminActionResult(false, "Administratorski pristup zahteva prijavu.", "Unauthorized");
+        }
+
+        try
+        {
+            var issueUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/issues/{submission.IssueNumber}";
+            var name = (edited?.Name ?? submission.StationName).Trim();
+            var country = (edited?.Country ?? submission.Country).Trim();
+            var city = (edited?.City ?? submission.City).Trim();
+            var genre = (edited?.Genre ?? submission.Genre).Trim();
+            var streamUrl = (edited?.StreamUrl ?? submission.StreamUrl).Trim();
+            var quality = (edited?.StreamQuality ?? submission.StreamQuality).Trim();
+
+            if (edited is not null)
+            {
+                var updatedBody = GitHubSubmissionService.BuildIssueMarkdownBody(edited);
+                using var patchReq = new HttpRequestMessage(HttpMethod.Patch, issueUrl);
+                patchReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _verifiedAdminToken);
+                patchReq.Content = new StringContent(JsonSerializer.Serialize(new { body = updatedBody }), Encoding.UTF8, "application/json");
+                using var patchResp = await _http.SendAsync(patchReq, ct);
+                if (!patchResp.IsSuccessStatusCode)
+                    return new AdminActionResult(false, "Izmena predloga nije uspela.", $"HTTP {(int)patchResp.StatusCode}");
+            }
+
+            if (string.Equals(action, "edit", StringComparison.OrdinalIgnoreCase))
+                return new AdminActionResult(true, $"Predlog #{submission.IssueNumber} ({name}) je uspešno izmenjen.");
+
+            if (string.Equals(action, "approve", StringComparison.OrdinalIgnoreCase))
+            {
+                var (rawJson, sha) = await FetchGitHubFileContentAsync(CuratedCatalogContentsApiUrl, ct);
+                if (string.IsNullOrWhiteSpace(rawJson) || string.IsNullOrWhiteSpace(sha))
+                    return new AdminActionResult(false, "Nije moguće učitati zajednički katalog sa servera.", "FetchFailed");
+
+                var doc = JsonSerializer.Deserialize<CuratedCatalogDocument>(rawJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                          ?? new CuratedCatalogDocument();
+                var nowUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+                var normUrl = RadioBrowserApiService.NormalizeStreamUrlKey(streamUrl);
+                var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normUrl))).ToLowerInvariant()[..12];
+                var uuid = $"dwr-gh-{submission.IssueNumber}-{hash}";
+                var cc = CountryLocalizationService.NormalizeCountryCode("", country);
+                var (codec, bitrate) = GitHubSubmissionService.ParseQualityString(quality);
+
+                doc.CatalogVersion = LicenseContentProvider.AppVersion;
+                doc.UpdatedAtUtc = nowUtc;
+                doc.RemoveUuids.RemoveAll(u => string.Equals(u, uuid, StringComparison.OrdinalIgnoreCase));
+                doc.UpsertStations.RemoveAll(s =>
+                    string.Equals(s.StationUuid, uuid, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(RadioBrowserApiService.NormalizeStreamUrlKey(s.UrlResolved), normUrl, StringComparison.OrdinalIgnoreCase));
+                doc.UpsertStations.Add(new CuratedStationEntry
+                {
+                    StationUuid = uuid,
+                    Name = name,
+                    Url = streamUrl,
+                    UrlResolved = streamUrl,
+                    Homepage = edited?.Website ?? submission.Website,
+                    Country = country,
+                    CountryCode = cc,
+                    Continent = ContinentMapper.ResolveContinent(cc, country),
+                    City = city,
+                    Tags = genre,
+                    Codec = codec,
+                    Bitrate = bitrate,
+                    Votes = 150,
+                    IsHls = streamUrl.Contains(".m3u8", StringComparison.OrdinalIgnoreCase),
+                    Categories = StationCategoryClassifier.Classify(name, genre, city, cc),
+                    Source = $"github-issue-{submission.IssueNumber}"
+                });
+
+                var updatedJson = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+                var commitRes = await CommitGitHubFileContentAsync(
+                    CuratedCatalogContentsApiUrl,
+                    updatedJson,
+                    sha,
+                    $"Admin approve station #{submission.IssueNumber}: {name}",
+                    ct);
+                if (!commitRes.Success) return commitRes;
+            }
+
+            if (!string.IsNullOrWhiteSpace(adminNote))
+            {
+                using var cReq = new HttpRequestMessage(HttpMethod.Post, $"{issueUrl}/comments");
+                cReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _verifiedAdminToken);
+                cReq.Content = new StringContent(
+                    JsonSerializer.Serialize(new { body = $"**Administrator ({_verifiedAdminLogin}):** {adminNote.Trim()}" }),
+                    Encoding.UTF8, "application/json");
+                using var _ = await _http.SendAsync(cReq, ct);
+            }
+
+            var targetLabel = action.ToLowerInvariant() switch
+            {
+                "approve" => "approved",
+                "delete" => "duplicate",
+                _ => "rejected"
+            };
+            var nextLabels = submission.Labels
+                .Where(l => !l.Equals("pending", StringComparison.OrdinalIgnoreCase) &&
+                            !l.Equals("reviewing", StringComparison.OrdinalIgnoreCase) &&
+                            !l.Equals("approved", StringComparison.OrdinalIgnoreCase) &&
+                            !l.Equals("rejected", StringComparison.OrdinalIgnoreCase) &&
+                            !l.Equals("duplicate", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (!nextLabels.Any(l => l.Equals("station-submission", StringComparison.OrdinalIgnoreCase)))
+                nextLabels.Add("station-submission");
+            nextLabels.Add(targetLabel);
+
+            using var updReq = new HttpRequestMessage(HttpMethod.Patch, issueUrl);
+            updReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _verifiedAdminToken);
+            updReq.Content = new StringContent(
+                JsonSerializer.Serialize(new { labels = nextLabels, state = "closed" }),
+                Encoding.UTF8, "application/json");
+            using var updResp = await _http.SendAsync(updReq, ct);
+            if (!updResp.IsSuccessStatusCode)
+                return new AdminActionResult(false, "Ažuriranje statusa predloga nije uspelo.", $"HTTP {(int)updResp.StatusCode}");
+
+            return new AdminActionResult(true, action.ToLowerInvariant() switch
+            {
+                "approve" => $"Stanica „{name}“ je odobrena i dodata u zajednički katalog.",
+                "delete" => $"Predlog #{submission.IssueNumber} ({name}) je označen kao duplikat/neispravan i uklonjen.",
+                _ => $"Predlog #{submission.IssueNumber} ({name}) je odbijen."
+            });
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Admin station submission action failed.", ex);
+            return new AdminActionResult(false, "Greška pri obradi predloga stanice.", ex.Message);
+        }
+    }
+
+    private async Task<(string? Content, string? Sha)> FetchGitHubFileContentAsync(string apiUrl, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+        if (!string.IsNullOrWhiteSpace(_verifiedAdminToken))
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _verifiedAdminToken);
+        using var resp = await _http.SendAsync(req, ct);
+        if (!resp.IsSuccessStatusCode) return (null, null);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        var sha = doc.RootElement.TryGetProperty("sha", out var sEl) ? sEl.GetString() : null;
+        var b64 = doc.RootElement.TryGetProperty("content", out var cEl) ? cEl.GetString() : null;
+        if (string.IsNullOrWhiteSpace(b64)) return (null, sha);
+        var cleanB64 = b64.Replace("\n", "").Replace("\r", "");
+        var bytes = Convert.FromBase64String(cleanB64);
+        return (Encoding.UTF8.GetString(bytes), sha);
+    }
+
+    private async Task<AdminActionResult> CommitGitHubFileContentAsync(
+        string apiUrl,
+        string utf8Content,
+        string sha,
+        string commitMessage,
+        CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Put, apiUrl);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _verifiedAdminToken);
+        var payload = new
+        {
+            message = commitMessage,
+            content = Convert.ToBase64String(Encoding.UTF8.GetBytes(utf8Content)),
+            sha,
+            branch = "main"
+        };
+        req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var resp = await _http.SendAsync(req, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var status = (int)resp.StatusCode;
+            return new AdminActionResult(false,
+                status is 401 or 403
+                    ? "Server je odbio izmenu: potrebna su administratorska prava vlasnika projekta."
+                    : "Čuvanje izmene u zajedničkom katalogu nije uspelo.",
+                $"HTTP {status}");
+        }
+        return new AdminActionResult(true, "OK");
+    }
+
+    private async Task AppendAuditEntryBestEffortAsync(ProblemReportAuditEntry entry, CancellationToken ct)
+    {
+        try
+        {
+            var (raw, sha) = await FetchGitHubFileContentAsync(AuditHistoryContentsApiUrl, ct);
+            if (string.IsNullOrWhiteSpace(sha)) return;
+            var entries = string.IsNullOrWhiteSpace(raw) ? [] : ParseAuditHistoryJson(raw);
+            entries.Insert(0, entry);
+            var outObj = new
+            {
+                schema_version = 1,
+                updated_at_utc = entry.ProcessedAtUtc,
+                entries = entries.Select(e => new
+                {
+                    report_id = e.ReportId,
+                    issue_number = e.IssueNumber,
+                    station_uuid = e.StationUuid,
+                    station_name = e.StationName,
+                    problem_type = e.ProblemType,
+                    action = e.Action,
+                    processed_at_utc = e.ProcessedAtUtc,
+                    processed_by = e.ProcessedBy,
+                    summary = e.Summary
+                })
+            };
+            var json = JsonSerializer.Serialize(outObj, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+            await CommitGitHubFileContentAsync(AuditHistoryContentsApiUrl, json, sha, $"Audit log: {entry.Action} {entry.StationName}", ct);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Best-effort audit log append skipped.", ex);
         }
     }
 

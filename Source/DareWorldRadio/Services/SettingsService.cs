@@ -104,6 +104,13 @@ public sealed class SettingsService
         return defaults;
     }
 
+    public static string BuildStartupRegistryCommand(string exePath, bool startMinimized)
+    {
+        var cleanPath = (exePath ?? string.Empty).Trim().Trim('"');
+        var arg = startMinimized ? " --minimized" : string.Empty;
+        return $"\"{cleanPath}\"{arg}";
+    }
+
     private void ApplyStartWithWindows(bool enable)
     {
         if (_paths.IsPortableMode)
@@ -122,8 +129,7 @@ public sealed class SettingsService
                 var exePath = Environment.ProcessPath;
                 if (!string.IsNullOrWhiteSpace(exePath))
                 {
-                    var arg = Current.StartMinimized ? " --minimized" : string.Empty;
-                    key.SetValue(StartupValueName, $"\"{exePath}\"{arg}");
+                    key.SetValue(StartupValueName, BuildStartupRegistryCommand(exePath, Current.StartMinimized));
                 }
             }
             else

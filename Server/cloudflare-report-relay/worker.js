@@ -45,6 +45,15 @@ export default {
       return jsonResponse({ ok: false, error: "Invalid JSON body" }, 400);
     }
 
+    const url = new URL(request.url);
+    const isStationSubmission =
+      url.pathname.endsWith("/submit-station") ||
+      String(payload.type || "").trim().toLowerCase() === "station_submission";
+
+    if (isStationSubmission) {
+      return handleStationSubmission(payload, env);
+    }
+
     const problemType = String(payload.problem_type || "").trim().toLowerCase();
     const stationName = String(payload.station_name || "").trim().slice(0, 180);
     const stationUuid = String(payload.station_uuid || "").trim().slice(0, 100);
@@ -180,4 +189,102 @@ function jsonResponse(obj, status) {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders() },
   });
+}
+
+async function handleStationSubmission(payload, env) {
+  const stationName = String(payload.station_name || "").trim().slice(0, 180);
+  const country = String(payload.country || "").trim().slice(0, 100);
+  const city = String(payload.city || "").trim().slice(0, 100);
+  const genre = String(payload.genre || "").trim().slice(0, 180);
+  const streamUrl = String(payload.stream_url || "").trim().slice(0, 500);
+  const streamQuality = String(payload.stream_quality || "").trim().slice(0, 80);
+  const platform = String(payload.platform || "Unknown").trim().slice(0, 40);
+
+  if (stationName.length < 2 || country.length < 2 || city.length < 2 || genre.length < 2) {
+    return jsonResponse({ ok: false, error: "Missing required station fields" }, 400);
+  }
+  if (!/^https?:\/\/\S+/i.test(streamUrl)) {
+    return jsonResponse({ ok: false, error: "Invalid stream_url" }, 400);
+  }
+  if (!env.GITHUB_TOKEN) {
+    return jsonResponse({ ok: false, error: "Server relay not configured (missing GITHUB_TOKEN secret)" }, 503);
+  }
+
+  const nowUtc = new Date().toISOString();
+  const body = [
+    "### Naziv radio-stanice",
+    stationName,
+    "",
+    "### Država",
+    country,
+    "",
+    "### Grad",
+    city,
+    "",
+    "### Muzički žanr ili vrsta programa",
+    genre,
+    "",
+    "### Direktna stream adresa (URL)",
+    streamUrl,
+    "",
+    "### Kvalitet strima (opciono)",
+    streamQuality || "_No response_",
+    "",
+    "### Platforma",
+    `${platform} (received ${nowUtc})`,
+  ].join("\n");
+
+  const ghResp = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/issues`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "DareWorldRadio-ReportRelay/3.7.2",
+    },
+    body: JSON.stringify({
+      title: `[Station] ${stationName}`,
+      body,
+      labels: ["station-submission", "pending"],
+    }),
+  });
+
+  if (!ghResp.ok) {
+    const detail = await ghResp.text();
+    return jsonResponse({ ok: false, error: `GitHub intake failed (${ghResp.status})`, detail: detail.slice(0, 300) }, 502);
+  }
+
+  const created = await ghResp.json();
+  const submissionId = `DWR-SUB-${created.number}`;
+
+  let emailSent = false;
+  if (env.RESEND_API_KEY) {
+    try {
+      const mailResp = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: env.MAIL_FROM || "Dare World Radio <onboarding@resend.dev>",
+          to: [ADMIN_EMAIL],
+          subject: `[Dare World Radio 3.7.2] Novi predlog stanice ${submissionId}: ${stationName}`,
+          text: `Stigao je novi predlog radio-stanice (${submissionId})\nNaziv: ${stationName}\nLokacija: ${city}, ${country}\nŽanrovi: ${genre}\nStrim: ${streamUrl}\nKvalitet: ${streamQuality || "Nepoznato"}\nPlatforma: ${platform}\nPregled: ${created.html_url}`,
+        }),
+      });
+      emailSent = mailResp.ok;
+    } catch {
+      emailSent = false;
+    }
+  }
+
+  return jsonResponse({
+    ok: true,
+    submission_id: submissionId,
+    issue_number: created.number,
+    html_url: created.html_url,
+    created_at_utc: created.created_at || nowUtc,
+    admin_email_notified: emailSent,
+  }, 201);
 }

@@ -53,6 +53,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly CentralCatalogSyncService _centralCatalogSync;
     private readonly bool _ownsCentralCatalogSync;
     private readonly VersionHistoryService _versionHistory;
+    private StationProblemReportService? _adminService;
+    private bool _ownsAdminService;
 
     private CancellationTokenSource? _syncCts;
     private CancellationTokenSource? _searchDebounceCts;
@@ -284,6 +286,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _notificationMessage = string.Empty;
     [ObservableProperty] private bool _isNotificationError;
     [ObservableProperty] private bool _hasNotification;
+    [ObservableProperty] private bool _isAdminAuthenticated;
+    [ObservableProperty] private string _adminLoginName = string.Empty;
 
     // Player UI properties
     [ObservableProperty] private RadioStation? _currentStation;
@@ -542,6 +546,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             StartAutoRefreshTimer();
             RefreshRecordings();
+
+            // Non-blocking check for saved administrator session (controls visibility of admin-only context menu actions)
+            _ = RefreshAdminAuthStateAsync();
 
             // Non-blocking check for central shared catalog updates (same GitHub catalog as Android)
             if (_settings.Current.AutoRefreshDatabase)
@@ -1304,6 +1311,116 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenAdminReports()
     {
         OpenAdminReportsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public StationProblemReportService GetOrCreateAdminService()
+    {
+        if (_adminService is null)
+        {
+            _adminService = new StationProblemReportService(_log, new AppPaths());
+            _ownsAdminService = true;
+        }
+        return _adminService;
+    }
+
+    public void SetAdminServiceForTesting(StationProblemReportService service)
+    {
+        if (_ownsAdminService && _adminService is not null)
+        {
+            try { _adminService.Dispose(); } catch { }
+        }
+        _adminService = service;
+        _ownsAdminService = false;
+        RunOnUi(() =>
+        {
+            IsAdminAuthenticated = service.IsAdminAuthenticated;
+            AdminLoginName = service.VerifiedAdminLogin;
+        });
+    }
+
+    public async Task RefreshAdminAuthStateAsync(StationProblemReportService? source = null, CancellationToken ct = default)
+    {
+        try
+        {
+            var svc = source ?? GetOrCreateAdminService();
+            if (!svc.IsAdminAuthenticated)
+            {
+                await svc.TryRestoreSavedAdminSessionAsync(ct);
+            }
+            RunOnUi(() =>
+            {
+                IsAdminAuthenticated = svc.IsAdminAuthenticated;
+                AdminLoginName = svc.VerifiedAdminLogin;
+            });
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Admin session check skipped: {ex.Message}");
+            RunOnUi(() =>
+            {
+                IsAdminAuthenticated = false;
+                AdminLoginName = string.Empty;
+            });
+        }
+    }
+
+    [RelayCommand]
+    public async Task AdminDeleteStationFromSharedCatalogAsync(RadioStation? station = null)
+    {
+        var svc = GetOrCreateAdminService();
+        if (!IsAdminAuthenticated || !svc.IsAdminAuthenticated)
+        {
+            var denied = _loc["Admin_Err_DeleteUnauthorized"];
+            ShowNotification(denied, isError: true);
+            _a11y.AnnounceError(denied);
+            return;
+        }
+
+        var target = station ?? SelectedStation;
+        if (target is null)
+        {
+            var msg = _loc["Msg_SelectStationFirst"];
+            ShowNotification(msg, isError: true);
+            _a11y.AnnounceError(msg);
+            return;
+        }
+
+        var confirmMsg = _loc.Format("Admin_Confirm_DeleteStation", target.Name);
+        var confirmed = ConfirmRequested?.Invoke(confirmMsg) ?? false;
+        if (!confirmed) return;
+
+        var res = await svc.ArchiveDeleteStationFromSharedCatalogAsync(target);
+        if (res.Success)
+        {
+            await ApplyAdminCatalogChangeLocallyAsync(upserted: null, removedUuid: target.StationUuid);
+            ShowNotification(res.Message, isError: false);
+            _a11y.Announce(res.Message);
+        }
+        else
+        {
+            var err = string.IsNullOrWhiteSpace(res.ErrorDetail) ? res.Message : $"{res.Message} ({res.ErrorDetail})";
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
+    public async Task ApplyAdminCatalogChangeLocallyAsync(CuratedStationEntry? upserted = null, string? removedUuid = null)
+    {
+        var upserts = upserted is not null
+            ? new List<RadioStation> { upserted.ToRadioStation(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")) }
+            : new List<RadioStation>();
+        var removes = !string.IsNullOrWhiteSpace(removedUuid) ? new List<string> { removedUuid } : new List<string>();
+        if (upserts.Count > 0 || removes.Count > 0)
+        {
+            await _db.ApplyCuratedCatalogPatchAsync(
+                upserts,
+                removes,
+                LicenseContentProvider.AppVersion,
+                $"admin-{DateTime.UtcNow:yyyyMMddHHmmss}");
+        }
+
+        await RefreshStatsAndHomeAsync();
+        await QueryStationsCurrentViewAsync();
     }
 
     // ==================== DATABASE SYNC & AUTO-REFRESH ====================
@@ -5703,6 +5820,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_ownsCentralCatalogSync)
         {
             try { _centralCatalogSync.Dispose(); } catch { }
+        }
+        if (_ownsAdminService && _adminService is not null)
+        {
+            try { _adminService.Dispose(); } catch { }
         }
 
         _player.StateChanged -= OnPlayerStateChanged;

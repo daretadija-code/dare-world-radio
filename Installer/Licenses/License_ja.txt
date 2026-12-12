@@ -1,7 +1,7 @@
 ソフトウェアライセンスおよび著作権表示 — DARE WORLD RADIO
 
 アプリケーション名: Dare World Radio
-バージョン: 3.7.1
+バージョン: 3.7.2
 リリース日: 2026-12-12
 原著作者および著作権者: Darko Tadić – Dare
 著作権: Copyright © 2026 Darko Tadić – Dare

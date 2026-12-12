@@ -1,7 +1,7 @@
 LICENÇA DE SOFTWARE E AVISO DE DIREITOS AUTORAIS — DARE WORLD RADIO
 
 Nome do aplicativo: Dare World Radio
-Versão: 3.7.1
+Versão: 3.7.2
 Data de lançamento: 2026-12-12
 Autor original e titular dos direitos autorais: Darko Tadić – Dare
 Direitos autorais: Copyright © 2026 Darko Tadić – Dare

@@ -26,10 +26,28 @@ public sealed class StationSubmissionDraft
     public string City { get; set; } = string.Empty;
     public string StreamUrl { get; set; } = string.Empty;
     public string Genre { get; set; } = string.Empty;
+    public string StreamQuality { get; set; } = string.Empty;
     public string Website { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public string Platform { get; set; } = "Windows";
 }
+
+public sealed record StreamProbeAnalysis(
+    bool IsReachable,
+    bool LooksPlayable,
+    string DetectedCodec,
+    int DetectedBitrate,
+    string DetectedQualityDisplay,
+    string Detail);
+
+public sealed record ProposalSubmitResult(
+    bool Success,
+    bool SentDirectly,
+    bool OpenedEmailClient,
+    string TrackingId,
+    string MailtoOrTrackingUrl,
+    string MessageKey,
+    string? ErrorDetail = null);
 
 public sealed record SubmissionValidationResult(bool IsValid, string? ErrorKey);
 
@@ -42,6 +60,7 @@ public sealed class StationSubmissionItem
     public string City { get; init; } = string.Empty;
     public string StreamUrl { get; init; } = string.Empty;
     public string Genre { get; init; } = string.Empty;
+    public string StreamQuality { get; init; } = string.Empty;
     public string Website { get; init; } = string.Empty;
     public string Notes { get; init; } = string.Empty;
     public string Platform { get; init; } = string.Empty;
@@ -291,8 +310,9 @@ public sealed class GitHubSubmissionService : IDisposable
                 StationName = stationName,
                 Country = ExtractMarkdownField(body, "Država", "Country"),
                 City = ExtractMarkdownField(body, "Grad", "City"),
-                StreamUrl = ExtractMarkdownField(body, "Direktna stream adresa (URL)", "Stream URL"),
-                Genre = ExtractMarkdownField(body, "Muzički žanr ili vrsta programa", "Genre"),
+                StreamUrl = ExtractMarkdownField(body, "Direktna stream adresa (URL)", "Link radio-strima", "Stream URL"),
+                Genre = ExtractMarkdownField(body, "Muzički žanr ili vrsta programa", "Žanrovi", "Genre"),
+                StreamQuality = ExtractMarkdownField(body, "Kvalitet strima (opciono)", "Kvalitet strima", "Stream quality"),
                 Website = ExtractMarkdownField(body, "Zvanični sajt (opciono)", "Official website"),
                 Notes = ExtractMarkdownField(body, "Dodatna napomena (opciono)", "Notes"),
                 Platform = ExtractMarkdownField(body, "Platforma", "Platform") is { Length: > 0 } p ? p : "GitHub",
@@ -363,6 +383,223 @@ public sealed class GitHubSubmissionService : IDisposable
         }
 
         return new SubmissionDuplicateCheckResult(false, false, false, null);
+    }
+
+    public static (string Codec, int Bitrate) ParseQualityString(string? quality)
+    {
+        var q = (quality ?? string.Empty).Trim();
+        var codec = "MP3";
+        if (q.Contains("AAC+", StringComparison.OrdinalIgnoreCase) || q.Contains("HE-AAC", StringComparison.OrdinalIgnoreCase)) codec = "AAC+";
+        else if (q.Contains("AAC", StringComparison.OrdinalIgnoreCase)) codec = "AAC";
+        else if (q.Contains("OPUS", StringComparison.OrdinalIgnoreCase)) codec = "OPUS";
+        else if (q.Contains("OGG", StringComparison.OrdinalIgnoreCase)) codec = "OGG";
+        else if (q.Contains("FLAC", StringComparison.OrdinalIgnoreCase)) codec = "FLAC";
+        else if (q.Contains("HLS", StringComparison.OrdinalIgnoreCase) || q.Contains("M3U8", StringComparison.OrdinalIgnoreCase)) codec = "HLS";
+
+        var m = Regex.Match(q, @"\b(\d{2,4})\b");
+        var bitrate = m.Success && int.TryParse(m.Groups[1].Value, out var br) && br is >= 16 and <= 2000 ? br : 128;
+        return (codec, bitrate);
+    }
+
+    public static string BuildIssueMarkdownBody(StationSubmissionDraft draft)
+    {
+        static string OrNone(string? s) => string.IsNullOrWhiteSpace(s) ? "_No response_" : s.Trim();
+        return string.Join("\n", new[]
+        {
+            "### Naziv radio-stanice",
+            OrNone(draft.Name),
+            "",
+            "### Država",
+            OrNone(draft.Country),
+            "",
+            "### Grad",
+            OrNone(draft.City),
+            "",
+            "### Muzički žanr ili vrsta programa",
+            OrNone(draft.Genre),
+            "",
+            "### Direktna stream adresa (URL)",
+            OrNone(draft.StreamUrl),
+            "",
+            "### Kvalitet strima (opciono)",
+            OrNone(draft.StreamQuality),
+            "",
+            "### Platforma",
+            string.IsNullOrWhiteSpace(draft.Platform) ? "Windows" : draft.Platform.Trim()
+        });
+    }
+
+    /// <summary>
+    /// Builds a simple zero-GitHub email proposal link to dare.tadija@gmail.com for users without a relay endpoint.
+    /// </summary>
+    public static string BuildZeroGitHubMailtoUrl(StationSubmissionDraft draft)
+    {
+        var subject = $"[Dare World Radio] Predlog nove radio-stanice: {(draft.Name ?? string.Empty).Trim()}";
+        var body = string.Join("\r\n", new[]
+        {
+            "Predlog nove radio-stanice za zajednički katalog Dare World Radio:",
+            "",
+            $"Naziv radio-stanice: {(draft.Name ?? string.Empty).Trim()}",
+            $"Država: {(draft.Country ?? string.Empty).Trim()}",
+            $"Grad: {(draft.City ?? string.Empty).Trim()}",
+            $"Žanrovi: {(draft.Genre ?? string.Empty).Trim()}",
+            $"Link radio-strima: {(draft.StreamUrl ?? string.Empty).Trim()}",
+            $"Kvalitet strima: {(string.IsNullOrWhiteSpace(draft.StreamQuality) ? "Nepoznato" : draft.StreamQuality.Trim())}",
+            $"Platforma: {(string.IsNullOrWhiteSpace(draft.Platform) ? "Windows" : draft.Platform.Trim())}"
+        });
+        return $"mailto:{StationProblemReportService.AdminContactEmail}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}";
+    }
+
+    public async Task<StreamProbeAnalysis> ProbeStreamAsync(string streamUrl, CancellationToken ct = default)
+    {
+        var clean = (streamUrl ?? string.Empty).Trim();
+        if (!RadioBrowserApiService.IsValidStreamUrl(clean))
+            return new StreamProbeAnalysis(false, false, "", 0, "", "Neispravna adresa strima (mora počinjati sa http:// ili https://).");
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, clean);
+            req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(8));
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+
+            var statusCode = (int)resp.StatusCode;
+            if (statusCode < 200 || statusCode >= 400)
+                return new StreamProbeAnalysis(false, false, "", 0, "", $"Server je vratio HTTP {statusCode}.");
+
+            var contentType = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? string.Empty;
+            var icyBr = resp.Headers.TryGetValues("icy-br", out var brVals) ? brVals.FirstOrDefault() ?? "" : "";
+            int.TryParse(Regex.Match(icyBr, @"\d+").Value, out var bitrate);
+
+            var codec = contentType switch
+            {
+                var c when c.Contains("mpeg") || c.Contains("mp3") => "MP3",
+                var c when c.Contains("aacp") => "AAC+",
+                var c when c.Contains("aac") => "AAC",
+                var c when c.Contains("ogg") => "OGG",
+                var c when c.Contains("opus") => "OPUS",
+                var c when c.Contains("flac") => "FLAC",
+                var c when c.Contains("mpegurl") || clean.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) => "HLS",
+                _ when clean.Contains(".aac", StringComparison.OrdinalIgnoreCase) => "AAC",
+                _ when clean.Contains(".ogg", StringComparison.OrdinalIgnoreCase) => "OGG",
+                _ when clean.Contains(".mp3", StringComparison.OrdinalIgnoreCase) => "MP3",
+                _ => "MP3"
+            };
+
+            var looksPlayable =
+                contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
+                contentType.Contains("ogg", StringComparison.OrdinalIgnoreCase) ||
+                contentType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) ||
+                contentType.Contains("octet-stream", StringComparison.OrdinalIgnoreCase) ||
+                resp.Headers.Contains("icy-name") ||
+                resp.Headers.Contains("icy-br") ||
+                clean.Contains(".m3u8", StringComparison.OrdinalIgnoreCase);
+
+            var qualityDisplay = bitrate > 0 ? $"{codec} {bitrate} kbps" : codec;
+            var detail = looksPlayable
+                ? $"Strim je dostupan i spreman za reprodukciju ({qualityDisplay})."
+                : $"Server odgovara (HTTP {statusCode}), ali tip sadržaja ({contentType}) možda nije direktan audio strim.";
+
+            return new StreamProbeAnalysis(true, looksPlayable, codec, bitrate, qualityDisplay, detail);
+        }
+        catch (Exception ex)
+        {
+            return new StreamProbeAnalysis(false, false, "", 0, "", $"Strim trenutno nije dostupan ({ex.Message}).");
+        }
+    }
+
+    public async Task<ProposalSubmitResult> SubmitProposalDirectAsync(
+        StationSubmissionDraft draft,
+        string? relayBaseUrl = null,
+        string? adminToken = null,
+        CancellationToken ct = default)
+    {
+        var val = ValidateDraft(draft);
+        if (!val.IsValid)
+            return new ProposalSubmitResult(false, false, false, "", "", val.ErrorKey ?? "Sub_Err_RequiredFields");
+
+        // 1. Direct serverless relay (zero GitHub account needed!)
+        var cleanRelay = (relayBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        if (cleanRelay.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+            cleanRelay.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase))
+        {
+            var submitUrl = cleanRelay.EndsWith("/submit-station", StringComparison.OrdinalIgnoreCase)
+                ? cleanRelay
+                : (cleanRelay.EndsWith("/report", StringComparison.OrdinalIgnoreCase)
+                    ? cleanRelay[..^"/report".Length] + "/submit-station"
+                    : cleanRelay + "/submit-station");
+            try
+            {
+                var payload = new
+                {
+                    type = "station_submission",
+                    station_name = draft.Name.Trim(),
+                    country = draft.Country.Trim(),
+                    city = draft.City.Trim(),
+                    genre = draft.Genre.Trim(),
+                    stream_url = draft.StreamUrl.Trim(),
+                    stream_quality = draft.StreamQuality.Trim(),
+                    platform = string.IsNullOrWhiteSpace(draft.Platform) ? "Windows" : draft.Platform.Trim()
+                };
+                using var req = new HttpRequestMessage(HttpMethod.Post, submitUrl)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json")
+                };
+                using var resp = await _http.SendAsync(req, ct);
+                var body = await resp.Content.ReadAsStringAsync(ct);
+                if (!resp.IsSuccessStatusCode)
+                    return new ProposalSubmitResult(false, false, false, "", "", "Sub_Err_SendFailed", $"HTTP {(int)resp.StatusCode}");
+
+                var id = "DWR-SUB";
+                try
+                {
+                    using var jdoc = JsonDocument.Parse(body);
+                    if (jdoc.RootElement.TryGetProperty("submission_id", out var idEl)) id = idEl.GetString() ?? id;
+                }
+                catch { }
+                return new ProposalSubmitResult(true, true, false, id, "", "Sub_Msg_SentDirect");
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("Direct relay station submission failed.", ex);
+                return new ProposalSubmitResult(false, false, false, "", "", "Sub_Err_SendFailed", ex.Message);
+            }
+        }
+
+        // 2. Direct authenticated GitHub API (when owner/admin is signed in)
+        var cleanToken = (adminToken ?? string.Empty).Trim();
+        if (cleanToken.Length >= 12)
+        {
+            try
+            {
+                var payload = new
+                {
+                    title = $"[Station] {draft.Name.Trim()}",
+                    body = BuildIssueMarkdownBody(draft),
+                    labels = new[] { "station-submission", "pending" }
+                };
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"https://api.github.com/repos/{RepoOwner}/{RepoName}/issues");
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cleanToken);
+                req.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
+                using var resp = await _http.SendAsync(req, ct);
+                if (!resp.IsSuccessStatusCode)
+                    return new ProposalSubmitResult(false, false, false, "", "", "Sub_Err_SendFailed", $"HTTP {(int)resp.StatusCode}");
+
+                using var jdoc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+                var num = jdoc.RootElement.TryGetProperty("number", out var nEl) ? nEl.GetInt32() : 0;
+                return new ProposalSubmitResult(true, true, false, num > 0 ? $"DWR-SUB-{num}" : "DWR-SUB", "", "Sub_Msg_SentDirect");
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("Direct GitHub API station submission failed.", ex);
+                return new ProposalSubmitResult(false, false, false, "", "", "Sub_Err_SendFailed", ex.Message);
+            }
+        }
+
+        // 3. Zero-GitHub direct email fallback to dare.tadija@gmail.com (requires NO GitHub account or technical skills!)
+        var mailto = BuildZeroGitHubMailtoUrl(draft);
+        return new ProposalSubmitResult(true, false, true, "", mailto, "Sub_Msg_EmailPrepared");
     }
 
     public void Dispose()

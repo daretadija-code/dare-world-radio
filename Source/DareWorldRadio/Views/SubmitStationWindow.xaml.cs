@@ -4,7 +4,9 @@
 // Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
 
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
+using DareWorldRadio.Models;
 using DareWorldRadio.Services;
 
 namespace DareWorldRadio.Views;
@@ -14,19 +16,44 @@ public partial class SubmitStationWindow : Window
     private readonly LocalizationService _loc;
     private readonly AccessibilityService _a11y;
     private readonly LogService _log;
-    private StationSubmissionDraft? _validatedDraft;
+    private readonly DatabaseService? _db;
+    private readonly RadioPlayerService? _player;
+    private readonly string? _relayUrl;
+    private readonly string? _adminToken;
+    private readonly GitHubSubmissionService _submissionService;
+    private bool _isPreviewPlaying;
+    private SubmissionDuplicateCheckResult? _lastDuplicateResult;
+    private StreamProbeAnalysis? _lastProbeResult;
 
     public LocalizationService Loc => _loc;
     public bool SubmittedSuccessfully { get; private set; }
 
-    public SubmitStationWindow(LocalizationService loc, AccessibilityService a11y, LogService log)
+    public SubmitStationWindow(
+        LocalizationService loc,
+        AccessibilityService a11y,
+        LogService log,
+        DatabaseService? db = null,
+        RadioPlayerService? player = null,
+        string? relayUrl = null,
+        string? adminToken = null,
+        GitHubSubmissionService? submissionService = null)
     {
         InitializeComponent();
         _loc = loc;
         _a11y = a11y;
         _log = log;
+        _db = db;
+        _player = player;
+        _relayUrl = relayUrl;
+        _adminToken = adminToken;
+        _submissionService = submissionService ?? new GitHubSubmissionService(log);
         DataContext = this;
         FlowDirection = loc.IsRightToLeft ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+
+        if (_player is null)
+        {
+            PreviewAudioButton.Visibility = Visibility.Collapsed;
+        }
 
         Loaded += (_, _) =>
         {
@@ -35,19 +62,23 @@ public partial class SubmitStationWindow : Window
         };
         Closed += (_, _) =>
         {
+            StopPreviewSafe();
             _a11y.PopModalLiveRegions(PoliteLiveRegion, AssertiveLiveRegion);
+            if (submissionService is null)
+            {
+                _submissionService.Dispose();
+            }
         };
     }
 
-    private StationSubmissionDraft BuildDraftFromInputs() => new()
+    public StationSubmissionDraft BuildDraftFromInputs() => new()
     {
         Name = NameBox.Text.Trim(),
         Country = CountryBox.Text.Trim(),
         City = CityBox.Text.Trim(),
-        StreamUrl = StreamUrlBox.Text.Trim(),
         Genre = GenreBox.Text.Trim(),
-        Website = WebsiteBox.Text.Trim(),
-        Notes = NotesBox.Text.Trim(),
+        StreamUrl = StreamUrlBox.Text.Trim(),
+        StreamQuality = QualityBox.Text.Trim(),
         Platform = "Windows"
     };
 
@@ -59,7 +90,149 @@ public partial class SubmitStationWindow : Window
         else _a11y.Announce(message);
     }
 
-    private void PreviewButton_Click(object sender, RoutedEventArgs e)
+    private void SetBusy(bool busy)
+    {
+        CheckStreamButton.IsEnabled = !busy;
+        SendProposalButton.IsEnabled = !busy;
+        PreviewAudioButton.IsEnabled = !busy;
+    }
+
+    private async Task RunAutomaticChecksAsync(StationSubmissionDraft draft)
+    {
+        var lines = new List<string>();
+        _lastDuplicateResult = null;
+        _lastProbeResult = null;
+
+        // 1. Live stream reachability, playability & quality detection
+        var probe = await _submissionService.ProbeStreamAsync(draft.StreamUrl);
+        _lastProbeResult = probe;
+        lines.Add(probe.Detail);
+
+        if (probe.IsReachable && !string.IsNullOrWhiteSpace(probe.DetectedQualityDisplay) &&
+            string.IsNullOrWhiteSpace(QualityBox.Text))
+        {
+            QualityBox.Text = probe.DetectedQualityDisplay;
+            draft.StreamQuality = probe.DetectedQualityDisplay;
+            lines.Add(_loc.Format("Sub_Msg_QualityAutoDetected", probe.DetectedQualityDisplay));
+        }
+
+        // 2. Local catalog duplicate check
+        if (_db is not null)
+        {
+            var probeItem = new StationSubmissionItem
+            {
+                StationName = draft.Name,
+                Country = draft.Country,
+                City = draft.City,
+                StreamUrl = draft.StreamUrl
+            };
+            var dup = await GitHubSubmissionService.CheckDuplicateAsync(_db, probeItem);
+            _lastDuplicateResult = dup;
+            if (dup.HasDuplicate && dup.ExistingStation is not null)
+            {
+                lines.Add(_loc.Format("Sub_Warn_DuplicateFound", dup.ExistingStation.Name, dup.ExistingStation.DisplayLocation));
+            }
+            else
+            {
+                lines.Add(_loc["Sub_Msg_NoDuplicateFound"]);
+            }
+        }
+
+        var summary = string.Join(Environment.NewLine, lines);
+        CheckSummaryBox.Text = summary;
+        CheckSummaryBorder.Visibility = Visibility.Visible;
+
+        if (!probe.IsReachable)
+            ShowStatus(probe.Detail, isError: true);
+        else if (_lastDuplicateResult?.HasDuplicate == true && _lastDuplicateResult.ExistingStation is not null)
+            ShowStatus(_loc.Format("Sub_Warn_DuplicateFound", _lastDuplicateResult.ExistingStation.Name, _lastDuplicateResult.ExistingStation.DisplayLocation), isError: true);
+        else
+            ShowStatus(probe.Detail, isError: false);
+    }
+
+    private async void CheckStreamButton_Click(object sender, RoutedEventArgs e)
+    {
+        var draft = BuildDraftFromInputs();
+        if (!RadioBrowserApiService.IsValidStreamUrl(draft.StreamUrl))
+        {
+            ShowStatus(_loc["Sub_Err_InvalidStreamUrl"], isError: true);
+            StreamUrlBox.Focus();
+            return;
+        }
+
+        SetBusy(true);
+        ShowStatus(_loc["Sub_Msg_CheckingStream"], isError: false);
+        try
+        {
+            await RunAutomaticChecksAsync(draft);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void PreviewAudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_player is null) return;
+
+        if (_isPreviewPlaying)
+        {
+            StopPreviewSafe();
+            ShowStatus(_loc["Sub_Msg_PreviewStopped"], isError: false);
+            return;
+        }
+
+        var url = StreamUrlBox.Text.Trim();
+        if (!RadioBrowserApiService.IsValidStreamUrl(url))
+        {
+            ShowStatus(_loc["Sub_Err_InvalidStreamUrl"], isError: true);
+            StreamUrlBox.Focus();
+            return;
+        }
+
+        var previewStation = new RadioStation
+        {
+            StationUuid = "dwr-preview-temp",
+            Name = string.IsNullOrWhiteSpace(NameBox.Text) ? "Preview" : NameBox.Text.Trim(),
+            Url = url,
+            UrlResolved = url,
+            Country = CountryBox.Text.Trim(),
+            City = CityBox.Text.Trim()
+        };
+
+        _isPreviewPlaying = true;
+        UpdatePreviewButtonUi();
+        ShowStatus(_loc["Sub_Msg_PreviewPlaying"], isError: false);
+        try
+        {
+            await _player.PlayStationAsync(previewStation);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Preview audio playback failed.", ex);
+            _isPreviewPlaying = false;
+            UpdatePreviewButtonUi();
+            ShowStatus(_loc["Err_StreamUnavailable"], isError: true);
+        }
+    }
+
+    private void UpdatePreviewButtonUi()
+    {
+        var label = _isPreviewPlaying ? _loc["Sub_Btn_StopPreview"] : _loc["Sub_Btn_PreviewAudio"];
+        PreviewAudioButton.Content = label;
+        AutomationProperties.SetName(PreviewAudioButton, label);
+    }
+
+    private void StopPreviewSafe()
+    {
+        if (!_isPreviewPlaying) return;
+        _isPreviewPlaying = false;
+        UpdatePreviewButtonUi();
+        try { _ = _player?.StopAsync(); } catch { }
+    }
+
+    private async void SendProposalButton_Click(object sender, RoutedEventArgs e)
     {
         var draft = BuildDraftFromInputs();
         var validation = GitHubSubmissionService.ValidateDraft(draft);
@@ -70,54 +243,70 @@ public partial class SubmitStationWindow : Window
             return;
         }
 
-        _validatedDraft = draft;
-        StatusBanner.Visibility = Visibility.Collapsed;
-        ReviewSummaryBox.Text =
-            $"{_loc["Field_StationName"]}: {draft.Name}\r\n" +
-            $"{_loc["Field_Country"]}: {draft.Country}\r\n" +
-            $"{_loc["Field_City"]}: {draft.City}\r\n" +
-            $"{_loc["Sub_Field_StreamUrl"]}: {draft.StreamUrl}\r\n" +
-            $"{_loc["Sub_Field_Genre"]}: {draft.Genre}\r\n" +
-            (!string.IsNullOrWhiteSpace(draft.Website) ? $"{_loc["Sub_Field_Website"]}: {draft.Website}\r\n" : string.Empty) +
-            (!string.IsNullOrWhiteSpace(draft.Notes) ? $"{_loc["Sub_Field_Notes"]}: {draft.Notes}\r\n" : string.Empty) +
-            $"Platforma: Windows";
-
-        FormPanel.Visibility = Visibility.Collapsed;
-        ReviewPanel.Visibility = Visibility.Visible;
-        PreviewButton.Visibility = Visibility.Collapsed;
-        BackToEditButton.Visibility = Visibility.Visible;
-        ConfirmSendButton.Visibility = Visibility.Visible;
-        ConfirmSendButton.Focus();
-        _a11y.Announce(_loc["Sub_ReviewHeading"]);
-    }
-
-    private void BackToEditButton_Click(object sender, RoutedEventArgs e)
-    {
-        ReviewPanel.Visibility = Visibility.Collapsed;
-        FormPanel.Visibility = Visibility.Visible;
-        BackToEditButton.Visibility = Visibility.Collapsed;
-        ConfirmSendButton.Visibility = Visibility.Collapsed;
-        PreviewButton.Visibility = Visibility.Visible;
-        NameBox.Focus();
-    }
-
-    private void ConfirmSendButton_Click(object sender, RoutedEventArgs e)
-    {
-        var draft = _validatedDraft ?? BuildDraftFromInputs();
-        var url = GitHubSubmissionService.BuildPreFilledIssueFormUrl(draft);
-        var opened = LicenseContentProvider.TryOpenExternalUri(url, _log);
-        if (!opened)
+        SetBusy(true);
+        try
         {
-            ShowStatus(_loc["Sub_Err_OpenBrowserFailed"], isError: true);
-            return;
-        }
+            if (_lastProbeResult is null)
+            {
+                ShowStatus(_loc["Sub_Msg_CheckingStream"], isError: false);
+                await RunAutomaticChecksAsync(draft);
+                draft = BuildDraftFromInputs();
+            }
 
-        SubmittedSuccessfully = true;
-        var successMsg = _loc["Sub_Msg_SentSuccess"];
-        ShowStatus(successMsg, isError: false);
-        System.Windows.MessageBox.Show(this, successMsg, _loc["Sub_WindowTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
-        DialogResult = true;
-        Close();
+            if (_lastDuplicateResult?.HasDuplicate == true && _lastDuplicateResult.ExistingStation is not null)
+            {
+                var dupQuestion = _loc.Format(
+                    "Sub_Confirm_DuplicateSendAnyway",
+                    _lastDuplicateResult.ExistingStation.Name,
+                    _lastDuplicateResult.ExistingStation.DisplayLocation);
+                var ans = System.Windows.MessageBox.Show(
+                    this, dupQuestion, _loc["Sub_WindowTitle"],
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (ans != MessageBoxResult.Yes) return;
+            }
+            else if (_lastProbeResult is not null && !_lastProbeResult.IsReachable)
+            {
+                var offlineQuestion = _loc["Sub_Confirm_OfflineSendAnyway"];
+                var ans = System.Windows.MessageBox.Show(
+                    this, offlineQuestion, _loc["Sub_WindowTitle"],
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (ans != MessageBoxResult.Yes) return;
+            }
+
+            ShowStatus(_loc["Sub_Msg_SendingProposal"], isError: false);
+            var res = await _submissionService.SubmitProposalDirectAsync(draft, _relayUrl, _adminToken);
+            if (!res.Success)
+            {
+                var err = _loc[res.MessageKey];
+                if (!string.IsNullOrWhiteSpace(res.ErrorDetail)) err = $"{err} ({res.ErrorDetail})";
+                ShowStatus(err, isError: true);
+                return;
+            }
+
+            if (res.OpenedEmailClient && !string.IsNullOrWhiteSpace(res.MailtoOrTrackingUrl))
+            {
+                var opened = LicenseContentProvider.TryOpenExternalUri(res.MailtoOrTrackingUrl, _log);
+                if (!opened)
+                {
+                    try { System.Windows.Clipboard.SetText(GitHubSubmissionService.BuildIssueMarkdownBody(draft)); } catch { }
+                    ShowStatus(_loc["Sub_Msg_EmailCopiedFallback"], isError: false);
+                }
+            }
+
+            SubmittedSuccessfully = true;
+            StopPreviewSafe();
+            var successMsg = res.SentDirectly
+                ? _loc.Format("Sub_Msg_SentDirectSuccess", res.TrackingId)
+                : _loc["Sub_Msg_SentEmailSuccess"];
+            ShowStatus(successMsg, isError: false);
+            System.Windows.MessageBox.Show(this, successMsg, _loc["Sub_WindowTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
+            DialogResult = true;
+            Close();
+        }
+        finally
+        {
+            SetBusy(false);
+        }
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();

@@ -4,6 +4,27 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.7.2] — 2026-12-12
+
+### Pojednostavljeno dodavanje stanica bez GitHub-a, administratorsko brisanje/vraćanje, ispravka „Pokreni minimizovano“ i katalog Kule (Windows + Android)
+- **Šta je novo:**
+  - **Administratorsko uklanjanje radio-stanica iz zajedničkog kataloga sa bezbednim arhiviranjem i vraćanjem (Windows + Android):**
+    - Autentifikovani administrator/vlasnik projekta (`daretadija-code`) može stati na bilo koju radio-stanicu i otvoriti kontekstni meni pomoću **Aplikacionog tastera (Apps)**, **Shift + F10** ili **desnog klika miša** (na Androidu iz menija stanice i TalkBack prilagođenih radnji) i izabrati **„Obriši radio-stanicu iz zajedničkog kataloga“**.
+    - Posle jednostavne potvrde sa nazivom stanice, stanica se arhivira u zajedničkom `Catalog/curated_stations.json` (sa evidencijom ko je i kada izvršio brisanje), sinhronizuje za sve korisnike Windows i Android verzije i može se jednim klikom vratiti iz kartice **Arhivirane stanice** u administratorskom panelu.
+    - Prava se strogo proveravaju na serverskoj strani (GitHub API odbija neovlašćene korisnike), dok obični korisnici opciju uopšte ne vide i ne mogu globalno brisati stanice.
+  - **Radikalno pojednostavljeno dodavanje radio-stanica za slepe i slabovide korisnike (Windows + Android — BEZ GitHub naloga):**
+    - Novi pristupačan formular **„Dodaj radio-stanicu“** sa 6 jasnih polja (*Naziv radio-stanice, Država, Grad, Žanrovi, Link radio-strima, Kvalitet strima (opciono)*), logičnim Tab redosledom i punim oznakama za **NVDA, JAWS, Windows Narator i TalkBack**.
+    - Automatska provera linka, dostupnosti strima, automatsko prepoznavanje formata i kvaliteta (npr. `MP3 128 kbps`), provera duplikata u katalogu i **preslušavanje strima uživo pre slanja** (*Preslušaj strim / Zaustavi preslušavanje*).
+    - Jedno dugme **„Pošalji predlog“** šalje predlog direktno na administratorsko odobravanje bez poznavanja GitHub-a, uz obaveštenje na `dare.tadija@gmail.com`.
+  - **Proširen administratorski panel sa 4 kartice (Windows + Android):** *Predlozi novih stanica* (preslušavanje, izmena, odobravanje u zajednički katalog, odbijanje ili brisanje duplikata), *Prijave problema*, *Arhivirane stanice* (vraćanje jednim klikom) i *Istorija obrade i izmena*.
+- **Šta je popravljeno:**
+  - **Ispravka opcije „Pokreni program u minimizovanom stanju“ na Windowsu (`StartMinimized`):** program se sada zaista pokreće minimizovan na taskbaru (`ShowActivated = false`, `ShowInTaskbar = true`, `WindowState = Minimized`) bez iskakanja prozora ili krađe fokusa (čak i kada je prethodno bio maksimizovan ili pokrenut sa Windowsom preko `--minimized`), radio nastavlja reprodukciju dok je minimizovan, a vraćanje jednim klikom sa taskbara uredno vraća prozor i fokus.
+  - **Ispravka kataloga za Kulu (Srbija — Windows + Android):** uklonjene zastarele stanice *Radio Kulska Komuna* i *Radio Kula Medija (Q Radio)*; u zajedničkom katalogu (`63.163` stanice, identičan SHA-256 na obe platforme) ostaje isključivo **Klik FM Kula** (`Srbija, Kula, pop, hits, MP3 128 kbps, https://radio.dukahosting.com:7046/`), proverena uživo.
+- **Šta je testirano:**
+  - Kompletna provera svih postojećih podešavanja (čuvanje, učitavanje i primena), pokretanja u minimizovanom stanju, reprodukcije, dodavanja i brisanja/vraćanja stanica, administratorskih prava na serverskoj strani, sinhronizacije zajedničkog kataloga i pristupačnosti za čitače ekrana na Windowsu i Androidu.
+
+---
+
 ## [3.7.1] — 2026-12-12
 
 ### Naša zajednica (Telegram i WhatsApp grupe) i GPL-3.0 zaštita autorskih prava (Windows + Android)
