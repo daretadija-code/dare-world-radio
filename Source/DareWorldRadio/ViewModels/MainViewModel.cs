@@ -5544,23 +5544,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ==================== PLAYER EVENT HANDLERS ====================
 
+    private PlaybackStatus _lastUiPlaybackStatus = PlaybackStatus.Stopped;
+    private string? _lastUiPlaybackStationUuid;
+
     private void OnPlayerStateChanged(object? sender, PlaybackStateChangedEventArgs e)
     {
         RunOnUi(() =>
         {
+            var prevStatus = _lastUiPlaybackStatus;
+            var prevUuid = _lastUiPlaybackStationUuid;
+            var nextUuid = e.Station?.StationUuid;
+            var statusChanged = prevStatus != e.Status;
+            var stationChanged = !string.Equals(prevUuid, nextUuid, StringComparison.Ordinal);
+
             if (e.Station is not null && (CurrentStation is null || CurrentStation.StationUuid != e.Station.StationUuid))
             {
                 UpdateCurrentStationDisplay(e.Station);
             }
 
+            _lastUiPlaybackStatus = e.Status;
+            _lastUiPlaybackStationUuid = nextUuid;
+
             IsPlaying = e.Status == PlaybackStatus.Playing;
             IsPaused = e.Status == PlaybackStatus.Paused;
 
             UpdatePlaybackStatusLocalization(e.Status, e.MessageKey, e.Detail);
-            RefreshPlayingIndicatorsInLists();
-            NotifyPlayStopButtonStateChanged();
+            if (statusChanged || stationChanged)
+            {
+                RefreshPlayingIndicatorsInLists();
+                NotifyPlayStopButtonStateChanged();
+            }
 
-            if (e.Status == PlaybackStatus.Playing && e.Station is not null)
+            if (e.Status == PlaybackStatus.Playing && e.Station is not null && (statusChanged || stationChanged))
             {
                 if (_wasPausedBeforeResume)
                 {
@@ -5580,17 +5595,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     ShowNotification(msg, isError: false);
                 }
             }
-            else if (e.Status == PlaybackStatus.Paused)
+            else if (e.Status == PlaybackStatus.Paused && statusChanged)
             {
                 _wasPausedBeforeResume = true;
                 _a11y.AnnouncePlayback(_loc["Msg_PlaybackPaused"]);
             }
-            else if (e.Status == PlaybackStatus.Stopped)
+            else if (e.Status == PlaybackStatus.Stopped && statusChanged)
             {
                 _wasPausedBeforeResume = false;
                 _a11y.AnnouncePlayback(_loc["Msg_PlaybackStopped"]);
             }
-            else if (e.Status == PlaybackStatus.Connecting)
+            else if (e.Status == PlaybackStatus.Connecting && (statusChanged || stationChanged))
             {
                 _wasPausedBeforeResume = false;
                 if (e.Station is not null)
@@ -5602,7 +5617,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     _a11y.AnnouncePlayback($"{_loc["Status_Connecting"]} {displayTarget}");
                 }
             }
-            else if (e.Status == PlaybackStatus.Reconnecting)
+            else if (e.Status == PlaybackStatus.Reconnecting && statusChanged)
             {
                 var statusMsg = string.IsNullOrWhiteSpace(e.MessageKey) ? _loc["Status_Reconnecting"] : _loc[e.MessageKey];
                 _a11y.AnnouncePlayback(statusMsg);
@@ -5614,7 +5629,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ShowNotification(err, isError: true);
                 _a11y.AnnounceError(err);
             }
-            NotifySystemMediaDisplay(e.Status);
+
+            if (statusChanged || stationChanged)
+            {
+                NotifySystemMediaDisplay(e.Status);
+            }
         });
     }
 

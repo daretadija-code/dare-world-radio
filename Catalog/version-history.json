@@ -1,8 +1,55 @@
 {
     "schemaVersion":  1,
-    "updatedAtUtc":  "2026-12-12T13:57:48Z",
-    "latestVersion":  "3.7.2",
+    "updatedAtUtc":  "2026-12-12T23:00:00Z",
+    "latestVersion":  "3.7.3",
     "releases":  [
+                     {
+                         "version":  "3.7.3",
+                         "releaseDate":  "2026-12-12",
+                         "platforms":  [
+                                           "windows"
+                                       ],
+                         "title":  {
+                                       "sr":  "Prioritetna ispravka seckanja i stabilnosti reprodukcije na Windowsu",
+                                       "en":  "Priority Windows Playback Stuttering Fix \u0026 Streaming Stability"
+                                   },
+                         "summary":  {
+                                         "sr":  "Otklonjeni stvarni uzroci seckanja i prekida reprodukcije radio-stanica na Windowsu: uklonjeni suvišni WASAPI/LibVLC restarti audio izlaza (restart requested 7), optimizovan Speex resampler (kvalitet 5 umesto 10), popravljen Pause/Resume za žive strimove, dodato dekodiranje chunked HTTP/1.1 strimova i asinhroni ICY u lokalnom bridge-u, izolovano snimanje od reprodukcije i dodato detaljno dijagnostičko logovanje.",
+                                         "en":  "Eliminated the root causes of radio playback stuttering and dropouts on Windows: removed spurious LibVLC/WASAPI audio output restarts (restart requested 7), optimized Speex resampler quality (5 instead of 10), fixed live stream Pause/Resume, added HTTP/1.1 chunked decoding and async ICY dispatch to the local compatibility bridge, isolated recording threads from playback, and added structured playback diagnostic logging."
+                                     },
+                         "entries":  [
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Uklonjeni suvišni restarti WASAPI audio izlaza (LibVLC restart requested 7) koji su izazivali prekide tišine od 140–950 ms i pražnjenje bafera odmah po pokretanju svake stanice i pri izmeni ekvilajzera: AudioEqualizerEngine sada prati stvarno primenjeno stanje i ne poziva suvišne UnsetEqualizer/SetChannel/WASAPI COM operacije kada je ekvilajzer isključen ili nepromenjen.",
+                                             "en":  "Eliminated spurious WASAPI audio output restarts (LibVLC restart requested 7) that caused 140–950 ms silence dropouts and buffer flushes on stream startup and equalizer adjustments: AudioEqualizerEngine now tracks applied state and skips redundant UnsetEqualizer/SetChannel/WASAPI COM operations when EQ is off or unchanged."
+                                         },
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Popravljen Pause/Resume za žive internet radio-strimove na Windowsu: pauziranje živog strima sada uredno zatvara HTTP konekciju umesto zamrzavanja TCP socketa, a nastavak reprodukcije se čisto povezuje uživo bez seckanja iz zastarelog bafera (lokalni snimci i dalje koriste nativnu pauzu).",
+                                             "en":  "Fixed Pause/Resume for live internet radio streams on Windows: pausing a live stream now cleanly closes the HTTP connection instead of freezing the TCP socket, and resuming reconnects cleanly to the live edge without stale-buffer stuttering (local recordings continue to use native pause)."
+                                         },
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Unapređen lokalni Schannel HTTP/ICY bridge (LocalStreamProxyService): dodato ispravno dekodiranje HTTP/1.1 Transfer-Encoding: chunked strimova, asinhrono prosleđivanje ICY metapodataka van audio petlje, veći TCP baferi (128 KiB), detekcija zastoja strima (30 s), automatsko zatvaranje starih sesija pri promeni stanice i oporavak od SHOUTcast HTML stranica.",
+                                             "en":  "Upgraded the local Schannel HTTP/ICY bridge (LocalStreamProxyService) with proper HTTP/1.1 Transfer-Encoding: chunked decoding, non-blocking asynchronous ICY metadata dispatch, 128 KiB TCP buffers, 30 s stall detection, immediate cancellation of superseded sessions on station switch, and SHOUTcast HTML status-page recovery."
+                                         },
+                                         {
+                                             "category":  "optimizations",
+                                             "platform":  "windows",
+                                             "sr":  "Optimizovana LibVLC reprodukcija za MP3, AAC, AAC+/HE-AAC, OGG/Opus i HLS strimove: Speex resampler podešen na optimalan kvalitet 5 (transparentan zvuk uz ~4× manje CPU opterećenje i nižu latenciju prilagođavanja takta), pametno prilagođeno baferovanje po formatu (2,5 s MP3/OGG, 3 s AAC/AAC+, 4 s HLS sa adaptivnim rate režimom), ograničeno osvežavanje UI događaja tokom baferovanja i izolovane niti snimanja (--avcodec-threads=1).",
+                                             "en":  "Optimized LibVLC playback across MP3, AAC, AAC+/HE-AAC, OGG/Opus, and HLS streams: tuned Speex resampler to quality 5 (transparent audio with ~4x lower CPU load and drift-correction latency), smart per-format caching (2.5 s MP3/OGG, 3 s AAC/AAC+, 4 s HLS with rate-adaptive logic), throttled buffering UI updates, and isolated recording codec threads (--avcodec-threads=1)."
+                                         },
+                                         {
+                                             "category":  "added",
+                                             "platform":  "windows",
+                                             "sr":  "Dodato strukturisano dijagnostičko logovanje reprodukcije u dnevnik programa (način transporta Direct/LocalBridge/HLS, vreme pokretanja i punjenja bafera, mid-stream rebuffer događaji, odigrani i izgubljeni audio baferi, prekidi demuxera i ograničena LibVLC audio upozorenja) uz puno očuvanje NVDA, JAWS i Windows Narator pristupačnosti.",
+                                             "en":  "Added structured playback diagnostic logging (Direct/LocalBridge/HLS transport mode, startup and buffer-ready latency, mid-stream rebuffer tracking, played/lost audio buffer stats, demux discontinuities, and rate-limited LibVLC audio warnings) while preserving full NVDA, JAWS, and Windows Narrator accessibility."
+                                         }
+                                     ]
+                     },
                      {
                          "version":  "3.7.2",
                          "releaseDate":  "2026-12-12",

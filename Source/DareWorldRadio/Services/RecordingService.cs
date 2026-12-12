@@ -203,13 +203,18 @@ public sealed class RecordingService : IDisposable
                 Core.Initialize();
             }
 
-            // Dedicated LibVLC instance with dummy audio/video output so recording runs
-            // completely independently of playback and never duplicates sound or opens windows.
+            // Dedicated LibVLC instance with dummy audio/video output and single-threaded codec
+            // so background recording runs completely independently of playback and never starves
+            // live audio decoding/resampling threads or duplicates sound.
             _recordVlc = new LibVLC(
                 "--quiet",
                 "--aout=dummy",
                 "--vout=dummy",
-                "--network-caching=2000"
+                "--network-caching=3500",
+                "--live-caching=3500",
+                "--http-reconnect",
+                "--avcodec-threads=1",
+                $"--http-user-agent={RadioPlayerService.StreamUserAgent}"
             );
             _recordPlayer = new MediaPlayer(_recordVlc);
             _recordPlayer.EndReached += OnRecordEndReached;
@@ -332,8 +337,11 @@ public sealed class RecordingService : IDisposable
                 DisposeCurrentMediaUnlocked();
 
                 var media = new Media(_recordVlc, new Uri(directUrl));
-                media.AddOption(":network-caching=2000");
+                media.AddOption(":network-caching=3500");
+                media.AddOption(":live-caching=3500");
                 media.AddOption(":http-reconnect");
+                media.AddOption(":http-forward-cookies");
+                media.AddOption($":http-user-agent={RadioPlayerService.StreamUserAgent}");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
                 if (effectiveMode == RecordingMode.SplitByTrack)
@@ -434,8 +442,11 @@ public sealed class RecordingService : IDisposable
             {
                 DisposeCurrentMediaUnlocked();
                 var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
-                media.AddOption(":network-caching=2000");
+                media.AddOption(":network-caching=3500");
+                media.AddOption(":live-caching=3500");
                 media.AddOption(":http-reconnect");
+                media.AddOption(":http-forward-cookies");
+                media.AddOption($":http-user-agent={RadioPlayerService.StreamUserAgent}");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
                 if (_activeMode == RecordingMode.SplitByTrack)
@@ -505,8 +516,11 @@ public sealed class RecordingService : IDisposable
             await Task.Run(() =>
             {
                 var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
-                media.AddOption(":network-caching=2000");
+                media.AddOption(":network-caching=3500");
+                media.AddOption(":live-caching=3500");
                 media.AddOption(":http-reconnect");
+                media.AddOption(":http-forward-cookies");
+                media.AddOption($":http-user-agent={RadioPlayerService.StreamUserAgent}");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
                 _recordMedia = media;
@@ -1071,8 +1085,11 @@ public sealed class RecordingService : IDisposable
             await Task.Run(() =>
             {
                 var media = new Media(_recordVlc, new Uri(_activeStreamUrl));
-                media.AddOption(":network-caching=2000");
+                media.AddOption(":network-caching=3500");
+                media.AddOption(":live-caching=3500");
                 media.AddOption(":http-reconnect");
+                media.AddOption(":http-forward-cookies");
+                media.AddOption($":http-user-agent={RadioPlayerService.StreamUserAgent}");
                 media.AddOption(soutOption);
                 media.AddOption(":no-sout-all");
                 media.MetaChanged += OnRecordMediaMetaChanged;

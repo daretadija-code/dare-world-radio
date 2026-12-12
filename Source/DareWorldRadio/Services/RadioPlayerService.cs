@@ -18,9 +18,26 @@ public sealed class PlaybackStateChangedEventArgs : EventArgs
     public string? Detail { get; init; }
 }
 
+public sealed record PlaybackDiagnosticsSnapshot(
+    string StationName,
+    string StreamUrl,
+    string TransportMode,
+    int CachingMs,
+    int PlayedAudioBuffers,
+    int LostAudioBuffers,
+    int DecodedAudio,
+    int DemuxCorrupted,
+    int DemuxDiscontinuity,
+    double InputBitrateKbps,
+    int MidStreamRebufferCount,
+    int LibVlcAudioWarningCount,
+    bool EqualizerEnabled,
+    TimeSpan Elapsed);
+
 public sealed class RadioPlayerService : IDisposable
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
+    private const int MaxLibVlcWarningsLoggedPerSession = 20;
 
     private readonly LogService _log;
     private readonly DatabaseService _database;
@@ -40,14 +57,26 @@ public sealed class RadioPlayerService : IDisposable
     private readonly object _activeOpCtsLock = new();
     private System.Threading.Timer? _elapsedTimer;
     private DateTime _playbackStartedUtc;
+    private DateTime _sessionRequestedUtc;
     private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
     private int _reconnectAttempt;
     private long _playbackSessionId;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _bridgedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
+    private bool _useBridgeForActiveUrl;
+    private string _activeTransportMode = "Direct";
+    private int _activeCachingMs = 2500;
     private bool _userStopped;
     private bool _userPausedLiveStream;
     private bool _hasReachedPlayingInSession;
+    private bool _hasCompletedInitialBufferingInSession;
+    private bool _hasAppliedPostPlayForSession;
+    private bool _inMidStreamRebufferEpisode;
+    private int _midStreamRebufferCount;
+    private int _libVlcWarningsLoggedInSession;
+    private int _libVlcAudioWarningCount;
+    private DateTime _lastBufferingUiRaiseUtc = DateTime.MinValue;
+    private int _lastBufferingUiPercent = -1;
     private bool _isLocalFile;
     private bool _disposed;
 
@@ -63,6 +92,8 @@ public sealed class RadioPlayerService : IDisposable
     public bool IsMuted { get; private set; }
     public TimeSpan Elapsed { get; private set; } = TimeSpan.Zero;
     public bool IsEngineReady => _libVlc is not null && _mediaPlayer is not null;
+    public int MidStreamRebufferCount => Volatile.Read(ref _midStreamRebufferCount);
+    public int LibVlcAudioWarningCount => Volatile.Read(ref _libVlcAudioWarningCount);
 
     public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
     public event EventHandler<string>? NowPlayingChanged;
@@ -77,20 +108,76 @@ public sealed class RadioPlayerService : IDisposable
     public static string[] BuildLibVlcInitOptions() =>
     [
         "--no-video",
-        "--quiet",
+        "--verbose=1",
         "--network-caching=2500",
         "--live-caching=2500",
         "--http-reconnect",
         "--no-audio-time-stretch",
         "--aout=mmdevice",
         "--audio-resampler=speex_resampler",
-        "--speex-resampler-quality=10",
+        "--speex-resampler-quality=5",
         "--stereo-mode=1",
         "--audio-replay-gain-mode=none",
         "--no-volume-save",
         "--mmdevice-passthrough=0",
         $"--http-user-agent={StreamUserAgent}"
     ];
+
+    /// <summary>
+    /// Selects optimal caching without blindly inflating latency:
+    /// - HLS (.m3u8) segmented playlists: 4000 ms
+    /// - AAC / AAC+ / HE-AAC (bursty ADTS frames + SBR sample-rate doubling): 3000 ms
+    /// - Standard MP3 / OGG / HTTP live streams: 2500 ms
+    /// </summary>
+    public static int GetRecommendedCachingMs(string streamUrl, string? codec = null)
+    {
+        if (IsHlsStreamUrl(streamUrl)) return 4000;
+        var normCodec = codec?.Trim() ?? string.Empty;
+        if (normCodec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ||
+            streamUrl.Contains(".aac", StringComparison.OrdinalIgnoreCase) ||
+            streamUrl.Contains(".m4a", StringComparison.OrdinalIgnoreCase))
+        {
+            return 3000;
+        }
+        return 2500;
+    }
+
+    public PlaybackDiagnosticsSnapshot GetPlaybackDiagnostics()
+    {
+        int playedABuf = 0, lostABuf = 0, decAud = 0, demuxCorrupt = 0, demuxDisc = 0;
+        double inKbps = 0;
+        try
+        {
+            var media = _currentMedia;
+            if (media is not null)
+            {
+                var st = media.Statistics;
+                playedABuf = st.PlayedAudioBuffers;
+                lostABuf = st.LostAudioBuffers;
+                decAud = st.DecodedAudio;
+                demuxCorrupt = st.DemuxCorrupted;
+                demuxDisc = st.DemuxDiscontinuity;
+                inKbps = Math.Round(st.InputBitrate * 8000.0, 1);
+            }
+        }
+        catch { }
+
+        return new PlaybackDiagnosticsSnapshot(
+            StationName: CurrentStation?.Name ?? string.Empty,
+            StreamUrl: ActiveResolvedStreamUrl ?? CurrentLocalFilePath ?? string.Empty,
+            TransportMode: _activeTransportMode,
+            CachingMs: _activeCachingMs,
+            PlayedAudioBuffers: playedABuf,
+            LostAudioBuffers: lostABuf,
+            DecodedAudio: decAud,
+            DemuxCorrupted: demuxCorrupt,
+            DemuxDiscontinuity: demuxDisc,
+            InputBitrateKbps: inKbps,
+            MidStreamRebufferCount: Volatile.Read(ref _midStreamRebufferCount),
+            LibVlcAudioWarningCount: Volatile.Read(ref _libVlcAudioWarningCount),
+            EqualizerEnabled: _settings.Current.Equalizer.Enabled,
+            Elapsed: Elapsed);
+    }
 
     public RadioPlayerService(LogService log, DatabaseService database, SettingsService settings, string? libVlcDirectory = null)
     {
@@ -137,12 +224,17 @@ public sealed class RadioPlayerService : IDisposable
                 }
 
                 _libVlc = new LibVLC(BuildLibVlcInitOptions());
+                _libVlc.Log += OnLibVlcLog;
+                _eqEngine.ResetAppliedState();
                 _mediaPlayer = new MediaPlayer(_libVlc)
                 {
                     Volume = Volume,
                     Mute = IsMuted
                 };
-                _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
+                if (AudioEqualizerEngine.RequiresPostPlayApply(_settings.Current.Equalizer))
+                {
+                    _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
+                }
 
                 _mediaPlayer.Opening += OnMediaOpening;
                 _mediaPlayer.Buffering += OnMediaBuffering;
@@ -153,7 +245,7 @@ public sealed class RadioPlayerService : IDisposable
                 _mediaPlayer.EncounteredError += OnMediaEncounteredError;
 
                 _elapsedTimer = new System.Threading.Timer(OnElapsedTick, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-                _log.Info($"LibVLC initialized successfully (version {_libVlc.Version}).");
+                _log.Info($"LibVLC initialized successfully (version {_libVlc.Version}, aout=mmdevice, resampler=speex_q5).");
             }, ct);
         }
         catch (Exception ex)
@@ -212,10 +304,13 @@ public sealed class RadioPlayerService : IDisposable
         }
         try
         {
+            LogSessionSummaryIfActive("switch");
             var sessionId = Interlocked.Increment(ref _playbackSessionId);
+            _streamProxy.CancelSessionsExcept(sessionId);
             _userStopped = false;
             _userPausedLiveStream = false;
-            _hasReachedPlayingInSession = false;
+            ResetSessionDiagnostics();
+            _useBridgeForActiveUrl = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
@@ -241,7 +336,7 @@ public sealed class RadioPlayerService : IDisposable
                 _log.Info($"Resolved stream URL for '{station.Name}': {primaryUrl} -> {playableUrl}");
             }
 
-            await StartMediaInternalAsync(playableUrl, opCt);
+            await StartMediaInternalAsync(playableUrl, opCt, station.Codec);
             StartConnectWatchdog(sessionId, station);
         }
         catch (OperationCanceledException)
@@ -287,10 +382,15 @@ public sealed class RadioPlayerService : IDisposable
         await _opLock.WaitAsync(ct);
         try
         {
+            LogSessionSummaryIfActive("local_file");
             Interlocked.Increment(ref _playbackSessionId);
+            _streamProxy.CancelAllSessions();
             _userStopped = false;
             _userPausedLiveStream = false;
-            _hasReachedPlayingInSession = false;
+            ResetSessionDiagnostics();
+            _useBridgeForActiveUrl = false;
+            _activeTransportMode = "LocalFile";
+            _activeCachingMs = 1000;
             _isLocalFile = true;
             CurrentLocalFilePath = filePath;
             ActiveResolvedStreamUrl = null;
@@ -362,18 +462,25 @@ public sealed class RadioPlayerService : IDisposable
                 if (_mediaPlayer is not null && Status == PlaybackStatus.Playing)
                 {
                     _accumulatedElapsed += DateTime.UtcNow - _playbackStartedUtc;
-                    if (_isLocalFile || _mediaPlayer.CanPause)
+                    if (_isLocalFile)
                     {
                         _userPausedLiveStream = false;
                         await Task.Run(() => _mediaPlayer.SetPause(true), ct);
+                        _log.Info($"Paused local recording '{CurrentStation.Name}'.");
                     }
                     else
                     {
-                        // Live stream does not support native pause — stop cleanly and reconnect on resume
+                        // Live internet radio streams must NEVER be frozen with SetPause(true):
+                        // holding an HTTP/ICY socket open while paused causes remote servers to drop the client
+                        // and triggers stale-buffer stuttering on resume. Stop cleanly and reconnect live on resume.
+                        LogSessionSummaryIfActive("pause_live");
                         _userPausedLiveStream = true;
                         Interlocked.Increment(ref _playbackSessionId);
                         CancelConnectWatchdog();
+                        _streamProxy.CancelAllSessions();
                         await Task.Run(StopMediaPlayerSafe, ct);
+                        DisposeCurrentMedia();
+                        _log.Info($"Paused live radio stream '{CurrentStation.Name}' (clean disconnect; will reconnect live on resume).");
                     }
                     RaiseState(PlaybackStatus.Paused, CurrentStation, "Status_Paused");
                 }
@@ -453,10 +560,13 @@ public sealed class RadioPlayerService : IDisposable
         await _opLock.WaitAsync(ct);
         try
         {
+            LogSessionSummaryIfActive("stop");
             Interlocked.Increment(ref _playbackSessionId);
+            _streamProxy.CancelAllSessions();
             _userStopped = true;
             _userPausedLiveStream = false;
-            _hasReachedPlayingInSession = false;
+            ResetSessionDiagnostics();
+            _useBridgeForActiveUrl = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _accumulatedElapsed = TimeSpan.Zero;
@@ -676,7 +786,7 @@ public sealed class RadioPlayerService : IDisposable
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase);
 
-    private async Task StartMediaInternalAsync(string streamUrl, CancellationToken ct)
+    private async Task StartMediaInternalAsync(string streamUrl, CancellationToken ct, string? codecHint = null)
     {
         if (_libVlc is null || _mediaPlayer is null) return;
 
@@ -686,7 +796,15 @@ public sealed class RadioPlayerService : IDisposable
             DisposeCurrentMedia();
 
             var isHls = IsHlsStreamUrl(streamUrl);
-            var cachingMs = isHls ? 4000 : 2500;
+            var isBridge = _streamProxy.IsBridgeUrl(streamUrl);
+            var cachingMs = GetRecommendedCachingMs(streamUrl, codecHint ?? CurrentStation?.Codec);
+            _activeTransportMode = isBridge ? "LocalBridge" : (isHls ? "HLS" : "Direct");
+            _activeCachingMs = cachingMs;
+            _hasCompletedInitialBufferingInSession = false;
+            _hasAppliedPostPlayForSession = false;
+            _inMidStreamRebufferEpisode = false;
+            _lastBufferingUiRaiseUtc = DateTime.MinValue;
+            _lastBufferingUiPercent = -1;
 
             var media = new Media(_libVlc, streamUrl, FromType.FromLocation);
             media.AddOption($":network-caching={cachingMs}");
@@ -696,7 +814,7 @@ public sealed class RadioPlayerService : IDisposable
             media.AddOption(":http-forward-cookies");
             if (isHls)
             {
-                media.AddOption(":adaptive-logic=highest");
+                media.AddOption(":adaptive-logic=rate");
             }
             _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
             media.MetaChanged += OnMediaMetaChanged;
@@ -704,7 +822,10 @@ public sealed class RadioPlayerService : IDisposable
 
             _mediaPlayer.Volume = Volume;
             _mediaPlayer.Mute = IsMuted;
+            // ApplyLive is now a strict no-op when EQ is disabled and balance is 0, preventing AOUT_RESTART_OUTPUT
             _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
+
+            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, codec='{codecHint ?? CurrentStation?.Codec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, url='{streamUrl}'");
 
             if (!_mediaPlayer.Play(media))
             {
@@ -757,9 +878,51 @@ public sealed class RadioPlayerService : IDisposable
     private void OnMediaBuffering(object? sender, MediaPlayerBufferingEventArgs e)
     {
         if (_userStopped || _userPausedLiveStream) return;
-        if (e.Cache < 100f && Status != PlaybackStatus.Playing)
+
+        var pct = (int)Math.Clamp(e.Cache, 0f, 100f);
+        if (pct >= 100)
         {
-            RaiseState(PlaybackStatus.Buffering, CurrentStation, "Status_Buffering", $"{(int)e.Cache}%");
+            if (!_hasCompletedInitialBufferingInSession)
+            {
+                _hasCompletedInitialBufferingInSession = true;
+                var startupMs = _sessionRequestedUtc == DateTime.MinValue
+                    ? 0
+                    : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
+                _log.Info($"Playback buffer ready for '{CurrentStation?.Name}' ({_activeTransportMode}, {startupMs} ms).");
+            }
+            else if (_inMidStreamRebufferEpisode)
+            {
+                _inMidStreamRebufferEpisode = false;
+                _log.Info($"Playback recovered from mid-stream rebuffer for '{CurrentStation?.Name}'.");
+            }
+            return;
+        }
+
+        if (_hasCompletedInitialBufferingInSession)
+        {
+            // Genuine mid-stream underrun / rebuffer after playback was already established
+            if (!_inMidStreamRebufferEpisode)
+            {
+                _inMidStreamRebufferEpisode = true;
+                var count = Interlocked.Increment(ref _midStreamRebufferCount);
+                var diag = GetPlaybackDiagnostics();
+                _log.Warn($"Mid-stream rebuffer #{count} on '{diag.StationName}' ({diag.TransportMode}, cache={pct}%, playedABuf={diag.PlayedAudioBuffers}, lostABuf={diag.LostAudioBuffers}, inKbps={diag.InputBitrateKbps:0.0}, demuxDisc={diag.DemuxDiscontinuity}).");
+            }
+            return;
+        }
+
+        // Initial buffering: throttle UI updates so LibVLC's 50-120 rapid buffering callbacks never flood the WPF UI thread or SMTC
+        if (Status != PlaybackStatus.Playing)
+        {
+            var now = DateTime.UtcNow;
+            if (_lastBufferingUiPercent < 0 ||
+                Math.Abs(pct - _lastBufferingUiPercent) >= 15 ||
+                (now - _lastBufferingUiRaiseUtc).TotalMilliseconds >= 250)
+            {
+                _lastBufferingUiPercent = pct;
+                _lastBufferingUiRaiseUtc = now;
+                RaiseState(PlaybackStatus.Buffering, CurrentStation, "Status_Buffering", $"{pct}%");
+            }
         }
     }
 
@@ -768,23 +931,34 @@ public sealed class RadioPlayerService : IDisposable
         if (_userStopped || _userPausedLiveStream) return;
         CancelConnectWatchdog();
         var sessionId = Volatile.Read(ref _playbackSessionId);
+        var wasAlreadyPlaying = _hasReachedPlayingInSession;
         _hasReachedPlayingInSession = true;
         _reconnectAttempt = 0;
-        _playbackStartedUtc = DateTime.UtcNow;
+        if (!wasAlreadyPlaying)
+        {
+            _playbackStartedUtc = DateTime.UtcNow;
+            var connectMs = _sessionRequestedUtc == DateTime.MinValue
+                ? 0
+                : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
+            _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms.");
+        }
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
 
-        // LibVLC 3.0 forbids re-entrant SetEqualizer/SetChannel calls on native event callback threads.
-        // Dispatch off-thread immediately and once more after WASAPI render session opens.
+        // Only perform an off-thread post-play WASAPI/EQ sync ONCE per session and ONLY when EQ is enabled
+        // or Balance != 0. Calling ApplyLive unconditionally on every Playing event caused redundant LibVLC
+        // UnsetEqualizer/SetChannel calls ("restart requested (7)"), triggering 140-950 ms audio dropouts!
         var eqSnapshot = _settings.Current.Equalizer.Clone();
-        _ = Task.Run(async () =>
+        if (!_hasAppliedPostPlayForSession && AudioEqualizerEngine.RequiresPostPlayApply(eqSnapshot))
         {
-            if (_disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-            _eqEngine.ApplyLive(_mediaPlayer, eqSnapshot);
-            await Task.Delay(200);
-            if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-            _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
-        });
+            _hasAppliedPostPlayForSession = true;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(250);
+                if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer, forceWasapiBalanceSync: true);
+            });
+        }
     }
 
     public void ApplyEqualizerSettings(EqualizerSettings settings)
@@ -852,6 +1026,7 @@ public sealed class RadioPlayerService : IDisposable
             return;
         }
 
+        LogSessionSummaryIfActive("stream_ended");
         _log.Warn($"Stream ended unexpectedly for '{CurrentStation?.Name}'.");
         _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
     }
@@ -870,6 +1045,7 @@ public sealed class RadioPlayerService : IDisposable
             return;
         }
 
+        LogSessionSummaryIfActive("playback_error");
         _log.Warn($"LibVLC encountered playback error for '{CurrentStation?.Name}'.");
         _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
     }
@@ -999,11 +1175,12 @@ public sealed class RadioPlayerService : IDisposable
             return;
         }
 
-        // General compatibility bridge: if LibVLC failed before playback started on an HTTP/HTTPS non-HLS stream
-        // (e.g. SHOUTcast v1 "ICY 200 OK" over HTTPS/TLS or GnuTLS incompatibility), transparently relay via
-        // our local Schannel HTTP/ICY bridge so LibVLC receives clean HTTP/1.0 200 OK audio + live ICY metadata.
+        // General compatibility bridge: if LibVLC failed before delivering real audio on an HTTP/HTTPS non-HLS stream
+        // (e.g. SHOUTcast v1 "ICY 200 OK" over HTTPS/TLS, SHOUTcast HTML status-page trap on "/", or GnuTLS incompatibility),
+        // transparently relay via our local Schannel HTTP/ICY bridge so LibVLC receives clean HTTP/1.0 200 OK audio + live ICY metadata.
+        var deliveredRealAudio = HasDeliveredRealAudio();
         var currentActiveUrl = ActiveResolvedStreamUrl;
-        if (!_hasReachedPlayingInSession &&
+        if (!deliveredRealAudio &&
             !string.IsNullOrWhiteSpace(currentActiveUrl) &&
             !_streamProxy.IsBridgeUrl(currentActiveUrl) &&
             !IsHlsStreamUrl(currentActiveUrl) &&
@@ -1011,16 +1188,17 @@ public sealed class RadioPlayerService : IDisposable
              currentActiveUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) &&
             _bridgedStreamUrls.Add(currentActiveUrl))
         {
-            _log.Info($"Direct LibVLC connection failed for '{station.Name}'; switching to local HTTP/ICY compatibility bridge for {currentActiveUrl}");
+            _log.Info($"Direct LibVLC connection did not deliver audio for '{station.Name}' (playedReached={_hasReachedPlayingInSession}); switching to local HTTP/ICY compatibility bridge for {currentActiveUrl}");
             RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting");
             try
             {
+                _useBridgeForActiveUrl = true;
                 var bridgeUrl = _streamProxy.CreateBridgeUrl(currentActiveUrl, sessionId);
                 await _opLock.WaitAsync();
                 try
                 {
                     if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
-                    await StartMediaInternalAsync(bridgeUrl, CancellationToken.None);
+                    await StartMediaInternalAsync(bridgeUrl, CancellationToken.None, station.Codec);
                     StartConnectWatchdog(sessionId, station);
                 }
                 finally
@@ -1031,6 +1209,7 @@ public sealed class RadioPlayerService : IDisposable
             }
             catch (Exception ex)
             {
+                _useBridgeForActiveUrl = false;
                 _log.Warn($"Local HTTP/ICY bridge failed for '{station.Name}': {ex.Message}");
             }
         }
@@ -1095,11 +1274,14 @@ public sealed class RadioPlayerService : IDisposable
                     : (ActiveResolvedStreamUrl ?? initialUrl);
                 if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
                 ActiveResolvedStreamUrl = retryUrl;
+                var targetMediaUrl = _useBridgeForActiveUrl && !IsHlsStreamUrl(retryUrl) && !_streamProxy.IsBridgeUrl(retryUrl)
+                    ? _streamProxy.CreateBridgeUrl(retryUrl, sessionId)
+                    : retryUrl;
                 await _opLock.WaitAsync(token);
                 try
                 {
                     if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                    await StartMediaInternalAsync(retryUrl, token);
+                    await StartMediaInternalAsync(targetMediaUrl, token, station.Codec);
                     StartConnectWatchdog(sessionId, station);
                 }
                 finally
@@ -1123,6 +1305,7 @@ public sealed class RadioPlayerService : IDisposable
                     _triedStreamUrls.Add(candidateUrl);
                     _reconnectAttempt = 0;
                     _hasReachedPlayingInSession = false;
+                    _useBridgeForActiveUrl = false;
                     CurrentStation = candidate;
                     _log.Info($"Switching to alternate stream for '{station.Name}': {candidateUrl}");
                     RaiseState(PlaybackStatus.Reconnecting, candidate, "Status_SwitchingAlternateStream");
@@ -1135,7 +1318,7 @@ public sealed class RadioPlayerService : IDisposable
                     {
                         if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
                         ActiveResolvedStreamUrl = resolvedAlt;
-                        await StartMediaInternalAsync(resolvedAlt, token);
+                        await StartMediaInternalAsync(resolvedAlt, token, candidate.Codec);
                         StartConnectWatchdog(sessionId, candidate);
                     }
                     finally
@@ -1209,6 +1392,92 @@ public sealed class RadioPlayerService : IDisposable
             MessageKey = messageKey,
             Detail = detail
         });
+    }
+
+    private void ResetSessionDiagnostics()
+    {
+        _sessionRequestedUtc = DateTime.UtcNow;
+        _hasReachedPlayingInSession = false;
+        _hasCompletedInitialBufferingInSession = false;
+        _hasAppliedPostPlayForSession = false;
+        _inMidStreamRebufferEpisode = false;
+        Interlocked.Exchange(ref _midStreamRebufferCount, 0);
+        Interlocked.Exchange(ref _libVlcWarningsLoggedInSession, 0);
+        Interlocked.Exchange(ref _libVlcAudioWarningCount, 0);
+        _lastBufferingUiRaiseUtc = DateTime.MinValue;
+        _lastBufferingUiPercent = -1;
+    }
+
+    private bool HasDeliveredRealAudio()
+    {
+        try
+        {
+            var media = _currentMedia;
+            if (media is not null && media.Statistics.PlayedAudioBuffers > 0)
+                return true;
+        }
+        catch { }
+
+        return _hasReachedPlayingInSession &&
+               _playbackStartedUtc != DateTime.MinValue &&
+               (DateTime.UtcNow - _playbackStartedUtc).TotalSeconds >= 4.0;
+    }
+
+    private void LogSessionSummaryIfActive(string reason)
+    {
+        if (!_hasReachedPlayingInSession || CurrentStation is null) return;
+        try
+        {
+            var diag = GetPlaybackDiagnostics();
+            _log.Info(
+                $"Playback session summary ({reason}): station='{diag.StationName}', mode={diag.TransportMode}, " +
+                $"caching={diag.CachingMs}ms, elapsed={diag.Elapsed:hh\\:mm\\:ss}, playedABuf={diag.PlayedAudioBuffers}, " +
+                $"lostABuf={diag.LostAudioBuffers}, decAud={diag.DecodedAudio}, inKbps={diag.InputBitrateKbps:0.0}, " +
+                $"demuxCorrupt={diag.DemuxCorrupted}, demuxDisc={diag.DemuxDiscontinuity}, " +
+                $"midRebuffers={diag.MidStreamRebufferCount}, vlcAudioWarns={diag.LibVlcAudioWarningCount}, eq={diag.EqualizerEnabled}");
+        }
+        catch { }
+    }
+
+    private void OnLibVlcLog(object? sender, LogEventArgs e)
+    {
+        if (_disposed) return;
+        if (e.Level < LogLevel.Warning) return;
+
+        var msg = e.Message;
+        if (string.IsNullOrWhiteSpace(msg)) return;
+        var mod = e.Module ?? string.Empty;
+
+        // Ignore harmless LibVLC startup plugins.dat notice & OGG granulepos clock-offset notice
+        if (msg.Contains("plugins.dat", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("Consider increasing access caching variable", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var isAudioOrSync =
+            mod.Equals("wasapi", StringComparison.OrdinalIgnoreCase) ||
+            mod.Equals("mmdevice", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("audio", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("playback way too", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("flushing buffers", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("starving", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("drift", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("resampl", StringComparison.OrdinalIgnoreCase);
+
+        if (isAudioOrSync)
+        {
+            Interlocked.Increment(ref _libVlcAudioWarningCount);
+        }
+
+        var logged = Interlocked.Increment(ref _libVlcWarningsLoggedInSession);
+        if (logged > MaxLibVlcWarningsLoggedPerSession) return;
+
+        var prefix = $"LibVLC [{e.Level}/{mod}]";
+        if (e.Level >= LogLevel.Error)
+            _log.Warn($"{prefix}: {msg}");
+        else if (isAudioOrSync)
+            _log.Warn($"{prefix}: {msg}");
     }
 
     private void CancelPendingReconnect()
@@ -1304,7 +1573,11 @@ public sealed class RadioPlayerService : IDisposable
 
                     DisposeCurrentMedia();
                     try { _eqEngine.Dispose(); } catch { }
-                    try { vlcToDispose?.Dispose(); } catch { }
+                    if (vlcToDispose is not null)
+                    {
+                        try { vlcToDispose.Log -= OnLibVlcLog; } catch { }
+                        try { vlcToDispose.Dispose(); } catch { }
+                    }
                 });
                 teardown.Wait(TimeSpan.FromMilliseconds(1500));
             }

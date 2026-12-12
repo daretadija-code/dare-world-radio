@@ -20,10 +20,10 @@ public sealed class Version330Tests
         Assert.NotEmpty(svc.Releases);
         Assert.True(svc.Releases.Count >= 21, $"Expected >= 21 real releases, got {svc.Releases.Count}");
 
-        // Newest release is first (3.7.2), oldest public release is last (2.0.0)
-        Assert.Equal("3.7.2", svc.Releases[0].Version);
+        // Newest release is first (3.7.3), oldest public release is last (2.0.0)
+        Assert.Equal("3.7.3", svc.Releases[0].Version);
         Assert.Equal("2.0.0", svc.Releases[^1].Version);
-        Assert.Equal("3.7.2", svc.LatestRelease?.Version);
+        Assert.Equal("3.7.3", svc.LatestRelease?.Version);
 
         foreach (var rel in svc.Releases)
         {
@@ -74,11 +74,13 @@ public sealed class Version330Tests
             all[2].IsExpanded = false;
             Assert.False(all[2].IsExpanded);
 
-            // Exact Serbian title & separated platform sections inside 3.4.0
+            // Exact Serbian title & separated platform sections inside Windows-only 3.7.3 and shared 3.7.2/3.4.0
             Assert.Equal("Šta je novo i izmenjeno", loc["Nav_WhatsNew"]);
-            Assert.Contains(loc["WhatsNew_Sec_Shared"], all[0].FormattedDetails);
             Assert.Contains(loc["WhatsNew_Sec_Windows"], all[0].FormattedDetails);
-            Assert.Contains(loc["WhatsNew_Sec_Android"], all[0].FormattedDetails);
+            var latestShared = all.First(r => r.Version == "3.7.2");
+            Assert.Contains(loc["WhatsNew_Sec_Shared"], latestShared.FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Windows"], latestShared.FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Android"], latestShared.FormattedDetails);
 
             // Windows filter includes Windows-only 2.0.0 and excludes Android-only 2.8.1
             Assert.Contains(win, r => r.Version == "2.0.0");
@@ -108,9 +110,12 @@ public sealed class Version330Tests
             Assert.Contains("Најновија верзија", cyrlLatest.ListDisplayTitle);
 
             loc.SetLanguage("en");
-            var enLatest = svc.BuildDisplayItems(VersionPlatformFilter.All, loc).First();
+            var enAll = svc.BuildDisplayItems(VersionPlatformFilter.All, loc);
+            var enLatest = enAll.First();
             Assert.Contains("Latest release", enLatest.ListDisplayTitle);
-            Assert.Contains("Windows & Android", enLatest.FormattedDetails);
+            Assert.Contains("Windows", enLatest.FormattedDetails);
+            var enShared = enAll.First(r => r.Version == "3.7.2");
+            Assert.Contains("Windows & Android", enShared.FormattedDetails);
         }
         finally
         {
@@ -128,7 +133,11 @@ public sealed class Version330Tests
         var androidHistory = Path.Combine(
             Directory.GetParent(winRoot)!.FullName,
             "Dare World Radio Android", "app", "src", "main", "assets", "catalog", "version-history.json");
-        if (File.Exists(androidHistory))
+        var versionJsonPath = Path.Combine(winRoot, "version.json");
+        var isWindowsOnlyRelease = File.Exists(versionJsonPath) &&
+            JsonDocument.Parse(File.ReadAllText(versionJsonPath)).RootElement.TryGetProperty("releasePlatform", out var rp) &&
+            string.Equals(rp.GetString(), "windows", StringComparison.OrdinalIgnoreCase);
+        if (File.Exists(androidHistory) && !isWindowsOnlyRelease)
         {
             var h1 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(winHistory)));
             var h2 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(androidHistory)));

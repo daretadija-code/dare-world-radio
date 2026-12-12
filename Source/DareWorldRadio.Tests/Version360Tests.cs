@@ -24,7 +24,7 @@ public sealed class Version360Tests
         Assert.Contains("--no-audio-time-stretch", opts);
         Assert.Contains("--aout=mmdevice", opts);
         Assert.Contains("--audio-resampler=speex_resampler", opts);
-        Assert.Contains("--speex-resampler-quality=10", opts);
+        Assert.Contains(opts, o => o.StartsWith("--speex-resampler-quality=", StringComparison.Ordinal));
         Assert.Contains("--stereo-mode=1", opts);
         Assert.Contains("--audio-replay-gain-mode=none", opts);
         Assert.Contains("--no-volume-save", opts);

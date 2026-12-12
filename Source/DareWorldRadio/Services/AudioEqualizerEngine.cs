@@ -33,6 +33,10 @@ public sealed class AudioEqualizerEngine : IDisposable
     private readonly object _eqLock = new();
     private Equalizer? _vlcEqualizer;
     private EqualizerSettings _current = new();
+    private bool _hasAppliedEqualizer;
+    private string _lastAppliedEqSignature = string.Empty;
+    private AudioOutputChannel _lastAppliedChannel = AudioOutputChannel.Stereo;
+    private int _lastAppliedBalance;
     private bool _disposed;
 
     public AudioEqualizerEngine(LogService log)
@@ -41,6 +45,30 @@ public sealed class AudioEqualizerEngine : IDisposable
     }
 
     public EqualizerSettings CurrentSettings => _current.Clone();
+
+    /// <summary>
+    /// Returns true only when active DSP/balance settings actually need a post-start sync once WASAPI opens.
+    /// When EQ is disabled and balance is centered (0), returns false so live playback is never disturbed.
+    /// </summary>
+    public static bool RequiresPostPlayApply(EqualizerSettings? settings)
+    {
+        if (settings is null) return false;
+        return settings.Enabled || settings.Balance != 0;
+    }
+
+    /// <summary>
+    /// Resets cached native player state (e.g. if a new MediaPlayer instance is initialized).
+    /// </summary>
+    public void ResetAppliedState()
+    {
+        lock (_eqLock)
+        {
+            _hasAppliedEqualizer = false;
+            _lastAppliedEqSignature = string.Empty;
+            _lastAppliedChannel = AudioOutputChannel.Stereo;
+            _lastAppliedBalance = 0;
+        }
+    }
 
     /// <summary>
     /// Maps 10 UI octave-band dB values (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz) onto
@@ -149,36 +177,59 @@ public sealed class AudioEqualizerEngine : IDisposable
 
     /// <summary>
     /// Applies the 10-band Equalizer, Preamp, Bass/Mid/Treble, Bass Boost, Loudness, and per-app Balance LIVE.
+    /// Avoids redundant native LibVLC UnsetEqualizer/SetChannel calls and unnecessary WASAPI session walks
+    /// because calling SetChannel/UnsetEqualizer on an active WASAPI stream triggers AOUT_RESTART_OUTPUT
+    /// ("restart requested (7)"), causing audible 140-950 ms dropouts on live internet radio streams.
     /// </summary>
-    public void ApplyLive(MediaPlayer? mediaPlayer, EqualizerSettings settings)
+    public void ApplyLive(MediaPlayer? mediaPlayer, EqualizerSettings settings, bool forceWasapiBalanceSync = false, bool forceEqualizerReapply = false)
     {
         if (_disposed) return;
         settings.EnsureValidDefaults();
+        int targetBalance;
+        bool shouldSyncBalance;
         lock (_eqLock)
         {
             _current = settings.Clone();
-            ApplyLibVlcEqualizerLocked(mediaPlayer, _current);
+            ApplyLibVlcEqualizerLocked(mediaPlayer, _current, forceEqualizerReapply);
             ApplyLibVlcChannelModeLocked(mediaPlayer, _current);
+            targetBalance = Math.Clamp(_current.Balance, -100, 100);
+            shouldSyncBalance = targetBalance != _lastAppliedBalance || (forceWasapiBalanceSync && targetBalance != 0);
         }
-        ApplyPerAppWasapiBalance(settings.Balance);
+
+        if (shouldSyncBalance)
+        {
+            ApplyPerAppWasapiBalance(targetBalance);
+        }
     }
 
-    private void ApplyLibVlcEqualizerLocked(MediaPlayer? mediaPlayer, EqualizerSettings settings)
+    private void ApplyLibVlcEqualizerLocked(MediaPlayer? mediaPlayer, EqualizerSettings settings, bool forceReapply)
     {
         if (mediaPlayer is null) return;
         try
         {
             if (!settings.Enabled)
             {
-                mediaPlayer.UnsetEqualizer();
+                if (_hasAppliedEqualizer)
+                {
+                    mediaPlayer.UnsetEqualizer();
+                    _hasAppliedEqualizer = false;
+                    _lastAppliedEqSignature = string.Empty;
+                    _log.Info("LibVLC equalizer disabled (UnsetEqualizer applied).");
+                }
+                return;
+            }
+
+            var uiEffectiveBands = settings.ComputeEffective10Bands();
+            var vlcBands = MapUiBandsToLibVlcIsoBands(uiEffectiveBands);
+            var effectivePreamp = settings.ComputeEffectivePreampDb();
+            var signature = BuildEqSignature(effectivePreamp, vlcBands);
+
+            if (!forceReapply && _hasAppliedEqualizer && string.Equals(signature, _lastAppliedEqSignature, StringComparison.Ordinal))
+            {
                 return;
             }
 
             _vlcEqualizer ??= new Equalizer();
-            var uiEffectiveBands = settings.ComputeEffective10Bands();
-            var vlcBands = MapUiBandsToLibVlcIsoBands(uiEffectiveBands);
-            var effectivePreamp = settings.ComputeEffectivePreampDb();
-
             _vlcEqualizer.SetPreamp(effectivePreamp);
             var bandCount = (int)Math.Min(_vlcEqualizer.BandCount, (uint)vlcBands.Length);
             for (var i = 0; i < bandCount; i++)
@@ -197,10 +248,17 @@ public sealed class AudioEqualizerEngine : IDisposable
                 {
                     _vlcEqualizer.SetAmp(vlcBands[i], (uint)i);
                 }
-                if (!mediaPlayer.SetEqualizer(_vlcEqualizer))
+                applied = mediaPlayer.SetEqualizer(_vlcEqualizer);
+                if (!applied)
                 {
                     _log.Warn("LibVLC SetEqualizer retry also returned false.");
                 }
+            }
+
+            if (applied)
+            {
+                _hasAppliedEqualizer = true;
+                _lastAppliedEqSignature = signature;
             }
         }
         catch (Exception ex)
@@ -209,15 +267,29 @@ public sealed class AudioEqualizerEngine : IDisposable
         }
     }
 
+    private static string BuildEqSignature(float preampDb, float[] vlcBands)
+    {
+        var sb = new System.Text.StringBuilder(96);
+        sb.Append(preampDb.ToString("0.00", CultureInfo.InvariantCulture));
+        for (var i = 0; i < vlcBands.Length; i++)
+        {
+            sb.Append('|').Append(vlcBands[i].ToString("0.00", CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
+    }
+
     private void ApplyLibVlcChannelModeLocked(MediaPlayer? mediaPlayer, EqualizerSettings settings)
     {
         if (mediaPlayer is null) return;
         try
         {
-            // Keep stereo output channel mode clean (Mono downmix is handled via remap filter when active)
-            if (settings.OutputMode == AudioOutputMode.Stereo)
+            // LibVLC is initialized with --stereo-mode=1 and Mono downmix is handled cleanly via media-level remap filter.
+            // Calling mediaPlayer.SetChannel() redundantly while already in Stereo forces AOUT_RESTART_OUTPUT ("restart requested (7)")
+            // in LibVLC 3.0.x, causing audible silence gaps and buffer flushes on live radio streams.
+            if (settings.OutputMode == AudioOutputMode.Stereo && _lastAppliedChannel != AudioOutputChannel.Stereo)
             {
                 mediaPlayer.SetChannel(AudioOutputChannel.Stereo);
+                _lastAppliedChannel = AudioOutputChannel.Stereo;
             }
         }
         catch
@@ -243,6 +315,7 @@ public sealed class AudioEqualizerEngine : IDisposable
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var sessions = device.AudioSessionManager.Sessions;
+            var updatedSession = false;
             for (var i = 0; i < sessions.Count; i++)
             {
                 var session = sessions[i];
@@ -271,6 +344,7 @@ public sealed class AudioEqualizerEngine : IDisposable
                                 var ctx = Guid.Empty;
                                 channelVol.SetChannelVolume(0, leftGain, in ctx);
                                 channelVol.SetChannelVolume(1, rightGain, in ctx);
+                                updatedSession = true;
                             }
                         }
                         finally
@@ -282,6 +356,14 @@ public sealed class AudioEqualizerEngine : IDisposable
                 finally
                 {
                     Marshal.Release(unk);
+                }
+            }
+
+            if (updatedSession || clamped == 0)
+            {
+                lock (_eqLock)
+                {
+                    _lastAppliedBalance = clamped;
                 }
             }
         }

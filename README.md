@@ -1,8 +1,8 @@
-# Dare World Radio 3.7.2
+# Dare World Radio 3.7.3
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.7.2 (synchronized with Android `3.7.2` / `versionCode 30702`)
+- **Version:** 3.7.3 (Windows priority playback fix release; Android remains at `3.7.2` / `versionCode 30702`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -15,7 +15,16 @@
 
 ---
 
-## What's New in 3.7.2
+## What's New in 3.7.3 (Windows Priority Playback Fix)
+
+- **Root-Cause Elimination of Windows Playback Stuttering & Dropouts:**
+  - Eliminated spurious LibVLC/WASAPI audio output restarts (`restart requested (7)`) triggered by redundant `UnsetEqualizer()`, `SetChannel(Stereo)`, and WASAPI COM session enumeration calls during playback start and equalizer adjustments (previously causing 139–944 ms silence dropouts on startup).
+  - Tuned Speex resampler to optimal quality `5` (transparent audio with ~4x lower CPU load and faster live clock-drift response than quality `10`) and applied smart per-format caching (`2500 ms` MP3/OGG, `3000 ms` AAC/AAC+, `4000 ms` HLS with rate-adaptive switching) without blindly inflating buffer latency.
+  - Fixed live radio **Pause/Resume** so pausing cleanly disconnects live HTTP streams and resuming reconnects freshly to the live edge without stale-socket stuttering (local recordings keep native pause).
+  - Upgraded `LocalStreamProxyService` with proper HTTP/1.1 `Transfer-Encoding: chunked` decoding, non-blocking async ICY metadata dispatch, 128 KiB socket buffers, 30 s stall timeout, immediate session cancellation on station switch, and SHOUTcast HTML status-page recovery.
+  - Isolated simultaneous radio recording (`--avcodec-threads=1`, `3500 ms` caching, aligned `User-Agent`), throttled buffering UI/SMTC updates, and added structured playback diagnostic logging (`PlaybackDiagnosticsSnapshot`, mid-stream rebuffer tracking, and rate-limited LibVLC audio warnings) while preserving full **NVDA, JAWS, and Windows Narrator** accessibility.
+
+## Highlights from 3.7.2
 
 - **Simplified Zero-GitHub Station Submission (`Dodaj radio-stanicu`):**
   - Clean 6-field blind-friendly form (*Station name, Country, City, Genres, Stream URL, Stream quality (optional)*) with full **NVDA, JAWS, and Windows Narrator** accessibility, automatic live stream verification, codec/bitrate detection, local duplicate checking, live audio preview before sending, and one-button `Pošalji predlog` with notifications to `dare.tadija@gmail.com` — **zero GitHub account required**.
@@ -51,7 +60,7 @@
 
 ## Core Features (Preserved from 2.0.0 – 3.6.0)
 
-- Clean WASAPI stereo audio (`--no-audio-time-stretch`, Speex 10/10 resampling), real-time 10-band equalizer with 18 presets + custom profiles, Windows Schannel HTTP/ICY compatibility bridge, HLS support, and live Artist/Song ICY metadata with Windows SMTC integration.
+- Clean WASAPI stereo audio (`--no-audio-time-stretch`, Speex 5/10 resampling), real-time 10-band equalizer with 18 presets + custom profiles, Windows Schannel HTTP/ICY compatibility bridge, HLS support, and live Artist/Song ICY metadata with Windows SMTC integration.
 - Website stream discovery (`Pronađi strim sa stranice`), Share Radio Station with `dareworldradio://` deep links, bulk checkbox multi-selection, unlimited Favorites queue with 5 sort modes & 30-day deleted archive, independent radio recording (MP3/AAC/OGG/FLAC + song splitting), offline FTS5 search, voice commands, 17 languages (18 locales including Arabic RTL & CJK), and reliable rate-limit-free auto-updates (`update-manifest.json` + HTTP `Range` resume + SHA-256 verification).
 
 ## Building from Source

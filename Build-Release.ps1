@@ -1,4 +1,4 @@
-# Dare World Radio — Original software by Darko Tadić – Dare
+﻿# Dare World Radio — Original software by Darko Tadić – Dare
 # Copyright (C) 2026 Darko Tadić – Dare
 # SPDX-License-Identifier: GPL-3.0-only
 # Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
@@ -39,13 +39,18 @@ $issText = Get-Content -Path $issPathCheck -Raw -Encoding UTF8
 if ($issText -notmatch "#define MyAppVersion `"$([regex]::Escape($Version))`"") {
     throw "DareWorldRadio.iss MyAppVersion does not match version.json ($Version)!"
 }
+$isWindowsOnlyRelease = ($versionMeta.PSObject.Properties['releasePlatform'] -and [string]$versionMeta.releasePlatform -eq 'windows')
 $androidVersionFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\version.json"
 if (Test-Path $androidVersionFile) {
     $androidMeta = Get-Content -Path $androidVersionFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$androidMeta.version -ne $Version) {
-        throw "VERSION MISMATCH: Windows version.json ($Version) != Android version.json ($($androidMeta.version))! Release aborted."
+    if ($isWindowsOnlyRelease) {
+        Write-Host "Windows-only release ($Version): Android remains untouched at $($androidMeta.version) (androidVersionCode=$($androidMeta.androidVersionCode))."
+    } else {
+        if ([string]$androidMeta.version -ne $Version) {
+            throw "VERSION MISMATCH: Windows version.json ($Version) != Android version.json ($($androidMeta.version))! Release aborted."
+        }
+        Write-Host "Verified unified version parity: Windows == Android == $Version (androidVersionCode=$($androidMeta.androidVersionCode))"
     }
-    Write-Host "Verified unified version parity: Windows == Android == $Version (androidVersionCode=$($androidMeta.androidVersionCode))"
 }
 $historyFile = Join-Path $root "Catalog\version-history.json"
 if (-not (Test-Path $historyFile)) {
@@ -56,13 +61,15 @@ if (-not ($historyDoc.releases | Where-Object { $_.version -eq $Version })) {
     throw "Catalog\version-history.json is missing release entry for version $Version! Use Catalog\Add-VersionHistoryEntry.ps1 first."
 }
 $androidHistoryFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\app\src\main\assets\catalog\version-history.json"
-if (Test-Path $androidHistoryFile) {
+if ((Test-Path $androidHistoryFile) -and (-not $isWindowsOnlyRelease)) {
     $hWin = (Get-FileHash -Path $historyFile -Algorithm SHA256).Hash
     $hAnd = (Get-FileHash -Path $androidHistoryFile -Algorithm SHA256).Hash
     if ($hWin -ne $hAnd) {
         throw "VERSION HISTORY MISMATCH: Windows Catalog\version-history.json != Android assets/catalog/version-history.json!"
     }
     Write-Host "Verified central version-history.json parity ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion))"
+} elseif ($isWindowsOnlyRelease) {
+    Write-Host "Verified Windows Catalog\version-history.json ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion); Android untouched)."
 }
 $stagingDir = Join-Path $root "Installer\Staging"
 $portableDir = Join-Path $root "Dare World Radio Portable"

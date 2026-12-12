@@ -4,6 +4,26 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.7.3] — 2026-12-12
+
+### Prioritetna ispravka seckanja i stabilnosti reprodukcije na Windowsu (Windows izdanje)
+- **Šta je izazivalo problem sa seckanjem (stvarni uzroci pronađeni dijagnostikom LibVLC-a):**
+  1. **Suvišni restarti WASAPI audio izlaza (`restart requested (7)`):** `RadioPlayerService` je pri svakom pokretanju stanice i pri ponovnim `Playing` događajima 3 puta pozivao `AudioEqualizerEngine.ApplyLive`, koji je bezuslovno pozivao `UnsetEqualizer()` i `SetChannel(AudioOutputChannel.Stereo)` + WASAPI COM enumeraciju čak i kada je ekvilajzer isključen. U LibVLC 3.0.21 to prisiljava puno resetovanje audio izlaza i filtera (`AOUT_RESTART_OUTPUT | AOUT_RESTART_STEREOMODE`), izazivajući merene prekide tišine od **139–944 ms** i pražnjenje bafera na svakoj stanici.
+  2. **Prekomerno CPU opterećenje i latencija resamplera (`--speex-resampler-quality=10`):** Windows WASAPI radi na 48 kHz dok većina radio-strimova koristi 44,1 kHz ili 22,05/24 kHz (AAC+ SBR), pa je 256-tap sinc FIR filter na nivou 10 stvarao nepotrebno opterećenje i kašnjenje pri dinamičkom prilagođavanju takta uživo.
+  3. **Zamrzavanje živih HTTP strimova pri pauziranju (`SetPause(true)`):** pauziranje živog strima držalo je otvoren TCP socket dok ga server ne prekine, što je pri nastavku izazivalo seckanje i ispadanje.
+  4. **Lokalni HTTP/ICY bridge (`LocalStreamProxyService`) i UI zagušenje tokom baferovanja:** nedostajalo je dekodiranje `Transfer-Encoding: chunked` strimova, ICY metapodaci su se prosleđivali sinhrono usred petlje prenosa zvuka, stare bridge sesije nisu se odmah prekidale pri promeni stanice, a 50–120 brzih `Buffering` događaja po sekundi opterećivalo je WPF UI nit i Windows SMTC.
+- **Šta je popravljeno i unapređeno:**
+  - **Bez suvišnih restartovanja WASAPI/LibVLC izlaza:** `AudioEqualizerEngine` prati primenjeno stanje (`EQ`, kanal, balans) i ne poziva `UnsetEqualizer()`, `SetChannel()` niti WASAPI COM enumeraciju kada se podešavanja nisu promenila; `OnMediaPlaying` preskače post-play primenu kada je EQ isključen i balans u centru.
+  - **Optimizovani LibVLC parametri za MP3, AAC, AAC+, OGG/Opus i HLS:** `--speex-resampler-quality=5`, pametno prilagođeno baferovanje po formatu bez nasumičnog povećavanja (`2500 ms` MP3/OGG, `3000 ms` AAC/AAC+, `4000 ms` HLS uz `:adaptive-logic=rate`), zadržan čist WASAPI stereo (`--aout=mmdevice`, `--no-audio-time-stretch`).
+  - **Čist Pause/Resume za žive radio-strimove:** pauza uredno zatvara živu konekciju i bridge sesiju, a nastavak se odmah čisto povezuje uživo (lokalni snimci i dalje koriste nativnu pauzu).
+  - **Unapređen `LocalStreamProxyService`:** potpuno dekodiranje `Transfer-Encoding: chunked`, asinhroni ICY metapodaci (`ThreadPool`), TCP baferi `128 KiB`, timeout za zastale strimove (`30 s`), trenutno otkazivanje starih sesija pri promeni stanice i oporavak od SHOUTcast HTML stranica.
+  - **Izolacija snimanja od reprodukcije (`RecordingService`):** zasebna LibVLC instanca sada koristi usklađen `User-Agent`, `:http-forward-cookies`, `:network-caching=3500` i `--avcodec-threads=1` kako transkodiranje nikada ne bi ometalo reprodukciju.
+  - **Ograničavanje UI/SMTC ažuriranja:** `MainViewModel` osvežava liste stanica, najave za NVDA/JAWS/Narator i Windows SMTC samo pri stvarnim promenama stanja (ne na svakom procentu baferovanja).
+  - **Strukturisano dijagnostičko logovanje:** beleženje načina transporta (`Direct`/`LocalBridge`/`HLS`), vremena pokretanja i baferovanja, mid-stream rebuffer događaja, statistika audio bafera (`PlayedAudioBuffers`, `LostAudioBuffers`, `DemuxDiscontinuity`, `InputBitrateKbps`) i ograničenih LibVLC upozorenja u dnevnik programa.
+- **Napomena:** Android aplikacija nije menjana ovim izdanjem (ostaje na verziji `3.7.2`).
+
+---
+
 ## [3.7.2] — 2026-12-12
 
 ### Pojednostavljeno dodavanje stanica bez GitHub-a, administratorsko brisanje/vraćanje, ispravka „Pokreni minimizovano“ i katalog Kule (Windows + Android)
