@@ -1,26 +1,46 @@
-SON KULLANICI YAZILIM LİSANS SÖZLEŞMESİ — DARE WORLD RADIO
+YAZILIM LİSANSI VE TELİF HAKKI BİLDİRİMİ — DARE WORLD RADIO
 
 Uygulama Adı: Dare World Radio
 Sürüm: 3.7.0
-Yayın Tarihi: 2026-12-03
-Geliştirici ve Telif Hakkı Sahibi: Darko Tadić
-Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.
+Yayın Tarihi: 2026-12-11
+Orijinal Yazar ve Telif Hakkı Sahibi: Darko Tadić – Dare
+Telif Hakkı: Copyright © 2026 Darko Tadić – Dare
+Lisans: GNU General Public License v3.0 only (GPL-3.0-only)
 
-1. Dare World Radio, Darko Tadić'in telif hakkıyla korunan özgün eseridir.
-2. Program, kişisel ve ticari olmayan amaçlarla ücretsiz olarak kullanılabilir.
-3. İzinsiz kopyalama, değiştirme, yeniden paketleme veya başka bir ad altında yeniden dağıtım kesinlikle yasaktır.
-4. Telif hakkı bildirimlerinin, geliştirici adının (Darko Tadić) veya mülkiyet işaretlerinin kaldırılması yasaktır.
-5. Geliştiricinin önceden yazılı izni olmadan programın veya herhangi bir bölümünün satılması yasaktır.
-6. Kullanıcı, programın kullanım biçiminden ve radyo akışlarını dinlerken telif haklarına uymaktan sorumludur.
-7. Radyo istasyonları ve akışları, ilgili sahiplerinin içeriği ve mülkiyetindedir. Geliştirici, radyo istasyonlarının sahibi değildir.
-8. Radyo istasyonlarının çalışması üçüncü taraflara bağlı olduğundan geliştirici tüm radyo istasyonlarının kesintisiz erişilebilirliğini garanti etmez.
-9. Geliştirici, programı geliştirme, iyileştirme ve yeni sürümler yayınlama hakkını saklı tutar.
-10. Kullanıcı, Dare World Radio'yu kurarak veya kullanarak bu lisansın tüm şartlarını okuduğunu ve kabul ettiğini onaylar.
+1. ORİJİNAL YAZARLIK VE TELİF HAKKI
+Dare World Radio (Windows ve Android), orijinal kaynak kodu, tasarımı, erişilebilirlik mimarisi, dokümantasyonu ve ortak katalog betikleri dahil olmak üzere Darko Tadić – Dare'nin telif hakkıyla korunan özgün eseridir.
 
-GELİŞTİRİCİ İLETİŞİM:
-Geliştirici: Darko Tadić
+2. AÇIK KAYNAK LİSANSI (GNU GPL-3.0-ONLY)
+Bu program, Free Software Foundation tarafından yayımlanan GNU General Public License sürüm 3 (GPL-3.0-only) kapsamında lisanslanmış özgür ve açık kaynaklı bir yazılımdır. Tam resmi lisans metni LICENSE dosyasında yer alır (https://www.gnu.org/licenses/gpl-3.0.html).
+
+3. TÜRETİLMİŞ SÜRÜMLER İÇİN COPYLEFT YÜKÜMLÜLÜĞÜ
+Bu programı GNU GPL-3.0-only koşullarına uygun olarak özgürce kullanabilir, inceleyebilir, paylaşabilir ve değiştirebilirsiniz. Dağıtılan her değiştirilmiş veya türetilmiş sürüm GPL-3.0-only altında kalmalı ve eksiksiz kaynak kodu sunulmalıdır.
+
+4. TELİF HAKKI BİLDİRİMLERİNİN KALDIRILMASI YASAĞI
+Mevcut telif hakkı bildirimlerinin, yazar bilgisinin (“Darko Tadić – Dare”) ve LICENSE, COPYRIGHT, NOTICE dosyalarının kaldırılması, gizlenmesi veya değiştirilmesi yasaktır (GNU GPL-3.0 Bölüm 4, 5 ve 7).
+
+5. DEĞİŞİKLİKLERİN ZORUNLU BELİRTİLMESİ
+GNU GPL-3.0 Bölüm 5(a) uyarınca, dağıtılan her değiştirilmiş sürümde değişiklik yapıldığı ve değişiklik tarihi açıkça belirtilmelidir.
+
+6. RESMİ PROJE KİMLİĞİ VE AD KORUMASI
+GNU GPL-3.0 Bölüm 7 uyarınca “Dare World Radio” adı Darko Tadić – Dare tarafından yayımlanan resmi yazılımı ifade eder. Üçüncü taraflar resmi olmayan bir çatalı (fork) veya derlemeyi resmi sürüm gibi sunamaz ya da proje sahipliği iddia edemez.
+
+7. RESMİ DEPOLAR VE SÜRÜM ONAYI
+Resmi depolardaki değişiklikleri onaylamaya ve resmi sürümleri yayımlamaya yalnızca orijinal yazar ve depo sahibi Darko Tadić – Dare (@daretadija-code) yetkilidir:
+- Windows ve Ortak Katalog: https://github.com/daretadija-code/dare-world-radio
+- Android: https://github.com/daretadija-code/dare-world-radio-android
+
+8. ÜÇÜNCÜ TARAF RADYO İSTASYONLARI VE KULLANICI SORUMLULUĞU
+Tüm radyo istasyonları, adlar, logolar, ses akışları ve yayınlar ilgili yayıncılara aittir. Kullanıcı yayınları dinlerken yürürlükteki yasalara uymaktan sorumludur.
+
+9. GARANTİ REDDİ
+GNU GPL-3.0 Bölüm 15 ve 16 uyarınca bu program “OLDUĞU GİBİ” ve HİÇBİR GARANTİ OLMAKSIZIN sunulur. Üçüncü taraf yayın akışlarının kesintisiz erişilebilirliği garanti edilmez.
+
+10. HUKUKİ ÖNCELİK VE TAM LİSANS METNİ
+Bu özet bilgilendirme amaçlıdır. Hukuken bağlayıcı koşullar resmi GNU GPL-3.0 metninde (LICENSE) ile COPYRIGHT ve NOTICE belgelerinde yer alır.
+
+YAZAR İLETİŞİM:
+Yazar: Darko Tadić – Dare
 E-posta: dare.tadija@gmail.com
 Telegram: https://t.me/Dare988
-
-Geri bildiriminiz varsa, bir hata bulduysanız, özellik öneriniz varsa veya programla ilgili bir sorun bildirmek istiyorsanız geliştiriciyle e-posta veya Telegram üzerinden iletişime geçebilirsiniz.
-Önerileriniz, fikirleriniz ve hata bildirimleriniz memnuniyetle karşılanır ve Dare World Radio'yu geliştirmeye yardımcı olur.
+GitHub: https://github.com/daretadija-code/dare-world-radio

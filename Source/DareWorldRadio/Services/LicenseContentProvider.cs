@@ -1,3 +1,8 @@
+// Dare World Radio — Original software by Darko Tadić – Dare
+// Copyright (C) 2026 Darko Tadić – Dare
+// SPDX-License-Identifier: GPL-3.0-only
+// Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
+
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -55,27 +60,29 @@ public static class LicenseContentProvider
     }
 
     private const string FallbackLicenseEn = $"""
-END-USER SOFTWARE LICENSE AGREEMENT — DARE WORLD RADIO
+SOFTWARE LICENSE AND COPYRIGHT NOTICE — DARE WORLD RADIO
 
 Application Name: Dare World Radio
 Version: {AppVersion}
 Release Date: {ReleaseDateIso}
-Author & Copyright Owner: Darko Tadić
-Copyright: © 2026 Darko Tadić. All rights reserved.
+Original Author & Copyright Owner: Darko Tadić – Dare
+Copyright: Copyright © 2026 Darko Tadić – Dare
+License: GNU General Public License v3.0 only (GPL-3.0-only)
 
-1. Dare World Radio is the copyrighted original work of Darko Tadić.
-2. Free personal and non-commercial use without registration or fees.
-3. Unauthorized copying, modification, repackaging, or redistribution under another name is prohibited.
-4. Copyright notices and author attribution must not be removed or altered.
-5. Commercial sale or rental without prior written consent is prohibited.
-6. The user is responsible for complying with applicable laws when listening to internet radio streams.
-7. All radio stations and streams belong to their respective broadcasters.
-8. Provided "as is" without warranty of continuous stream availability.
-9. The author reserves the right to develop and release future versions.
-10. Installing or using the application confirms acceptance of these terms.
+1. Dare World Radio (Windows and Android) is the copyrighted original work of Darko Tadić – Dare.
+2. Licensed under the GNU General Public License v3.0 only (GPL-3.0-only). Full text in LICENSE.
+3. Distributed modified or derived versions must remain under GPL-3.0-only with full corresponding source code.
+4. Removing, hiding, or altering existing copyright notices ("Darko Tadić – Dare"), LICENSE, COPYRIGHT, or NOTICE is prohibited.
+5. Distributed modified versions must prominently state that they were modified and include the modification date.
+6. The name "Dare World Radio" identifies the official software of Darko Tadić – Dare; unofficial forks must not misrepresent themselves as official releases.
+7. Only the repository owner (@daretadija-code / Darko Tadić – Dare) approves changes to the official repositories and publishes official releases.
+8. All radio stations and streams belong to their respective broadcasters; users are responsible for complying with applicable laws.
+9. Provided "as is" without warranty of any kind (GNU GPL-3.0 Sections 15 and 16).
+10. Legally binding terms are contained in the official GNU GPL-3.0 text (LICENSE) together with COPYRIGHT and NOTICE.
 
-Author: Darko Tadić
+Author: Darko Tadić – Dare
 E-mail: {AuthorEmail}
 Telegram: {AuthorTelegramUrl}
+GitHub: https://github.com/daretadija-code/dare-world-radio
 """;
 }

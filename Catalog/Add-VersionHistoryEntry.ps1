@@ -1,4 +1,9 @@
-﻿<#
+﻿# Dare World Radio — Original software by Darko Tadić – Dare
+# Copyright (C) 2026 Darko Tadić – Dare
+# SPDX-License-Identifier: GPL-3.0-only
+# Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
+
+<#
 .SYNOPSIS
     Records a verified, factual release change entry into the central Windows + Android
     version history registry (Catalog/version-history.json) and synchronizes it to Android.

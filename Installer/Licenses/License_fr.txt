@@ -1,23 +1,46 @@
-CONTRAT DE LICENCE LOGICIEL — DARE WORLD RADIO
+LICENCE LOGICIELLE ET AVIS DE DROITS D'AUTEUR — DARE WORLD RADIO
 
-Nom du programme : Dare World Radio
+Nom de l'application : Dare World Radio
 Version : 3.7.0
-Date de sortie : 01/12/2026
-Auteur et propriétaire : Darko Tadić
-Droits d'auteur : © 2026 Darko Tadić. Tous droits réservés.
+Date de publication : 2026-12-11
+Auteur original et titulaire des droits : Darko Tadić – Dare
+Droits d'auteur : Copyright © 2026 Darko Tadić – Dare
+Licence : GNU General Public License v3.0 only (GPL-3.0-only)
 
-1. Dare World Radio est une œuvre protégée par le droit d'auteur de Darko Tadić.
-2. Le programme peut être utilisé gratuitement à des fins personnelles et non commerciales.
-3. La copie, la modification, le reconditionnement ou la distribution non autorisée sous un autre nom est interdite.
-4. Il est interdit de supprimer les mentions de droits d'auteur ou le nom de l'auteur (Darko Tadić).
-5. La vente du programme ou de ses parties sans accord écrit préalable de l'auteur est interdite.
-6. L'utilisateur est responsable de son utilisation du programme et du respect des droits d'auteur lors de l'écoute des flux.
-7. Les stations de radio et leurs flux appartiennent à leurs propriétaires respectifs. L'auteur n'est pas propriétaire des stations.
-8. L'auteur ne garantit pas la disponibilité continue de toutes les stations, car elles dépendent de tiers.
-9. L'auteur se réserve le droit de développer, améliorer et publier de nouvelles versions.
-10. En installant ou utilisant le programme, l'utilisateur confirme avoir lu et accepté les termes de cette licence.
+1. PATERNITÉ ORIGINALE ET DROITS D'AUTEUR
+Dare World Radio (Windows et Android), y compris son code source original, sa conception, son architecture d'accessibilité, sa documentation et ses scripts de catalogue partagé, est l'œuvre originale protégée de Darko Tadić – Dare.
+
+2. LICENCE OPEN SOURCE (GNU GPL-3.0-ONLY)
+Ce programme est un logiciel libre publié sous la licence GNU General Public License, version 3 (GPL-3.0-only), publiée par la Free Software Foundation. Le texte officiel complet figure dans le fichier LICENSE (https://www.gnu.org/licenses/gpl-3.0.html).
+
+3. OBLIGATION COPYLEFT POUR LES VERSIONS DÉRIVÉES
+Vous êtes libre d'utiliser, étudier, partager et modifier ce programme conformément à la GNU GPL-3.0-only. Toute version modifiée ou dérivée distribuée DOIT rester sous licence GPL-3.0-only avec mise à disposition du code source complet.
+
+4. INTERDICTION DE SUPPRIMER LES MENTIONS DE DROITS D'AUTEUR
+Il est strictement interdit de supprimer, masquer ou modifier les mentions de droits d'auteur existantes, le nom de l'auteur (« Darko Tadić – Dare ») ainsi que les fichiers LICENSE, COPYRIGHT et NOTICE (sections 4, 5 et 7 de la GNU GPL-3.0).
+
+5. MENTION OBLIGATOIRE DES MODIFICATIONS
+Conformément à la section 5(a) de la GNU GPL-3.0, toute version modifiée distribuée doit indiquer clairement qu'elle a été modifiée ainsi que la date des modifications.
+
+6. IDENTITÉ OFFICIELLE DU PROJET ET NOM DE MARQUE
+Conformément à la section 7 de la GNU GPL-3.0, le nom « Dare World Radio » identifie le logiciel officiel publié par Darko Tadić – Dare. Aucun tiers ne peut présenter un fork ou une version non officielle comme une version officielle ni revendiquer la propriété du projet.
+
+7. DÉPÔTS OFFICIELS ET APPROBATION DES VERSIONS
+Seul l'auteur original et propriétaire des dépôts, Darko Tadić – Dare (@daretadija-code), approuve les modifications officielles et publie les versions officielles :
+- Windows et catalogue partagé : https://github.com/daretadija-code/dare-world-radio
+- Android : https://github.com/daretadija-code/dare-world-radio-android
+
+8. STATIONS DE RADIO TIERCES ET RESPONSABILITÉ DE L'UTILISATEUR
+Toutes les stations de radio, noms, logos, flux audio et programmes appartiennent à leurs diffuseurs respectifs. L'utilisateur est responsable du respect des lois applicables lors de l'écoute.
+
+9. EXCLUSION DE GARANTIE
+Conformément aux sections 15 et 16 de la GNU GPL-3.0, ce programme est fourni « TEL QUEL », SANS AUCUNE GARANTIE. La disponibilité continue des flux tiers n'est pas garantie.
+
+10. VALEUR JURIDIQUE ET TEXTE COMPLET DE LA LICENCE
+Ce résumé est fourni à titre indicatif. Les conditions juridiquement contraignantes figurent dans le texte officiel de la GNU GPL-3.0 (fichier LICENSE) ainsi que dans COPYRIGHT et NOTICE.
 
 CONTACT DE L'AUTEUR :
-Auteur : Darko Tadić
+Auteur : Darko Tadić – Dare
 E-mail : dare.tadija@gmail.com
 Telegram : https://t.me/Dare988
+GitHub : https://github.com/daretadija-code/dare-world-radio

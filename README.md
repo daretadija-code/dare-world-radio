@@ -3,14 +3,14 @@
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
 - **Version:** 3.7.0 (synchronized with Android `3.7.0` / `versionCode 30700`)
-- **Author:** Darko Tadić ([https://t.me/Dare988](https://t.me/Dare988))
+- **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Windows Releases:** [GitHub Releases (Windows)](https://github.com/daretadija-code/dare-world-radio/releases/latest)
 - **Android Repository & Releases:** [dare-world-radio-android](https://github.com/daretadija-code/dare-world-radio-android/releases/latest)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **3.7.0 Catalog Audit & Plan:** [Documentation/Catalog_Audit_and_Plan_3.7.0.md](Documentation/Catalog_Audit_and_Plan_3.7.0.md)
-- **License:** Free for personal and non-commercial use (no registration, no ads)
+- **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
 
@@ -41,3 +41,12 @@ dotnet build Source/DareWorldRadio.sln -c Release
 dotnet test Source/DareWorldRadio.Tests/DareWorldRadio.Tests.csproj -c Release --filter "FullyQualifiedName!~LiveIntegrationTests"
 .\Build-Release.ps1
 ```
+
+---
+
+## Copyright, License & Official Project Protection
+
+- **Original Author & Copyright Owner:** **Darko Tadić – Dare** (`Copyright © 2026 Darko Tadić – Dare`).
+- **License:** Open-source under **GNU General Public License v3.0 only (`GPL-3.0-only`)**. See [LICENSE](LICENSE), [COPYRIGHT](COPYRIGHT), and [NOTICE](NOTICE).
+- **Mandatory Attribution & Copyleft:** Anyone using, modifying, or distributing derived versions must keep them under `GPL-3.0-only` with full source code, clearly mark all modifications, and **must never remove existing copyright notices** (`Darko Tadić – Dare`).
+- **Official Repository & Releases:** Only the original author and repository owner (`@daretadija-code`) approves changes to the official `main` branch and publishes official releases of **Dare World Radio**. Unofficial forks or modified builds may not represent themselves as official releases.

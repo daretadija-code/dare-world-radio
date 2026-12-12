@@ -1,9 +1,10 @@
-# Korišćene biblioteke i licence — Dare World Radio 2.2.0
+# Korišćene biblioteke i licence — Dare World Radio
 
-**Autor programa:** Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)  
-**Autorska prava:** © 2026 Darko Tadić. Sva prava zadržana.
+**Originalni autor programa:** Darko Tadić – Dare (dare.tadija@gmail.com | https://t.me/Dare988)  
+**Autorska prava:** Copyright © 2026 Darko Tadić – Dare  
+**Licenca projekta:** GNU General Public License v3.0 only (`GPL-3.0-only`) — pogledajte [LICENSE](../LICENSE), [COPYRIGHT](../COPYRIGHT) i [NOTICE](../NOTICE)
 
-Dare World Radio 2.2.0 koristi isključivo besplatne, otvorene i zvanično distribuirane biblioteke i javne API servise:
+Dare World Radio koristi isključivo otvorene, javno distribuirane biblioteke i servise kompatibilne sa GNU GPL-3.0 licencom:
 
 | Biblioteka / Servis | Verzija | Autor / Organizacija | Licenca | Namena u programu |
 |---|---|---|---|---|

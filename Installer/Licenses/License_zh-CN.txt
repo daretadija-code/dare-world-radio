@@ -1,26 +1,46 @@
-最终用户软件许可协议 — DARE WORLD RADIO
+软件许可协议与版权声明 — DARE WORLD RADIO
 
 应用程序名称：Dare World Radio
 版本：3.7.0
-发布日期：2026-12-03
-作者及版权所有者：Darko Tadić
-版权所有：© 2026 Darko Tadić。保留所有权利。
+发布日期：2026-12-11
+原作者及版权所有者：Darko Tadić – Dare
+版权声明：Copyright © 2026 Darko Tadić – Dare
+许可证：GNU General Public License v3.0 only (GPL-3.0-only)
 
-1. Dare World Radio 是 Darko Tadić 的原创版权作品。
-2. 本程序可免费用于个人及非商业用途。
-3. 严禁未经授权复制、修改、重新打包或以其他名称重新分发本程序。
-4. 禁止移除版权声明、作者姓名（Darko Tadić）或所有权标识。
-5. 未经作者事先书面同意，禁止出售本程序或其任何部分。
-6. 用户应对本程序的使用方式负责，并在收听广播音频流时尊重相关版权。
-7. 各广播电台及其音频流属于其各自所有者的内容与财产。作者不拥有这些广播电台。
-8. 作者不保证所有广播电台的持续可用性，因为其运行取决于第三方。
-9. 作者保留开发、改进及发布本程序新版本的权利。
-10. 安装或使用 Dare World Radio 即表示用户确认已阅读并接受本许可证的所有条款。
+1. 原创作者权与版权归属
+Dare World Radio（Windows 版和 Android 版），包括其原创源代码、设计、无障碍架构、文档以及共享电台目录维护脚本，均为 Darko Tadić – Dare 享有版权的原创作品。
+
+2. 开源许可证（GNU GPL-3.0-ONLY）
+本程序为自由开源软件，采用自由软件基金会发布的 GNU General Public License 第 3 版（GPL-3.0-only）授权。完整官方许可全文见 LICENSE 文件（https://www.gnu.org/licenses/gpl-3.0.html）。
+
+3. 衍生版本的 Copyleft 义务
+您可依照 GNU GPL-3.0-only 自由使用、研究、分享和修改本程序。任何分发的修改版或衍生版本必须继续采用 GPL-3.0-only 许可，并提供完整的对应源代码。
+
+4. 禁止删除版权和作者声明
+根据 GNU GPL-3.0 第 4、5、7 条，严禁删除、隐藏或篡改现有的版权声明、作者署名（“Darko Tadić – Dare”）以及 LICENSE、COPYRIGHT 和 NOTICE 文件。
+
+5. 修改内容必须显著标明
+根据 GNU GPL-3.0 第 5(a) 条，任何分发的修改版本必须带有显著声明，说明其已被修改及修改日期。
+
+6. 官方名称与项目身份保护
+根据 GNU GPL-3.0 第 7 条，“Dare World Radio” 名称代表 Darko Tadić – Dare 发布的官方软件。任何第三方不得将非官方分支（Fork）或修改版本冒充为官方版本，亦不得声称拥有本项目著作权或所有权。
+
+7. 官方仓库与正式版本审批
+仅有原作者及仓库所有者 Darko Tadić – Dare（@daretadija-code）有权审批官方仓库的更改并发布官方版本：
+- Windows 与共享目录：https://github.com/daretadija-code/dare-world-radio
+- Android：https://github.com/daretadija-code/dare-world-radio-android
+
+8. 第三方广播电台与用户责任
+所有电台名称、徽标、音频流及节目内容均归各自广播机构所有。用户应自行遵守收听网络广播时的适用法律法规。
+
+9. 免责声明
+根据 GNU GPL-3.0 第 15、16 条，本程序按“现状”提供，不附带任何明示或默示担保，不保证第三方音频流的持续可用性。
+
+10. 法律效力与完整许可文本
+本摘要仅供参考。具有法律约束力的条款以随附的官方 GNU GPL-3.0 全文（LICENSE）以及 COPYRIGHT 和 NOTICE 文件为准。
 
 作者联系方式：
-作者：Darko Tadić
-电子邮件：dare.tadija@gmail.com
+作者：Darko Tadić – Dare
+电子邮箱：dare.tadija@gmail.com
 Telegram：https://t.me/Dare988
-
-如果您有反馈意见、发现了错误、有功能建议或希望报告程序问题，可以通过电子邮件或 Telegram 联系作者。
-非常欢迎您的建议、想法和错误报告，它们有助于改进 Dare World Radio。
+GitHub：https://github.com/daretadija-code/dare-world-radio

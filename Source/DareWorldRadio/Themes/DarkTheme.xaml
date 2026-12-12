@@ -1,3 +1,10 @@
+<!--
+  Dare World Radio — Original software by Darko Tadić – Dare
+  Copyright (C) 2026 Darko Tadić – Dare
+  SPDX-License-Identifier: GPL-3.0-only
+  Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
+-->
+
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0F172A"/>

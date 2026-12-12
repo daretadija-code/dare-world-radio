@@ -7,6 +7,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   validate-submission:
@@ -248,13 +249,43 @@ jobs:
             curated.updated_at_utc = nowUtc;
             fs.writeFileSync(curatedPath, JSON.stringify(curated, null, 2) + '\n', 'utf8');
 
+            const branchName = `catalog/station-submission-${issue.number}`;
             cp.execFileSync('git', ['config', 'user.name', 'Dare World Radio Catalog Bot']);
             cp.execFileSync('git', ['config', 'user.email', 'actions@users.noreply.github.com']);
+            cp.execFileSync('git', ['checkout', '-B', branchName]);
             cp.execFileSync('git', ['add', curatedPath]);
             cp.execFileSync('git', ['commit', '-m', `Approve station #${issue.number}: ${entry.name}`]);
-            cp.execFileSync('git', ['push', 'origin', 'HEAD:main']);
+            cp.execFileSync('git', ['push', '--force', 'origin', `HEAD:refs/heads/${branchName}`]);
 
-            // Remove pending/reviewing labels now that it is approved and published
+            let prUrl = '';
+            const existingPrs = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:${branchName}`,
+              base: 'main',
+              state: 'open'
+            });
+            if (existingPrs.data.length > 0) {
+              prUrl = existingPrs.data[0].html_url;
+            } else {
+              const pr = await github.rest.pulls.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: `Catalog: Approve station #${issue.number} — ${entry.name}`,
+                head: branchName,
+                base: 'main',
+                body: [
+                  `Automatski pripremljeno dodavanje odobrene radio-stanice **${entry.name}** (\`${uuid}\`) u \`Catalog/curated_stations.json\` (\`updated_at_utc: ${nowUtc}\`).`,
+                  '',
+                  `- Povezani predlog: Closes #${issue.number}`,
+                  '',
+                  '> Grana `main` je zaštićena — spojite ovaj Pull Request nakon završne provere vlasnika repozitorijuma (`@daretadija-code`).'
+                ].join('\n')
+              });
+              prUrl = pr.data.html_url;
+            }
+
+            // Remove pending/reviewing labels now that PR is prepared
             for (const lbl of ['pending', 'reviewing']) {
               try {
                 await github.rest.issues.removeLabel({
@@ -270,5 +301,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: issue.number,
-              body: `✅ Stanica **${entry.name}** (\`${uuid}\`) je odobrena i objavljena u centralni katalog (\`Catalog/curated_stations.json\`, \`updated_at_utc: ${nowUtc}\`).\n\nWindows i Android aplikacije će automatski preuzeti ovu stanicu prilikom sledeće sinhronizacije kataloga.`
+              body: `✅ Stanica **${entry.name}** (\`${uuid}\`) je pripremljena za centralni katalog (\`Catalog/curated_stations.json\`, \`updated_at_utc: ${nowUtc}\`).\n\n🔀 Otvoren je Pull Request za završno odobrenje i spajanje u zaštićenu granu \`main\`: ${prUrl}\n\nNakon spajanja PR-a, Windows i Android aplikacije će automatski preuzeti ovu stanicu prilikom sledeće sinhronizacije kataloga.`
             });

@@ -1,47 +1,46 @@
-LICENCA ZA KORIŠTENJE PROGRAMA — DARE WORLD RADIO
+LICENCA I OBAVJEŠTENJE O AUTORSKIM PRAVIMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
 Verzija: 3.7.0
-Datum izdanja: 01.12.2026.
-Autor i vlasnik programa: Darko Tadić
-Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.
+Datum izdanja: 2026-12-11
+Originalni autor i vlasnik autorskih prava: Darko Tadić – Dare
+Autorska prava: Copyright © 2026 Darko Tadić – Dare
+Licenca: GNU General Public License v3.0 only (GPL-3.0-only)
 
-Molimo vas da pažljivo pročitate sljedeće uslove korištenja prije instalacije i upotrebe programa Dare World Radio:
+1. ORIGINALNO AUTORSTVO I AUTORSKA PRAVA
+Dare World Radio (za Windows i Android), uključujući originalni izvorni kod, dizajn, arhitekturu pristupačnosti, dokumentaciju i skripte za održavanje zajedničkog kataloga, predstavlja originalno autorsko djelo Darka Tadića – Dareta.
 
-1. AUTORSKA PRAVA I VLASNIŠTVO
-Dare World Radio je autorsko djelo Darka Tadića. Sva prava intelektualnog vlasništva nad izvornim kodom, dizajnom, nazivom programa i pratećom dokumentacijom pripadaju autoru.
+2. LICENCA OTVORENOG KODA (GNU GPL-3.0-ONLY)
+Ovaj program je slobodan softver otvorenog koda objavljen pod licencom GNU General Public License, verzija 3 (GPL-3.0-only), koju je objavila Free Software Foundation. Puni zvanični tekst licence nalazi se u datoteci LICENSE (https://www.gnu.org/licenses/gpl-3.0.html).
 
-2. BESPLATNA LIČNA I NEKOMERCIJALNA UPOTREBA
-Program Dare World Radio može se besplatno preuzimati, instalirati i koristiti u lične i nekomercijalne svrhe, bez registracije i bez naknade.
+3. OBAVEZA ZADRŽAVANJA ISTE LICENCE (COPYLEFT)
+Program možete slobodno koristiti, proučavati, dijeliti i unapređivati u skladu sa licencom GNU GPL-3.0-only. Svaka izmijenjena ili izvedena verzija koja se distribuira MORA ostati pod istom GPL-3.0-only licencom uz dostupan kompletan izvorni kod.
 
-3. ZABRANA NEOVLAŠTENOG KOPIRANJA I PREPAKIVANJA
-Nije dozvoljeno neovlašteno kopiranje, mijenjanje, dekompajliranje, prepakivanje niti distribucija programa ili njegovih dijelova pod tuđim imenom ili kao vlastitog proizvoda.
+4. ZABRANA UKLANJANJA AUTORSKIH OBAVJEŠTENJA
+Strogo je zabranjeno uklanjanje, prikrivanje ili mijenjanje postojećih obavještenja o autorskim pravima, oznake autora („Darko Tadić – Dare“), kao i dokumenata LICENSE, COPYRIGHT i NOTICE (članovi 4, 5 i 7 licence GNU GPL-3.0).
 
-4. ZABRANA UKLANJANJA OZNAKA AUTORSKIH PRAVA
-Nije dozvoljeno uklanjanje, prikrivanje ili mijenjanje obavještenja o autorskim pravima, naziva autora (Darko Tadić), naziva programa (Dare World Radio) ni drugih oznaka vlasništva.
+5. OBAVEZNO OZNAČAVANJE IZMJENA
+U skladu sa članom 5(a) licence GNU GPL-3.0, svaka distribuirana izmijenjena verzija mora sadržavati jasno i vidljivo obavještenje da je program izmijenjen, ko je unio izmjene i datum izmjene.
 
-5. ZABRANA KOMERCIJALNE PRODAJE
-Nije dozvoljeno prodavati program, iznajmljivati ga ili ga distribuirati u komercijalne svrhe, u cijelosti ili djelimično, bez prethodne pisane saglasnosti autora.
+6. ZAŠTITA ZVANIČNOG NAZIVA I IDENTITETA PROJEKTA
+U skladu sa članom 7 licence GNU GPL-3.0, naziv „Dare World Radio“ označava zvanični projekat Darka Tadića – Dareta. Niko nema pravo predstavljati nezvanični fork ili izmijenjenu verziju kao zvaničnu verziju programa Dare World Radio niti prisvajati autorstvo ili vlasništvo nad projektom.
 
-6. ODGOVORNOST KORISNIKA
-Korisnik je isključivo odgovoran za način korištenja programa i za poštovanje važećih propisa i autorskih prava prilikom slušanja i korištenja internet radio-streamova.
+7. ZVANIČNI REPOZITORIJI I ODOBRAVANJE IZMJENA
+Jedino originalni autor i vlasnik repozitorija, Darko Tadić – Dare (@daretadija-code), odobrava zvanične izmjene i objavljuje zvanična izdanja:
+- Windows i zajednički katalog: https://github.com/daretadija-code/dare-world-radio
+- Android: https://github.com/daretadija-code/dare-world-radio-android
 
-7. SADRŽAJ TREĆIH STRANA (RADIO-STANICE I STREAMOVI)
-Sve radio-stanice, njihovi nazivi, logotipi, audio-streamovi i emitovani programi predstavljaju sadržaj i vlasništvo njihovih odgovarajućih emitera i vlasnika. Autor programa Dare World Radio nije vlasnik radio-stanica niti odgovara za sadržaj koji one emituju.
+8. RADIO-STANICE TREĆIH STRANA I ODGOVORNOST KORISNIKA
+Sve radio-stanice, njihovi nazivi, logotipi, audio-streamovi i emitovani programi pripadaju njihovim vlasnicima i emiterima. Korisnik je odgovoran za poštovanje važećih propisa prilikom slušanja streamova.
 
-8. DOSTUPNOST RADIO-STANICA I OGRANIČENJE ODGOVORNOSTI
-Autor ne garantuje neprekidnu dostupnost niti kvalitet signala svih radio-stanica, jer njihov rad zavisi od trećih strana (emitera, servera i internet veze korisnika). Program se isporučuje „takav kakav jeste“, bez izričitih ili prećutnih garancija.
+9. OGRANIČENJE GARANCIJE
+U skladu sa članovima 15 i 16 licence GNU GPL-3.0, program se isporučuje „takav kakav jeste“, bez ikakvih garancija. Neprekidna dostupnost streamova trećih strana nije zagarantovana.
 
-9. RAZVOJ I NOVE VERZIJE
-Autor zadržava pravo da u bilo kom trenutku razvija, unapređuje, mijenja funkcionalnosti i objavljuje nove verzije programa Dare World Radio.
+10. PRAVNA VAŽNOST I PUNI TEKST LICENCE
+Ovaj sažetak služi za lakše razumijevanje. Pravno obavezujuće odredbe nalaze se u zvaničnom tekstu licence GNU GPL-3.0 (datoteka LICENSE) te dokumentima COPYRIGHT i NOTICE.
 
-10. PRIHVATANJE USLOVA LICENCE
-Instaliranjem, pokretanjem ili korištenjem programa Dare World Radio korisnik potvrđuje da je u potpunosti pročitao, razumio i prihvatio sve uslove ove licence. Ukoliko se ne slažete sa uslovima licence, izaberite „Ne prihvatam uslove licence“ i prekinite instalaciju.
-
-KONTAKT INFORMACIJE AUTORA:
-Autor: Darko Tadić
+KONTAKT AUTORA:
+Autor: Darko Tadić – Dare
 E-mail: dare.tadija@gmail.com
 Telegram: https://t.me/Dare988
-
-Ukoliko imate primjedbu, pronađete grešku, imate prijedlog za unapređenje ili želite da prijavite problem u radu programa, možete kontaktirati autora putem elektronske pošte ili Telegrama.
-Vaše sugestije, prijedlozi i prijave grešaka su dobrodošli i pomoći će u daljem razvoju i unapređenju programa Dare World Radio.
+GitHub: https://github.com/daretadija-code/dare-world-radio

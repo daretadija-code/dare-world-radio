@@ -1,3 +1,8 @@
+# Dare World Radio — Original software by Darko Tadić – Dare
+# Copyright (C) 2026 Darko Tadić – Dare
+# SPDX-License-Identifier: GPL-3.0-only
+# Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
+
 <#
 .SYNOPSIS
     Builds and packages Dare World Radio (Installer EXE, Portable ZIP, Small Update ZIP, and SHA256SUMS.txt).

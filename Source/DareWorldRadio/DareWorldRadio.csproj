@@ -16,9 +16,9 @@
     <Product>Dare World Radio</Product>
     <AssemblyTitle>Dare World Radio</AssemblyTitle>
     <Description>Besplatan program za slušanje internet radio-stanica iz Srbije, bivše Jugoslavije i celog sveta.</Description>
-    <Authors>Darko Tadić</Authors>
-    <Company>Darko Tadić</Company>
-    <Copyright>Copyright © 2026 Darko Tadić</Copyright>
+    <Authors>Darko Tadić – Dare</Authors>
+    <Company>Darko Tadić – Dare</Company>
+    <Copyright>Copyright © 2026 Darko Tadić – Dare (GPL-3.0-only)</Copyright>
     <Version>3.7.0</Version>
     <PackageVersion>3.7.0</PackageVersion>
     <AssemblyVersion>3.7.0.0</AssemblyVersion>

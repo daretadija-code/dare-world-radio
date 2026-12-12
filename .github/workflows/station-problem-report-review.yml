@@ -7,6 +7,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   validate-and-notify:
@@ -271,24 +272,64 @@ jobs:
             });
             fs.writeFileSync(auditPath, JSON.stringify(auditDoc, null, 2) + '\n', 'utf8');
 
+            const branchName = `catalog/problem-report-${issue.number}`;
             cp.execFileSync('git', ['config', 'user.name', 'github-actions[bot]']);
             cp.execFileSync('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
+            cp.execFileSync('git', ['checkout', '-B', branchName]);
             cp.execFileSync('git', ['add', 'Catalog/curated_stations.json', 'Catalog/problem-reports-audit.json']);
+
+            let prUrl = '';
+            let hasCommit = false;
             try {
               cp.execFileSync('git', ['commit', '-m', `Admin ${action} ${reportId}: ${stationName || issue.title}`]);
-              cp.execFileSync('git', ['push', 'origin', 'HEAD:main']);
+              hasCommit = true;
             } catch (e) {
               console.log('No git diff to commit:', e.message);
             }
+
+            if (hasCommit) {
+              cp.execFileSync('git', ['push', '--force', 'origin', `HEAD:refs/heads/${branchName}`]);
+              const existingPrs = await github.rest.pulls.list({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                head: `${context.repo.owner}:${branchName}`,
+                base: 'main',
+                state: 'open'
+              });
+              if (existingPrs.data.length > 0) {
+                prUrl = existingPrs.data[0].html_url;
+              } else {
+                const pr = await github.rest.pulls.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `Catalog (${action}): ${reportId} — ${stationName || issue.title}`,
+                  head: branchName,
+                  base: 'main',
+                  body: [
+                    `Automatski pripremljena izmena kataloga i audit evidencije za prijavu **${reportId}** (odobrio administrator **@${adminUser}**).`,
+                    '',
+                    `- ${catalogActionSummary}`,
+                    `- Povezana prijava: Closes #${issue.number}`,
+                    '',
+                    '> Grana `main` je zaštićena — spojite ovaj Pull Request nakon završne provere vlasnika repozitorijuma (`@daretadija-code`).'
+                  ].join('\n')
+                });
+                prUrl = pr.data.html_url;
+              }
+            }
+
+            const prNotice = prUrl
+              ? `\n\n🔀 Otvoren je Pull Request za završno odobrenje i spajanje u zaštićenu granu \`main\`: ${prUrl}`
+              : '';
 
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: issue.number,
-              body: `✅ **${reportId}** obrađeno (${nowUtc}) — administrator: **@${adminUser}**.\n\n${catalogActionSummary}`
+              body: `✅ **${reportId}** obrađeno (${nowUtc}) — administrator: **@${adminUser}**.\n\n${catalogActionSummary}${prNotice}`
             });
 
-            if (issue.state === 'open') {
+            if (!prUrl && issue.state === 'open') {
               await github.rest.issues.update({
                 owner: context.repo.owner,
                 repo: context.repo.repo,

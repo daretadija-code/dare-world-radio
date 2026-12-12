@@ -1,26 +1,46 @@
-LICENČNA POGODBA ZA KONČNEGA UPORABNIKA PROGRAMSKE OPREME — DARE WORLD RADIO
+LICENCA IN OBVESTILO O AVTORSKIH PRAVICAH — DARE WORLD RADIO
 
-Ime aplikacije: Dare World Radio
+Ime programa: Dare World Radio
 Različica: 3.7.0
-Datum izdaje: 2026-12-03
-Avtor in imetnik avtorskih pravic: Darko Tadić
-Avtorske pravice: © 2026 Darko Tadić. Vse pravice pridržane.
+Datum izdaje: 2026-12-11
+Izvirni avtor in imetnik avtorskih pravic: Darko Tadić – Dare
+Avtorske pravice: Copyright © 2026 Darko Tadić – Dare
+Licenca: GNU General Public License v3.0 only (GPL-3.0-only)
 
-1. Dare World Radio je izvirno avtorsko delo avtorja Darko Tadić.
-2. Program je mogoče brezplačno uporabljati za osebne in nekomercialne namene.
-3. Nepooblaščeno kopiranje, spreminjanje, prepakiranje ali nadaljnje razširjanje pod drugim imenom je strogo prepovedano.
-4. Odstranjevanje obvestil o avtorskih pravicah, imena avtorja (Darko Tadić) ali oznak lastništva je prepovedano.
-5. Prodaja programa ali katerega koli njegovega dela brez predhodnega pisnega soglasja avtorja je prepovedana.
-6. Uporabnik je odgovoren za način uporabe programa in za spoštovanje avtorskih pravic pri poslušanju radijskih tokov.
-7. Radijske postaje in njihovi tokovi so vsebina in lastnina njihovih ustreznih lastnikov. Avtor ni lastnik radijskih postaj.
-8. Avtor ne jamči za neprekinjeno razpoložljivost vseh radijskih postaj, saj je njihovo delovanje odvisno od tretjih oseb.
-9. Avtor si pridržuje pravico do razvoja, izboljševanja in izdajanja novih različic programa.
-10. Z namestitvijo ali uporabo programa Dare World Radio uporabnik potrjuje, da je prebral in sprejel vse pogoje te licence.
+1. IZVIRNO AVTORSTVO IN AVTORSKE PRAVICE
+Dare World Radio (za Windows in Android), vključno z izvirno izvorno kodo, zasnovo, arhitekturo dostopnosti, dokumentacijo in skriptami skupnega kataloga, je izvirno avtorsko delo Darka Tadića – Dareta.
+
+2. ODPRTOKODNA LICENCA (GNU GPL-3.0-ONLY)
+Ta program je prosta odprtokodna programska oprema, licencirana pod licenco GNU General Public License, različica 3 (GPL-3.0-only), ki jo je izdala Free Software Foundation. Celotno uradno besedilo licence je v datoteki LICENSE (https://www.gnu.org/licenses/gpl-3.0.html).
+
+3. OBVEZNOST OHRANJANJA ISTE LICENCE (COPYLEFT)
+Program lahko prosto uporabljate, preučujete, delite in spreminjate v skladu z licenco GNU GPL-3.0-only. Vsaka spremenjena ali izpeljana različica, ki jo distribuirate, MORA ostati pod licenco GPL-3.0-only skupaj s celotno ustrezno izvorno kodo.
+
+4. PREPOVED ODSTRANJEVANJA AVTORSKIH OBVESTIL
+Strogo je prepovedano odstranjevati, skrivati ali spreminjati obstoječa obvestila o avtorskih pravicah, navedbo avtorja (»Darko Tadić – Dare«) ter datoteke LICENSE, COPYRIGHT in NOTICE (4., 5. in 7. člen GNU GPL-3.0).
+
+5. OBVEZNO OZNAČEVANJE SPREMEMB
+V skladu s 5.(a) členom licence GNU GPL-3.0 mora vsaka distribuirana spremenjena različica vsebovati jasno obvestilo o izvedenih spremembah in datumu spremembe.
+
+6. ZAŠČITA URADNEGA IMENA IN IDENTITETE PROJEKTA
+V skladu s 7. členom licence GNU GPL-3.0 ime »Dare World Radio« označuje uradno programsko opremo Darka Tadića – Dareta. Nihče ne sme neuradne veje (forka) ali spremenjene različice predstavljati kot uradne izdaje ali si prisvajati avtorstva oziroma lastništva projekta.
+
+7. URADNA REPOZITORIJA IN ODOBRITEV IZDAJ
+Samo izvirni avtor in lastnik repozitorijev, Darko Tadić – Dare (@daretadija-code), odobrava uradne spremembe in objavlja uradne različice:
+- Windows in skupni katalog: https://github.com/daretadija-code/dare-world-radio
+- Android: https://github.com/daretadija-code/dare-world-radio-android
+
+8. RADIJSKE POSTAJE TRETJIH OSEB IN ODGOVORNOST UPORABNIKA
+Vse radijske postaje, imena, logotipi, zvočni tokovi in oddajani programi so last njihovih izdajateljev. Uporabnik je odgovoren za spoštovanje veljavne zakonodaje pri poslušanju tokov.
+
+9. OMEJITEV JAMSTVA
+V skladu s 15. in 16. členom licence GNU GPL-3.0 je program na voljo »takšen, kot je«, brez kakršnih koli jamstev. Neprekinjena dostopnost tokov tretjih oseb ni zagotovljena.
+
+10. PRAVNA VELJAVNOST IN CELOTNA LICENCA
+Ta povzetek je informativen. Pravno zavezujoči pogoji so v uradnem besedilu GNU GPL-3.0 (datoteka LICENSE) ter dokumentih COPYRIGHT in NOTICE.
 
 KONTAKT AVTORJA:
-Avtor: Darko Tadić
+Avtor: Darko Tadić – Dare
 E-pošta: dare.tadija@gmail.com
 Telegram: https://t.me/Dare988
-
-Če imate povratne informacije, najdete napako, imate predlog za funkcijo ali želite prijaviti težavo s programom, lahko stopite v stik z avtorjem prek e-pošte ali Telegrama.
-Vaši predlogi, zamisli in prijave napak so dobrodošli in pomagajo izboljšati Dare World Radio.
+GitHub: https://github.com/daretadija-code/dare-world-radio

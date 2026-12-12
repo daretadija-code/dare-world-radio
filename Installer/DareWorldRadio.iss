@@ -1,3 +1,8 @@
+; Dare World Radio — Original software by Darko Tadić – Dare
+; Copyright (C) 2026 Darko Tadić – Dare
+; SPDX-License-Identifier: GPL-3.0-only
+; Do not remove this copyright notice. See LICENSE, COPYRIGHT, and NOTICE.
+
 ; Dare World Radio 2.7.0 — Inno Setup 6 Script
 ; Author: Darko Tadić (dare.tadija@gmail.com | https://t.me/Dare988)
 ; - Automatically detects Windows OS UI language on first install (with English fallback for unsupported languages)
@@ -7,7 +12,7 @@
 
 #define MyAppName "Dare World Radio"
 #define MyAppVersion "3.7.0"
-#define MyAppPublisher "Darko Tadić"
+#define MyAppPublisher "Darko Tadić – Dare"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
 #define MyAppExeName "DareWorldRadio.exe"
@@ -21,7 +26,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppContact={#MyAppContact}
-AppCopyright=Copyright © 2026 Darko Tadić
+AppCopyright=Copyright © 2026 Darko Tadić – Dare (GNU GPL-3.0-only)
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 UsePreviousAppDir=yes
@@ -225,6 +230,9 @@ Type: filesandordirs; Name: "{app}\runtimes"
 [Files]
 Source: "Staging\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Licenses\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}\Licenses"; Flags: ignoreversion
+Source: "..\COPYRIGHT"; DestDir: "{app}\Licenses"; Flags: ignoreversion
+Source: "..\NOTICE"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 Source: "..\Documentation\Korisnicko_uputstvo.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 Source: "..\Documentation\Biblioteke_i_licence.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}\Documentation"; Flags: ignoreversion
