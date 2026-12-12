@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Estações de rádio online da Sérvia e de todo o mundo",
-    "App_Version":  "Version 3.7.0",
+    "App_Version":  "Version 3.7.1",
     "App_ReleaseDate":  "Data de lançamento: 2026-12-06",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Direitos autorais: © 2026 Darko Tadić. Todos os direitos reservados.",
@@ -812,5 +812,22 @@
     "WhatsNew_Btn_CopySectionNew":  "Copy: What\u0027s New",
     "WhatsNew_Btn_CopySectionFixed":  "Copy: What\u0027s Fixed",
     "WhatsNew_Btn_CopySectionChanged":  "Copy: What\u0027s Changed",
-    "WhatsNew_Msg_Copied":  "Content copied successfully."
+    "WhatsNew_Msg_Copied":  "Content copied successfully.",
+    "Community_A11y_WhatsApp":  "Grupo oficial no WhatsApp – Dare World Radio",
+    "Community_GroupsHeader":  "Grupos oficiais da comunidade",
+    "Community_Err_OpenFailed":  "Não foi possível abrir o link do grupo. Verifique seu navegador padrão e tente novamente.",
+    "Nav_Community":  "Nossa comunidade",
+    "Community_Heading":  "Nossa comunidade",
+    "Community_Msg_TelegramOpened":  "Grupo oficial no Telegram – Dare World Radio aberto.",
+    "Community_A11y_Telegram":  "Grupo oficial no Telegram – Dare World Radio",
+    "Community_OpenHint":  "Ao clicar, o grupo escolhido será aberto no Telegram ou WhatsApp, ou no navegador padrão se o aplicativo não estiver instalado.",
+    "Community_Msg_WhatsAppOpened":  "Grupo oficial no WhatsApp – Dare World Radio aberto.",
+    "Community_Help_WhatsApp":  "Abre o grupo oficial do Dare World Radio no WhatsApp ou no navegador.",
+    "Community_Subtitle":  "Participe dos nossos grupos oficiais no Telegram e WhatsApp",
+    "Community_WelcomeText":  "Bem-vindo à comunidade oficial do Dare World Radio!\nNossos grupos do Telegram e WhatsApp são destinados a todos os usuários e fãs do programa, não apenas a testadores.\nNeles você pode acompanhar as últimas novidades, atualizações para Windows e Android, sugerir novas estações de rádio, relatar erros, propor melhorias e trocar experiências com outros usuários.\nTodos são bem-vindos, independentemente da versão do programa que utilizam!",
+    "Community_WelcomeLabel":  "Bem-vindo à comunidade oficial do Dare World Radio",
+    "Community_WindowTitle":  "Nossa comunidade — Dare World Radio",
+    "Community_Btn_Telegram":  "✈️ Grupo oficial no Telegram – Dare World Radio",
+    "Community_Btn_WhatsApp":  "💬 Grupo oficial no WhatsApp – Dare World Radio",
+    "Community_Help_Telegram":  "Abre o grupo oficial do Dare World Radio no Telegram ou no navegador."
 }

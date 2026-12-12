@@ -1,20 +1,29 @@
-# Dare World Radio 3.7.0
+# Dare World Radio 3.7.1
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.7.0 (synchronized with Android `3.7.0` / `versionCode 30700`)
+- **Version:** 3.7.1 (synchronized with Android `3.7.1` / `versionCode 30701`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
 - **Windows Releases:** [GitHub Releases (Windows)](https://github.com/daretadija-code/dare-world-radio/releases/latest)
 - **Android Repository & Releases:** [dare-world-radio-android](https://github.com/daretadija-code/dare-world-radio-android/releases/latest)
+- **Official Community:** [Telegram Group](https://t.me/+ytDHHPW48pRjMThk) | [WhatsApp Group](https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **3.7.0 Catalog Audit & Plan:** [Documentation/Catalog_Audit_and_Plan_3.7.0.md](Documentation/Catalog_Audit_and_Plan_3.7.0.md)
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
 
-## What's New in 3.7.0
+## What's New in 3.7.1
+
+- **Official Community Section (`Naša zajednica`):**
+  - Added a dedicated, screen-reader-accessible **Naša zajednica** (*Our Community*) window directly in the main navigation menu and in *About* (*O programu*), localized in all 18 languages.
+  - Includes direct buttons for **✈️ Zvanična Telegram grupa – Dare World Radio** ([https://t.me/+ytDHHPW48pRjMThk](https://t.me/+ytDHHPW48pRjMThk)) and **💬 Zvanična WhatsApp grupa – Dare World Radio** ([https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi](https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi)), opening in the installed desktop app or default web browser with full **NVDA, JAWS, and Windows Narrator** support.
+- **GNU GPL-3.0-only Licensing & Copyright Protection:**
+  - Added official `LICENSE` (GNU GPL-3.0), `COPYRIGHT`, `NOTICE`, `.github/CODEOWNERS`, source copyright headers (`Darko Tadić – Dare`), aligned 18 localized license notices, and GitHub Rulesets protecting `main` and release tags.
+
+## Highlights from 3.7.0
 
 - **Audited Unified Central Catalog (`63,165` verified stations, `234` countries, `3,746` cities — byte-identical SHA-256 on Windows & Android):**
   - Removed **159 confirmed duplicates** (63 global normalized URL duplicates + 96 live-verified EX-YU/MK duplicates, including 2 confirmed duplicates of **OK Radio** in Serbia and 1 of **OK Radio Boem**, while strictly preserving distinct sister stations like *OK Radio Prelo* and *OK Radio Plus*).

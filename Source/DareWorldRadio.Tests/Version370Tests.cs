@@ -345,10 +345,12 @@ public sealed class Version370Tests
         loc.SetLanguage("sr-Latn");
 
         var svc = new VersionHistoryService(log);
-        Assert.Equal("3.7.0", svc.Releases[0].Version);
-        Assert.Equal("3.6.0", svc.Releases[1].Version); // 3.6.0 remains strictly separate!
+        var rel370 = svc.Releases.Single(r => r.Version == "3.7.0");
+        var rel360 = svc.Releases.Single(r => r.Version == "3.6.0");
+        Assert.NotNull(rel370);
+        Assert.NotNull(rel360); // 3.6.0 remains strictly separate!
 
-        var singleCopy = svc.FormatSingleVersionForCopy(svc.Releases[0], VersionPlatformFilter.All, loc);
+        var singleCopy = svc.FormatSingleVersionForCopy(rel370, VersionPlatformFilter.All, loc);
         Assert.Contains("Dare World Radio 3.7.0", singleCopy);
         Assert.Contains("Šta je novo:", singleCopy);
         Assert.Contains("Šta je popravljeno:", singleCopy);
@@ -356,11 +358,12 @@ public sealed class Version370Tests
         Assert.DoesNotContain("{", singleCopy);
 
         var allCopy = svc.FormatAllVersionsForCopy(VersionPlatformFilter.All, loc);
+        Assert.Contains("Dare World Radio 3.7.1", allCopy);
         Assert.Contains("Dare World Radio 3.7.0", allCopy);
         Assert.Contains("Dare World Radio 3.6.0", allCopy);
         Assert.Contains("Dare World Radio 2.0.0", allCopy);
 
-        var fixedSecCopy = svc.FormatSectionForCopy(svc.Releases[0], "fixed", VersionPlatformFilter.All, loc);
+        var fixedSecCopy = svc.FormatSectionForCopy(rel370, "fixed", VersionPlatformFilter.All, loc);
         Assert.Contains("Šta je popravljeno", fixedSecCopy);
         Assert.Contains("OK Radija", fixedSecCopy);
 

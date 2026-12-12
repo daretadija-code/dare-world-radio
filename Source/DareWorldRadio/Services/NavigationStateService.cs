@@ -92,7 +92,7 @@ public sealed class NavigationStateService
                     if (loaded is not null)
                     {
                         // Never restore modal dialog sections as the active workspace tab
-                        if (loaded.LastSection is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License)
+                        if (loaded.LastSection is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License or NavigationSection.Community)
                         {
                             loaded.LastSection = NavigationSection.Home;
                         }
@@ -123,7 +123,7 @@ public sealed class NavigationStateService
             {
                 var snapshot = state.Clone();
                 snapshot.SavedAtUtc = DateTime.UtcNow;
-                if (snapshot.LastSection is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License)
+                if (snapshot.LastSection is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License or NavigationSection.Community)
                 {
                     snapshot.LastSection = NavigationSection.Home;
                 }

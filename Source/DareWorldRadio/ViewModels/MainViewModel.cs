@@ -121,6 +121,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event EventHandler? OpenAboutDialogRequested;
     public event EventHandler? OpenLicenseDialogRequested;
     public event EventHandler? OpenDonationDialogRequested;
+    public event EventHandler? OpenCommunityDialogRequested;
     public event Func<UpdateReleaseInfo, bool>? OpenUpdateDialogRequested;
     public event Func<UpdateReleaseInfo, bool, bool>? OpenUpdateDialogWithAutoStartRequested;
     public event Func<UpdateReleaseInfo, bool>? PromptUpdateAvailableRequested;
@@ -624,7 +625,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (NavigationSection.Support, "❤", "Nav_Support"),
             (NavigationSection.About, "ℹ", "Nav_About"),
             (NavigationSection.License, "⚖", "Nav_License"),
-            (NavigationSection.WhatsNew, "✨", "Nav_WhatsNew")
+            (NavigationSection.WhatsNew, "✨", "Nav_WhatsNew"),
+            (NavigationSection.Community, "👥", "Nav_Community")
         ];
 
         foreach (var (sec, glyph, key) in items)
@@ -861,7 +863,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public static bool IsDialogSection(NavigationSection section) =>
-        section is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License;
+        section is NavigationSection.Settings or NavigationSection.Support or NavigationSection.About or NavigationSection.License or NavigationSection.Community;
 
     public bool SuppressAutoOpenDialogNav { get; set; }
 
@@ -889,6 +891,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (item.Section == NavigationSection.License)
         {
             OpenLicenseDialogRequested?.Invoke(this, EventArgs.Empty);
+            RestoreNavSelectionToActive();
+            return;
+        }
+        if (item.Section == NavigationSection.Community)
+        {
+            OpenCommunityDialogRequested?.Invoke(this, EventArgs.Empty);
             RestoreNavSelectionToActive();
             return;
         }
@@ -5409,6 +5417,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenDonationDialog()
     {
         OpenDonationDialogRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void OpenCommunityDialog()
+    {
+        OpenCommunityDialogRequested?.Invoke(this, EventArgs.Empty);
     }
 
     // ==================== PLAYER EVENT HANDLERS ====================

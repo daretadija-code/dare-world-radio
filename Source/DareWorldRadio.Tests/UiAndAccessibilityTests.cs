@@ -77,8 +77,8 @@ public sealed class UiAndAccessibilityTests
                 using var tray = new TrayIconService(log);
                 using var vm = new MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, log);
 
-                // Verify all 19 main navigation sections exist (including Categories, Recordings, WhatsNew, Support, License)
-                Assert.Equal(19, vm.NavigationItems.Count);
+                // Verify all 20 main navigation sections exist (including Categories, Recordings, WhatsNew, Support, License, Community)
+                Assert.Equal(20, vm.NavigationItems.Count);
 
                 // Instantiate MainWindow and audit UIA tree (Home + Recordings views)
                 var mainWin = new MainWindow(vm, tray, startMinimized: false);
@@ -232,11 +232,13 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
                 }
 
-                // Verify Card #19 in Main Menu is What's New & Changed (Šta je novo i izmenjeno) without shifting items 1..18
-                Assert.Equal(19, vm.NavigationItems.Count);
+                // Verify Card #19 is What's New & Card #20 is Our Community (Naša zajednica) without shifting items 1..19
+                Assert.Equal(20, vm.NavigationItems.Count);
                 Assert.Equal(NavigationSection.License, vm.NavigationItems[17].Section);
                 Assert.Equal(NavigationSection.WhatsNew, vm.NavigationItems[18].Section);
                 Assert.Equal(vm.Loc["Nav_WhatsNew"], vm.NavigationItems[18].Title);
+                Assert.Equal(NavigationSection.Community, vm.NavigationItems[19].Section);
+                Assert.Equal(vm.Loc["Nav_Community"], vm.NavigationItems[19].Title);
 
                 // Walk forward 0 -> 12 without skipping any tab
                 // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)
@@ -384,6 +386,19 @@ public sealed class UiAndAccessibilityTests
                     Assert.Equal("dare.tadija@gmail.com", paypalBox!.Text);
                     Assert.Equal(System.Windows.FlowDirection.LeftToRight, paypalBox.FlowDirection);
                     AuditInteractiveControls(donationWin, $"DonationWindow({langCode})");
+
+                    var communityWin = new CommunityWindow(loc, a11y, log, _ => true);
+                    communityWin.Measure(new System.Windows.Size(700, 560));
+                    communityWin.Arrange(new Rect(0, 0, 700, 560));
+                    communityWin.UpdateLayout();
+                    Assert.Equal(expectedFlow, communityWin.FlowDirection);
+                    var communityBox = (System.Windows.Controls.TextBox?)communityWin.FindName("CommunityWelcomeTextBox");
+                    Assert.NotNull(communityBox);
+                    Assert.True(communityBox!.IsReadOnly);
+                    Assert.True(communityBox.IsReadOnlyCaretVisible);
+                    Assert.True(communityBox.Focusable);
+                    Assert.False(string.IsNullOrWhiteSpace(communityBox.Text));
+                    AuditInteractiveControls(communityWin, $"CommunityWindow({langCode})");
 
                     var updateWin = new UpdateWindow(updater, sampleRelease, loc, a11y, log);
                     updateWin.Measure(new System.Windows.Size(700, 600));

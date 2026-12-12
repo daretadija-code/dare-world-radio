@@ -160,6 +160,12 @@
                         Margin="0,0,8,4"
                         Click="SupportDevelopmentButton_Click"
                         AutomationProperties.Name="{Binding [Nav_Support]}"/>
+                <Button x:Name="CommunityButton"
+                        Content="{Binding [Nav_Community]}"
+                        MinWidth="135"
+                        Margin="0,0,8,4"
+                        Click="CommunityButton_Click"
+                        AutomationProperties.Name="{Binding [Nav_Community]}"/>
                 <Button x:Name="CheckUpdatesButton"
                         Content="{Binding [Update_Btn_CheckAndInstall]}"
                         MinWidth="165"

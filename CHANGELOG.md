@@ -4,6 +4,24 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.7.1] — 2026-12-12
+
+### Naša zajednica (Telegram i WhatsApp grupe) i GPL-3.0 zaštita autorskih prava (Windows + Android)
+- **Šta je novo:**
+  - **Nova sekcija „Naša zajednica“ (Windows + Android):** dodata jasna, pristupačna sekcija sa dobrodošlicom za sve korisnike i ljubitelje programa i dve opcije za pridruživanje:
+    - ✈️ **Zvanična Telegram grupa – Dare World Radio** (`https://t.me/+ytDHHPW48pRjMThk`)
+    - 💬 **Zvanična WhatsApp grupa – Dare World Radio** (`https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi`)
+  - **Pametno otvaranje na obe platforme:** na Androidu prvo otvara instaliranu Telegram ili WhatsApp aplikaciju, a ako aplikacija nije instalirana automatski otvara link u podrazumevanom pregledaču; na Windowsu koristi podrazumevani sistemski pregledač ili registrovanu aplikaciju.
+- **Šta je unapređeno:**
+  - **Potpuna pristupačnost za čitače ekrana:**
+    - **Windows (NVDA, JAWS, Windows Narator):** posvećen prozor `CommunityWindow` dostupan iz glavnog menija (stavka *Naša zajednica*) i iz prozora *O programu*, sa fokusabilnim okvirom za čitanje poruke, jasnim `AutomationProperties.Name` i `HelpText` oznakama, podrškom za svih 5 tema i svih 18 jezika (uključujući RTL) i UIA live-region najavama.
+    - **Android (TalkBack):** nova kategorija *Naša zajednica* u *Podešavanjima* (sa prečicom iz *O autoru*), `<queries>` podrška za Android 11–15, TalkBack naslovi, opisi dugmadi i govorna potvrda otvaranja.
+- **Šta je izmenjeno:**
+  - Zvanična open-source licenca **GNU GPL-3.0-only** (`LICENSE`, `COPYRIGHT`, `NOTICE`, `.github/CODEOWNERS`), autorska zaglavlja **Darko Tadić – Dare** u izvornom kodu, usklađenih 18 jezičkih fajlova licence i GitHub zaštita grane `main` i release tagova (`v*`).
+  - Sve postojeće funkcionalnosti radija i zajednički centralni katalog (`63.165` stanica) ostaju u potpunosti očuvani bez promena.
+
+---
+
 ## [3.7.0] — 2026-12-11
 
 ### Revizija zajedničkog kataloga, centralni sistem prijava problema i administracija, i kopiranje istorije verzija (Windows + Android)

@@ -25,7 +25,8 @@ public enum NavigationSection
     Settings,
     Support,
     About,
-    License
+    License,
+    Community
 }
 
 public enum RecordingFormat

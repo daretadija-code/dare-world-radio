@@ -43,6 +43,12 @@ public partial class AboutWindow : Window
         donationWindow.ShowDialog();
     }
 
+    private void CommunityButton_Click(object sender, RoutedEventArgs e)
+    {
+        var communityWindow = new CommunityWindow(_loc, _a11y, _log) { Owner = this };
+        communityWindow.ShowDialog();
+    }
+
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         if (_checkUpdatesAction is null)

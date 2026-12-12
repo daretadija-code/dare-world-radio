@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Sırbistan\u0027dan ve dünyanın dört bir yanından internet radyo istasyonları",
-    "App_Version":  "Version 3.7.0",
+    "App_Version":  "Version 3.7.1",
     "App_ReleaseDate":  "Yayın Tarihi: 2026-12-06",
     "App_Author":  "Geliştirici: Darko Tadić",
     "App_Copyright":  "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
@@ -812,5 +812,22 @@
     "WhatsNew_Btn_CopySectionNew":  "Copy: What\u0027s New",
     "WhatsNew_Btn_CopySectionFixed":  "Copy: What\u0027s Fixed",
     "WhatsNew_Btn_CopySectionChanged":  "Copy: What\u0027s Changed",
-    "WhatsNew_Msg_Copied":  "Content copied successfully."
+    "WhatsNew_Msg_Copied":  "Content copied successfully.",
+    "Community_A11y_WhatsApp":  "Resmi WhatsApp Grubu – Dare World Radio",
+    "Community_GroupsHeader":  "Resmi Topluluk Grupları",
+    "Community_Err_OpenFailed":  "Grup bağlantısı açılamadı. Varsayılan web tarayıcınızı kontrol edip tekrar deneyin.",
+    "Nav_Community":  "Topluluğumuz",
+    "Community_Heading":  "Topluluğumuz",
+    "Community_Msg_TelegramOpened":  "Resmi Telegram Grubu – Dare World Radio açıldı.",
+    "Community_A11y_Telegram":  "Resmi Telegram Grubu – Dare World Radio",
+    "Community_OpenHint":  "İlgili düğmeye tıkladığınızda seçilen grup Telegram veya WhatsApp uygulamasında, uygulama yüklü değilse varsayılan tarayıcıda açılır.",
+    "Community_Msg_WhatsAppOpened":  "Resmi WhatsApp Grubu – Dare World Radio açıldı.",
+    "Community_Help_WhatsApp":  "Resmi Dare World Radio WhatsApp grubunu WhatsApp uygulamasında veya web tarayıcısında açar.",
+    "Community_Subtitle":  "Resmi Telegram ve WhatsApp gruplarımıza katılın",
+    "Community_WelcomeText":  "Resmi Dare World Radio topluluğuna hoş geldiniz!\nTelegram ve WhatsApp gruplarımız yalnızca test kullanıcıları için değil, tüm kullanıcılar ve program severler içindir.\nBu gruplarda en son haberleri, Windows ve Android güncellemelerini takip edebilir, yeni radyo istasyonları önerebilir, hata bildirebilir, geliştirme önerileri sunabilir ve diğer kullanıcılarla deneyim paylaşabilirsiniz.\nProgramın hangi sürümünü kullanırsanız kullanın hepiniz hoş geldiniz!",
+    "Community_WelcomeLabel":  "Resmi Dare World Radio topluluğuna hoş geldiniz",
+    "Community_WindowTitle":  "Topluluğumuz — Dare World Radio",
+    "Community_Btn_Telegram":  "✈️ Resmi Telegram Grubu – Dare World Radio",
+    "Community_Btn_WhatsApp":  "💬 Resmi WhatsApp Grubu – Dare World Radio",
+    "Community_Help_Telegram":  "Resmi Dare World Radio Telegram grubunu Telegram uygulamasında veya web tarayıcısında açar."
 }

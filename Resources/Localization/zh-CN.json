@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "来自塞尔维亚和世界各地的网络广播电台",
-    "App_Version":  "Version 3.7.0",
+    "App_Version":  "Version 3.7.1",
     "App_ReleaseDate":  "发布日期：2026-12-06",
     "App_Author":  "作者：Darko Tadić",
     "App_Copyright":  "版权所有：© 2026 Darko Tadić。保留所有权利。",
@@ -812,5 +812,22 @@
     "WhatsNew_Btn_CopySectionNew":  "Copy: What\u0027s New",
     "WhatsNew_Btn_CopySectionFixed":  "Copy: What\u0027s Fixed",
     "WhatsNew_Btn_CopySectionChanged":  "Copy: What\u0027s Changed",
-    "WhatsNew_Msg_Copied":  "Content copied successfully."
+    "WhatsNew_Msg_Copied":  "Content copied successfully.",
+    "Community_A11y_WhatsApp":  "官方 WhatsApp 群组 – Dare World Radio",
+    "Community_GroupsHeader":  "官方社区群组",
+    "Community_Err_OpenFailed":  "无法打开群组链接，请检查默认浏览器后重试。",
+    "Nav_Community":  "官方社区",
+    "Community_Heading":  "官方社区",
+    "Community_Msg_TelegramOpened":  "已打开官方 Telegram 群组 – Dare World Radio。",
+    "Community_A11y_Telegram":  "官方 Telegram 群组 – Dare World Radio",
+    "Community_OpenHint":  "点击相应按钮即可在 Telegram 或 WhatsApp 中打开所选群组；若未安装应用，则在默认浏览器中打开。",
+    "Community_Msg_WhatsAppOpened":  "已打开官方 WhatsApp 群组 – Dare World Radio。",
+    "Community_Help_WhatsApp":  "在 WhatsApp 应用或浏览器中打开 Dare World Radio 官方 WhatsApp 群组。",
+    "Community_Subtitle":  "加入我们的官方 Telegram 和 WhatsApp 群组",
+    "Community_WelcomeText":  "欢迎加入 Dare World Radio 官方社区！\n我们的 Telegram 和 WhatsApp 群组面向所有用户和爱好者，不仅限于测试人员。\n在这里您可以获取最新消息和 Windows / Android 更新、推荐新电台、反馈问题、提出改进建议，并与其他用户交流体验。\n无论您使用哪个版本，都非常欢迎您的加入！",
+    "Community_WelcomeLabel":  "欢迎加入 Dare World Radio 官方社区",
+    "Community_WindowTitle":  "官方社区 — Dare World Radio",
+    "Community_Btn_Telegram":  "✈️ 官方 Telegram 群组 – Dare World Radio",
+    "Community_Btn_WhatsApp":  "💬 官方 WhatsApp 群组 – Dare World Radio",
+    "Community_Help_Telegram":  "在 Telegram 应用或浏览器中打开 Dare World Radio 官方 Telegram 群组。"
 }

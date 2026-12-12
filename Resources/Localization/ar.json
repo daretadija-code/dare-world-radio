@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "محطات راديو عبر الإنترنت من صربيا ومن جميع أنحاء العالم",
-    "App_Version":  "Version 3.7.0",
+    "App_Version":  "Version 3.7.1",
     "App_ReleaseDate":  "تاريخ الإصدار: 2026-12-06",
     "App_Author":  "المؤلف: Darko Tadić",
     "App_Copyright":  "حقوق النشر: © 2026 Darko Tadić. جميع الحقوق محفوظة.",
@@ -812,5 +812,22 @@
     "WhatsNew_Btn_CopySectionNew":  "Copy: What\u0027s New",
     "WhatsNew_Btn_CopySectionFixed":  "Copy: What\u0027s Fixed",
     "WhatsNew_Btn_CopySectionChanged":  "Copy: What\u0027s Changed",
-    "WhatsNew_Msg_Copied":  "Content copied successfully."
+    "WhatsNew_Msg_Copied":  "Content copied successfully.",
+    "Community_A11y_WhatsApp":  "مجموعة WhatsApp الرسمية – Dare World Radio",
+    "Community_GroupsHeader":  "مجموعات المجتمع الرسمية",
+    "Community_Err_OpenFailed":  "تعذّر فتح رابط المجموعة. يرجى التحقق من متصفح الويب الافتراضي والمحاولة مجدداً.",
+    "Nav_Community":  "مجتمعنا",
+    "Community_Heading":  "مجتمعنا",
+    "Community_Msg_TelegramOpened":  "تم فتح مجموعة Telegram الرسمية – Dare World Radio.",
+    "Community_A11y_Telegram":  "مجموعة Telegram الرسمية – Dare World Radio",
+    "Community_OpenHint":  "عند النقر يتم فتح المجموعة المختارة في Telegram أو WhatsApp، أو في المتصفح الافتراضي إذا لم يكن التطبيق مثبتاً.",
+    "Community_Msg_WhatsAppOpened":  "تم فتح مجموعة WhatsApp الرسمية – Dare World Radio.",
+    "Community_Help_WhatsApp":  "يفتح مجموعة WhatsApp الرسمية لبرنامج Dare World Radio في تطبيق WhatsApp أو متصفح الويب.",
+    "Community_Subtitle":  "انضم إلى مجموعاتنا الرسمية على Telegram وWhatsApp",
+    "Community_WelcomeText":  "مرحباً بك في المجتمع الرسمي لبرنامج Dare World Radio!\nمجموعاتنا على Telegram وWhatsApp مفتوحة لجميع المستخدمين ومحبي البرنامج، وليس للمختبرين فقط.\nيمكنك فيها متابعة أحدث الأخبار وتحديثات Windows وAndroid، واقتراح محطات راديو جديدة، والإبلاغ عن الأخطاء، واقتراح التحسينات، وتبادل الخبرات مع المستخدمين الآخرين.\nالجميع مرحّب بهم بغض النظر عن إصدار البرنامج الذي تستخدمه!",
+    "Community_WelcomeLabel":  "مرحباً بك في المجتمع الرسمي لبرنامج Dare World Radio",
+    "Community_WindowTitle":  "مجتمعنا — Dare World Radio",
+    "Community_Btn_Telegram":  "✈️ مجموعة Telegram الرسمية – Dare World Radio",
+    "Community_Btn_WhatsApp":  "💬 مجموعة WhatsApp الرسمية – Dare World Radio",
+    "Community_Help_Telegram":  "يفتح مجموعة Telegram الرسمية لبرنامج Dare World Radio في تطبيق Telegram أو متصفح الويب."
 }

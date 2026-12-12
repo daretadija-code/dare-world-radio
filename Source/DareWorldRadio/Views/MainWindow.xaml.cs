@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         _vm.OpenAboutDialogRequested += (_, _) => OpenAboutWindow();
         _vm.OpenLicenseDialogRequested += (_, _) => OpenLicenseWindow();
         _vm.OpenDonationDialogRequested += (_, _) => OpenDonationWindow();
+        _vm.OpenCommunityDialogRequested += (_, _) => OpenCommunityWindow();
         _vm.OpenUpdateDialogRequested += OpenUpdateWindow;
         _vm.OpenUpdateDialogWithAutoStartRequested += OpenUpdateWindowWithAutoStart;
         _vm.PromptUpdateAvailableRequested += ShowUpdatePromptDialog;
@@ -940,6 +941,12 @@ public partial class MainWindow : Window
     private void OpenDonationWindow()
     {
         var dialog = new DonationWindow(_vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = this };
+        dialog.ShowDialog();
+    }
+
+    private void OpenCommunityWindow()
+    {
+        var dialog = new CommunityWindow(_vm.Loc, _vm.AccessibilityService, _vm.LogService) { Owner = this };
         dialog.ShowDialog();
     }
 

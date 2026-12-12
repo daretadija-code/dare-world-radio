@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "セルビアおよび世界中のインターネットラジオ局",
-    "App_Version":  "Version 3.7.0",
+    "App_Version":  "Version 3.7.1",
     "App_ReleaseDate":  "リリース日: 2026-12-06",
     "App_Author":  "作者: Darko Tadić",
     "App_Copyright":  "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -812,5 +812,22 @@
     "WhatsNew_Btn_CopySectionNew":  "Copy: What\u0027s New",
     "WhatsNew_Btn_CopySectionFixed":  "Copy: What\u0027s Fixed",
     "WhatsNew_Btn_CopySectionChanged":  "Copy: What\u0027s Changed",
-    "WhatsNew_Msg_Copied":  "Content copied successfully."
+    "WhatsNew_Msg_Copied":  "Content copied successfully.",
+    "Community_A11y_WhatsApp":  "公式 WhatsApp グループ – Dare World Radio",
+    "Community_GroupsHeader":  "公式コミュニティグループ",
+    "Community_Err_OpenFailed":  "グループのリンクを開けませんでした。既定のブラウザーを確認してもう一度お試しください。",
+    "Nav_Community":  "コミュニティ",
+    "Community_Heading":  "コミュニティ",
+    "Community_Msg_TelegramOpened":  "公式 Telegram グループ – Dare World Radio を開きました。",
+    "Community_A11y_Telegram":  "公式 Telegram グループ – Dare World Radio",
+    "Community_OpenHint":  "ボタンをクリックすると選択したグループが Telegram / WhatsApp アプリ、または既定のブラウザーで開きます。",
+    "Community_Msg_WhatsAppOpened":  "公式 WhatsApp グループ – Dare World Radio を開きました。",
+    "Community_Help_WhatsApp":  "Dare World Radio の公式 WhatsApp グループを WhatsApp アプリまたはブラウザーで開きます。",
+    "Community_Subtitle":  "公式 Telegram・WhatsApp グループに参加",
+    "Community_WelcomeText":  "Dare World Radio 公式コミュニティへようこそ！\nTelegram および WhatsApp グループはテスターだけでなく、すべてのユーザーとファンの皆さまを対象としています。\n最新ニュースや Windows / Android の更新情報、新しいラジオ局の提案、不具合報告、改善提案、ユーザー同士の情報交換にご参加いただけます。\nどのバージョンをご利用の方でも大歓迎です！",
+    "Community_WelcomeLabel":  "Dare World Radio 公式コミュニティへようこそ",
+    "Community_WindowTitle":  "コミュニティ — Dare World Radio",
+    "Community_Btn_Telegram":  "✈️ 公式 Telegram グループ – Dare World Radio",
+    "Community_Btn_WhatsApp":  "💬 公式 WhatsApp グループ – Dare World Radio",
+    "Community_Help_Telegram":  "Dare World Radio の公式 Telegram グループを Telegram アプリまたはブラウザーで開きます。"
 }
