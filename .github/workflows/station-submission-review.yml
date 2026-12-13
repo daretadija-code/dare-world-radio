@@ -158,11 +158,11 @@ jobs:
           from email.message import EmailMessage
 
           msg = EmailMessage()
-          msg["Subject"] = f"[Dare World Radio 3.7.2] Novi predlog stanice: {os.environ['STATION_NAME']}"
+          msg["Subject"] = f"[Dare World Radio 3.8.0] Novi predlog stanice: {os.environ['STATION_NAME']}"
           msg["From"] = os.environ["SMTP_USER"]
           msg["To"] = os.environ["ADMIN_EMAIL"]
           msg.set_content(
-              f"Stigao je novi predlog radio-stanice u sistem Dare World Radio 3.7.2.\n\n"
+              f"Stigao je novi predlog radio-stanice u sistem Dare World Radio 3.8.0.\n\n"
               f"Radio-stanica: {os.environ['STATION_NAME']}\n"
               f"Stream URL: {os.environ['STREAM_URL']}\n"
               f"Pregled za administratora: {os.environ['ISSUE_URL']}\n"

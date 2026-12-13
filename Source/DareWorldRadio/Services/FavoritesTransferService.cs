@@ -18,6 +18,8 @@ public sealed class FavoritesImportPreview
     public string SourceFormat { get; init; } = string.Empty;
     public List<FavoriteCategory> Categories { get; init; } = [];
     public List<RadioStation> StationsToImport { get; init; } = [];
+    public List<RadioStation> DuplicateStations { get; init; } = [];
+    public List<string> ErrorMessages { get; init; } = [];
     public int DuplicateCount { get; init; }
     public int InvalidUrlCount { get; init; }
 }
@@ -107,40 +109,155 @@ public sealed class FavoritesTransferService
         return sb.ToString();
     }
 
+    private static readonly System.Text.RegularExpressions.Regex InlineUrlRegex = new(
+        @"(https?://\S+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Reads a local station file (.pls, .txt, .m3u, .m3u8, .json, .csv) with automatic
+    /// BOM / UTF-8 / Windows-1250 encoding detection so Serbian/Croatian/Bosnian diacritics are preserved.
+    /// </summary>
+    public static string ReadFileTextSafe(string filePath)
+    {
+        var bytes = File.ReadAllBytes(filePath);
+        return DecodeBytes(bytes);
+    }
+
+    public static string DecodeBytes(byte[] bytes)
+    {
+        if (bytes is null || bytes.Length == 0) return string.Empty;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+
+        try
+        {
+            var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+            return strictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            try
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                return Encoding.GetEncoding(1250).GetString(bytes);
+            }
+            catch
+            {
+                return Encoding.Latin1.GetString(bytes);
+            }
+        }
+    }
+
+    public static FavoritesImportPreview ParseMultipleFiles(
+        IEnumerable<(string FileName, string Content)> files,
+        IReadOnlyList<RadioStation> existingFavorites)
+    {
+        var allCategories = new List<FavoriteCategory>();
+        var allNew = new List<RadioStation>();
+        var allDups = new List<RadioStation>();
+        var allErrors = new List<string>();
+        var formats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var invalidCount = 0;
+
+        var runningExisting = existingFavorites.ToList();
+        foreach (var (fileName, content) in files)
+        {
+            var single = ParseImportContent(content, fileName, runningExisting);
+            if (!string.IsNullOrWhiteSpace(single.SourceFormat))
+                formats.Add(single.SourceFormat);
+            allCategories.AddRange(single.Categories);
+            allNew.AddRange(single.StationsToImport);
+            allDups.AddRange(single.DuplicateStations);
+            allErrors.AddRange(single.ErrorMessages);
+            invalidCount += single.InvalidUrlCount;
+            runningExisting.AddRange(single.StationsToImport);
+        }
+
+        return new FavoritesImportPreview
+        {
+            SourceFormat = formats.Count == 0 ? "TXT" : string.Join(" / ", formats),
+            Categories = allCategories,
+            StationsToImport = allNew,
+            DuplicateStations = allDups,
+            ErrorMessages = allErrors,
+            DuplicateCount = allDups.Count,
+            InvalidUrlCount = invalidCount
+        };
+    }
+
     public static FavoritesImportPreview ParseImportContent(
         string content,
         string? fileName,
         IReadOnlyList<RadioStation> existingFavorites)
     {
-        var trimmed = (content ?? string.Empty).Trim();
+        var trimmed = (content ?? string.Empty).TrimStart('\uFEFF').Trim();
         var ext = Path.GetExtension(fileName ?? string.Empty).ToLowerInvariant();
+        var fallbackBaseName = DeriveFallbackNameFromFileName(fileName);
         var categories = new List<FavoriteCategory>();
         var rawCandidates = new List<RadioStation>();
+        var errors = new List<string>();
         var invalidCount = 0;
         string format;
 
-        if (ext == ".json" || trimmed.StartsWith("{") || trimmed.StartsWith("["))
+        if (string.IsNullOrWhiteSpace(trimmed))
         {
-            format = "JSON";
-            ParseJson(trimmed, categories, rawCandidates, ref invalidCount);
+            errors.Add($"Datoteka '{Path.GetFileName(fileName ?? string.Empty)}' je prazna.");
+            return new FavoritesImportPreview
+            {
+                SourceFormat = ext.TrimStart('.').ToUpperInvariant(),
+                ErrorMessages = errors
+            };
         }
-        else if (ext is ".m3u" or ".m3u8" || trimmed.StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase))
-        {
-            format = "M3U";
-            ParseM3u(trimmed, rawCandidates, ref invalidCount);
-        }
-        else if (ext == ".pls" || trimmed.StartsWith("[playlist]", StringComparison.OrdinalIgnoreCase))
+
+        // Content-signature-first detection prevents PLS/M3U inside .txt or extensionless files from being misclassified
+        if (trimmed.StartsWith("[playlist]", StringComparison.OrdinalIgnoreCase) ||
+            (trimmed.Contains("File1=", StringComparison.OrdinalIgnoreCase) &&
+             trimmed.Contains("NumberOfEntries=", StringComparison.OrdinalIgnoreCase)))
         {
             format = "PLS";
-            ParsePls(trimmed, rawCandidates, ref invalidCount);
+            ParsePls(trimmed, fallbackBaseName, rawCandidates, errors, ref invalidCount);
         }
-        else
+        else if (trimmed.StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase) ||
+                 trimmed.Contains("#EXTINF:", StringComparison.OrdinalIgnoreCase) ||
+                 ext is ".m3u" or ".m3u8")
+        {
+            format = "M3U";
+            ParseM3u(trimmed, fallbackBaseName, rawCandidates, ref invalidCount);
+        }
+        else if (ext == ".pls")
+        {
+            format = "PLS";
+            ParsePls(trimmed, fallbackBaseName, rawCandidates, errors, ref invalidCount);
+        }
+        else if (ext == ".json" || trimmed.StartsWith('{') || trimmed.StartsWith('['))
+        {
+            format = "JSON";
+            try
+            {
+                ParseJson(trimmed, categories, rawCandidates, ref invalidCount);
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"Neispravan JSON format: {ex.Message}");
+                invalidCount++;
+            }
+        }
+        else if (ext == ".csv" || LooksLikeCsv(trimmed))
         {
             format = "CSV";
             ParseCsv(trimmed, rawCandidates, ref invalidCount);
         }
+        else
+        {
+            format = "TXT";
+            ParseTxt(trimmed, fallbackBaseName, rawCandidates, errors, ref invalidCount);
+        }
 
-        // Deduplicate against existing favorites and within the imported batch itself
+        // Deduplicate against existing stations/favorites and within the imported batch itself
         var existingUuids = new HashSet<string>(
             existingFavorites.Select(f => f.StationUuid).Where(u => !string.IsNullOrWhiteSpace(u)),
             StringComparer.OrdinalIgnoreCase);
@@ -150,7 +267,7 @@ public sealed class FavoritesTransferService
             StringComparer.OrdinalIgnoreCase);
 
         var accepted = new List<RadioStation>();
-        var dupCount = 0;
+        var duplicates = new List<RadioStation>();
 
         foreach (var candidate in rawCandidates)
         {
@@ -165,7 +282,7 @@ public sealed class FavoritesTransferService
             if ((!string.IsNullOrWhiteSpace(candidate.StationUuid) && existingUuids.Contains(candidate.StationUuid)) ||
                 (!string.IsNullOrWhiteSpace(normUrl) && existingUrls.Contains(normUrl)))
             {
-                dupCount++;
+                duplicates.Add(candidate);
                 continue;
             }
 
@@ -184,9 +301,19 @@ public sealed class FavoritesTransferService
             SourceFormat = format,
             Categories = categories,
             StationsToImport = accepted,
-            DuplicateCount = dupCount,
+            DuplicateStations = duplicates,
+            ErrorMessages = errors,
+            DuplicateCount = duplicates.Count,
             InvalidUrlCount = invalidCount
         };
+    }
+
+    private static bool LooksLikeCsv(string trimmed)
+    {
+        var firstLine = trimmed.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? string.Empty;
+        return (firstLine.Contains(',') || firstLine.Contains(';')) &&
+               (firstLine.Contains("url") || firstLine.Contains("stream")) &&
+               (firstLine.Contains("name") || firstLine.Contains("naziv") || firstLine.Contains("station") || firstLine.Contains("title"));
     }
 
     private static void ParseJson(
@@ -396,10 +523,11 @@ public sealed class FavoritesTransferService
         }
     }
 
-    private static void ParseM3u(string content, List<RadioStation> stations, ref int invalidCount)
+    private static void ParseM3u(string content, string fallbackBaseName, List<RadioStation> stations, ref int invalidCount)
     {
         var lines = content.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries);
         string? pendingName = null;
+        var parsed = new List<RadioStation>();
         foreach (var raw in lines)
         {
             var line = raw.Trim();
@@ -422,27 +550,34 @@ public sealed class FavoritesTransferService
 
             var name = !string.IsNullOrWhiteSpace(pendingName)
                 ? pendingName
-                : (Uri.TryCreate(line, UriKind.Absolute, out var u) ? u.Host : line);
-            stations.Add(new RadioStation
+                : DeriveNameFromUrl(line);
+            parsed.Add(new RadioStation
             {
                 StationUuid = GenerateDeterministicUuid(RadioBrowserApiService.NormalizeStreamUrlKey(line), name),
                 Name = name,
                 Url = line,
                 UrlResolved = line,
+                IsHls = line.Split('?')[0].EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase),
                 FavoriteCategoryId = "default",
                 IsFavorite = true
             });
             pendingName = null;
         }
+        if (parsed.Count == 1 && !string.IsNullOrWhiteSpace(fallbackBaseName) && string.IsNullOrWhiteSpace(parsed[0].Name))
+        {
+            parsed[0].Name = fallbackBaseName;
+        }
+        stations.AddRange(parsed);
     }
 
-    private static void ParsePls(string content, List<RadioStation> stations, ref int invalidCount)
+    private static void ParsePls(string content, string fallbackBaseName, List<RadioStation> stations, List<string> errors, ref int invalidCount)
     {
         var files = new Dictionary<int, string>();
         var titles = new Dictionary<int, string>();
         foreach (var raw in content.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries))
         {
             var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('[') || line.StartsWith(';') || line.StartsWith('#')) continue;
             var eq = line.IndexOf('=');
             if (eq <= 0) continue;
             var key = line[..eq].Trim();
@@ -453,26 +588,228 @@ public sealed class FavoritesTransferService
                 titles[ti] = val;
         }
 
+        if (files.Count == 0)
+        {
+            errors.Add("PLS datoteka ne sadrži nijednu File1=... stavku sa stream URL adresom.");
+            return;
+        }
+
         foreach (var kv in files.OrderBy(k => k.Key))
         {
             if (!RadioBrowserApiService.IsValidStreamUrl(kv.Value))
             {
+                errors.Add($"Neispravan URL u PLS stavci File{kv.Key}: {kv.Value}");
                 invalidCount++;
                 continue;
             }
-            var name = titles.TryGetValue(kv.Key, out var t) && !string.IsNullOrWhiteSpace(t)
-                ? t
-                : (Uri.TryCreate(kv.Value, UriKind.Absolute, out var u) ? u.Host : kv.Value);
+            var rawTitle = titles.TryGetValue(kv.Key, out var t) ? t.Trim() : string.Empty;
+            var name = !string.IsNullOrWhiteSpace(rawTitle)
+                ? rawTitle
+                : (files.Count == 1 && !string.IsNullOrWhiteSpace(fallbackBaseName)
+                    ? fallbackBaseName
+                    : DeriveNameFromUrl(kv.Value));
             stations.Add(new RadioStation
             {
                 StationUuid = GenerateDeterministicUuid(RadioBrowserApiService.NormalizeStreamUrlKey(kv.Value), name),
                 Name = name,
                 Url = kv.Value,
                 UrlResolved = kv.Value,
+                IsHls = kv.Value.Split('?')[0].EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase),
                 FavoriteCategoryId = "default",
                 IsFavorite = true
             });
         }
+    }
+
+    private static void ParseTxt(string content, string fallbackBaseName, List<RadioStation> stations, List<string> errors, ref int invalidCount)
+    {
+        var parsed = new List<RadioStation>();
+        var pendingLabel = string.Empty;
+        var pendingCountry = string.Empty;
+        var pendingCity = string.Empty;
+        var pendingGenre = string.Empty;
+        var blankLinesSinceLabel = 0;
+
+        var lines = content.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+        for (var lineIdx = 0; lineIdx < lines.Length; lineIdx++)
+        {
+            var line = lines[lineIdx].Trim();
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                blankLinesSinceLabel++;
+                if (blankLinesSinceLabel >= 2)
+                {
+                    pendingLabel = string.Empty;
+                    pendingCountry = string.Empty;
+                    pendingCity = string.Empty;
+                    pendingGenre = string.Empty;
+                }
+                continue;
+            }
+            if (line.StartsWith('#') || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith(';'))
+                continue;
+
+            var matches = InlineUrlRegex.Matches(line);
+            if (matches.Count > 0)
+            {
+                foreach (System.Text.RegularExpressions.Match urlMatch in matches)
+                {
+                    var url = urlMatch.Groups[1].Value.Trim().TrimEnd(',', '"', '\'', ')', ']', '>', ';');
+                    if (!RadioBrowserApiService.IsValidStreamUrl(url))
+                    {
+                        errors.Add($"Linija {lineIdx + 1}: neispravna URL adresa '{url}'.");
+                        invalidCount++;
+                        continue;
+                    }
+
+                    var prefix = line[..urlMatch.Index].Trim().TrimEnd(':', '-', '|', '–', '—', '=', '\t', ',').Trim();
+                    var suffix = line[(urlMatch.Index + urlMatch.Length)..].Trim().TrimStart(':', '-', '|', '–', '—', '=', '\t', ',').Trim();
+
+                    if (IsGenericUrlKey(prefix)) prefix = string.Empty;
+
+                    var entryCountry = pendingCountry;
+                    var entryCity = pendingCity;
+                    var entryGenre = pendingGenre;
+                    var trailingName = string.Empty;
+
+                    if (!string.IsNullOrWhiteSpace(suffix) && matches.Count == 1)
+                    {
+                        var extraParts = suffix.Split(['|', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                        if (string.IsNullOrWhiteSpace(prefix) && string.IsNullOrWhiteSpace(pendingLabel) && extraParts.Length > 0)
+                        {
+                            trailingName = extraParts[0];
+                            if (extraParts.Length >= 2) entryCountry = extraParts[1];
+                            if (extraParts.Length >= 3) entryCity = extraParts[2];
+                            if (extraParts.Length >= 4) entryGenre = extraParts[3];
+                        }
+                        else if (extraParts.Length > 0)
+                        {
+                            if (string.IsNullOrWhiteSpace(entryCountry)) entryCountry = extraParts[0];
+                            if (extraParts.Length >= 2 && string.IsNullOrWhiteSpace(entryCity)) entryCity = extraParts[1];
+                            if (extraParts.Length >= 3 && string.IsNullOrWhiteSpace(entryGenre)) entryGenre = extraParts[2];
+                        }
+                    }
+
+                    var chosenName = !string.IsNullOrWhiteSpace(prefix) && matches.Count == 1
+                        ? prefix
+                        : (!string.IsNullOrWhiteSpace(pendingLabel) && matches.Count == 1
+                            ? pendingLabel
+                            : trailingName);
+
+                    parsed.Add(new RadioStation
+                    {
+                        Name = chosenName,
+                        Url = url,
+                        UrlResolved = url,
+                        Country = entryCountry,
+                        City = entryCity,
+                        Tags = entryGenre,
+                        IsHls = url.Split('?')[0].EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase),
+                        FavoriteCategoryId = "default",
+                        IsFavorite = true
+                    });
+                }
+
+                pendingLabel = string.Empty;
+                pendingCountry = string.Empty;
+                pendingCity = string.Empty;
+                pendingGenre = string.Empty;
+                blankLinesSinceLabel = 0;
+            }
+            else
+            {
+                // Detect broken/invalid URL attempt (e.g. "ftp://..." or "www.example.rs/stream")
+                if (line.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("rtsp://", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("mms://", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add($"Linija {lineIdx + 1}: nepodržan protokol '{line}'.");
+                    invalidCount++;
+                    continue;
+                }
+
+                var colonIdx = line.IndexOf(':');
+                var eqIdx = line.IndexOf('=');
+                var sepIdx = colonIdx > 0 && (eqIdx < 0 || colonIdx < eqIdx) ? colonIdx : (eqIdx > 0 ? eqIdx : -1);
+                if (sepIdx is >= 1 and <= 20)
+                {
+                    var key = line[..sepIdx].Trim().ToLowerInvariant();
+                    var val = line[(sepIdx + 1)..].Trim();
+                    switch (key)
+                    {
+                        case "name" or "naziv" or "station" or "stanica" or "title" or "radio":
+                            if (!string.IsNullOrWhiteSpace(val)) pendingLabel = val;
+                            blankLinesSinceLabel = 0;
+                            continue;
+                        case "country" or "drzava" or "država":
+                            pendingCountry = val;
+                            blankLinesSinceLabel = 0;
+                            continue;
+                        case "city" or "grad":
+                            pendingCity = val;
+                            blankLinesSinceLabel = 0;
+                            continue;
+                        case "genre" or "zanr" or "žanr" or "tags" or "category" or "kategorija":
+                            pendingGenre = val;
+                            blankLinesSinceLabel = 0;
+                            continue;
+                    }
+                }
+
+                pendingLabel = line.TrimEnd(':', '-', '|', '=').Trim();
+                blankLinesSinceLabel = 0;
+            }
+        }
+
+        for (var i = 0; i < parsed.Count; i++)
+        {
+            var st = parsed[i];
+            if (string.IsNullOrWhiteSpace(st.Name))
+            {
+                st.Name = parsed.Count == 1 && !string.IsNullOrWhiteSpace(fallbackBaseName)
+                    ? fallbackBaseName
+                    : DeriveNameFromUrl(st.Url);
+            }
+            st.StationUuid = GenerateDeterministicUuid(RadioBrowserApiService.NormalizeStreamUrlKey(st.Url), st.Name);
+            stations.Add(st);
+        }
+    }
+
+    private static bool IsGenericUrlKey(string text)
+    {
+        var lower = text.Trim().ToLowerInvariant();
+        return lower is "url" or "stream" or "strim" or "link" or "stream_url" or "stream url" or "adresa" or "address" or "file" or "file1";
+    }
+
+    private static string DeriveFallbackNameFromFileName(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return string.Empty;
+        var baseName = Path.GetFileNameWithoutExtension(fileName).Trim();
+        if (string.IsNullOrWhiteSpace(baseName)) return string.Empty;
+        var lower = baseName.ToLowerInvariant();
+        if (lower.StartsWith("linkovi", StringComparison.Ordinal) ||
+            lower.StartsWith("playlist", StringComparison.Ordinal) ||
+            lower.StartsWith("stations", StringComparison.Ordinal) ||
+            lower is "listen" or "stream" or "radio" or "favorites" or "omiljene" or "export" or "import")
+        {
+            return string.Empty;
+        }
+        return baseName;
+    }
+
+    private static string DeriveNameFromUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
+        var seg = uri.AbsolutePath.TrimEnd('/').Split('/').LastOrDefault() ?? string.Empty;
+        var dot = seg.LastIndexOf('.');
+        if (dot > 0) seg = seg[..dot];
+        seg = seg.Replace('_', ' ').Replace('-', ' ').Trim();
+        if (seg.Length >= 3 && !seg.All(c => char.IsDigit(c) || c == ';'))
+        {
+            return string.Join(' ', seg.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => char.ToUpperInvariant(w[0]) + (w.Length > 1 ? w[1..] : string.Empty)));
+        }
+        return uri.Host;
     }
 
     private static char DetectCsvDelimiter(string headerLine)

@@ -63,7 +63,9 @@ public sealed class RadioPlayerService : IDisposable
     private long _playbackSessionId;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _bridgedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _hlsBridgeFailedUrls = new(StringComparer.OrdinalIgnoreCase);
     private bool _useBridgeForActiveUrl;
+    private bool _useHlsBridgeForActiveUrl;
     private string _activeTransportMode = "Direct";
     private int _activeCachingMs = 2500;
     private bool _userStopped;
@@ -311,11 +313,13 @@ public sealed class RadioPlayerService : IDisposable
             _userPausedLiveStream = false;
             ResetSessionDiagnostics();
             _useBridgeForActiveUrl = false;
+            _useHlsBridgeForActiveUrl = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
             _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { primaryUrl };
             _bridgedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _hlsBridgeFailedUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             CurrentStation = station;
             ActiveResolvedStreamUrl = primaryUrl;
             _accumulatedElapsed = TimeSpan.Zero;
@@ -325,7 +329,7 @@ public sealed class RadioPlayerService : IDisposable
 
             RaiseState(PlaybackStatus.Connecting, station, "Status_Connecting");
 
-            var playableUrl = await ResolvePlayableStreamUrlAsync(primaryUrl, opCt);
+            var playableUrl = SanitizeStreamUrl(await ResolvePlayableStreamUrlAsync(primaryUrl, opCt));
             if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped || _disposed || opCt.IsCancellationRequested)
                 return;
 
@@ -336,7 +340,8 @@ public sealed class RadioPlayerService : IDisposable
                 _log.Info($"Resolved stream URL for '{station.Name}': {primaryUrl} -> {playableUrl}");
             }
 
-            await StartMediaInternalAsync(playableUrl, opCt, station.Codec);
+            var mediaUrlToPlay = PrepareMediaTargetUrl(playableUrl, sessionId);
+            await StartMediaInternalAsync(mediaUrlToPlay, opCt, station.Codec);
             StartConnectWatchdog(sessionId, station);
         }
         catch (OperationCanceledException)
@@ -567,6 +572,7 @@ public sealed class RadioPlayerService : IDisposable
             _userPausedLiveStream = false;
             ResetSessionDiagnostics();
             _useBridgeForActiveUrl = false;
+            _useHlsBridgeForActiveUrl = false;
             _isLocalFile = false;
             CurrentLocalFilePath = null;
             _accumulatedElapsed = TimeSpan.Zero;
@@ -745,13 +751,51 @@ public sealed class RadioPlayerService : IDisposable
         return pageUrl;
     }
 
+    /// <summary>
+    /// Cleans up common catalog URL defects at playback time:
+    /// - Unescapes accidental literal "\u0026" or "&amp;" query separators
+    /// - Strips disruptive StreamTheWorld "burst-time=" parameters that cause 15s initial TCP bursts
+    ///   followed by abrupt rate throttling in LibVLC 3.0.x
+    /// </summary>
+    public static string SanitizeStreamUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return url;
+        var clean = url.Trim()
+            .Replace(@"\u0026", "&", StringComparison.OrdinalIgnoreCase)
+            .Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
+
+        if (clean.Contains("burst-time=", StringComparison.OrdinalIgnoreCase))
+        {
+            clean = System.Text.RegularExpressions.Regex.Replace(
+                clean,
+                @"([?&])burst-time=\d+&?",
+                m => m.Groups[1].Value == "?" ? "?" : "",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            clean = clean.TrimEnd('?', '&');
+        }
+        return clean;
+    }
+
+    private string PrepareMediaTargetUrl(string playableUrl, long sessionId)
+    {
+        if (IsHlsStreamUrl(playableUrl) &&
+            !_streamProxy.IsBridgeUrl(playableUrl) &&
+            !_hlsBridgeFailedUrls.Contains(playableUrl))
+        {
+            _useHlsBridgeForActiveUrl = true;
+            return _streamProxy.CreateHlsBridgeUrl(playableUrl, sessionId);
+        }
+        _useHlsBridgeForActiveUrl = false;
+        return playableUrl;
+    }
+
     private static string GetBestInitialUrl(RadioStation station)
     {
         if (RadioBrowserApiService.IsValidStreamUrl(station.UrlResolved))
-            return station.UrlResolved.Trim();
+            return SanitizeStreamUrl(station.UrlResolved);
         if (RadioBrowserApiService.IsValidStreamUrl(station.Url))
-            return station.Url.Trim();
-        return station.EffectiveStreamUrl?.Trim() ?? string.Empty;
+            return SanitizeStreamUrl(station.Url);
+        return SanitizeStreamUrl(station.EffectiveStreamUrl ?? string.Empty);
     }
 
     private static bool IsNetworkAvailableSafe(string url)
@@ -796,9 +840,17 @@ public sealed class RadioPlayerService : IDisposable
             DisposeCurrentMedia();
 
             var isHls = IsHlsStreamUrl(streamUrl);
+            var isHlsBridge = _streamProxy.IsHlsBridgeUrl(streamUrl);
             var isBridge = _streamProxy.IsBridgeUrl(streamUrl);
-            var cachingMs = GetRecommendedCachingMs(streamUrl, codecHint ?? CurrentStation?.Codec);
-            _activeTransportMode = isBridge ? "LocalBridge" : (isHls ? "HLS" : "Direct");
+            var effectiveCodec = codecHint ?? CurrentStation?.Codec ?? string.Empty;
+            var isAacLike = isHlsBridge ||
+                            effectiveCodec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ||
+                            streamUrl.Contains(".aac", StringComparison.OrdinalIgnoreCase) ||
+                            streamUrl.Contains(".m4a", StringComparison.OrdinalIgnoreCase);
+            var cachingMs = isHlsBridge
+                ? 3000
+                : GetRecommendedCachingMs(streamUrl, effectiveCodec);
+            _activeTransportMode = isHlsBridge ? "HlsBridge" : (isBridge ? "LocalBridge" : (isHls ? "HLS" : "Direct"));
             _activeCachingMs = cachingMs;
             _hasCompletedInitialBufferingInSession = false;
             _hasAppliedPostPlayForSession = false;
@@ -812,9 +864,15 @@ public sealed class RadioPlayerService : IDisposable
             media.AddOption(":http-reconnect");
             media.AddOption($":http-user-agent={StreamUserAgent}");
             media.AddOption(":http-forward-cookies");
+            if (isAacLike)
+            {
+                // Prefer FFmpeg avcodec over legacy faad for HE-AAC/AAC+ SBR & HLS ADTS streams
+                // to avoid mid-stream sample-rate renegotiation dropouts in WASAPI.
+                media.AddOption(":codec=avcodec,any");
+            }
             if (isHls)
             {
-                media.AddOption(":adaptive-logic=rate");
+                media.AddOption(":adaptive-logic=highest");
             }
             _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
             media.MetaChanged += OnMediaMetaChanged;
@@ -822,10 +880,10 @@ public sealed class RadioPlayerService : IDisposable
 
             _mediaPlayer.Volume = Volume;
             _mediaPlayer.Mute = IsMuted;
-            // ApplyLive is now a strict no-op when EQ is disabled and balance is 0, preventing AOUT_RESTART_OUTPUT
+            // ApplyLive is a no-op when EQ was already configured via ConfigureMediaOptions or disabled with Balance=0
             _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
-            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, codec='{codecHint ?? CurrentStation?.Codec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, url='{streamUrl}'");
+            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, codec='{effectiveCodec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, url='{streamUrl}'");
 
             if (!_mediaPlayer.Play(media))
             {
@@ -945,18 +1003,18 @@ public sealed class RadioPlayerService : IDisposable
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
 
-        // Only perform an off-thread post-play WASAPI/EQ sync ONCE per session and ONLY when EQ is enabled
-        // or Balance != 0. Calling ApplyLive unconditionally on every Playing event caused redundant LibVLC
-        // UnsetEqualizer/SetChannel calls ("restart requested (7)"), triggering 140-950 ms audio dropouts!
+        // Only sync per-app WASAPI left/right balance post-play when Balance != 0.
+        // Equalizer is already attached cleanly via ConfigureMediaOptions before playback starts,
+        // avoiding any SetEqualizer()/SetChannel() AOUT_RESTART_OUTPUT dropouts on live streams.
         var eqSnapshot = _settings.Current.Equalizer.Clone();
-        if (!_hasAppliedPostPlayForSession && AudioEqualizerEngine.RequiresPostPlayApply(eqSnapshot))
+        if (!_hasAppliedPostPlayForSession && eqSnapshot.Balance != 0)
         {
             _hasAppliedPostPlayForSession = true;
             _ = Task.Run(async () =>
             {
                 await Task.Delay(250);
                 if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer, forceWasapiBalanceSync: true);
+                _eqEngine.SyncPostPlayWasapiBalanceOnly(_settings.Current.Equalizer);
             });
         }
     }
@@ -1175,11 +1233,36 @@ public sealed class RadioPlayerService : IDisposable
             return;
         }
 
+        // If HLS-to-audio bridge declined or failed before delivering audio (e.g. encrypted AES-128 or fMP4 HLS),
+        // seamlessly fall back to LibVLC's native adaptive HLS demuxer for this URL.
+        var deliveredRealAudio = HasDeliveredRealAudio();
+        var currentActiveUrl = ActiveResolvedStreamUrl;
+        if (_useHlsBridgeForActiveUrl &&
+            !deliveredRealAudio &&
+            !string.IsNullOrWhiteSpace(currentActiveUrl) &&
+            IsHlsStreamUrl(currentActiveUrl) &&
+            _hlsBridgeFailedUrls.Add(currentActiveUrl))
+        {
+            _useHlsBridgeForActiveUrl = false;
+            _log.Info($"HLS-to-audio bridge did not deliver audio for '{station.Name}'; falling back to native LibVLC HLS for {currentActiveUrl}");
+            RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting");
+            await _opLock.WaitAsync();
+            try
+            {
+                if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
+                await StartMediaInternalAsync(currentActiveUrl, CancellationToken.None, station.Codec);
+                StartConnectWatchdog(sessionId, station);
+            }
+            finally
+            {
+                _opLock.Release();
+            }
+            return;
+        }
+
         // General compatibility bridge: if LibVLC failed before delivering real audio on an HTTP/HTTPS non-HLS stream
         // (e.g. SHOUTcast v1 "ICY 200 OK" over HTTPS/TLS, SHOUTcast HTML status-page trap on "/", or GnuTLS incompatibility),
         // transparently relay via our local Schannel HTTP/ICY bridge so LibVLC receives clean HTTP/1.0 200 OK audio + live ICY metadata.
-        var deliveredRealAudio = HasDeliveredRealAudio();
-        var currentActiveUrl = ActiveResolvedStreamUrl;
         if (!deliveredRealAudio &&
             !string.IsNullOrWhiteSpace(currentActiveUrl) &&
             !_streamProxy.IsBridgeUrl(currentActiveUrl) &&
@@ -1226,7 +1309,7 @@ public sealed class RadioPlayerService : IDisposable
 
             try
             {
-                var resolvedFallback = await ResolvePlayableStreamUrlAsync(fallbackUrl, CancellationToken.None);
+                var resolvedFallback = SanitizeStreamUrl(await ResolvePlayableStreamUrlAsync(fallbackUrl, CancellationToken.None));
                 if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
 
                 await _opLock.WaitAsync();
@@ -1234,7 +1317,7 @@ public sealed class RadioPlayerService : IDisposable
                 {
                     if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
                     ActiveResolvedStreamUrl = resolvedFallback;
-                    await StartMediaInternalAsync(resolvedFallback, CancellationToken.None);
+                    await StartMediaInternalAsync(PrepareMediaTargetUrl(resolvedFallback, sessionId), CancellationToken.None, station.Codec);
                     StartConnectWatchdog(sessionId, station);
                 }
                 finally
@@ -1269,14 +1352,15 @@ public sealed class RadioPlayerService : IDisposable
                 if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
                 var initialUrl = GetBestInitialUrl(station);
-                var retryUrl = Uri.TryCreate(initialUrl, UriKind.Absolute, out var initUri) && IsMrtPlayLiveUrl(initUri)
-                    ? await ResolvePlayableStreamUrlAsync(initialUrl, token)
-                    : (ActiveResolvedStreamUrl ?? initialUrl);
+                var retryUrl = SanitizeStreamUrl(
+                    Uri.TryCreate(initialUrl, UriKind.Absolute, out var initUri) && IsMrtPlayLiveUrl(initUri)
+                        ? await ResolvePlayableStreamUrlAsync(initialUrl, token)
+                        : (ActiveResolvedStreamUrl ?? initialUrl));
                 if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
                 ActiveResolvedStreamUrl = retryUrl;
                 var targetMediaUrl = _useBridgeForActiveUrl && !IsHlsStreamUrl(retryUrl) && !_streamProxy.IsBridgeUrl(retryUrl)
                     ? _streamProxy.CreateBridgeUrl(retryUrl, sessionId)
-                    : retryUrl;
+                    : PrepareMediaTargetUrl(retryUrl, sessionId);
                 await _opLock.WaitAsync(token);
                 try
                 {
@@ -1306,11 +1390,12 @@ public sealed class RadioPlayerService : IDisposable
                     _reconnectAttempt = 0;
                     _hasReachedPlayingInSession = false;
                     _useBridgeForActiveUrl = false;
+                    _useHlsBridgeForActiveUrl = false;
                     CurrentStation = candidate;
                     _log.Info($"Switching to alternate stream for '{station.Name}': {candidateUrl}");
                     RaiseState(PlaybackStatus.Reconnecting, candidate, "Status_SwitchingAlternateStream");
 
-                    var resolvedAlt = await ResolvePlayableStreamUrlAsync(candidateUrl, token);
+                    var resolvedAlt = SanitizeStreamUrl(await ResolvePlayableStreamUrlAsync(candidateUrl, token));
                     if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
                     await _opLock.WaitAsync(token);
@@ -1318,7 +1403,7 @@ public sealed class RadioPlayerService : IDisposable
                     {
                         if (_userStopped || token.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
                         ActiveResolvedStreamUrl = resolvedAlt;
-                        await StartMediaInternalAsync(resolvedAlt, token, candidate.Codec);
+                        await StartMediaInternalAsync(PrepareMediaTargetUrl(resolvedAlt, sessionId), token, candidate.Codec);
                         StartConnectWatchdog(sessionId, candidate);
                     }
                     finally

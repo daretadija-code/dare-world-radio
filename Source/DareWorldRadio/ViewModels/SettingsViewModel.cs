@@ -44,7 +44,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly DatabaseService _db;
     private readonly LocalizationService _loc;
     private readonly AccessibilityService _a11y;
+    private readonly GitHubDownloadStatsService _downloadStatsService;
+    private readonly bool _ownsDownloadStatsService;
     private readonly int _initialDefaultVolume;
+    private bool _downloadStatsLoadedOnce;
 
     public LocalizationService Loc => _loc;
     public AccessibilityService AccessibilityService => _a11y;
@@ -189,13 +192,49 @@ public sealed partial class SettingsViewModel : ObservableObject
         ? _loc["Shortcut_SelectPrompt"]
         : _loc.Format("Shortcut_SelectedSummary", SelectedShortcutRow.DisplayName, SelectedShortcutRow.Gesture, SelectedShortcutRow.DefaultGesture);
 
-    public SettingsViewModel(MainViewModel main)
+    // Download & Update Statistics (Tab 14 — GitHub Releases across Windows + Android, cached locally)
+    public ObservableCollection<ReleaseDownloadInfo> StatsWindowsReleases { get; } = new();
+    public ObservableCollection<ReleaseDownloadInfo> StatsAndroidReleases { get; } = new();
+    public ObservableCollection<ReleaseDownloadInfo> StatsAllReleasesHistory { get; } = new();
+    public ObservableCollection<VersionPlatformComparisonRow> StatsVersionComparisons { get; } = new();
+    [ObservableProperty] private DownloadStatisticsSnapshot? _downloadStatsSnapshot;
+    [ObservableProperty] private bool _isLoadingDownloadStats;
+    [ObservableProperty] private string _downloadStatsStatusMessage = string.Empty;
+    public bool HasDownloadStatsStatus => !string.IsNullOrWhiteSpace(DownloadStatsStatusMessage);
+    public bool HasDownloadStatsData => DownloadStatsSnapshot is not null;
+
+    public string StatsTotalWindowsDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalWindowsDownloads:N0}";
+    public string StatsTotalAndroidDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalAndroidDownloads:N0}";
+    public string StatsTotalCombinedDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalCombinedDownloads:N0}";
+    public string StatsWinSetupDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsSetupDownloads:N0}";
+    public string StatsWinPortableDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsPortableDownloads:N0}";
+    public string StatsWinUpdateZipDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsUpdateZipDownloads:N0}";
+    public string StatsWinLatestDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : $"{DownloadStatsSnapshot.LatestWindowsVersion}: {DownloadStatsSnapshot.LatestWindowsDownloads:N0}";
+    public string StatsAndroidApkDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.AndroidApkDownloads:N0}";
+    public string StatsAndroidLatestDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : $"{DownloadStatsSnapshot.LatestAndroidVersion}: {DownloadStatsSnapshot.LatestAndroidDownloads:N0}";
+    public string StatsWinUpdatesDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : _loc.Format("Stats_UpdatesWindowsDetail", DownloadStatsSnapshot.WindowsUpdateZipDownloads, DownloadStatsSnapshot.WindowsUpdateReleasesDownloads);
+    public string StatsAndroidUpdatesDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : _loc.Format("Stats_UpdatesAndroidDetail", DownloadStatsSnapshot.AndroidUpdateReleasesDownloads);
+    public string StatsLastRefreshedDisplay => DownloadStatsSnapshot is null
+        ? _loc["Stats_NeverRefreshed"]
+        : DownloadStatsSnapshot.FetchedAtUtc.ToLocalTime().ToString("dd.MM.yyyy. HH:mm");
+
+    public SettingsViewModel(MainViewModel main, GitHubDownloadStatsService? downloadStatsService = null)
     {
         _main = main;
         _settingsService = main.SettingsService;
         _db = main.DatabaseService;
         _loc = main.Loc;
         _a11y = main.AccessibilityService;
+        _downloadStatsService = downloadStatsService ?? new GitHubDownloadStatsService(new AppPaths(), main.LogService);
+        _ownsDownloadStatsService = downloadStatsService is null;
         _initialDefaultVolume = _settingsService.Current.DefaultVolume;
 
         BuildOptions();
@@ -203,6 +242,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadFromSettings(_settingsService.Current.Clone());
         RefreshHelpTopics();
         RebuildVersionHistory();
+        ApplyCachedDownloadStatsPreview();
     }
 
     private void BuildSubmissionFilterOptions()
@@ -1133,5 +1173,132 @@ public sealed partial class SettingsViewModel : ObservableObject
             _a11y.Announce(msg);
         }
         catch { }
+    }
+
+    // ==================== TAB 14: DOWNLOAD & UPDATE STATISTICS ====================
+
+    partial void OnDownloadStatsStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasDownloadStatsStatus));
+
+    partial void OnDownloadStatsSnapshotChanged(DownloadStatisticsSnapshot? value)
+    {
+        OnPropertyChanged(nameof(HasDownloadStatsData));
+        OnPropertyChanged(nameof(StatsTotalWindowsDisplay));
+        OnPropertyChanged(nameof(StatsTotalAndroidDisplay));
+        OnPropertyChanged(nameof(StatsTotalCombinedDisplay));
+        OnPropertyChanged(nameof(StatsWinSetupDisplay));
+        OnPropertyChanged(nameof(StatsWinPortableDisplay));
+        OnPropertyChanged(nameof(StatsWinUpdateZipDisplay));
+        OnPropertyChanged(nameof(StatsWinLatestDisplay));
+        OnPropertyChanged(nameof(StatsAndroidApkDisplay));
+        OnPropertyChanged(nameof(StatsAndroidLatestDisplay));
+        OnPropertyChanged(nameof(StatsWinUpdatesDisplay));
+        OnPropertyChanged(nameof(StatsAndroidUpdatesDisplay));
+        OnPropertyChanged(nameof(StatsLastRefreshedDisplay));
+
+        StatsWindowsReleases.Clear();
+        StatsAndroidReleases.Clear();
+        StatsAllReleasesHistory.Clear();
+        StatsVersionComparisons.Clear();
+
+        if (value is null) return;
+        foreach (var r in value.WindowsReleases) StatsWindowsReleases.Add(r);
+        foreach (var r in value.AndroidReleases) StatsAndroidReleases.Add(r);
+        foreach (var r in value.AllReleasesHistory) StatsAllReleasesHistory.Add(r);
+        foreach (var c in value.VersionComparisons) StatsVersionComparisons.Add(c);
+    }
+
+    private void ApplyCachedDownloadStatsPreview()
+    {
+        var cached = _downloadStatsService.TryLoadCachedSnapshot();
+        if (cached is not null)
+        {
+            DownloadStatsSnapshot = cached;
+        }
+    }
+
+    public async Task EnsureDownloadStatsLoadedAsync()
+    {
+        if (_downloadStatsLoadedOnce || IsLoadingDownloadStats) return;
+        _downloadStatsLoadedOnce = true;
+        await LoadDownloadStatsInternalAsync(forceRefresh: false);
+    }
+
+    [RelayCommand]
+    public async Task RefreshDownloadStatsAsync()
+    {
+        if (IsLoadingDownloadStats) return;
+        _downloadStatsLoadedOnce = true;
+        await LoadDownloadStatsInternalAsync(forceRefresh: true);
+    }
+
+    private async Task LoadDownloadStatsInternalAsync(bool forceRefresh)
+    {
+        IsLoadingDownloadStats = true;
+        DownloadStatsStatusMessage = _loc["Stats_Loading"];
+        try
+        {
+            var result = await _downloadStatsService.LoadStatisticsAsync(forceRefresh);
+            if (result.Snapshot is not null)
+            {
+                DownloadStatsSnapshot = result.Snapshot;
+            }
+
+            if (result.GitHubUnavailableFallback && result.Snapshot is not null)
+            {
+                DownloadStatsStatusMessage = _loc.Format("Stats_OfflineCachedNotice", StatsLastRefreshedDisplay);
+            }
+            else if (result.GitHubUnavailableFallback)
+            {
+                DownloadStatsStatusMessage = _loc["Stats_UnavailableNoCache"];
+            }
+            else if (result.FromCache)
+            {
+                DownloadStatsStatusMessage = _loc.Format("Stats_LoadedFromCache", StatsLastRefreshedDisplay);
+            }
+            else
+            {
+                DownloadStatsStatusMessage = _loc.Format(
+                    "Stats_RefreshedSuccess",
+                    result.Snapshot?.TotalCombinedDownloads ?? 0,
+                    StatsLastRefreshedDisplay);
+            }
+
+            _a11y.Announce(DownloadStatsStatusMessage);
+        }
+        finally
+        {
+            IsLoadingDownloadStats = false;
+        }
+    }
+
+    [RelayCommand]
+    public void CopyDownloadStatsSummary()
+    {
+        if (DownloadStatsSnapshot is null) return;
+        var s = DownloadStatsSnapshot;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(_loc["Settings_Cat_DownloadStats"]);
+        sb.AppendLine($"{_loc["Stats_LastRefreshedLabel"]}: {StatsLastRefreshedDisplay}");
+        sb.AppendLine();
+        sb.AppendLine($"{_loc["Stats_TotalWindowsLabel"]}: {s.TotalWindowsDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_WinSetupLabel"]}: {s.WindowsSetupDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_WinPortableLabel"]}: {s.WindowsPortableDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_WinUpdateZipLabel"]}: {s.WindowsUpdateZipDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestWindowsVersion} ({s.LatestWindowsDownloads:N0})");
+        sb.AppendLine($"{_loc["Stats_TotalAndroidLabel"]}: {s.TotalAndroidDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_AndroidApkLabel"]}: {s.AndroidApkDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestAndroidVersion} ({s.LatestAndroidDownloads:N0})");
+        sb.AppendLine($"{_loc["Stats_TotalCombinedLabel"]}: {s.TotalCombinedDownloads:N0}");
+        sb.AppendLine();
+        sb.AppendLine(_loc["Stats_AccuracyDisclaimer"]);
+        CopyVersionTextToClipboard(sb.ToString());
+    }
+
+    public void Cleanup()
+    {
+        if (_ownsDownloadStatsService)
+        {
+            _downloadStatsService.Dispose();
+        }
     }
 }

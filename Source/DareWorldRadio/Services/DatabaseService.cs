@@ -112,6 +112,7 @@ public sealed class DatabaseService
                         source TEXT NOT NULL DEFAULT 'radio-browser.info',
                         added_at_utc TEXT NOT NULL DEFAULT '',
                         name_norm TEXT NOT NULL DEFAULT '',
+                        country_norm TEXT NOT NULL DEFAULT '',
                         city_norm TEXT NOT NULL DEFAULT '',
                         tags_norm TEXT NOT NULL DEFAULT '',
                         language_norm TEXT NOT NULL DEFAULT ''
@@ -206,6 +207,7 @@ public sealed class DatabaseService
                 EnsureColumnExists(conn, "stations", "source", "TEXT NOT NULL DEFAULT 'radio-browser.info'");
                 EnsureColumnExists(conn, "stations", "added_at_utc", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "name_norm", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "country_norm", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "city_norm", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "tags_norm", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "language_norm", "TEXT NOT NULL DEFAULT ''");
@@ -220,6 +222,7 @@ public sealed class DatabaseService
                 {
                     idxCmd.CommandText = """
                         CREATE INDEX IF NOT EXISTS idx_stations_name_norm ON stations(name_norm);
+                        CREATE INDEX IF NOT EXISTS idx_stations_country_norm ON stations(country_norm);
                         CREATE INDEX IF NOT EXISTS idx_stations_city_norm ON stations(city_norm);
                         CREATE INDEX IF NOT EXISTS idx_stations_added_at ON stations(added_at_utc DESC);
                         CREATE INDEX IF NOT EXISTS idx_stations_source ON stations(source);
@@ -504,7 +507,10 @@ public sealed class DatabaseService
             sel.CommandText = """
                 SELECT station_uuid, name, country_code, country, city, state, continent, tags, language, codec
                 FROM stations
-                WHERE name_norm = '' AND name <> '';
+                WHERE (name <> '' AND name_norm = '')
+                   OR (city <> '' AND city_norm = '')
+                   OR (country <> '' AND country_norm = '')
+                   OR (name <> '' AND search_blob = '');
                 """;
             using var reader = sel.ExecuteReader();
             while (reader.Read())
@@ -531,6 +537,7 @@ public sealed class DatabaseService
         upd.CommandText = """
             UPDATE stations
             SET name_norm = $nn,
+                country_norm = $ctrn,
                 city_norm = $cn,
                 tags_norm = $tn,
                 language_norm = $ln,
@@ -538,6 +545,7 @@ public sealed class DatabaseService
             WHERE station_uuid = $uuid;
             """;
         var pNn = upd.Parameters.Add("$nn", SqliteType.Text);
+        var pCtrn = upd.Parameters.Add("$ctrn", SqliteType.Text);
         var pCn = upd.Parameters.Add("$cn", SqliteType.Text);
         var pTn = upd.Parameters.Add("$tn", SqliteType.Text);
         var pLn = upd.Parameters.Add("$ln", SqliteType.Text);
@@ -547,7 +555,8 @@ public sealed class DatabaseService
         foreach (var row in pending)
         {
             pNn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Name);
-            pCn.Value = CountryLocalizationService.NormalizeSearchFieldText($"{row.City} {row.State}");
+            pCtrn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Country);
+            pCn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.City);
             pTn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Tags);
             pLn.Value = CountryLocalizationService.NormalizeSearchFieldText(row.Language);
             pBlob.Value = CountryLocalizationService.BuildSearchBlob(
@@ -562,19 +571,28 @@ public sealed class DatabaseService
     {
         try
         {
-            bool ftsExists;
+            string? ftsSql = null;
             using (var chk = conn.CreateCommand())
             {
-                chk.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'stations_fts';";
-                ftsExists = Convert.ToInt32(chk.ExecuteScalar()) > 0;
+                chk.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'stations_fts';";
+                ftsSql = chk.ExecuteScalar() as string;
             }
 
-            if (!ftsExists)
+            var needsRecreate = string.IsNullOrWhiteSpace(ftsSql) ||
+                                !ftsSql.Contains("country_norm", StringComparison.OrdinalIgnoreCase) ||
+                                !ftsSql.Contains("search_blob", StringComparison.OrdinalIgnoreCase);
+
+            if (needsRecreate)
             {
                 using var createCmd = conn.CreateCommand();
                 createCmd.CommandText = """
+                    DROP TRIGGER IF EXISTS stations_ai;
+                    DROP TRIGGER IF EXISTS stations_ad;
+                    DROP TRIGGER IF EXISTS stations_au;
+                    DROP TABLE IF EXISTS stations_fts;
                     CREATE VIRTUAL TABLE stations_fts USING fts5(
                         name_norm,
+                        country_norm,
                         city_norm,
                         tags_norm,
                         language_norm,
@@ -608,18 +626,18 @@ public sealed class DatabaseService
             using var trigCmd = conn.CreateCommand();
             trigCmd.CommandText = """
                 CREATE TRIGGER IF NOT EXISTS stations_ai AFTER INSERT ON stations BEGIN
-                    INSERT INTO stations_fts(rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
-                    VALUES (new.rowid, new.name_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
+                    INSERT INTO stations_fts(rowid, name_norm, country_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES (new.rowid, new.name_norm, new.country_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
                 END;
                 CREATE TRIGGER IF NOT EXISTS stations_ad AFTER DELETE ON stations BEGIN
-                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
-                    VALUES ('delete', old.rowid, old.name_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
+                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, country_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES ('delete', old.rowid, old.name_norm, old.country_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
                 END;
-                CREATE TRIGGER IF NOT EXISTS stations_au AFTER UPDATE OF name_norm, city_norm, tags_norm, language_norm, search_blob ON stations BEGIN
-                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
-                    VALUES ('delete', old.rowid, old.name_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
-                    INSERT INTO stations_fts(rowid, name_norm, city_norm, tags_norm, language_norm, search_blob)
-                    VALUES (new.rowid, new.name_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
+                CREATE TRIGGER IF NOT EXISTS stations_au AFTER UPDATE OF name_norm, country_norm, city_norm, tags_norm, language_norm, search_blob ON stations BEGIN
+                    INSERT INTO stations_fts(stations_fts, rowid, name_norm, country_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES ('delete', old.rowid, old.name_norm, old.country_norm, old.city_norm, old.tags_norm, old.language_norm, old.search_blob);
+                    INSERT INTO stations_fts(rowid, name_norm, country_norm, city_norm, tags_norm, language_norm, search_blob)
+                    VALUES (new.rowid, new.name_norm, new.country_norm, new.city_norm, new.tags_norm, new.language_norm, new.search_blob);
                 END;
                 """;
             trigCmd.ExecuteNonQuery();
@@ -737,6 +755,7 @@ public sealed class DatabaseService
         string? columnPrefix = field switch
         {
             SearchField.Name => "name_norm:",
+            SearchField.Country => "country_norm:",
             SearchField.City => "city_norm:",
             SearchField.Genre => "tags_norm:",
             SearchField.Language => "language_norm:",
@@ -1086,9 +1105,11 @@ public sealed class DatabaseService
 
             if (!string.IsNullOrWhiteSpace(query.City))
             {
-                baseWhereClauses.Add("(LOWER(s.city) = LOWER($city) OR s.city_norm = $cityNormFilter)");
+                var normCityFilter = CountryLocalizationService.NormalizeSearchFieldText(query.City);
+                baseWhereClauses.Add("(LOWER(s.city) = LOWER($city) OR s.city_norm = $cityNormFilter OR s.city_norm LIKE $cityNormPrefix)");
                 baseParameters.Add(("$city", query.City.Trim()));
-                baseParameters.Add(("$cityNormFilter", CountryLocalizationService.NormalizeSearchFieldText(query.City)));
+                baseParameters.Add(("$cityNormFilter", normCityFilter));
+                baseParameters.Add(("$cityNormPrefix", $"{normCityFilter} %"));
             }
 
             if (!string.IsNullOrWhiteSpace(query.Language))
@@ -1155,6 +1176,7 @@ public sealed class DatabaseService
                         case SearchField.Country:
                             subClauses.Add($"LOWER(s.country) LIKE {pRaw}");
                             subClauses.Add($"LOWER(s.country) LIKE {pNorm}");
+                            subClauses.Add($"s.country_norm LIKE {pNorm}");
                             if (matchingCodes.Count > 0)
                             {
                                 var codeParams = new List<string>(matchingCodes.Count);
@@ -1201,12 +1223,15 @@ public sealed class DatabaseService
                         default:
                             subClauses.Add($"s.search_blob LIKE {pNorm}");
                             subClauses.Add($"s.name_norm LIKE {pNorm}");
+                            subClauses.Add($"s.city_norm LIKE {pNorm}");
+                            subClauses.Add($"s.country_norm LIKE {pNorm}");
                             subClauses.Add($"s.name_lower LIKE {pRaw}");
                             for (var vIdx = 1; vIdx < diacriticVariants.Count; vIdx++)
                             {
                                 var vp = $"$qv{i}_{vIdx}";
                                 subClauses.Add($"s.search_blob LIKE {vp}");
                                 subClauses.Add($"s.name_norm LIKE {vp}");
+                                subClauses.Add($"s.city_norm LIKE {vp}");
                                 targetParams.Add((vp, $"%{diacriticVariants[vIdx]}%"));
                             }
                             if (matchingCodes.Count > 0)
@@ -1244,7 +1269,10 @@ public sealed class DatabaseService
 
             if (hasSearch)
             {
-                var ftsQuery = TryBuildFts5Query(query.SearchField, normalizedTerms);
+                var anyCountryAlias = query.SearchField == SearchField.Country ||
+                                      (query.SearchField == SearchField.All &&
+                                       CountryLocalizationService.FindExactMatchingCountryCodes(query.SearchText!).Count > 0);
+                var ftsQuery = anyCountryAlias ? null : TryBuildFts5Query(query.SearchField, normalizedTerms);
                 if (!string.IsNullOrEmpty(ftsQuery))
                 {
                     var ftsWhere = new List<string>(baseWhereClauses)
@@ -1289,7 +1317,7 @@ public sealed class DatabaseService
                 StationSortBy.Listeners => "ORDER BY s.click_count DESC, s.votes DESC, s.name_lower ASC",
                 StationSortBy.RecentlyAdded => "ORDER BY s.added_at_utc DESC, s.last_change_time DESC, s.click_count DESC",
                 _ when hasSearch && !string.IsNullOrEmpty(normalizedFullQuery) =>
-                    "ORDER BY CASE WHEN s.name_norm = $relExact THEN 0 WHEN s.name_norm LIKE $relPrefix THEN 1 WHEN s.name_norm LIKE $relContains THEN 2 WHEN s.city_norm LIKE $relPrefix THEN 3 ELSE 4 END ASC, s.votes DESC, s.click_count DESC, s.name_lower ASC",
+                    "ORDER BY CASE WHEN s.name_norm = $relExact THEN 0 WHEN s.city_norm = $relExact THEN 1 WHEN s.name_norm LIKE $relPrefix THEN 2 WHEN s.city_norm LIKE $relPrefix THEN 3 WHEN s.name_norm LIKE $relContains THEN 4 WHEN s.city_norm LIKE $relContains THEN 5 ELSE 6 END ASC, s.votes DESC, s.click_count DESC, s.name_lower ASC",
                 _ => "ORDER BY s.votes DESC, s.click_count DESC, s.name_lower ASC"
             };
 
@@ -1847,17 +1875,37 @@ public sealed class DatabaseService
             _citiesCache[cacheKey] = rawRows;
         }
 
-        var list = new List<FacetCount>(rawRows.Count);
+        var merged = new Dictionary<string, (string BestKey, string DisplayName, int Count)>(StringComparer.OrdinalIgnoreCase);
         foreach (var (rawCity, cnt) in rawRows)
         {
-            list.Add(new FacetCount
+            var display = CountryLocalizationService.GetLocalizedCityName(rawCity);
+            var normKey = CountryLocalizationService.NormalizeSearchFieldText(display);
+            if (string.IsNullOrWhiteSpace(normKey)) continue;
+            if (merged.TryGetValue(normKey, out var existing))
             {
-                Key = rawCity,
-                DisplayName = CountryLocalizationService.GetLocalizedCityName(rawCity),
-                Count = cnt
-            });
+                // Prefer display name containing diacritics or higher station count
+                var preferNew = display.Any(c => c > 127) && !existing.DisplayName.Any(c => c > 127);
+                merged[normKey] = (
+                    preferNew ? rawCity : existing.BestKey,
+                    preferNew ? display : existing.DisplayName,
+                    existing.Count + cnt);
+            }
+            else
+            {
+                merged[normKey] = (rawCity, display, cnt);
+            }
         }
-        return list;
+
+        return merged.Values
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => new FacetCount
+            {
+                Key = x.BestKey,
+                DisplayName = x.DisplayName,
+                Count = x.Count
+            })
+            .ToList();
     }
 
     public async Task<List<FacetCount>> GetLanguagesAsync(int limit = 250, CancellationToken ct = default)

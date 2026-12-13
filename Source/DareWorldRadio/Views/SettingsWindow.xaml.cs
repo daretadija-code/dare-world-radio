@@ -75,7 +75,14 @@ public partial class SettingsWindow : Window
 
         _vm.OpenSubmitStationRequested += (_, _) =>
         {
-            var dlg = new SubmitStationWindow(_vm.Loc, _vm.AccessibilityService, mainViewModel.LogService)
+            var dlg = new SubmitStationWindow(
+                _vm.Loc,
+                _vm.AccessibilityService,
+                mainViewModel.LogService,
+                mainViewModel.DatabaseService,
+                mainViewModel.PlayerService,
+                mainViewModel.SettingsService.Current.ReportRelayUrl,
+                mainViewModel.GetOrCreateAdminService().VerifiedAdminToken)
             {
                 Owner = this
             };
@@ -148,6 +155,10 @@ public partial class SettingsWindow : Window
             {
                 _ = _vm.RefreshSubmissionsAsync();
             }
+            else if (ReferenceEquals(selectedTab, TabDownloadStats))
+            {
+                _ = _vm.EnsureDownloadStatsLoadedAsync();
+            }
         }
     }
 
@@ -165,6 +176,7 @@ public partial class SettingsWindow : Window
     private void Window_Closed(object? sender, EventArgs e)
     {
         _vm.AccessibilityService.PopModalLiveRegions(SettingsLivePoliteText, SettingsLiveAssertiveText);
+        _vm.Cleanup();
     }
 
     /// <summary>

@@ -125,7 +125,7 @@ export default {
         Authorization: `Bearer ${env.GITHUB_TOKEN}`,
         Accept: "application/vnd.github+json",
         "Content-Type": "application/json",
-        "User-Agent": "DareWorldRadio-ReportRelay/3.7.0",
+        "User-Agent": "DareWorldRadio-ReportRelay/3.8.0",
       },
       body: JSON.stringify({
         title: `[Problem] ${stationName} (${problemType})`,
@@ -155,7 +155,7 @@ export default {
           body: JSON.stringify({
             from: env.MAIL_FROM || "Dare World Radio <onboarding@resend.dev>",
             to: [ADMIN_EMAIL],
-            subject: `[Dare World Radio 3.7.0] Nova prijava ${reportId}: ${stationName}`,
+            subject: `[Dare World Radio 3.8.0] Nova prijava ${reportId}: ${stationName}`,
             text: `Nova prijava problema (${reportId})\nStanica: ${stationName} (${stationUuid})\nProblem: ${problemType}\nPlatforma: ${platform}\nDatum: ${nowUtc}\nPregled: ${created.html_url}`,
           }),
         });
@@ -240,7 +240,7 @@ async function handleStationSubmission(payload, env) {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json",
-      "User-Agent": "DareWorldRadio-ReportRelay/3.7.2",
+      "User-Agent": "DareWorldRadio-ReportRelay/3.8.0",
     },
     body: JSON.stringify({
       title: `[Station] ${stationName}`,
@@ -269,7 +269,7 @@ async function handleStationSubmission(payload, env) {
         body: JSON.stringify({
           from: env.MAIL_FROM || "Dare World Radio <onboarding@resend.dev>",
           to: [ADMIN_EMAIL],
-          subject: `[Dare World Radio 3.7.2] Novi predlog stanice ${submissionId}: ${stationName}`,
+          subject: `[Dare World Radio 3.8.0] Novi predlog stanice ${submissionId}: ${stationName}`,
           text: `Stigao je novi predlog radio-stanice (${submissionId})\nNaziv: ${stationName}\nLokacija: ${city}, ${country}\nŽanrovi: ${genre}\nStrim: ${streamUrl}\nKvalitet: ${streamQuality || "Nepoznato"}\nPlatforma: ${platform}\nPregled: ${created.html_url}`,
         }),
       });

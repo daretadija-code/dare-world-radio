@@ -6,10 +6,12 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DareWorldRadio.Services;
 
@@ -40,6 +42,7 @@ public sealed class LocalStreamProxyService : IDisposable
     private static readonly TimeSpan UpstreamReadTimeout = TimeSpan.FromSeconds(30);
 
     private readonly LogService _log;
+    private readonly HttpClient _hlsHttp;
     private readonly ConcurrentDictionary<string, ProxySession> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeClients = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _startLock = new();
@@ -50,11 +53,23 @@ public sealed class LocalStreamProxyService : IDisposable
 
     public event EventHandler<string>? IcyMetadataReceived;
 
-    private sealed record ProxySession(string UpstreamUrl, long PlaybackSessionId);
+    private sealed record ProxySession(string UpstreamUrl, long PlaybackSessionId, bool IsHlsRelay);
 
     public LocalStreamProxyService(LogService log)
     {
         _log = log;
+        var hlsHandler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 6,
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+        };
+        _hlsHttp = new HttpClient(hlsHandler)
+        {
+            Timeout = TimeSpan.FromSeconds(14)
+        };
+        _hlsHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
     }
 
     public int ListeningPort => _port;
@@ -95,9 +110,24 @@ public sealed class LocalStreamProxyService : IDisposable
 
     public string CreateBridgeUrl(string upstreamUrl, long playbackSessionId)
     {
+        return CreateSessionUrl(upstreamUrl, playbackSessionId, isHlsRelay: false);
+    }
+
+    /// <summary>
+    /// Creates a local loopback URL that relays an HLS (.m3u8) live radio playlist as a continuous
+    /// elementary ADTS AAC / MP3 stream, eliminating MPEG-TS segment continuity-counter and PCR/PTS
+    /// discontinuities that cause audible dropouts in LibVLC 3.0's adaptive+ts demuxers (e.g. RTS Radio Beograd 1).
+    /// </summary>
+    public string CreateHlsBridgeUrl(string upstreamHlsUrl, long playbackSessionId)
+    {
+        return CreateSessionUrl(upstreamHlsUrl, playbackSessionId, isHlsRelay: true);
+    }
+
+    private string CreateSessionUrl(string upstreamUrl, long playbackSessionId, bool isHlsRelay)
+    {
         EnsureStarted();
         var token = Guid.NewGuid().ToString("N");
-        _sessions[token] = new ProxySession(upstreamUrl.Trim(), playbackSessionId);
+        _sessions[token] = new ProxySession(upstreamUrl.Trim(), playbackSessionId, isHlsRelay);
 
         // Keep dictionary bounded to most recent sessions
         if (_sessions.Count > 16)
@@ -109,13 +139,21 @@ public sealed class LocalStreamProxyService : IDisposable
             }
         }
 
-        return $"http://127.0.0.1:{_port}/stream/{token}";
+        var pathPrefix = isHlsRelay ? "hls" : "stream";
+        return $"http://127.0.0.1:{_port}/{pathPrefix}/{token}";
+    }
+
+    public bool IsHlsBridgeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || _port <= 0) return false;
+        return url.StartsWith($"http://127.0.0.1:{_port}/hls/", StringComparison.OrdinalIgnoreCase);
     }
 
     public bool IsBridgeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || _port <= 0) return false;
-        return url.StartsWith($"http://127.0.0.1:{_port}/stream/", StringComparison.OrdinalIgnoreCase);
+        return url.StartsWith($"http://127.0.0.1:{_port}/stream/", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith($"http://127.0.0.1:{_port}/hls/", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -212,15 +250,23 @@ public sealed class LocalStreamProxyService : IDisposable
                     if (string.IsNullOrEmpty(line)) break;
                 }
 
-                // Expected: GET /stream/<token> HTTP/1.1
+                // Expected: GET /stream/<token> HTTP/1.1  OR  GET /hls/<token> HTTP/1.1
                 var parts = requestLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 2 || !parts[1].StartsWith("/stream/", StringComparison.OrdinalIgnoreCase))
+                string token;
+                if (parts.Length >= 2 && parts[1].StartsWith("/stream/", StringComparison.OrdinalIgnoreCase))
+                {
+                    token = parts[1]["/stream/".Length..].Split('?')[0].Trim();
+                }
+                else if (parts.Length >= 2 && parts[1].StartsWith("/hls/", StringComparison.OrdinalIgnoreCase))
+                {
+                    token = parts[1]["/hls/".Length..].Split('?')[0].Trim();
+                }
+                else
                 {
                     await WriteSimpleErrorAsync(clientStream, "404 Not Found", ct);
                     return;
                 }
 
-                var token = parts[1]["/stream/".Length..].Split('?')[0].Trim();
                 if (!_sessions.TryGetValue(token, out var session))
                 {
                     await WriteSimpleErrorAsync(clientStream, "404 Not Found", ct);
@@ -236,6 +282,12 @@ public sealed class LocalStreamProxyService : IDisposable
                 }
                 _activeClients[token] = sessionCts;
                 var relayCt = sessionCts.Token;
+
+                if (session.IsHlsRelay)
+                {
+                    await HandleHlsRelayClientAsync(session.UpstreamUrl, clientStream, relayCt);
+                    return;
+                }
 
                 using var upstream = await OpenUpstreamAsync(session.UpstreamUrl, requestIcyMeta: true, relayCt);
                 if (upstream.StatusCode is < 200 or >= 300)
@@ -761,6 +813,401 @@ public sealed class LocalStreamProxyService : IDisposable
         await stream.FlushAsync(ct);
     }
 
+    private static readonly Regex HlsAudioMediaUriRegex = new(
+        @"#EXT-X-MEDIA:[^\r\n]*TYPE=AUDIO[^\r\n]*URI=""([^""]+)""",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex HlsBandwidthRegex = new(
+        @"BANDWIDTH=(\d+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex HlsTargetDurationRegex = new(
+        @"#EXT-X-TARGETDURATION:(\d+(?:\.\d+)?)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Extracts continuous elementary audio PES payload (ADTS AAC or MP3 frames) from a 188-byte MPEG-TS segment,
+    /// discarding MPEG-TS headers, continuity counters, and PCR/PTS timestamps that reset across live HLS segments.
+    /// </summary>
+    public static byte[] ExtractAudioFromTsSegment(ReadOnlySpan<byte> ts, out bool isMpegAudio)
+    {
+        isMpegAudio = false;
+        if (ts.Length < 188) return [];
+
+        using var ms = new MemoryStream(ts.Length);
+        var audioPid = -1;
+        var pos = 0;
+
+        while (pos + 188 <= ts.Length)
+        {
+            if (ts[pos] != 0x47)
+            {
+                pos++;
+                continue;
+            }
+
+            var pusi = (ts[pos + 1] & 0x40) != 0;
+            var pid = ((ts[pos + 1] & 0x1F) << 8) | ts[pos + 2];
+            if (pid is 0 or 17 or 0x1FFF)
+            {
+                pos += 188;
+                continue;
+            }
+
+            var afc = (ts[pos + 3] >> 4) & 0x03;
+            if ((afc & 0x01) == 0)
+            {
+                pos += 188;
+                continue;
+            }
+
+            var offset = pos + 4;
+            if ((afc & 0x02) != 0)
+            {
+                if (offset >= pos + 188)
+                {
+                    pos += 188;
+                    continue;
+                }
+                var afLen = ts[offset];
+                offset += 1 + afLen;
+            }
+
+            var end = pos + 188;
+            if (offset < end)
+            {
+                if (pusi && offset + 9 <= end &&
+                    ts[offset] == 0x00 && ts[offset + 1] == 0x00 && ts[offset + 2] == 0x01)
+                {
+                    var streamId = ts[offset + 3];
+                    if (streamId is >= 0xC0 and <= 0xDF)
+                    {
+                        audioPid = pid;
+                        var pesHdrDataLen = ts[offset + 8];
+                        offset += 9 + pesHdrDataLen;
+                    }
+                    else
+                    {
+                        pos += 188;
+                        continue;
+                    }
+                }
+
+                if (pid == audioPid && offset < end)
+                {
+                    ms.Write(ts.Slice(offset, end - offset));
+                }
+            }
+
+            pos += 188;
+        }
+
+        var result = ms.ToArray();
+        // Detect ADTS AAC (0xFF 0xF0..0xF9 where layer bits == 00) vs MPEG-1/2 Layer 1-3 (layer bits != 00)
+        if (result.Length >= 2 && result[0] == 0xFF && (result[1] & 0xE0) == 0xE0)
+        {
+            var layer = (result[1] >> 1) & 0x03;
+            isMpegAudio = layer != 0;
+        }
+        return result;
+    }
+
+    private async Task HandleHlsRelayClientAsync(string initialPlaylistUrl, Stream clientStream, CancellationToken ct)
+    {
+        var (mediaPlaylistUrl, playlistText) = await ResolveHlsMediaPlaylistAsync(initialPlaylistUrl, ct);
+        if (string.IsNullOrWhiteSpace(playlistText))
+        {
+            await WriteSimpleErrorAsync(clientStream, "502 Bad Gateway", ct);
+            return;
+        }
+
+        // Encrypted HLS (#EXT-X-KEY with METHOD!=NONE) or fMP4 init segments (#EXT-X-MAP) are delegated back to LibVLC native adaptive demuxer
+        if ((playlistText.Contains("#EXT-X-KEY:", StringComparison.OrdinalIgnoreCase) &&
+             !playlistText.Contains("METHOD=NONE", StringComparison.OrdinalIgnoreCase)) ||
+            playlistText.Contains("#EXT-X-MAP:", StringComparison.OrdinalIgnoreCase))
+        {
+            _log.Info($"HLS relay declining encrypted/fMP4 playlist for native LibVLC fallback: {mediaPlaylistUrl}");
+            await WriteSimpleErrorAsync(clientStream, "501 Not Implemented", ct);
+            return;
+        }
+
+        var initialSegments = ParseHlsSegmentUrls(mediaPlaylistUrl, playlistText);
+        if (initialSegments.Count == 0)
+        {
+            await WriteSimpleErrorAsync(clientStream, "502 Bad Gateway", ct);
+            return;
+        }
+
+        // Validate first segment format before committing HTTP 200 OK headers to LibVLC
+        var startIdx = initialSegments.Count >= 3 ? initialSegments.Count - 2 : 0;
+        var seenQueue = new Queue<string>(128);
+        var seenSet = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < startIdx; i++)
+        {
+            TrackSeenSegment(seenQueue, seenSet, initialSegments[i]);
+        }
+
+        var firstSegUrl = initialSegments[startIdx];
+        var firstBytes = await _hlsHttp.GetByteArrayAsync(firstSegUrl, ct);
+        if (!TryExtractContinuousAudioPayload(firstSegUrl, firstBytes, out var firstAudio, out var contentType))
+        {
+            _log.Info($"HLS relay segment format unsupported for elementary extraction (falling back to native LibVLC): {firstSegUrl}");
+            await WriteSimpleErrorAsync(clientStream, "501 Not Implemented", ct);
+            return;
+        }
+
+        TrackSeenSegment(seenQueue, seenSet, firstSegUrl);
+
+        _log.Info($"Local HLS-to-audio bridge connected: url='{mediaPlaylistUrl}', contentType='{contentType}', initialSegments={initialSegments.Count}, startIdx={startIdx}");
+
+        var respHeader =
+            $"HTTP/1.0 200 OK\r\n" +
+            $"Content-Type: {contentType}\r\n" +
+            $"Cache-Control: no-cache\r\n" +
+            $"Connection: close\r\n\r\n";
+        await clientStream.WriteAsync(Encoding.ASCII.GetBytes(respHeader), ct);
+        await clientStream.WriteAsync(firstAudio, ct);
+        await clientStream.FlushAsync(ct);
+
+        // Emit remaining initial buffered segment(s) immediately so LibVLC fills its 3s buffer cleanly
+        for (var i = startIdx + 1; i < initialSegments.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var segUrl = initialSegments[i];
+            if (seenSet.Contains(segUrl)) continue;
+            var segBytes = await _hlsHttp.GetByteArrayAsync(segUrl, ct);
+            TrackSeenSegment(seenQueue, seenSet, segUrl);
+            if (TryExtractContinuousAudioPayload(segUrl, segBytes, out var segAudio, out _) && segAudio.Length > 0)
+            {
+                await clientStream.WriteAsync(segAudio, ct);
+                await clientStream.FlushAsync(ct);
+            }
+        }
+
+        var consecutiveFailures = 0;
+        var targetDurationSec = ParseTargetDurationSeconds(playlistText);
+
+        while (!ct.IsCancellationRequested)
+        {
+            var pollDelayMs = Math.Clamp((int)(targetDurationSec * 450), 1500, 4500);
+            await Task.Delay(pollDelayMs, ct);
+
+            string freshPlaylist;
+            try
+            {
+                freshPlaylist = await _hlsHttp.GetStringAsync(mediaPlaylistUrl, ct);
+                consecutiveFailures = 0;
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                consecutiveFailures++;
+                if (consecutiveFailures >= 4)
+                {
+                    _log.Warn($"HLS relay stopped after {consecutiveFailures} playlist refresh failures: {ex.Message}");
+                    break;
+                }
+                continue;
+            }
+
+            targetDurationSec = ParseTargetDurationSeconds(freshPlaylist);
+            var segments = ParseHlsSegmentUrls(mediaPlaylistUrl, freshPlaylist);
+            foreach (var segUrl in segments)
+            {
+                if (ct.IsCancellationRequested) break;
+                if (seenSet.Contains(segUrl)) continue;
+                try
+                {
+                    var segBytes = await _hlsHttp.GetByteArrayAsync(segUrl, ct);
+                    TrackSeenSegment(seenQueue, seenSet, segUrl);
+                    if (TryExtractContinuousAudioPayload(segUrl, segBytes, out var segAudio, out _) && segAudio.Length > 0)
+                    {
+                        await clientStream.WriteAsync(segAudio, ct);
+                        await clientStream.FlushAsync(ct);
+                    }
+                    consecutiveFailures = 0;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    consecutiveFailures++;
+                    _log.Warn($"HLS relay transient segment error ({consecutiveFailures}/4) for '{segUrl}': {ex.Message}");
+                    if (consecutiveFailures >= 4) return;
+                }
+            }
+        }
+    }
+
+    private async Task<(string MediaPlaylistUrl, string PlaylistText)> ResolveHlsMediaPlaylistAsync(string playlistUrl, CancellationToken ct)
+    {
+        var currentUrl = playlistUrl;
+        for (var depth = 0; depth < 3; depth++)
+        {
+            using var resp = await _hlsHttp.GetAsync(currentUrl, ct);
+            if (!resp.IsSuccessStatusCode) return (currentUrl, string.Empty);
+            var effectiveUrl = resp.RequestMessage?.RequestUri?.ToString() ?? currentUrl;
+            var text = await resp.Content.ReadAsStringAsync(ct);
+            if (!text.Contains("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase))
+            {
+                return (effectiveUrl, text);
+            }
+
+            var baseUri = new Uri(effectiveUrl);
+
+            // Prefer dedicated AUDIO rendition URI if present in master playlist
+            var audioMatch = HlsAudioMediaUriRegex.Match(text);
+            if (audioMatch.Success && !string.IsNullOrWhiteSpace(audioMatch.Groups[1].Value))
+            {
+                currentUrl = new Uri(baseUri, audioMatch.Groups[1].Value.Trim()).ToString();
+                continue;
+            }
+
+            // Otherwise pick the highest-bandwidth variant playlist
+            var lines = text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+            string? bestUri = null;
+            long bestBw = -1;
+            long pendingBw = 0;
+            var expectVariantUrl = false;
+            foreach (var raw in lines)
+            {
+                var line = raw.Trim();
+                if (string.IsNullOrEmpty(line)) continue;
+                if (line.StartsWith("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase))
+                {
+                    var bm = HlsBandwidthRegex.Match(line);
+                    pendingBw = bm.Success && long.TryParse(bm.Groups[1].Value, out var bw) ? bw : 0;
+                    expectVariantUrl = true;
+                }
+                else if (expectVariantUrl && !line.StartsWith('#'))
+                {
+                    if (bestUri is null || pendingBw >= bestBw)
+                    {
+                        bestBw = pendingBw;
+                        bestUri = line;
+                    }
+                    expectVariantUrl = false;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(bestUri)) return (effectiveUrl, text);
+            currentUrl = new Uri(baseUri, bestUri).ToString();
+        }
+
+        return (currentUrl, string.Empty);
+    }
+
+    private static List<string> ParseHlsSegmentUrls(string mediaPlaylistUrl, string playlistText)
+    {
+        var baseUri = new Uri(mediaPlaylistUrl);
+        var result = new List<string>();
+        foreach (var raw in playlistText.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            if (Uri.TryCreate(baseUri, line, out var segUri))
+            {
+                result.Add(segUri.ToString());
+            }
+        }
+        return result;
+    }
+
+    private static double ParseTargetDurationSeconds(string playlistText)
+    {
+        var m = HlsTargetDurationRegex.Match(playlistText);
+        if (m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out var val) && val > 0)
+        {
+            return Math.Clamp(val, 2.0, 20.0);
+        }
+        return 6.0;
+    }
+
+    private static bool TryExtractContinuousAudioPayload(string segmentUrl, byte[] segmentBytes, out byte[] audioBytes, out string contentType)
+    {
+        audioBytes = [];
+        contentType = "audio/aac";
+        if (segmentBytes.Length < 16) return false;
+
+        var pathLower = segmentUrl.Split('?')[0].ToLowerInvariant();
+        if (pathLower.EndsWith(".m4s") || pathLower.EndsWith(".mp4"))
+        {
+            return false;
+        }
+
+        // Raw AAC / MP3 HLS segments (e.g. .aac, .mp3, or ID3-prefixed ADTS)
+        if (pathLower.EndsWith(".aac") || pathLower.EndsWith(".aacp"))
+        {
+            audioBytes = StripLeadingId3Tag(segmentBytes);
+            contentType = "audio/aac";
+            return audioBytes.Length > 0;
+        }
+        if (pathLower.EndsWith(".mp3"))
+        {
+            audioBytes = StripLeadingId3Tag(segmentBytes);
+            contentType = "audio/mpeg";
+            return audioBytes.Length > 0;
+        }
+
+        // MPEG-TS segment (sync byte 0x47 at byte 0 or within first 188 bytes)
+        var looksLikeTs = pathLower.EndsWith(".ts") ||
+                          segmentBytes[0] == 0x47 ||
+                          (segmentBytes.Length >= 376 && segmentBytes[188] == 0x47);
+        if (looksLikeTs)
+        {
+            var extracted = ExtractAudioFromTsSegment(segmentBytes, out var isMpeg);
+            if (extracted.Length == 0) return false;
+            audioBytes = extracted;
+            contentType = isMpeg ? "audio/mpeg" : "audio/aac";
+            return true;
+        }
+
+        // Fallback: check ADTS / MPEG syncword directly
+        var stripped = StripLeadingId3Tag(segmentBytes);
+        if (stripped.Length >= 2 && stripped[0] == 0xFF && (stripped[1] & 0xE0) == 0xE0)
+        {
+            var layer = (stripped[1] >> 1) & 0x03;
+            audioBytes = stripped;
+            contentType = layer != 0 ? "audio/mpeg" : "audio/aac";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static byte[] StripLeadingId3Tag(byte[] data)
+    {
+        if (data.Length < 10) return data;
+        if (data[0] == (byte)'I' && data[1] == (byte)'D' && data[2] == (byte)'3')
+        {
+            var size = ((data[6] & 0x7F) << 21) | ((data[7] & 0x7F) << 14) | ((data[8] & 0x7F) << 7) | (data[9] & 0x7F);
+            var total = 10 + size;
+            if (total > 0 && total < data.Length)
+            {
+                var trimmed = new byte[data.Length - total];
+                Buffer.BlockCopy(data, total, trimmed, 0, trimmed.Length);
+                return trimmed;
+            }
+        }
+        return data;
+    }
+
+    private static void TrackSeenSegment(Queue<string> queue, HashSet<string> set, string segUrl)
+    {
+        if (!set.Add(segUrl)) return;
+        queue.Enqueue(segUrl);
+        while (queue.Count > 128)
+        {
+            var oldest = queue.Dequeue();
+            set.Remove(oldest);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -769,6 +1216,7 @@ public sealed class LocalStreamProxyService : IDisposable
         try { _serverCts?.Cancel(); } catch { }
         try { _listener?.Stop(); } catch { }
         try { _serverCts?.Dispose(); } catch { }
+        try { _hlsHttp.Dispose(); } catch { }
         _sessions.Clear();
     }
 }

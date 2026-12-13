@@ -69,8 +69,8 @@ public sealed class Version372Tests
 
         // 1. Verify manifest version & SHA-256
         using var mDoc = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        Assert.Equal("3.7.2", mDoc.RootElement.GetProperty("catalog_version").GetString());
-        Assert.Equal(63163, mDoc.RootElement.GetProperty("station_count").GetInt32());
+        Assert.Equal("3.8.0", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal(63081, mDoc.RootElement.GetProperty("station_count").GetInt32());
         var expectedSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString();
         var actualSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(catalogGzPath))).ToLowerInvariant();
         Assert.Equal(expectedSha, actualSha);
@@ -100,13 +100,13 @@ public sealed class Version372Tests
 
             Assert.Single(rows);
             var klik = rows[0];
-            Assert.Equal("Klik FM Kula", klik.Name);
+            Assert.Contains("Klik FM Kula", klik.Name);
             Assert.Equal("Serbia", klik.Country);
             Assert.Equal("Kula", klik.City);
             Assert.Equal("pop, hits", klik.Tags);
             Assert.Equal("MP3", klik.Codec);
             Assert.Equal(128, klik.Bitrate);
-            Assert.Equal("https://radio.dukahosting.com:7046/", klik.Url);
+            Assert.Equal("https://radio.dukahosting.com:7046/stream", klik.Url);
 
             using var oldCmd = conn.CreateCommand();
             oldCmd.CommandText = "SELECT COUNT(*) FROM stations WHERE name LIKE '%Kulska Komuna%' OR name LIKE '%Kula Medija%' OR name LIKE '%Q Radio%' AND lower(city)='kula'";
@@ -134,12 +134,12 @@ public sealed class Version372Tests
         var curated = JsonSerializer.Deserialize<CuratedCatalogDocument>(
             File.ReadAllText(curatedPath),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-        Assert.Equal("3.7.2", curated.CatalogVersion);
+        Assert.Equal("3.8.0", curated.CatalogVersion);
         Assert.Contains(curated.RemoveUuids, u => u == "dwr-rs-kula-medija");
         Assert.Contains(curated.RemoveUuids, u => u == "b70051c1-ed3b-4cdb-820a-226cb9ea965f");
         Assert.Contains(curated.ArchivedStations, a => a.StationUuid == "dwr-rs-kula-medija");
         Assert.Contains(curated.ArchivedStations, a => a.StationUuid == "b70051c1-ed3b-4cdb-820a-226cb9ea965f");
-        Assert.Contains(curated.UpsertStations, s => s.Name == "Klik FM Kula" && s.UrlResolved == "https://radio.dukahosting.com:7046/");
+        Assert.Contains(curated.UpsertStations, s => s.Name == "Radio Klik FM Kula" && s.UrlResolved == "https://radio.dukahosting.com:7046/stream");
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public sealed class Version372Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("3.7.3", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("3.8.0", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

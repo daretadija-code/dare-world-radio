@@ -567,7 +567,7 @@ public static class CountryLocalizationService
         ("RS", "Bečej", ["becej", "bečej"]),
         ("RS", "Senta", ["senta"]),
         ("RS", "Apatin", ["apatin"]),
-        ("RS", "Kula", ["radio kula"]),
+        ("RS", "Kula", ["radio kula", "klik fm kula", "kula, serbia", "kula, srbija", "opstina kula", "opština kula"]),
         ("RS", "Smederevska Palanka", ["smederevska palanka"]),
         ("RS", "Velika Plana", ["velika plana"]),
         ("RS", "Trstenik", ["trstenik"]),
@@ -592,6 +592,13 @@ public static class CountryLocalizationService
         ("HR", "Bjelovar", ["bjelovar"]),
         ("HR", "Koprivnica", ["koprivnica"]),
         ("HR", "Čakovec", ["cakovec", "čakovec"]),
+        ("HR", "Knin", ["knin"]),
+        ("HR", "Križevci", ["krizevci", "križevci", "prigorski"]),
+        ("HR", "Đakovo", ["djakovo", "đakovo"]),
+        ("HR", "Virovitica", ["virovitica"]),
+        ("HR", "Požega", ["pozega", "požega"]),
+        ("HR", "Makarska", ["makarska"]),
+        ("HR", "Gospić", ["gospic", "gospić"]),
 
         // Bosnia and Herzegovina
         ("BA", "Sarajevo", ["sarajevo"]),
@@ -610,6 +617,32 @@ public static class CountryLocalizationService
         ("BA", "Gradiška", ["gradiska", "gradiška"]),
         ("BA", "Zvornik", ["zvornik"]),
         ("BA", "Foča", ["foca", "foča"]),
+        ("BA", "Tešanj", ["tesanj", "tešanj", "jelah"]),
+        ("BA", "Velika Kladuša", ["velika kladusa", "velika kladuša"]),
+        ("BA", "Zavidovići", ["zavidovici", "zavidovići"]),
+        ("BA", "Bugojno", ["bugojno"]),
+        ("BA", "Cazin", ["cazin"]),
+        ("BA", "Gračanica", ["gracanica", "gračanica"]),
+        ("BA", "Gradačac", ["gradacac", "gradačac"]),
+        ("BA", "Visoko", ["visoko"]),
+        ("BA", "Konjic", ["konjic"]),
+        ("BA", "Livno", ["livno"]),
+        ("BA", "Široki Brijeg", ["siroki brijeg", "široki brijeg"]),
+        ("BA", "Kiseljak", ["kiseljak"]),
+        ("BA", "Vitez", ["vitez"]),
+        ("BA", "Jajce", ["jajce"]),
+        ("BA", "Srebrenik", ["srebrenik"]),
+        ("BA", "Lukavac", ["lukavac"]),
+        ("BA", "Živinice", ["zivinice", "živinice"]),
+        ("BA", "Prnjavor", ["prnjavor"]),
+        ("BA", "Derventa", ["derventa"]),
+        ("BA", "Modriča", ["modrica", "modriča"]),
+        ("BA", "Teslić", ["teslic", "teslić"]),
+        ("BA", "Pale", ["pale, bosnia", "radio pale"]),
+        ("BA", "Orašje", ["orasje", "orašje"]),
+        ("BA", "Sanski Most", ["sanski most"]),
+        ("BA", "Kakanj", ["kakanj"]),
+        ("BA", "Gornji Vakuf", ["gornji vakuf", "uskoplje"]),
 
         // Montenegro
         ("ME", "Podgorica", ["podgorica"]),
@@ -920,6 +953,60 @@ public static class CountryLocalizationService
         foreach (var (raw, code) in RawCountryNameToCode)
         {
             if (NormalizeSearchText(raw).Contains(norm, StringComparison.Ordinal))
+                matches.Add(code);
+        }
+
+        return matches.ToList();
+    }
+
+    /// <summary>
+    /// Returns ISO country codes whose localized or raw country name matches the full query
+    /// (exact match or well-known abbreviation like "BiH"). Used to decide when a general search
+    /// should bypass FTS5 and match by country_code without falsely hijacking station names like "Nim Radio".
+    /// </summary>
+    public static List<string> FindExactMatchingCountryCodes(string searchText)
+    {
+        var matches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var norm = NormalizeSearchText(searchText);
+        if (norm.Length < 3) return [];
+
+        void CheckExact(Dictionary<string, string> dict)
+        {
+            foreach (var (code, name) in dict)
+            {
+                var normName = NormalizeSearchText(name);
+                if (normName == norm)
+                    matches.Add(code);
+            }
+        }
+
+        CheckExact(SerbianLatinCountries);
+        CheckExact(CroatianCountries);
+        CheckExact(EnglishCountries);
+        CheckExact(GermanCountries);
+        CheckExact(FrenchCountries);
+        CheckExact(RussianCountries);
+        CheckExact(SpanishCountries);
+        CheckExact(ItalianCountries);
+        CheckExact(SlovenianCountries);
+        CheckExact(MacedonianCountries);
+        CheckExact(ChineseSimplifiedCountries);
+        CheckExact(ArabicCountries);
+        CheckExact(JapaneseCountries);
+        CheckExact(PortugueseCountries);
+        CheckExact(PolishCountries);
+        CheckExact(TurkishCountries);
+
+        if (norm is "bih" or "bosna" or "bosnia") matches.Add("BA");
+        if (norm is "makedonija" or "macedonia") matches.Add("MK");
+        if (norm is "srbija" or "serbia") matches.Add("RS");
+        if (norm is "hrvatska" or "croatia") matches.Add("HR");
+        if (norm is "slovenija" or "slovenia") matches.Add("SI");
+        if (norm is "crna gora" or "montenegro") matches.Add("ME");
+
+        foreach (var (raw, code) in RawCountryNameToCode)
+        {
+            if (NormalizeSearchText(raw) == norm)
                 matches.Add(code);
         }
 

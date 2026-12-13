@@ -71,6 +71,8 @@ public partial class MainWindow : Window
         _vm.ConfirmRequested += ShowConfirmation;
         _vm.SaveFavoritesFileRequested += ShowSaveFavoritesFileDialog;
         _vm.OpenFavoritesFileRequested += ShowOpenFavoritesFileDialog;
+        _vm.OpenStationFilesRequested += ShowOpenStationFilesDialog;
+        _vm.ShowImportPreviewRequested += ShowImportStationsPreviewDialog;
         _vm.OpenSubmitStationRequested += (_, _) =>
         {
             var dlg = new SubmitStationWindow(
@@ -1157,8 +1159,28 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = _vm.Loc["Favorites_Import"],
-            Filter = "Supported lists (*.json;*.csv;*.m3u;*.m3u8;*.pls)|*.json;*.csv;*.m3u;*.m3u8;*.pls|All files (*.*)|*.*"
+            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|All files (*.*)|*.*"
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    private string[]? ShowOpenStationFilesDialog()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = _vm.Loc["Favorites_Import"],
+            Multiselect = true,
+            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|M3U Playlist (*.m3u;*.m3u8)|*.m3u;*.m3u8|All files (*.*)|*.*"
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileNames : null;
+    }
+
+    private List<RadioStation>? ShowImportStationsPreviewDialog(FavoritesImportPreview preview)
+    {
+        var dlg = new ImportStationsPreviewWindow(preview, _vm.Loc, _vm.AccessibilityService)
+        {
+            Owner = this
+        };
+        return dlg.ShowDialog() == true ? dlg.SelectedStations : null;
     }
 }

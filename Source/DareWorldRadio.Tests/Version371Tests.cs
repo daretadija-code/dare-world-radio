@@ -146,19 +146,20 @@ public sealed class Version371Tests
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "LICENSE")));
         Assert.Contains("Darko Tadić – Dare", File.ReadAllText(Path.Combine(root, "COPYRIGHT")));
 
-        // Central version.json == 3.7.3 (unified Windows & Android 3.7.3 / 30703)
+        // Central version.json == 3.8.0 (unified Windows & Android 3.8.0 / 30800)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("3.7.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(30703, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("3.8.0", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(30800, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
-        // VersionHistoryService has 3.7.3 as latest and preserves 3.7.2, 3.7.1 & 3.7.0 separately
+        // VersionHistoryService has 3.8.0 as latest and preserves 3.7.3, 3.7.2, 3.7.1 & 3.7.0 separately
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var histSvc = new VersionHistoryService(log);
-        Assert.Equal("3.7.3", histSvc.Releases[0].Version);
-        Assert.Equal("3.7.2", histSvc.Releases[1].Version);
-        Assert.Equal("3.7.1", histSvc.Releases[2].Version);
-        Assert.Equal("3.7.0", histSvc.Releases[3].Version);
+        Assert.Equal("3.8.0", histSvc.Releases[0].Version);
+        Assert.Equal("3.7.3", histSvc.Releases[1].Version);
+        Assert.Equal("3.7.2", histSvc.Releases[2].Version);
+        Assert.Equal("3.7.1", histSvc.Releases[3].Version);
+        Assert.Equal("3.7.0", histSvc.Releases[4].Version);
 
         // NavigationStateService treats Community as a modal dialog section (never persisted as workspace tab)
         Assert.True(ViewModels.MainViewModel.IsDialogSection(NavigationSection.Community));
@@ -180,7 +181,7 @@ public sealed class Version371Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Contains("3.7.3", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
+            Assert.Contains("3.8.0", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
             foreach (var key in requiredKeys)
             {
                 Assert.True(

@@ -127,7 +127,7 @@ public sealed class Version261Tests : IDisposable
         using var http = new HttpClient(new StubHttpMessageHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(BuildReleaseJson("v3.8.0"), Encoding.UTF8, "application/json")
+                Content = new StringContent(BuildReleaseJson("v3.9.0"), Encoding.UTF8, "application/json")
             }));
 
         using var vm = CreateViewModel(http, out _);
@@ -153,7 +153,7 @@ public sealed class Version261Tests : IDisposable
         sw.Stop();
 
         Assert.NotNull(promptedRelease);
-        Assert.Equal("3.8.0", promptedRelease!.Version);
+        Assert.Equal("3.9.0", promptedRelease!.Version);
         Assert.NotNull(autoStartedRelease);
         Assert.True(autoStartFlag);
         Assert.True(sw.ElapsedMilliseconds < 1500, $"Startup update check must not have artificial 2s delay, took {sw.ElapsedMilliseconds}ms.");
@@ -165,7 +165,7 @@ public sealed class Version261Tests : IDisposable
         using var http = new HttpClient(new StubHttpMessageHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(BuildReleaseJson("v3.8.0"), Encoding.UTF8, "application/json")
+                Content = new StringContent(BuildReleaseJson("v3.9.0"), Encoding.UTF8, "application/json")
             }));
 
         using var vm = CreateViewModel(http, out _);

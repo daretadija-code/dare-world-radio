@@ -90,7 +90,7 @@
                      Header="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.PositionInSet="1"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
@@ -115,7 +115,7 @@
                      Header="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.PositionInSet="2"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
@@ -150,7 +150,7 @@
                      Header="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.PositionInSet="3"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
@@ -199,7 +199,7 @@
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.PositionInSet="4"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
@@ -232,7 +232,7 @@
                      Header="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.PositionInSet="5"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
@@ -279,7 +279,7 @@
                      Header="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.PositionInSet="6"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
@@ -304,7 +304,7 @@
                      Header="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.PositionInSet="7"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
@@ -374,7 +374,7 @@
                      Header="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.PositionInSet="8"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,8"/>
@@ -479,7 +479,7 @@
                      Header="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.PositionInSet="9"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -596,7 +596,7 @@
                      Header="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.PositionInSet="10"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -759,7 +759,7 @@
                      Header="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.PositionInSet="11"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <TextBlock Text="{Binding Loc[Settings_Cat_SubmitStations]}"
@@ -829,7 +829,7 @@
                      Header="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.PositionInSet="12"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -991,7 +991,7 @@
                      Header="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.PositionInSet="13"
-                     AutomationProperties.SizeOfSet="13">
+                     AutomationProperties.SizeOfSet="14">
                 <Grid Margin="10,8,10,6">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1189,6 +1189,216 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Grid>
+            </TabItem>
+
+            <!-- 14. STATISTIKA PREUZIMANJA I AŽURIRANJA (GITHUB DOWNLOAD & UPDATE STATISTICS) -->
+            <TabItem x:Name="TabDownloadStats"
+                     Header="{Binding Loc[Settings_Cat_DownloadStats]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_DownloadStats]}"
+                     AutomationProperties.PositionInSet="14"
+                     AutomationProperties.SizeOfSet="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="6">
+                        <!-- Heading + Refresh bar -->
+                        <TextBlock Text="{Binding Loc[Settings_Cat_DownloadStats]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,6"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                            <Button x:Name="RefreshDownloadStatsButton"
+                                    Content="{Binding Loc[Stats_Btn_Refresh]}"
+                                    Command="{Binding RefreshDownloadStatsCommand}"
+                                    IsEnabled="{Binding IsLoadingDownloadStats, Converter={StaticResource InvBool}}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    MinWidth="170"
+                                    Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Stats_Btn_Refresh]}"/>
+                            <Button x:Name="CopyDownloadStatsButton"
+                                    Content="{Binding Loc[Stats_Btn_CopySummary]}"
+                                    Command="{Binding CopyDownloadStatsSummaryCommand}"
+                                    IsEnabled="{Binding HasDownloadStatsData}"
+                                    Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Stats_Btn_CopySummary]}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                <TextBlock Text="{Binding Loc[Stats_LastRefreshedLabel]}" FontWeight="SemiBold" Margin="0,0,4,0"/>
+                                <TextBlock Text=": "/>
+                                <TextBlock x:Name="StatsLastRefreshedText" Text="{Binding StatsLastRefreshedDisplay}"/>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <TextBlock x:Name="StatsStatusText"
+                                   Text="{Binding DownloadStatsStatusMessage}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"
+                                   Visibility="{Binding HasDownloadStatsStatus, Converter={StaticResource BoolToVis}}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+
+                        <!-- 14.1 Ukupna statistika -->
+                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Stats_Section_Overall]}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,6"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalWindowsLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalWindowsDisplay, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalAndroidLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalAndroidDisplay, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Margin="0,4,0,0" FontWeight="Bold"><Run Text="{Binding Loc[Stats_TotalCombinedLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalCombinedDisplay, Mode=OneWay}"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 14.2 Windows & 14.3 Android side-by-side summary cards -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Stats_Section_Windows]}"
+                                               FontWeight="Bold"
+                                               Margin="0,0,0,6"
+                                               AutomationProperties.HeadingLevel="Level3"/>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalWindowsLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalWindowsDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinSetupLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinSetupDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinPortableLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinPortableDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinUpdateZipLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinUpdateZipDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinLatestDisplay, Mode=OneWay}"/></TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2"
+                                    Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Stats_Section_Android]}"
+                                               FontWeight="Bold"
+                                               Margin="0,0,0,6"
+                                               AutomationProperties.HeadingLevel="Level3"/>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalAndroidLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalAndroidDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_AndroidApkLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidApkDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidLatestDisplay, Mode=OneWay}"/></TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 14.4 Statistika ažuriranja i poređenje platformi po verzijama -->
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Stats_Section_UpdatesComparison]}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,6"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBlock Text="{Binding StatsWinUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2"/>
+                                <TextBlock Text="{Binding StatsAndroidUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+
+                                <ListBox x:Name="StatsVersionComparisonListBox"
+                                         ItemsSource="{Binding StatsVersionComparisons}"
+                                         MaxHeight="170"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         AutomationProperties.Name="{Binding Loc[Stats_Section_UpdatesComparison]}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                            <Setter Property="Padding" Value="8,5"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding AccessibleLabel}" TextWrapping="Wrap"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 14.5 Kompletna istorija svih izdanja (sva izdanja od prvog do najnovijeg) -->
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Stats_Section_ReleaseHistory]}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,6"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <ListBox x:Name="StatsReleaseHistoryListBox"
+                                         ItemsSource="{Binding StatsAllReleasesHistory}"
+                                         MaxHeight="220"
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         AutomationProperties.Name="{Binding Loc[Stats_Section_ReleaseHistory]}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                            <Setter Property="Padding" Value="8,6"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock FontWeight="SemiBold">
+                                                    <Run Text="v"/><Run Text="{Binding Version, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Platform, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding PublishedDateDisplay, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding TotalPackageDownloads, StringFormat={}{0:N0}, Mode=OneWay}"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding FileTypesSummary}"
+                                                           FontSize="{DynamicResource AppSmallFontSize}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 14.7 Tačnost statistike (obavezna transparentna napomena) -->
+                        <Border Background="{DynamicResource CardAltBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Stats_AccuracyHeading]}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,4"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBox x:Name="StatsAccuracyNoteBox"
+                                         Text="{Binding Loc[Stats_AccuracyDisclaimer], Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         IsReadOnlyCaretVisible="True"
+                                         TextWrapping="Wrap"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource SecondaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[Stats_AccuracyHeading]}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 

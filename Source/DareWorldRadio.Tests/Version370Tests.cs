@@ -46,7 +46,7 @@ public sealed class Version370Tests
         Assert.True(File.Exists(winManifest));
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(winManifest));
-        Assert.Equal("3.7.2", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("3.8.0", mDoc.RootElement.GetProperty("catalog_version").GetString());
         var expectedGzSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString()!;
         var expectedCount = mDoc.RootElement.GetProperty("station_count").GetInt32();
 
@@ -77,15 +77,15 @@ public sealed class Version370Tests
         using (var kr = klikCmd.ExecuteReader())
         {
             Assert.True(kr.Read(), "Klik FM Kula must exist in catalog");
-            Assert.Equal("Klik FM Kula", kr.GetString(0));
+            Assert.Equal("Radio Klik FM Kula", kr.GetString(0));
             Assert.Equal("Serbia", kr.GetString(1));
             Assert.Equal("RS", kr.GetString(2));
             Assert.Equal("Kula", kr.GetString(3));
-            Assert.Equal("https://radio.dukahosting.com:7046/", kr.GetString(4));
+            Assert.Equal("https://radio.dukahosting.com:7046/stream", kr.GetString(4));
         }
 
         using var v37Cmd = conn.CreateCommand();
-        v37Cmd.CommandText = "SELECT COUNT(*) FROM stations WHERE station_uuid LIKE 'dwr-v37-%'";
+        v37Cmd.CommandText = "SELECT COUNT(*) FROM stations WHERE station_uuid LIKE 'dwr-v37-%' OR station_uuid LIKE 'dwr-380-%'";
         Assert.True(Convert.ToInt32(v37Cmd.ExecuteScalar()) >= 77);
 
         using var okCmd = conn.CreateCommand();

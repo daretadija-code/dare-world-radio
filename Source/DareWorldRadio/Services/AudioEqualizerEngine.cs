@@ -135,6 +135,24 @@ public sealed class AudioEqualizerEngine : IDisposable
     /// before starting a stream. When EQ is disabled and output is Stereo, attaches ZERO filters so
     /// the original decoded audio signal passes through untouched.
     /// </summary>
+    /// <summary>
+    /// Synchronizes only per-app WASAPI left/right balance once WASAPI opens, without touching
+    /// LibVLC's SetEqualizer/SetChannel (which would otherwise trigger AOUT_RESTART_OUTPUT
+    /// when equalizer was already configured via media options before playback started).
+    /// </summary>
+    public void SyncPostPlayWasapiBalanceOnly(EqualizerSettings settings)
+    {
+        if (_disposed) return;
+        settings.EnsureValidDefaults();
+        int targetBalance;
+        lock (_eqLock)
+        {
+            targetBalance = Math.Clamp(settings.Balance, -100, 100);
+            if (targetBalance == 0 && _lastAppliedBalance == 0) return;
+        }
+        ApplyPerAppWasapiBalance(targetBalance);
+    }
+
     public void ConfigureMediaOptions(Media media, EqualizerSettings settings)
     {
         settings.EnsureValidDefaults();
@@ -148,6 +166,12 @@ public sealed class AudioEqualizerEngine : IDisposable
             media.AddOption($":equalizer-preamp={effectivePreamp.ToString("0.00", CultureInfo.InvariantCulture)}");
             var bandsStr = string.Join(' ', vlcBands.Select(b => b.ToString("0.00", CultureInfo.InvariantCulture)));
             media.AddOption($":equalizer-bands={bandsStr}");
+            lock (_eqLock)
+            {
+                _current = settings.Clone();
+                _hasAppliedEqualizer = true;
+                _lastAppliedEqSignature = BuildEqSignature(effectivePreamp, vlcBands);
+            }
         }
 
         if (settings.Enabled && settings.VirtualSurroundEnabled && settings.OutputMode == AudioOutputMode.Stereo)

@@ -135,6 +135,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? SaveFavoritesFileRequested;
     public event Func<string?>? OpenFavoritesFileRequested;
+    public event Func<string[]?>? OpenStationFilesRequested;
+    public event Func<FavoritesImportPreview, List<RadioStation>?>? ShowImportPreviewRequested;
     public event EventHandler? OpenSubmitStationRequested;
     public event EventHandler? OpenEqualizerDialogRequested;
     public event Action<RadioStation>? ShareStationRequested;
@@ -1825,7 +1827,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 : CountryLocalizationService.NormalizeCountryCode(countryVal, countryVal);
             var cities = await _db.GetCitiesAsync(
                 country: string.IsNullOrEmpty(cc) ? countryVal : null,
-                limit: 600,
+                limit: 2000,
                 countryCode: cc);
 
             var cityItems = new List<OptionItem<string>>(cities.Count + 1)
@@ -2037,7 +2039,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task LoadFilterDropdownsAsync()
     {
         var countriesTask = _db.GetCountriesAsync();
-        var citiesTask = _db.GetCitiesAsync(limit: 500);
+        var citiesTask = _db.GetCitiesAsync(limit: 2000);
         var genresTask = _db.GetGenresAsync(200);
         var languagesTask = _db.GetLanguagesAsync(150);
         var categoriesTask = _db.GetCategoryCountsAsync(OnlyWorkingStations);
@@ -3596,22 +3598,44 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var path = OpenFavoritesFileRequested?.Invoke();
-            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+            var paths = OpenStationFilesRequested?.Invoke();
+            if (paths is null || paths.Length == 0)
+            {
+                var singlePath = OpenFavoritesFileRequested?.Invoke();
+                if (string.IsNullOrWhiteSpace(singlePath)) return;
+                paths = [singlePath];
+            }
 
-            var content = await System.IO.File.ReadAllTextAsync(path);
+            var validFiles = new List<(string FileName, string Content)>();
+            foreach (var p in paths.Where(p => !string.IsNullOrWhiteSpace(p) && System.IO.File.Exists(p)))
+            {
+                var text = await Task.Run(() => FavoritesTransferService.ReadFileTextSafe(p));
+                validFiles.Add((p, text));
+            }
+            if (validFiles.Count == 0) return;
+
             var existing = await _db.GetFavoritesAsync();
-            var preview = FavoritesTransferService.ParseImportContent(content, path, existing);
+            var preview = validFiles.Count == 1
+                ? FavoritesTransferService.ParseImportContent(validFiles[0].Content, validFiles[0].FileName, existing)
+                : FavoritesTransferService.ParseMultipleFiles(validFiles, existing);
 
             if (preview.StationsToImport.Count == 0)
             {
-                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount);
-                ShowNotification(emptyMsg, isError: false);
+                var errSuffix = preview.ErrorMessages.Count > 0 ? " " + preview.ErrorMessages[0] : string.Empty;
+                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount) + errSuffix;
+                ShowNotification(emptyMsg, isError: preview.ErrorMessages.Count > 0 && preview.DuplicateCount == 0);
                 _a11y.Announce(emptyMsg);
                 return;
             }
 
-            if (ConfirmRequested is not null)
+            List<RadioStation> selectedToImport;
+            if (ShowImportPreviewRequested is not null)
+            {
+                var chosen = ShowImportPreviewRequested.Invoke(preview);
+                if (chosen is null || chosen.Count == 0) return;
+                selectedToImport = chosen;
+            }
+            else if (ConfirmRequested is not null)
             {
                 var prompt = _loc.Format(
                     "Favorites_ImportConfirm",
@@ -3619,6 +3643,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     preview.DuplicateCount,
                     preview.InvalidUrlCount);
                 if (!ConfirmRequested.Invoke(prompt)) return;
+                selectedToImport = preview.StationsToImport;
+            }
+            else
+            {
+                selectedToImport = preview.StationsToImport;
             }
 
             var existingCats = await _db.GetFavoriteCategoriesAsync();
@@ -3653,7 +3682,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             var imported = 0;
-            foreach (var st in preview.StationsToImport)
+            foreach (var st in selectedToImport)
             {
                 var mappedCatId = !string.IsNullOrWhiteSpace(st.FavoriteCategoryId) && importedCatIdMap.TryGetValue(st.FavoriteCategoryId, out var cid)
                     ? cid
@@ -3847,29 +3876,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var path = OpenFavoritesFileRequested?.Invoke();
-            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+            var paths = OpenStationFilesRequested?.Invoke();
+            if (paths is null || paths.Length == 0)
+            {
+                var singlePath = OpenFavoritesFileRequested?.Invoke();
+                if (string.IsNullOrWhiteSpace(singlePath)) return;
+                paths = [singlePath];
+            }
 
-            var content = await System.IO.File.ReadAllTextAsync(path);
+            var validFiles = new List<(string FileName, string Content)>();
+            foreach (var p in paths.Where(p => !string.IsNullOrWhiteSpace(p) && System.IO.File.Exists(p)))
+            {
+                var text = await Task.Run(() => FavoritesTransferService.ReadFileTextSafe(p));
+                validFiles.Add((p, text));
+            }
+            if (validFiles.Count == 0) return;
+
             var existingCustom = await _db.QueryStationsAsync(new StationQuery { CustomOnly = true, Page = 1, PageSize = 2000, SortBy = StationSortBy.Name, OnlyWorking = false });
-            var preview = FavoritesTransferService.ParseImportContent(content, path, existingCustom.Items);
+            var preview = validFiles.Count == 1
+                ? FavoritesTransferService.ParseImportContent(validFiles[0].Content, validFiles[0].FileName, existingCustom.Items)
+                : FavoritesTransferService.ParseMultipleFiles(validFiles, existingCustom.Items);
 
             if (preview.StationsToImport.Count == 0)
             {
-                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount);
-                ShowNotification(emptyMsg, isError: false);
+                var errSuffix = preview.ErrorMessages.Count > 0 ? " " + preview.ErrorMessages[0] : string.Empty;
+                var emptyMsg = _loc.Format("Favorites_ImportNoneNew", preview.DuplicateCount, preview.InvalidUrlCount) + errSuffix;
+                ShowNotification(emptyMsg, isError: preview.ErrorMessages.Count > 0 && preview.DuplicateCount == 0);
                 _a11y.Announce(emptyMsg);
                 return;
             }
 
-            if (ConfirmRequested is not null)
+            List<RadioStation> selectedToImport;
+            if (ShowImportPreviewRequested is not null)
+            {
+                var chosen = ShowImportPreviewRequested.Invoke(preview);
+                if (chosen is null || chosen.Count == 0) return;
+                selectedToImport = chosen;
+            }
+            else if (ConfirmRequested is not null)
             {
                 var prompt = _loc.Format("ImportStations_Confirm", preview.StationsToImport.Count, preview.DuplicateCount, preview.InvalidUrlCount);
                 if (!ConfirmRequested.Invoke(prompt)) return;
+                selectedToImport = preview.StationsToImport;
+            }
+            else
+            {
+                selectedToImport = preview.StationsToImport;
             }
 
             var imported = 0;
-            foreach (var st in preview.StationsToImport)
+            foreach (var st in selectedToImport)
             {
                 st.StationUuid = "custom-" + Guid.NewGuid().ToString("N");
                 st.IsCustom = true;

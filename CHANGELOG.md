@@ -4,6 +4,25 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.0] — 2026-12-13
+
+### Veliko zajedničko unapređenje Windows i Android aplikacije (Windows + Android 3.8.0)
+- **Reprodukcija i stabilnost strimova:**
+  - **Windows:** dodat lokalni **HLS MPEG-TS → kontinuirani ADTS AAC/MP3 bridge** u `LocalStreamProxyService` koji otklanja seckanje na **Radio Beograd 1** i drugim RTS/HLS strimovima (uz automatski fallback na nativni LibVLC HLS za šifrovane/fMP4 playliste); dodata automatska sanitizacija URL-ova (`\u0026`, `burst-time=15`) za **HRT 2** / StreamTheWorld strimove; forsiran `:codec=avcodec,any` za AAC/AAC+ i uklonjen dvostruki post-play restart WASAPI ekvilajzera.
+  - **Android:** unapređen Media3/ExoPlayer sa prilagođenim `DefaultHttpDataSource` (cross-protocol redirect, `15 s`/`20 s` timeout, ICY zaglavlja), `DefaultLoadErrorHandlingPolicy(4)`, ručnim praćenjem HTTP↔HTTPS preusmeravanja u `PlaylistStreamResolver`, detekcijom zaglavljenog baferovanja (`22 s`), oporavkom na iznenadni `STATE_ENDED` za žive strimove i automatskim ponovnim povezivanjem pri povratku mreže (`ConnectivityManager.NetworkCallback`).
+- **Uvoz radio-stanica iz PLS i TXT datoteka (Windows + Android):**
+  - Podrška za različite strukture PLS i TXT datoteka (uključujući UTF-16, UTF-8 i Windows-1250 kodiranja, PLS sadržaj u `.txt` fajlovima, višestruke datoteke na Windowsu), automatsko prepoznavanje naziva/URL-ova/metapodataka, provera duplikata, jasne poruke o greškama i pristupačan prozor za pregled i izbor stanica pre uvoza (NVDA, JAWS, Narator i TalkBack).
+- **Revizija jedinstvenog centralnog kataloga 3.8.0 (`63.081` stanica, `232` države, `3.891` grad — identičan SHA-256 na obe platforme):**
+  - Uživo provereno svih `1.782` EX-YU stanica (`1.616` ispravnih strimova), popravljeno `25` strimova (uključujući **Radio Klik FM Kula** na zvanični aktivni strim `https://radio.dukahosting.com:7046/stream` jer `stream.radioklikfm.rs:8000` ne postoji u DNS-u, kao i čiste **HRT HR 1 / HR 2** StreamTheWorld redirektore), uklonjeno `64` duplikata i `97` provereno neispravnih adresa, dodato `79` novih uživo proverenih regionalnih stanica i obogaćeno `266` naziva gradova za Srbiju, BiH, Crnu Goru, Severnu Makedoniju, Sloveniju i Hrvatsku.
+- **Popravljena pretraga gradova, država i stanica (Windows + Android):**
+  - Pretraga bez obzira na velika/mala slova i dijakritičke znake (`Kula`, `Cacak = Čačak`, `Nis = Niš`, `Banja Luka`, `Novi Sad`, `Podgorica`), podrška za lokalizovane nazive država (`Srbija`, `Hrvatska`, `BiH`), tačnije rangiranje rezultata i podignuto ograničenje liste gradova na `2.000`.
+- **Zajednički sistem predlaganja stanica:**
+  - Usklađen prozor za predlaganje stanica iz Windows Podešavanja sa glavnim prozorom (puna provera duplikata, strima i preslušavanje), uklonjene zastarele oznake verzije na Androidu, bezbedna arhitektura bez izlaganja tokena uz obaveštenja za `dare.tadija@gmail.com`.
+- **Nova 14. kartica u podešavanjima — „Statistika preuzimanja i ažuriranja“ (Windows + Android):**
+  - Povezana sa oba GitHub repozitorijuma (`daretadija-code/dare-world-radio` i `daretadija-code/dare-world-radio-android`), prikazuje ukupna preuzimanja obe platforme, razvrstana Windows preuzimanja (`Setup EXE`, `Portable ZIP`, `Update ZIP`), Android `APK` preuzimanja, statistiku ažuriranja i poređenje verzija, kompletnu istoriju svih izdanja od prvog do `3.8.0+`, dugme **„Osveži statistiku“**, 6-časovno keširanje sa offline prikazom i jasnu napomenu o tačnosti GitHub brojača, potpuno pristupačno za NVDA, JAWS, Narator i TalkBack.
+
+---
+
 ## [3.7.3] — 2026-12-12
 
 ### Prioritetna ispravka seckanja i stabilnosti reprodukcije na Windowsu (Windows izdanje)

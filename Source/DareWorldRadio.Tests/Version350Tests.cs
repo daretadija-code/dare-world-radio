@@ -40,16 +40,16 @@ public sealed class Version350Tests
             Assert.False(failResult.IsUpdateAvailable);
             Assert.False(string.IsNullOrWhiteSpace(failResult.ErrorKey));
 
-            // 2. /releases/latest returns stale 3.7.0 while /releases list contains newer 3.8.0 -> MUST detect 3.8.0!
+            // 2. /releases/latest returns stale 3.7.0 while /releases list contains newer 3.9.0 -> MUST detect 3.9.0!
             var sha = new string('A', 64);
             var latest370 = "{\"tag_name\":\"v3.7.0\",\"name\":\"Dare World Radio 3.7.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v3.7.0\",\"assets\":[{\"name\":\"Dare.World.Radio.3.7.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v3.7.0/Dare.World.Radio.3.7.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
-            var release380 = "{\"tag_name\":\"v3.8.0\",\"prerelease\":false,\"draft\":false,\"name\":\"Dare World Radio 3.8.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v3.8.0\",\"assets\":[{\"name\":\"Dare.World.Radio.3.8.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v3.8.0/Dare.World.Radio.3.8.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
-            var listWith380 = "[{\"tag_name\":\"v3.9.0-beta.1\",\"prerelease\":true,\"draft\":false,\"assets\":[]}," + release380 + "," + latest370 + "]";
+            var release390 = "{\"tag_name\":\"v3.9.0\",\"prerelease\":false,\"draft\":false,\"name\":\"Dare World Radio 3.9.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v3.9.0\",\"assets\":[{\"name\":\"Dare.World.Radio.3.9.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v3.9.0/Dare.World.Radio.3.9.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
+            var listWith390 = "[{\"tag_name\":\"v3.9.5-beta.1\",\"prerelease\":true,\"draft\":false,\"assets\":[]}," + release390 + "," + latest370 + "]";
 
             using var smartHttp = new HttpClient(new StubHandler(req =>
             {
                 var uri = req.RequestUri?.ToString() ?? string.Empty;
-                var payload = uri.Contains("per_page=", StringComparison.OrdinalIgnoreCase) ? listWith380 : latest370;
+                var payload = uri.Contains("per_page=", StringComparison.OrdinalIgnoreCase) ? listWith390 : latest370;
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(payload, Encoding.UTF8, "application/json")
@@ -59,7 +59,7 @@ public sealed class Version350Tests
             var okResult = await smartUpdater.CheckForUpdatesAsync();
             Assert.True(okResult.Success);
             Assert.True(okResult.IsUpdateAvailable);
-            Assert.Equal("3.8.0", okResult.LatestRelease?.Version);
+            Assert.Equal("3.9.0", okResult.LatestRelease?.Version);
             Assert.StartsWith("https://github.com/daretadija-code/dare-world-radio", UpdateService.OfficialLatestReleasePageUrl);
             Assert.StartsWith("https://github.com/daretadija-code/dare-world-radio-android", UpdateService.OfficialAndroidLatestReleasePageUrl);
         }

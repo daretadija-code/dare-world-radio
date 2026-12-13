@@ -1,8 +1,8 @@
-# Dare World Radio 3.7.3
+# Dare World Radio 3.8.0
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.7.3 (Windows priority playback fix release; Android remains at `3.7.2` / `versionCode 30702`)
+- **Version:** 3.8.0 (unified release for Windows and Android `versionCode 30800`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -15,7 +15,21 @@
 
 ---
 
-## What's New in 3.7.3 (Windows Priority Playback Fix)
+## What's New in 3.8.0 (Unified Windows & Android Upgrade)
+
+- **Root-Cause Playback Stability Fixes (Radio Beograd 1, HRT 2, Radio Klik FM Kula & HLS/AAC+ Streams):**
+  - Added a local **HLS MPEG-TS → continuous ADTS AAC/MP3 bridge** in `LocalStreamProxyService` eliminating MPEG-TS continuity resets across 10 s HLS segments (verified live on **Radio Beograd 1** with `0` lost audio buffers and `0` dropouts).
+  - Added automatic stream URL sanitization (`\u0026`, `&amp;`, `burst-time=15`) for StreamTheWorld/HRT 2 streams, forced `:codec=avcodec,any` for AAC/AAC+ streams, and eliminated post-play WASAPI EQ double-apply restarts.
+- **Unified PLS & TXT Station Import with Accessible Pre-Import Preview:**
+  - Multi-file import supporting PLS, TXT (name+URL, pipe/dash/colon metadata, multi-URL lines, PLS inside `.txt`, UTF-16/UTF-8/Windows-1250 encoding), M3U/M3U8, JSON, and CSV with duplicate detection, clear error messages, and an accessible station selection preview window (`NVDA`, `JAWS`, `Windows Narrator`).
+- **Full EX-YU Catalog Audit & Unified 3.8.0 Catalog (`63,081` stations, `232` countries, `3,891` cities — byte-identical SHA-256 on Windows & Android):**
+  - Live-probed all `1,782` EX-YU stations (`1,616` active streams), repaired `25` streams (including **Radio Klik FM Kula** on `https://radio.dukahosting.com:7046/stream` and clean **HRT HR 1 / HR 2** StreamTheWorld redirectors), removed `64` duplicates and `97` provably dead entries, added `79` newly verified regional stations, and enriched `266` city records across Serbia, Bosnia & Herzegovina, Montenegro, North Macedonia, Slovenia, and Croatia.
+- **Fixed Diacritic-Insensitive City, Country & Station Search:**
+  - Reliably finds cities (`Kula`, `Cacak = Čačak`, `Nis = Niš`, `Banja Luka`, `Novi Sad`, `Podgorica`) and localized country names (`Srbija`, `Hrvatska`, `BiH`) with exact-match ranking and city dropdown capacity raised to `2,000`.
+- **New 14th Settings Tab — *Statistika preuzimanja i ažuriranja* (Download & Update Statistics):**
+  - Connected to both GitHub repositories (`dare-world-radio` and `dare-world-radio-android`), displaying overall combined downloads, Windows breakdown (Setup EXE, Portable ZIP, Update ZIP), Android APK downloads, update release statistics, cross-platform version comparison, complete release history from v1.0 to 3.8.0+, manual refresh button, 6-hour caching with offline fallback, transparent download-vs-user accuracy note, and full screen-reader accessibility.
+
+## Highlights from 3.7.3 (Windows Priority Playback Fix)
 
 - **Root-Cause Elimination of Windows Playback Stuttering & Dropouts:**
   - Eliminated spurious LibVLC/WASAPI audio output restarts (`restart requested (7)`) triggered by redundant `UnsetEqualizer()`, `SetChannel(Stereo)`, and WASAPI COM session enumeration calls during playback start and equalizer adjustments (previously causing 139–944 ms silence dropouts on startup).
