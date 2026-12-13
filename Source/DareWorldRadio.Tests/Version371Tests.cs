@@ -146,10 +146,10 @@ public sealed class Version371Tests
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "LICENSE")));
         Assert.Contains("Darko Tadić – Dare", File.ReadAllText(Path.Combine(root, "COPYRIGHT")));
 
-        // Central version.json == 3.7.3 (Windows-only playback fix; Android remains 3.7.2 / 30702)
+        // Central version.json == 3.7.3 (unified Windows & Android 3.7.3 / 30703)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
         Assert.Equal("3.7.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(30702, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal(30703, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
         // VersionHistoryService has 3.7.3 as latest and preserves 3.7.2, 3.7.1 & 3.7.0 separately
         var paths = new AppPaths(root);

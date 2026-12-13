@@ -74,9 +74,11 @@ public sealed class Version330Tests
             all[2].IsExpanded = false;
             Assert.False(all[2].IsExpanded);
 
-            // Exact Serbian title & separated platform sections inside Windows-only 3.7.3 and shared 3.7.2/3.4.0
+            // Exact Serbian title & separated platform sections inside unified 3.7.3 and 3.7.2
             Assert.Equal("Šta je novo i izmenjeno", loc["Nav_WhatsNew"]);
             Assert.Contains(loc["WhatsNew_Sec_Windows"], all[0].FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Android"], all[0].FormattedDetails);
+            Assert.Contains(and, r => r.Version == "3.7.3");
             var latestShared = all.First(r => r.Version == "3.7.2");
             Assert.Contains(loc["WhatsNew_Sec_Shared"], latestShared.FormattedDetails);
             Assert.Contains(loc["WhatsNew_Sec_Windows"], latestShared.FormattedDetails);
