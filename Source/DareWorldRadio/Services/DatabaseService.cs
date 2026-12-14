@@ -115,7 +115,17 @@ public sealed class DatabaseService
                         country_norm TEXT NOT NULL DEFAULT '',
                         city_norm TEXT NOT NULL DEFAULT '',
                         tags_norm TEXT NOT NULL DEFAULT '',
-                        language_norm TEXT NOT NULL DEFAULT ''
+                        language_norm TEXT NOT NULL DEFAULT '',
+                        description TEXT NOT NULL DEFAULT '',
+                        frequency TEXT NOT NULL DEFAULT '',
+                        sources TEXT NOT NULL DEFAULT '',
+                        last_checked_utc TEXT NOT NULL DEFAULT '',
+                        health_status TEXT NOT NULL DEFAULT 'working',
+                        backup_url_1 TEXT NOT NULL DEFAULT '',
+                        backup_url_2 TEXT NOT NULL DEFAULT '',
+                        sample_rate INTEGER NOT NULL DEFAULT 0,
+                        channels INTEGER NOT NULL DEFAULT 0,
+                        stream_health_category TEXT NOT NULL DEFAULT ''
                     );
 
                     CREATE INDEX IF NOT EXISTS idx_stations_name_lower ON stations(name_lower);
