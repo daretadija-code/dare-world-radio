@@ -116,18 +116,18 @@ public sealed class AudioEqualizerEngine : IDisposable
     }
 
     /// <summary>
-    /// Returns true if toggling Virtual Surround, Mono/Stereo, or enabling EQ alongside other media audio filters
-    /// requires re-applying LibVLC media-level audio filter options.
+    /// Returns true if toggling Virtual Surround, Mono/Stereo, Volume Normalization, or enabling EQ alongside
+    /// other media audio filters requires re-applying LibVLC media-level audio filter options.
     /// </summary>
-    public bool NeedsMediaFilterRestart(EqualizerSettings next)
+    public bool NeedsMediaFilterRestart(EqualizerSettings next, bool prevVolumeNormalization = false, bool nextVolumeNormalization = false)
     {
         var prevSurround = _current.Enabled && _current.VirtualSurroundEnabled && _current.OutputMode == AudioOutputMode.Stereo;
         var nextSurround = next.Enabled && next.VirtualSurroundEnabled && next.OutputMode == AudioOutputMode.Stereo;
         var prevMono = _current.OutputMode == AudioOutputMode.Mono;
         var nextMono = next.OutputMode == AudioOutputMode.Mono;
-        var hasOtherMediaFilter = prevSurround || nextSurround || prevMono || nextMono;
+        var hasOtherMediaFilter = prevSurround || nextSurround || prevMono || nextMono || prevVolumeNormalization || nextVolumeNormalization;
         var eqToggleWithOtherFilter = hasOtherMediaFilter && (_current.Enabled != next.Enabled);
-        return prevSurround != nextSurround || prevMono != nextMono || eqToggleWithOtherFilter;
+        return prevSurround != nextSurround || prevMono != nextMono || prevVolumeNormalization != nextVolumeNormalization || eqToggleWithOtherFilter;
     }
 
     /// <summary>
@@ -153,7 +153,7 @@ public sealed class AudioEqualizerEngine : IDisposable
         ApplyPerAppWasapiBalance(targetBalance);
     }
 
-    public void ConfigureMediaOptions(Media media, EqualizerSettings settings)
+    public void ConfigureMediaOptions(Media media, EqualizerSettings settings, bool volumeNormalizationEnabled = false)
     {
         settings.EnsureValidDefaults();
         var filters = new List<string>();
@@ -172,6 +172,15 @@ public sealed class AudioEqualizerEngine : IDisposable
                 _hasAppliedEqualizer = true;
                 _lastAppliedEqSignature = BuildEqSignature(effectivePreamp, vlcBands);
             }
+        }
+
+        if (volumeNormalizationEnabled)
+        {
+            // Gentle, clip-safe LibVLC volume normalization reducing loudness jumps between radio stations
+            // without introducing distortion or clipping (max level 0.85 leaves headroom).
+            filters.Add("normvol");
+            media.AddOption(":norm-buff-size=20");
+            media.AddOption(":norm-max-level=0.85");
         }
 
         if (settings.Enabled && settings.VirtualSurroundEnabled && settings.OutputMode == AudioOutputMode.Stereo)

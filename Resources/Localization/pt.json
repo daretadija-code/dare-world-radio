@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Estações de rádio online da Sérvia e de todo o mundo",
-    "App_Version":  "3.8.0",
+    "App_Version":  "3.8.1",
     "App_ReleaseDate":  "Data de lançamento: 2026-12-06",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Direitos autorais: © 2026 Darko Tadić. Todos os direitos reservados.",
@@ -899,5 +899,21 @@
     "Stats_UpdatesWindowsDetail":  "Windows update packages (Update ZIP): {0:N0} | Downloads across releases after v1.0: {1:N0}",
     "Stats_UpdatesAndroidDetail":  "Android downloads across update releases after the initial release: {0:N0}",
     "Stats_AccuracyHeading":  "Accuracy and Interpretation of Statistics",
-    "Stats_AccuracyDisclaimer":  "Important: GitHub counts package file downloads (.exe, Portable/Update .zip, .apk), not unique users, active installations, or verified completed updates. A single user may download a file multiple times, and update-manifest or checksum checks are excluded so counts are not artificially inflated. Measuring verified active updates would require a separate, opt-in anonymous telemetry system."
+    "Stats_AccuracyDisclaimer":  "Important: GitHub counts package file downloads (.exe, Portable/Update .zip, .apk), not unique users, active installations, or verified completed updates. A single user may download a file multiple times, and update-manifest or checksum checks are excluded so counts are not artificially inflated. Measuring verified active updates would require a separate, opt-in anonymous telemetry system.",
+    "Set_VolumeNormalization":  "Volume normalization (evens out loudness differences without distortion)",
+    "Set_VolumeNormalization_Hint":  "Gently reduces volume jumps between quieter and louder radio stations with clip-safe headroom.",
+    "Player_AudioQuality":  "Audio quality",
+    "Player_BackupStreamSlot":  "Backup stream {0}",
+    "Audit_SectionTitle":  "Stream Health Audit \u0026 Report Export",
+    "Audit_SectionDesc":  "Verifies real audio frames across EX-YU stations (codec, bitrate, sample rate, SSL, backup streams) and exports TXT or CSV reports.",
+    "Audit_Btn_RunExYu":  "Audit EX-YU streams",
+    "Audit_Btn_ExportTxt":  "Export report (TXT)",
+    "Audit_Btn_ExportCsv":  "Export report (CSV)",
+    "Audit_SaveDialogTitle":  "Save stream audit report",
+    "Audit_Status_Starting":  "Starting deep radio stream audit…",
+    "Audit_Status_Progress":  "Auditing streams: {0} / {1}…",
+    "Audit_Status_Completed":  "Audit complete ({0} stations): valid {1}, unstable {2}, alternative {3}, broken/unreachable {4}.",
+    "Audit_Status_Cancelled":  "Stream audit cancelled.",
+    "Audit_Status_Failed":  "Stream audit error: {0}",
+    "Audit_Export_Success":  "Stream audit report saved: {0}"
 }

@@ -112,6 +112,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     public event Func<string, bool>? ConfirmRequested;
     public event Func<string, string?>? BrowseFolderRequested;
     public event Func<string, ManualExportFormat, (string? FilePath, ManualExportFormat Format)>? SaveManualDialogRequested;
+    public event Func<string, string, string?>? SaveAuditReportDialogRequested;
+
+    private StreamAuditReport? _lastStreamAuditReport;
+    private CancellationTokenSource? _streamAuditCts;
+    [ObservableProperty] private bool _isAuditingStreams;
+    [ObservableProperty] private string _streamAuditStatusMessage = string.Empty;
+    public bool HasStreamAuditStatus => !string.IsNullOrWhiteSpace(StreamAuditStatusMessage);
+    public bool HasStreamAuditReport => _lastStreamAuditReport is not null;
+
+    partial void OnStreamAuditStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasStreamAuditStatus));
 
     [ObservableProperty] private string _saveErrorMessage = string.Empty;
     public bool HasSaveError => !string.IsNullOrWhiteSpace(SaveErrorMessage);
@@ -131,6 +141,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _autoFallbackStream;
     [ObservableProperty] private OptionItem<CloseBehavior>? _selectedCloseBehavior;
     [ObservableProperty] private bool _showSongMetadata;
+    [ObservableProperty] private bool _volumeNormalizationEnabled;
 
     // Database
     [ObservableProperty] private bool _autoRefreshDatabase;
@@ -377,6 +388,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         AutoFallbackStream = s.AutoFallbackStream;
         SelectedCloseBehavior = CloseBehaviorOptions.FirstOrDefault(o => o.Value == s.CloseBehavior) ?? CloseBehaviorOptions[0];
         ShowSongMetadata = s.ShowSongMetadata;
+        VolumeNormalizationEnabled = s.VolumeNormalizationEnabled;
 
         AutoRefreshDatabase = s.AutoRefreshDatabase;
         SelectedRefreshInterval = RefreshIntervalOptions.FirstOrDefault(o => o.Value == s.RefreshInterval) ?? RefreshIntervalOptions[3];
@@ -701,6 +713,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.AutoFallbackStream = AutoFallbackStream;
             updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
             updated.ShowSongMetadata = ShowSongMetadata;
+            updated.VolumeNormalizationEnabled = VolumeNormalizationEnabled;
 
             updated.AutoRefreshDatabase = AutoRefreshDatabase;
             updated.RefreshInterval = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
@@ -798,6 +811,109 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task CleanupDatabaseNowAsync()
     {
         await _main.CleanupDatabaseAsync();
+    }
+
+    [RelayCommand]
+    private async Task RunExYuStreamAuditAsync()
+    {
+        if (IsAuditingStreams) return;
+        IsAuditingStreams = true;
+        _streamAuditCts?.Cancel();
+        _streamAuditCts?.Dispose();
+        _streamAuditCts = new CancellationTokenSource();
+        var ct = _streamAuditCts.Token;
+
+        try
+        {
+            StreamAuditStatusMessage = _loc["Audit_Status_Starting"];
+            _a11y.Announce(StreamAuditStatusMessage);
+
+            var stations = await _db.GetStationsForAuditAsync(exYuOnly: true, ct: ct);
+            using var auditor = new StreamCatalogAuditService();
+            var lastReported = 0;
+            var progress = new Progress<(int Completed, int Total)>(p =>
+            {
+                if (p.Completed == p.Total || p.Completed - lastReported >= 25)
+                {
+                    lastReported = p.Completed;
+                    StreamAuditStatusMessage = _loc.Format("Audit_Status_Progress", p.Completed, p.Total);
+                }
+            });
+
+            var report = await auditor.AuditStationsAsync(stations, maxConcurrency: 12, progress: progress, ct: ct);
+            _lastStreamAuditReport = report;
+            OnPropertyChanged(nameof(HasStreamAuditReport));
+
+            StreamAuditStatusMessage = _loc.Format(
+                "Audit_Status_Completed",
+                report.TotalChecked,
+                report.ValidCount,
+                report.UnstableCount,
+                report.AlternativeFoundCount,
+                report.BrokenCount + report.UnreachableCount);
+            _a11y.Announce(StreamAuditStatusMessage);
+        }
+        catch (OperationCanceledException)
+        {
+            StreamAuditStatusMessage = _loc["Audit_Status_Cancelled"];
+            _a11y.Announce(StreamAuditStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Stream audit failed.", ex);
+            StreamAuditStatusMessage = _loc.Format("Audit_Status_Failed", ex.Message);
+            _a11y.AnnounceError(StreamAuditStatusMessage);
+        }
+        finally
+        {
+            IsAuditingStreams = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelStreamAudit()
+    {
+        try { _streamAuditCts?.Cancel(); } catch { }
+    }
+
+    [RelayCommand]
+    private void ExportStreamAuditTxt()
+    {
+        if (_lastStreamAuditReport is null) return;
+        var suggested = $"DareWorldRadio-StreamAudit-{DateTime.Now:yyyyMMdd-HHmm}.txt";
+        var path = SaveAuditReportDialogRequested?.Invoke(suggested, "txt");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            StreamCatalogAuditService.ExportReportToTxt(_lastStreamAuditReport, path);
+            StreamAuditStatusMessage = _loc.Format("Audit_Export_Success", path);
+            _a11y.Announce(StreamAuditStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            StreamAuditStatusMessage = _loc.Format("Audit_Status_Failed", ex.Message);
+            _a11y.AnnounceError(StreamAuditStatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private void ExportStreamAuditCsv()
+    {
+        if (_lastStreamAuditReport is null) return;
+        var suggested = $"DareWorldRadio-StreamAudit-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+        var path = SaveAuditReportDialogRequested?.Invoke(suggested, "csv");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            StreamCatalogAuditService.ExportReportToCsv(_lastStreamAuditReport, path);
+            StreamAuditStatusMessage = _loc.Format("Audit_Export_Success", path);
+            _a11y.Announce(StreamAuditStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            StreamAuditStatusMessage = _loc.Format("Audit_Status_Failed", ex.Message);
+            _a11y.AnnounceError(StreamAuditStatusMessage);
+        }
     }
 
     [RelayCommand]
@@ -1296,6 +1412,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public void Cleanup()
     {
+        try { _streamAuditCts?.Cancel(); } catch { }
+        try { _streamAuditCts?.Dispose(); } catch { }
+        _streamAuditCts = null;
         if (_ownsDownloadStatsService)
         {
             _downloadStatsService.Dispose();

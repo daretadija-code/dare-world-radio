@@ -1,0 +1,62 @@
+name: Periodic Radio Stream Audit (Review Only)
+
+on:
+  schedule:
+    # Weekly Monday 03:30 UTC automatic stream health audit (never auto-publishes to main)
+    - cron: '30 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Audit scope (exyu or priority)'
+        required: true
+        default: 'exyu'
+        type: choice
+        options:
+          - exyu
+          - priority
+
+permissions:
+  contents: read
+
+jobs:
+  audit-streams:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run catalog stream health verification tests
+        run: |
+          dotnet test "Source/DareWorldRadio.Tests/DareWorldRadio.Tests.csproj" -c Release --filter "FullyQualifiedName~Version381Tests" --logger "trx;LogFileName=stream-audit.trx"
+
+      - name: Verify shared catalog manifest & SQLite integrity
+        shell: pwsh
+        run: |
+          $manifest = Get-Content "Catalog/catalog-manifest.json" -Raw | ConvertFrom-Json
+          Write-Output "Catalog Version: $($manifest.catalog_version)"
+          Write-Output "Station Count: $($manifest.station_count)"
+          Write-Output "Generated UTC: $($manifest.generated_at_utc)"
+          Write-Output "DB SHA-256: $($manifest.db_sha256)"
+          Write-Output "GZip SHA-256: $($manifest.gzip_sha256)"
+
+          $gzPath = "Catalog/catalog.db.gz"
+          $actualGzSha = (Get-FileHash -Path $gzPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualGzSha -ne $manifest.gzip_sha256.ToLowerInvariant()) {
+            throw "catalog.db.gz SHA-256 mismatch! Expected $($manifest.gzip_sha256), got $actualGzSha"
+          }
+          Write-Output "Integrity check PASSED. Note: Public catalog edits always require administrator review before publishing."
+
+      - name: Upload audit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-audit-report-${{ github.run_number }}
+          path: |
+            Source/DareWorldRadio.Tests/TestResults/stream-audit.trx
+            Catalog/catalog-manifest.json
+          retention-days: 30

@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet radio-stanice iz Srbije i celog sveta",
-    "App_Version":  "3.8.0",
+    "App_Version":  "3.8.1",
     "App_ReleaseDate":  "Datum izdanja: 03.12.2026.",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -899,5 +899,21 @@
     "Stats_UpdatesWindowsDetail":  "Windows paketi ažuriranja (Update ZIP): {0:N0} | Preuzimanja izdanja nakon prve verzije: {1:N0}",
     "Stats_UpdatesAndroidDetail":  "Android preuzimanja izdanja ažuriranja nakon prve objavljene verzije: {0:N0}",
     "Stats_AccuracyHeading":  "Tačnost i tumačenje statistike",
-    "Stats_AccuracyDisclaimer":  "Napomena: GitHub broji preuzimanja datoteka izdanja (.exe, Portable/Update .zip, .apk), ali ne može pouzdano utvrditi broj jedinstvenih korisnika, aktivnih instalacija niti stvarno potvrđenih ažuriranja na uređajima. Jedan korisnik može preuzeti istu datoteku više puta, dok su pomoćne datoteke za proveru ažuriranja (manifest i kontrolne sume) isključene iz brojača. Za merenje stvarnih ažuriranja bio bi potreban poseban, transparentan sistem anonimne telemetrije."
+    "Stats_AccuracyDisclaimer":  "Napomena: GitHub broji preuzimanja datoteka izdanja (.exe, Portable/Update .zip, .apk), ali ne može pouzdano utvrditi broj jedinstvenih korisnika, aktivnih instalacija niti stvarno potvrđenih ažuriranja na uređajima. Jedan korisnik može preuzeti istu datoteku više puta, dok su pomoćne datoteke za proveru ažuriranja (manifest i kontrolne sume) isključene iz brojača. Za merenje stvarnih ažuriranja bio bi potreban poseban, transparentan sistem anonimne telemetrije.",
+    "Set_VolumeNormalization":  "Normalizacija jačine zvuka (ujednačava razlike između stanica bez izobličenja)",
+    "Set_VolumeNormalization_Hint":  "Blago ujednačava razlike u jačini između tiših i glasnijih radio-stanica uz zaštitu od klipinga.",
+    "Player_AudioQuality":  "Kvalitet zvuka",
+    "Player_BackupStreamSlot":  "Rezervni strim {0}",
+    "Audit_SectionTitle":  "Provera radio-strimova i izvoz izveštaja",
+    "Audit_SectionDesc":  "Detaljna provera stvarnog audio-sadržaja EX-YU stanica (kodek, bitrate, uzorkovanje, SSL, rezervni strimovi) uz izvoz u TXT ili CSV.",
+    "Audit_Btn_RunExYu":  "Proveri EX-YU strimove",
+    "Audit_Btn_ExportTxt":  "Izvezi izveštaj (TXT)",
+    "Audit_Btn_ExportCsv":  "Izvezi izveštaj (CSV)",
+    "Audit_SaveDialogTitle":  "Sačuvaj izveštaj provere strimova",
+    "Audit_Status_Starting":  "Pokretanje detaljne provere radio-strimova…",
+    "Audit_Status_Progress":  "Provera strimova: {0} / {1}…",
+    "Audit_Status_Completed":  "Provera završena ({0} stanica): ispravnih {1}, nestabilnih {2}, alternativnih {3}, neispravnih/nedostupnih {4}.",
+    "Audit_Status_Cancelled":  "Provera strimova je otkazana.",
+    "Audit_Status_Failed":  "Greška pri proveri strimova: {0}",
+    "Audit_Export_Success":  "Izveštaj provere strimova je sačuvan: {0}"
 }

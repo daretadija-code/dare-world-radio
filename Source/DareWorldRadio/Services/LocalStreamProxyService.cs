@@ -60,8 +60,7 @@ public sealed class LocalStreamProxyService : IDisposable
         _log = log;
         var hlsHandler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = 6,
+            AllowAutoRedirect = false,
             ConnectTimeout = TimeSpan.FromSeconds(10),
             PooledConnectionLifetime = TimeSpan.FromMinutes(2)
         };
@@ -70,6 +69,39 @@ public sealed class LocalStreamProxyService : IDisposable
             Timeout = TimeSpan.FromSeconds(14)
         };
         _hlsHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+    }
+
+    /// <summary>
+    /// Performs an HTTP GET following up to 6 redirects including HTTPS-to-HTTP downgrades
+    /// used by radio CDNs (e.g. RadioJar, StreamTheWorld, Shoutcast proxies).
+    /// </summary>
+    public static async Task<HttpResponseMessage> GetWithCrossProtocolRedirectsAsync(
+        HttpClient client,
+        string url,
+        HttpCompletionOption completionOption,
+        CancellationToken ct)
+    {
+        var currentUrl = url;
+        for (var hop = 0; hop < 6; hop++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, currentUrl);
+            var resp = await client.SendAsync(req, completionOption, ct);
+            var code = (int)resp.StatusCode;
+            if (code is 301 or 302 or 303 or 307 or 308 && resp.Headers.Location is not null)
+            {
+                var baseUri = resp.RequestMessage?.RequestUri ?? new Uri(currentUrl);
+                var nextUri = resp.Headers.Location.IsAbsoluteUri
+                    ? resp.Headers.Location
+                    : new Uri(baseUri, resp.Headers.Location);
+                resp.Dispose();
+                if (nextUri.Scheme is not ("http" or "https"))
+                    throw new IOException($"Unsupported redirect scheme: {nextUri.Scheme}");
+                currentUrl = nextUri.ToString();
+                continue;
+            }
+            return resp;
+        }
+        throw new IOException("Too many redirects while fetching radio stream.");
     }
 
     public int ListeningPort => _port;
@@ -631,8 +663,29 @@ public sealed class LocalStreamProxyService : IDisposable
                         TargetHost = uri.Host,
                         EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
                     };
-                    await ssl.AuthenticateAsClientAsync(sslOptions, connectCts.Token);
-                    stream = ssl;
+                    try
+                    {
+                        await ssl.AuthenticateAsClientAsync(sslOptions, connectCts.Token);
+                        stream = ssl;
+                    }
+                    catch (AuthenticationException)
+                    {
+                        // Some community Icecast/SHOUTcast audio servers ship self-signed or expired TLS certificates.
+                        // Retry ONLY for read-only audio stream relay on a fresh TCP socket while keeping API/update TLS strict.
+                        try { ssl.Dispose(); } catch { }
+                        try { tcp.Dispose(); } catch { }
+
+                        tcp = new TcpClient
+                        {
+                            NoDelay = true,
+                            ReceiveBufferSize = SocketBufferBytes,
+                            SendBufferSize = SocketBufferBytes
+                        };
+                        await tcp.ConnectAsync(uri.Host, port, connectCts.Token);
+                        var relaxedSsl = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false, (_, _, _, _) => true);
+                        await relaxedSsl.AuthenticateAsClientAsync(sslOptions, connectCts.Token);
+                        stream = relaxedSsl;
+                    }
                 }
 
                 var pathAndQuery = string.IsNullOrEmpty(uri.PathAndQuery) ? "/" : uri.PathAndQuery;
@@ -948,7 +1001,7 @@ public sealed class LocalStreamProxyService : IDisposable
         }
 
         var firstSegUrl = initialSegments[startIdx];
-        var firstBytes = await _hlsHttp.GetByteArrayAsync(firstSegUrl, ct);
+        var firstBytes = await GetHlsBytesAsync(firstSegUrl, ct);
         if (!TryExtractContinuousAudioPayload(firstSegUrl, firstBytes, out var firstAudio, out var contentType))
         {
             _log.Info($"HLS relay segment format unsupported for elementary extraction (falling back to native LibVLC): {firstSegUrl}");
@@ -975,7 +1028,7 @@ public sealed class LocalStreamProxyService : IDisposable
             ct.ThrowIfCancellationRequested();
             var segUrl = initialSegments[i];
             if (seenSet.Contains(segUrl)) continue;
-            var segBytes = await _hlsHttp.GetByteArrayAsync(segUrl, ct);
+            var segBytes = await GetHlsBytesAsync(segUrl, ct);
             TrackSeenSegment(seenQueue, seenSet, segUrl);
             if (TryExtractContinuousAudioPayload(segUrl, segBytes, out var segAudio, out _) && segAudio.Length > 0)
             {
@@ -995,7 +1048,7 @@ public sealed class LocalStreamProxyService : IDisposable
             string freshPlaylist;
             try
             {
-                freshPlaylist = await _hlsHttp.GetStringAsync(mediaPlaylistUrl, ct);
+                freshPlaylist = await GetHlsStringAsync(mediaPlaylistUrl, ct);
                 consecutiveFailures = 0;
             }
             catch (OperationCanceledException)
@@ -1021,7 +1074,7 @@ public sealed class LocalStreamProxyService : IDisposable
                 if (seenSet.Contains(segUrl)) continue;
                 try
                 {
-                    var segBytes = await _hlsHttp.GetByteArrayAsync(segUrl, ct);
+                    var segBytes = await GetHlsBytesAsync(segUrl, ct);
                     TrackSeenSegment(seenQueue, seenSet, segUrl);
                     if (TryExtractContinuousAudioPayload(segUrl, segBytes, out var segAudio, out _) && segAudio.Length > 0)
                     {
@@ -1044,12 +1097,26 @@ public sealed class LocalStreamProxyService : IDisposable
         }
     }
 
+    private async Task<byte[]> GetHlsBytesAsync(string url, CancellationToken ct)
+    {
+        using var resp = await GetWithCrossProtocolRedirectsAsync(_hlsHttp, url, HttpCompletionOption.ResponseContentRead, ct);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    private async Task<string> GetHlsStringAsync(string url, CancellationToken ct)
+    {
+        using var resp = await GetWithCrossProtocolRedirectsAsync(_hlsHttp, url, HttpCompletionOption.ResponseContentRead, ct);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsStringAsync(ct);
+    }
+
     private async Task<(string MediaPlaylistUrl, string PlaylistText)> ResolveHlsMediaPlaylistAsync(string playlistUrl, CancellationToken ct)
     {
         var currentUrl = playlistUrl;
         for (var depth = 0; depth < 3; depth++)
         {
-            using var resp = await _hlsHttp.GetAsync(currentUrl, ct);
+            using var resp = await GetWithCrossProtocolRedirectsAsync(_hlsHttp, currentUrl, HttpCompletionOption.ResponseContentRead, ct);
             if (!resp.IsSuccessStatusCode) return (currentUrl, string.Empty);
             var effectiveUrl = resp.RequestMessage?.RequestUri?.ToString() ?? currentUrl;
             var text = await resp.Content.ReadAsStringAsync(ct);

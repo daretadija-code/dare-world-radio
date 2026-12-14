@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet-Radiosender aus Serbien und aller Welt",
-    "App_Version":  "3.8.0",
+    "App_Version":  "3.8.1",
     "App_ReleaseDate":  "Veröffentlichungsdatum: 03.12.2026",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Urheberrecht: © 2026 Darko Tadić. Alle Rechte vorbehalten.",
@@ -899,5 +899,21 @@
     "Stats_UpdatesWindowsDetail":  "Windows-Update-Pakete (Update ZIP): {0:N0} | Downloads neuerer Releases nach v1.0: {1:N0}",
     "Stats_UpdatesAndroidDetail":  "Android-Downloads von Update-Releases nach der Erstveröffentlichung: {0:N0}",
     "Stats_AccuracyHeading":  "Genauigkeit und Einordnung der Statistik",
-    "Stats_AccuracyDisclaimer":  "Hinweis: GitHub zählt Datei-Downloads (.exe, Portable/Update .zip, .apk), jedoch keine eindeutigen Nutzer, aktiven Installationen oder bestätigten Updates. Für echte Update-Zahlen wäre ein separates, transparentes System mit anonymer Telemetrie erforderlich."
+    "Stats_AccuracyDisclaimer":  "Hinweis: GitHub zählt Datei-Downloads (.exe, Portable/Update .zip, .apk), jedoch keine eindeutigen Nutzer, aktiven Installationen oder bestätigten Updates. Für echte Update-Zahlen wäre ein separates, transparentes System mit anonymer Telemetrie erforderlich.",
+    "Set_VolumeNormalization":  "Volume normalization (evens out loudness differences without distortion)",
+    "Set_VolumeNormalization_Hint":  "Gently reduces volume jumps between quieter and louder radio stations with clip-safe headroom.",
+    "Player_AudioQuality":  "Audio quality",
+    "Player_BackupStreamSlot":  "Backup stream {0}",
+    "Audit_SectionTitle":  "Stream Health Audit \u0026 Report Export",
+    "Audit_SectionDesc":  "Verifies real audio frames across EX-YU stations (codec, bitrate, sample rate, SSL, backup streams) and exports TXT or CSV reports.",
+    "Audit_Btn_RunExYu":  "Audit EX-YU streams",
+    "Audit_Btn_ExportTxt":  "Export report (TXT)",
+    "Audit_Btn_ExportCsv":  "Export report (CSV)",
+    "Audit_SaveDialogTitle":  "Save stream audit report",
+    "Audit_Status_Starting":  "Starting deep radio stream audit…",
+    "Audit_Status_Progress":  "Auditing streams: {0} / {1}…",
+    "Audit_Status_Completed":  "Audit complete ({0} stations): valid {1}, unstable {2}, alternative {3}, broken/unreachable {4}.",
+    "Audit_Status_Cancelled":  "Stream audit cancelled.",
+    "Audit_Status_Failed":  "Stream audit error: {0}",
+    "Audit_Export_Success":  "Stream audit report saved: {0}"
 }

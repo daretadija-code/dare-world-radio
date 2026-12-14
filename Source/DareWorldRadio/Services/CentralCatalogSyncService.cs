@@ -46,6 +46,21 @@ public sealed class ArchivedStationEntry
     [JsonPropertyName("url_resolved")]
     public string UrlResolved { get; set; } = string.Empty;
 
+    [JsonPropertyName("backup_url_1")]
+    public string BackupUrl1 { get; set; } = string.Empty;
+
+    [JsonPropertyName("backup_url_2")]
+    public string BackupUrl2 { get; set; } = string.Empty;
+
+    [JsonPropertyName("sample_rate")]
+    public int SampleRate { get; set; }
+
+    [JsonPropertyName("channels")]
+    public int Channels { get; set; }
+
+    [JsonPropertyName("stream_health_category")]
+    public string StreamHealthCategory { get; set; } = string.Empty;
+
     [JsonPropertyName("homepage")]
     public string Homepage { get; set; } = string.Empty;
 
@@ -136,6 +151,21 @@ public sealed class CuratedStationEntry
     [JsonPropertyName("url_resolved")]
     public string UrlResolved { get; set; } = string.Empty;
 
+    [JsonPropertyName("backup_url_1")]
+    public string BackupUrl1 { get; set; } = string.Empty;
+
+    [JsonPropertyName("backup_url_2")]
+    public string BackupUrl2 { get; set; } = string.Empty;
+
+    [JsonPropertyName("sample_rate")]
+    public int SampleRate { get; set; }
+
+    [JsonPropertyName("channels")]
+    public int Channels { get; set; }
+
+    [JsonPropertyName("stream_health_category")]
+    public string StreamHealthCategory { get; set; } = string.Empty;
+
     [JsonPropertyName("homepage")]
     public string Homepage { get; set; } = string.Empty;
 
@@ -194,6 +224,11 @@ public sealed class CuratedStationEntry
             Name = Name.Trim(),
             Url = primaryUrl,
             UrlResolved = effUrl,
+            BackupUrl1 = BackupUrl1?.Trim() ?? string.Empty,
+            BackupUrl2 = BackupUrl2?.Trim() ?? string.Empty,
+            SampleRate = Math.Max(0, SampleRate),
+            Channels = Math.Max(0, Channels),
+            StreamHealthCategory = StreamHealthCategory?.Trim() ?? string.Empty,
             Homepage = Homepage?.Trim() ?? string.Empty,
             Tags = Tags?.Trim() ?? string.Empty,
             Country = Country?.Trim() ?? string.Empty,

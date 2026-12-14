@@ -103,6 +103,24 @@ public partial class SettingsWindow : Window
             dlg.ShowDialog();
         };
 
+        _vm.SaveAuditReportDialogRequested += (suggestedFileName, formatExt) =>
+        {
+            var isCsv = string.Equals(formatExt, "csv", StringComparison.OrdinalIgnoreCase);
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = _vm.Loc["Audit_SaveDialogTitle"],
+                FileName = suggestedFileName,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AddExtension = true,
+                OverwritePrompt = true,
+                Filter = isCsv ? "CSV (*.csv)|*.csv" : "TXT (*.txt)|*.txt",
+                DefaultExt = isCsv ? ".csv" : ".txt"
+            };
+            return dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName)
+                ? dlg.FileName
+                : null;
+        };
+
         _vm.SaveManualDialogRequested += (suggestedFileName, preferredFormat) =>
         {
             var dlg = new Microsoft.Win32.SaveFileDialog

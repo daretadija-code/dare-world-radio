@@ -216,6 +216,11 @@ public sealed class DatabaseService
                 EnsureColumnExists(conn, "stations", "sources", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "last_checked_utc", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "stations", "health_status", "TEXT NOT NULL DEFAULT 'working'");
+                EnsureColumnExists(conn, "stations", "backup_url_1", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "backup_url_2", "TEXT NOT NULL DEFAULT ''");
+                EnsureColumnExists(conn, "stations", "sample_rate", "INTEGER NOT NULL DEFAULT 0");
+                EnsureColumnExists(conn, "stations", "channels", "INTEGER NOT NULL DEFAULT 0");
+                EnsureColumnExists(conn, "stations", "stream_health_category", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumnExists(conn, "favorites", "snapshot_country_code", "TEXT NOT NULL DEFAULT ''");
 
                 using (var idxCmd = conn.CreateCommand())
@@ -354,58 +359,138 @@ public sealed class DatabaseService
                     del.ExecuteNonQuery();
                 }
 
+                // Check if bundled_db has 3.8.1 extended columns so older test DBs still upgrade cleanly
+                var bundledHasV381Cols = false;
+                using (var colChk = conn.CreateCommand())
+                {
+                    colChk.Transaction = tx;
+                    colChk.CommandText = "PRAGMA bundled_db.table_info(stations);";
+                    using var colReader = colChk.ExecuteReader();
+                    while (colReader.Read())
+                    {
+                        if (colReader.GetString(1).Equals("backup_url_1", StringComparison.OrdinalIgnoreCase))
+                        {
+                            bundledHasV381Cols = true;
+                            break;
+                        }
+                    }
+                }
+
                 using (var ins = conn.CreateCommand())
                 {
                     ins.Transaction = tx;
-                    ins.CommandText = """
-                        INSERT INTO stations (
-                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
-                            tags, country, country_code, continent, state, city, language,
-                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
-                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
-                        )
-                        SELECT
-                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
-                            tags, country, country_code, continent, state, city, language,
-                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
-                            last_change_time, is_hls, 0, sync_token, search_blob, categories,
-                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
-                        FROM bundled_db.stations
-                        WHERE is_custom = 0
-                        ON CONFLICT(station_uuid) DO UPDATE SET
-                            name = excluded.name,
-                            name_lower = excluded.name_lower,
-                            url = excluded.url,
-                            url_resolved = excluded.url_resolved,
-                            homepage = excluded.homepage,
-                            favicon = excluded.favicon,
-                            tags = excluded.tags,
-                            country = excluded.country,
-                            country_code = excluded.country_code,
-                            continent = excluded.continent,
-                            state = excluded.state,
-                            city = excluded.city,
-                            language = excluded.language,
-                            codec = excluded.codec,
-                            bitrate = excluded.bitrate,
-                            votes = excluded.votes,
-                            click_count = excluded.click_count,
-                            click_trend = excluded.click_trend,
-                            last_check_ok = excluded.last_check_ok,
-                            last_change_time = excluded.last_change_time,
-                            is_hls = excluded.is_hls,
-                            sync_token = excluded.sync_token,
-                            search_blob = excluded.search_blob,
-                            categories = excluded.categories,
-                            source = excluded.source,
-                            added_at_utc = excluded.added_at_utc,
-                            name_norm = excluded.name_norm,
-                            city_norm = excluded.city_norm,
-                            tags_norm = excluded.tags_norm,
-                            language_norm = excluded.language_norm
-                        WHERE stations.is_custom = 0;
-                        """;
+                    ins.CommandText = bundledHasV381Cols
+                        ? """
+                            INSERT INTO stations (
+                                station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                tags, country, country_code, continent, state, city, language,
+                                codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                                source, added_at_utc, name_norm, city_norm, tags_norm, language_norm,
+                                backup_url_1, backup_url_2, sample_rate, channels,
+                                last_checked_utc, health_status, stream_health_category
+                            )
+                            SELECT
+                                station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                tags, country, country_code, continent, state, city, language,
+                                codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                last_change_time, is_hls, 0, sync_token, search_blob, categories,
+                                source, added_at_utc, name_norm, city_norm, tags_norm, language_norm,
+                                COALESCE(backup_url_1, ''), COALESCE(backup_url_2, ''),
+                                COALESCE(sample_rate, 0), COALESCE(channels, 0),
+                                COALESCE(last_checked_utc, ''), COALESCE(health_status, 'working'),
+                                COALESCE(stream_health_category, '')
+                            FROM bundled_db.stations
+                            WHERE is_custom = 0
+                            ON CONFLICT(station_uuid) DO UPDATE SET
+                                name = excluded.name,
+                                name_lower = excluded.name_lower,
+                                url = excluded.url,
+                                url_resolved = excluded.url_resolved,
+                                homepage = excluded.homepage,
+                                favicon = excluded.favicon,
+                                tags = excluded.tags,
+                                country = excluded.country,
+                                country_code = excluded.country_code,
+                                continent = excluded.continent,
+                                state = excluded.state,
+                                city = excluded.city,
+                                language = excluded.language,
+                                codec = excluded.codec,
+                                bitrate = excluded.bitrate,
+                                votes = excluded.votes,
+                                click_count = excluded.click_count,
+                                click_trend = excluded.click_trend,
+                                last_check_ok = excluded.last_check_ok,
+                                last_change_time = excluded.last_change_time,
+                                is_hls = excluded.is_hls,
+                                sync_token = excluded.sync_token,
+                                search_blob = excluded.search_blob,
+                                categories = excluded.categories,
+                                source = excluded.source,
+                                added_at_utc = excluded.added_at_utc,
+                                name_norm = excluded.name_norm,
+                                city_norm = excluded.city_norm,
+                                tags_norm = excluded.tags_norm,
+                                language_norm = excluded.language_norm,
+                                backup_url_1 = excluded.backup_url_1,
+                                backup_url_2 = excluded.backup_url_2,
+                                sample_rate = excluded.sample_rate,
+                                channels = excluded.channels,
+                                last_checked_utc = excluded.last_checked_utc,
+                                health_status = excluded.health_status,
+                                stream_health_category = excluded.stream_health_category
+                            WHERE stations.is_custom = 0;
+                            """
+                        : """
+                            INSERT INTO stations (
+                                station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                tags, country, country_code, continent, state, city, language,
+                                codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                                source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                            )
+                            SELECT
+                                station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                tags, country, country_code, continent, state, city, language,
+                                codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                last_change_time, is_hls, 0, sync_token, search_blob, categories,
+                                source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                            FROM bundled_db.stations
+                            WHERE is_custom = 0
+                            ON CONFLICT(station_uuid) DO UPDATE SET
+                                name = excluded.name,
+                                name_lower = excluded.name_lower,
+                                url = excluded.url,
+                                url_resolved = excluded.url_resolved,
+                                homepage = excluded.homepage,
+                                favicon = excluded.favicon,
+                                tags = excluded.tags,
+                                country = excluded.country,
+                                country_code = excluded.country_code,
+                                continent = excluded.continent,
+                                state = excluded.state,
+                                city = excluded.city,
+                                language = excluded.language,
+                                codec = excluded.codec,
+                                bitrate = excluded.bitrate,
+                                votes = excluded.votes,
+                                click_count = excluded.click_count,
+                                click_trend = excluded.click_trend,
+                                last_check_ok = excluded.last_check_ok,
+                                last_change_time = excluded.last_change_time,
+                                is_hls = excluded.is_hls,
+                                sync_token = excluded.sync_token,
+                                search_blob = excluded.search_blob,
+                                categories = excluded.categories,
+                                source = excluded.source,
+                                added_at_utc = excluded.added_at_utc,
+                                name_norm = excluded.name_norm,
+                                city_norm = excluded.city_norm,
+                                tags_norm = excluded.tags_norm,
+                                language_norm = excluded.language_norm
+                            WHERE stations.is_custom = 0;
+                            """;
                     ins.ExecuteNonQuery();
                 }
 
@@ -1352,7 +1437,9 @@ public sealed class DatabaseService
                         s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
                         s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
                         CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
-                        s.source, s.added_at_utc
+                        s.source, s.added_at_utc,
+                        s.backup_url_1, s.backup_url_2, s.sample_rate, s.channels,
+                        s.last_checked_utc, s.health_status, s.stream_health_category
                     FROM stations s
                     LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
                     {whereSql}
@@ -1447,7 +1534,9 @@ public sealed class DatabaseService
                         s.tags, s.country, s.country_code, s.continent, s.state, s.city,
                         s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
                         s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
-                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                        CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                        s.backup_url_1, s.backup_url_2, s.sample_rate, s.channels,
+                        s.last_checked_utc, s.health_status, s.stream_health_category
                     FROM stations s
                     LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
                     {whereSql}
@@ -1480,7 +1569,9 @@ public sealed class DatabaseService
                     s.tags, s.country, s.country_code, s.continent, s.state, s.city,
                     s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
                     s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
-                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                    s.backup_url_1, s.backup_url_2, s.sample_rate, s.channels,
+                    s.last_checked_utc, s.health_status, s.stream_health_category
                 FROM stations s
                 LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
                 WHERE s.station_uuid = $uuid
@@ -2144,7 +2235,14 @@ public sealed class DatabaseService
                     1 AS is_fav,
                     f.sort_order,
                     f.category_id,
-                    COALESCE(c.name, 'Opšte') AS cat_name
+                    COALESCE(c.name, 'Opšte') AS cat_name,
+                    COALESCE(s.backup_url_1, '') AS backup_url_1,
+                    COALESCE(s.backup_url_2, '') AS backup_url_2,
+                    COALESCE(s.sample_rate, 0) AS sample_rate,
+                    COALESCE(s.channels, 0) AS channels,
+                    COALESCE(s.last_checked_utc, '') AS last_checked_utc,
+                    COALESCE(s.health_status, 'working') AS health_status,
+                    COALESCE(s.stream_health_category, '') AS stream_health_category
                 FROM favorites f
                 LEFT JOIN stations s ON s.station_uuid = f.station_uuid
                 LEFT JOIN favorite_categories c ON c.id = f.category_id
@@ -3200,7 +3298,14 @@ public sealed class DatabaseService
                     COALESCE(s.last_change_time, '') AS last_change_time,
                     COALESCE(s.is_hls, 0) AS is_hls,
                     COALESCE(s.is_custom, 0) AS is_custom,
-                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                    COALESCE(s.backup_url_1, '') AS backup_url_1,
+                    COALESCE(s.backup_url_2, '') AS backup_url_2,
+                    COALESCE(s.sample_rate, 0) AS sample_rate,
+                    COALESCE(s.channels, 0) AS channels,
+                    COALESCE(s.last_checked_utc, '') AS last_checked_utc,
+                    COALESCE(s.health_status, 'working') AS health_status,
+                    COALESCE(s.stream_health_category, '') AS stream_health_category
                 FROM (
                     SELECT h1.*
                     FROM listening_history h1
@@ -3646,7 +3751,9 @@ public sealed class DatabaseService
                     s.tags, s.country, s.country_code, s.continent, s.state, s.city,
                     s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
                     s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
-                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                    s.backup_url_1, s.backup_url_2, s.sample_rate, s.channels,
+                    s.last_checked_utc, s.health_status, s.stream_health_category
                 FROM stations s
                 LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
                 WHERE {string.Join(" AND ", where)}
@@ -3799,13 +3906,17 @@ public sealed class DatabaseService
                             tags, country, country_code, continent, state, city, language,
                             codec, bitrate, votes, click_count, click_trend, last_check_ok,
                             last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
-                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                            source, added_at_utc, name_norm, city_norm, tags_norm, language_norm,
+                            backup_url_1, backup_url_2, sample_rate, channels,
+                            last_checked_utc, health_status, stream_health_category
                         ) VALUES (
                             $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
                             $tags, $country, $countryCode, $continent, $state, $city, $language,
                             $codec, $bitrate, $votes, $clickCount, $clickTrend, 1,
                             $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
-                            $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm
+                            $source, $addedAt, $nameNorm, $cityNorm, $tagsNorm, $langNorm,
+                            $backup1, $backup2, $sampleRate, $channels,
+                            $lastCheckedUtc, $healthStatus, $healthCategory
                         )
                         ON CONFLICT(station_uuid) DO UPDATE SET
                             name = excluded.name,
@@ -3833,7 +3944,14 @@ public sealed class DatabaseService
                             name_norm = excluded.name_norm,
                             city_norm = excluded.city_norm,
                             tags_norm = excluded.tags_norm,
-                            language_norm = excluded.language_norm
+                            language_norm = excluded.language_norm,
+                            backup_url_1 = CASE WHEN excluded.backup_url_1 <> '' THEN excluded.backup_url_1 ELSE stations.backup_url_1 END,
+                            backup_url_2 = CASE WHEN excluded.backup_url_2 <> '' THEN excluded.backup_url_2 ELSE stations.backup_url_2 END,
+                            sample_rate = CASE WHEN excluded.sample_rate > 0 THEN excluded.sample_rate ELSE stations.sample_rate END,
+                            channels = CASE WHEN excluded.channels > 0 THEN excluded.channels ELSE stations.channels END,
+                            last_checked_utc = CASE WHEN excluded.last_checked_utc <> '' THEN excluded.last_checked_utc ELSE stations.last_checked_utc END,
+                            health_status = CASE WHEN excluded.health_status <> '' THEN excluded.health_status ELSE stations.health_status END,
+                            stream_health_category = CASE WHEN excluded.stream_health_category <> '' THEN excluded.stream_health_category ELSE stations.stream_health_category END
                         WHERE stations.is_custom = 0;
                         """;
 
@@ -3867,6 +3985,13 @@ public sealed class DatabaseService
                     var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
                     var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
                     var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
+                    var pBackup1 = upsert.Parameters.Add("$backup1", SqliteType.Text);
+                    var pBackup2 = upsert.Parameters.Add("$backup2", SqliteType.Text);
+                    var pSampleRate = upsert.Parameters.Add("$sampleRate", SqliteType.Integer);
+                    var pChannels = upsert.Parameters.Add("$channels", SqliteType.Integer);
+                    var pLastCheckedUtc = upsert.Parameters.Add("$lastCheckedUtc", SqliteType.Text);
+                    var pHealthStatus = upsert.Parameters.Add("$healthStatus", SqliteType.Text);
+                    var pHealthCategory = upsert.Parameters.Add("$healthCategory", SqliteType.Text);
 
                     var nowUtc = DateTime.UtcNow.ToString("O");
                     foreach (var s in stationsToUpsert)
@@ -3905,6 +4030,13 @@ public sealed class DatabaseService
                         pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
                         pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags);
                         pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language);
+                        pBackup1.Value = s.BackupUrl1 ?? string.Empty;
+                        pBackup2.Value = s.BackupUrl2 ?? string.Empty;
+                        pSampleRate.Value = s.SampleRate;
+                        pChannels.Value = s.Channels;
+                        pLastCheckedUtc.Value = s.LastCheckedUtc ?? string.Empty;
+                        pHealthStatus.Value = string.IsNullOrWhiteSpace(s.HealthStatus) ? "working" : s.HealthStatus;
+                        pHealthCategory.Value = s.StreamHealthCategory ?? string.Empty;
                         upsert.ExecuteNonQuery();
                         upserted++;
                     }
@@ -3935,6 +4067,299 @@ public sealed class DatabaseService
         }
     }
 
+    /// <summary>
+    /// Returns stations for stream health auditing (optionally filtered to EX-YU countries).
+    /// </summary>
+    public async Task<List<RadioStation>> GetStationsForAuditAsync(bool exYuOnly = false, int maxCount = 0, CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            var where = exYuOnly
+                ? "WHERE UPPER(s.country_code) IN ('RS', 'BA', 'ME', 'MK', 'SI', 'HR')"
+                : string.Empty;
+            var limit = maxCount > 0 ? $"LIMIT {maxCount}" : string.Empty;
+            cmd.CommandText = $"""
+                SELECT
+                    s.station_uuid, s.name, s.url, s.url_resolved, s.homepage, s.favicon,
+                    s.tags, s.country, s.country_code, s.continent, s.state, s.city,
+                    s.language, s.codec, s.bitrate, s.votes, s.click_count, s.click_trend,
+                    s.last_check_ok, s.last_change_time, s.is_hls, s.is_custom,
+                    CASE WHEN f.station_uuid IS NOT NULL THEN 1 ELSE 0 END AS is_fav,
+                    s.source, s.added_at_utc,
+                    s.backup_url_1, s.backup_url_2, s.sample_rate, s.channels,
+                    s.last_checked_utc, s.health_status, s.stream_health_category
+                FROM stations s
+                LEFT JOIN favorites f ON f.station_uuid = s.station_uuid
+                {where}
+                ORDER BY s.votes DESC, s.click_count DESC, s.name_lower ASC
+                {limit};
+                """;
+            var list = new List<RadioStation>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                ct.ThrowIfCancellationRequested();
+                list.Add(ReadStation(reader));
+            }
+            return list;
+        }, ct);
+    }
+
+    /// <summary>
+    /// Safely upgrades non-custom catalog stations from a verified downloaded SQLite catalog file,
+    /// creating a physical backup of the current database first, verifying SQLite integrity + station count,
+    /// and automatically rolling back to the backup if any check fails. Favorites and custom stations are preserved.
+    /// </summary>
+    public async Task<(bool Success, int StationCount, string Message)> ApplyVerifiedCatalogDatabaseWithRollbackAsync(
+        string verifiedSourceDbPath,
+        string catalogVersion,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(verifiedSourceDbPath) || !System.IO.File.Exists(verifiedSourceDbPath))
+            return (false, 0, "Downloaded catalog file does not exist.");
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                // 1. Validate downloaded catalog file BEFORE touching local DB
+                int sourceCount;
+                try
+                {
+                    using var verifyConn = new SqliteConnection(new SqliteConnectionStringBuilder
+                    {
+                        DataSource = verifiedSourceDbPath,
+                        Mode = SqliteOpenMode.ReadOnly
+                    }.ToString());
+                    verifyConn.Open();
+                    using (var ic = verifyConn.CreateCommand())
+                    {
+                        ic.CommandText = "PRAGMA quick_check;";
+                        var checkResult = ic.ExecuteScalar()?.ToString() ?? string.Empty;
+                        if (!checkResult.Equals("ok", StringComparison.OrdinalIgnoreCase))
+                            return (false, 0, $"Catalog integrity check failed: {checkResult}");
+                    }
+                    using (var cnt = verifyConn.CreateCommand())
+                    {
+                        cnt.CommandText = "SELECT COUNT(*) FROM stations;";
+                        sourceCount = Convert.ToInt32(cnt.ExecuteScalar());
+                    }
+                    if (sourceCount < 100)
+                        return (false, 0, $"Catalog rejected: station count too low ({sourceCount}).");
+                }
+                catch (Exception ex)
+                {
+                    return (false, 0, $"Invalid SQLite catalog file: {ex.Message}");
+                }
+
+                // 2. Create physical backup of current database for atomic rollback safety
+                var dbPath = _paths.DatabaseFilePath;
+                var backupPath = dbPath + ".bak";
+                try
+                {
+                    SqliteConnection.ClearAllPools();
+                    if (System.IO.File.Exists(dbPath))
+                        System.IO.File.Copy(dbPath, backupPath, overwrite: true);
+                }
+                catch (Exception ex)
+                {
+                    _log.Warn("Could not create pre-upgrade catalog backup file.", ex);
+                }
+
+                // 3. Apply upgrade transactionally while preserving favorites, history, and custom stations
+                try
+                {
+                    using var conn = CreateConnection();
+                    using (var attach = conn.CreateCommand())
+                    {
+                        attach.CommandText = "ATTACH DATABASE $src AS ota_catalog;";
+                        attach.Parameters.AddWithValue("$src", verifiedSourceDbPath);
+                        attach.ExecuteNonQuery();
+                    }
+
+                    try
+                    {
+                        using var tx = conn.BeginTransaction();
+                        var hasV381 = false;
+                        using (var colChk = conn.CreateCommand())
+                        {
+                            colChk.Transaction = tx;
+                            colChk.CommandText = "PRAGMA ota_catalog.table_info(stations);";
+                            using var r = colChk.ExecuteReader();
+                            while (r.Read())
+                            {
+                                if (r.GetString(1).Equals("backup_url_1", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    hasV381 = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        using (var del = conn.CreateCommand())
+                        {
+                            del.Transaction = tx;
+                            del.CommandText = """
+                                DELETE FROM stations
+                                WHERE is_custom = 0
+                                  AND station_uuid NOT IN (SELECT station_uuid FROM favorites);
+                                """;
+                            del.ExecuteNonQuery();
+                        }
+
+                        using (var ins = conn.CreateCommand())
+                        {
+                            ins.Transaction = tx;
+                            ins.CommandText = hasV381
+                                ? """
+                                    INSERT INTO stations (
+                                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                        tags, country, country_code, continent, state, city, language,
+                                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm,
+                                        backup_url_1, backup_url_2, sample_rate, channels,
+                                        last_checked_utc, health_status, stream_health_category
+                                    )
+                                    SELECT
+                                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                        tags, country, country_code, continent, state, city, language,
+                                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                        last_change_time, is_hls, 0, sync_token, search_blob, categories,
+                                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm,
+                                        COALESCE(backup_url_1, ''), COALESCE(backup_url_2, ''),
+                                        COALESCE(sample_rate, 0), COALESCE(channels, 0),
+                                        COALESCE(last_checked_utc, ''), COALESCE(health_status, 'working'),
+                                        COALESCE(stream_health_category, '')
+                                    FROM ota_catalog.stations
+                                    WHERE is_custom = 0
+                                    ON CONFLICT(station_uuid) DO UPDATE SET
+                                        name = excluded.name,
+                                        name_lower = excluded.name_lower,
+                                        url = excluded.url,
+                                        url_resolved = excluded.url_resolved,
+                                        homepage = excluded.homepage,
+                                        favicon = excluded.favicon,
+                                        tags = excluded.tags,
+                                        country = excluded.country,
+                                        country_code = excluded.country_code,
+                                        continent = excluded.continent,
+                                        state = excluded.state,
+                                        city = excluded.city,
+                                        language = excluded.language,
+                                        codec = excluded.codec,
+                                        bitrate = excluded.bitrate,
+                                        votes = excluded.votes,
+                                        click_count = excluded.click_count,
+                                        click_trend = excluded.click_trend,
+                                        last_check_ok = excluded.last_check_ok,
+                                        last_change_time = excluded.last_change_time,
+                                        is_hls = excluded.is_hls,
+                                        sync_token = excluded.sync_token,
+                                        search_blob = excluded.search_blob,
+                                        categories = excluded.categories,
+                                        source = excluded.source,
+                                        added_at_utc = excluded.added_at_utc,
+                                        name_norm = excluded.name_norm,
+                                        city_norm = excluded.city_norm,
+                                        tags_norm = excluded.tags_norm,
+                                        language_norm = excluded.language_norm,
+                                        backup_url_1 = excluded.backup_url_1,
+                                        backup_url_2 = excluded.backup_url_2,
+                                        sample_rate = excluded.sample_rate,
+                                        channels = excluded.channels,
+                                        last_checked_utc = excluded.last_checked_utc,
+                                        health_status = excluded.health_status,
+                                        stream_health_category = excluded.stream_health_category
+                                    WHERE stations.is_custom = 0;
+                                    """
+                                : """
+                                    INSERT INTO stations (
+                                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                        tags, country, country_code, continent, state, city, language,
+                                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                        last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                                    )
+                                    SELECT
+                                        station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                                        tags, country, country_code, continent, state, city, language,
+                                        codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                                        last_change_time, is_hls, 0, sync_token, search_blob, categories,
+                                        source, added_at_utc, name_norm, city_norm, tags_norm, language_norm
+                                    FROM ota_catalog.stations
+                                    WHERE is_custom = 0
+                                    ON CONFLICT(station_uuid) DO UPDATE SET
+                                        name = excluded.name,
+                                        url = excluded.url,
+                                        url_resolved = excluded.url_resolved
+                                    WHERE stations.is_custom = 0;
+                                    """;
+                            ins.ExecuteNonQuery();
+                        }
+
+                        using (var meta = conn.CreateCommand())
+                        {
+                            meta.Transaction = tx;
+                            meta.CommandText = """
+                                INSERT INTO app_metadata (key, value) VALUES ('bundled_db_version', $ver)
+                                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                                INSERT INTO app_metadata (key, value) VALUES ('last_sync_utc', $utc)
+                                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                                """;
+                            meta.Parameters.AddWithValue("$ver", catalogVersion ?? string.Empty);
+                            meta.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
+                            meta.ExecuteNonQuery();
+                        }
+
+                        tx.Commit();
+                    }
+                    finally
+                    {
+                        using var detach = conn.CreateCommand();
+                        detach.CommandText = "DETACH DATABASE ota_catalog;";
+                        try { detach.ExecuteNonQuery(); } catch { }
+                    }
+
+                    // Post-commit verification
+                    using (var postChk = conn.CreateCommand())
+                    {
+                        postChk.CommandText = "SELECT COUNT(*) FROM stations;";
+                        var postCount = Convert.ToInt32(postChk.ExecuteScalar());
+                        if (postCount < 100)
+                            throw new InvalidOperationException($"Post-upgrade station count invalid: {postCount}");
+                        EnsureFts5IndexAndTriggers(conn);
+                        InvalidateReadCaches();
+                        return (true, postCount, $"Catalog upgraded to v{catalogVersion} ({postCount} stations).");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _log.Error("OTA catalog upgrade failed; rolling back to pre-upgrade backup.", ex);
+                    try
+                    {
+                        SqliteConnection.ClearAllPools();
+                        if (System.IO.File.Exists(backupPath))
+                            System.IO.File.Copy(backupPath, dbPath, overwrite: true);
+                        InvalidateReadCaches();
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        _log.Error("Rollback from backup file encountered an error.", rollbackEx);
+                    }
+                    return (false, 0, $"Catalog upgrade failed and rolled back safely: {ex.Message}");
+                }
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     private static RadioStation ReadStation(IDataRecord reader)
     {
         var source = "radio-browser.info";
@@ -3944,6 +4369,11 @@ public sealed class DatabaseService
         var sources = string.Empty;
         var lastCheckedUtc = string.Empty;
         var healthStatus = "working";
+        var backupUrl1 = string.Empty;
+        var backupUrl2 = string.Empty;
+        var sampleRate = 0;
+        var channels = 0;
+        var streamHealthCategory = string.Empty;
         for (var i = 23; i < reader.FieldCount; i++)
         {
             var colName = reader.GetName(i);
@@ -3962,6 +4392,16 @@ public sealed class DatabaseService
                 lastCheckedUtc = reader.GetString(i);
             else if (colName.Equals("health_status", StringComparison.OrdinalIgnoreCase))
                 healthStatus = reader.GetString(i);
+            else if (colName.Equals("backup_url_1", StringComparison.OrdinalIgnoreCase))
+                backupUrl1 = reader.GetString(i);
+            else if (colName.Equals("backup_url_2", StringComparison.OrdinalIgnoreCase))
+                backupUrl2 = reader.GetString(i);
+            else if (colName.Equals("sample_rate", StringComparison.OrdinalIgnoreCase))
+                sampleRate = reader.GetInt32(i);
+            else if (colName.Equals("channels", StringComparison.OrdinalIgnoreCase))
+                channels = reader.GetInt32(i);
+            else if (colName.Equals("stream_health_category", StringComparison.OrdinalIgnoreCase))
+                streamHealthCategory = reader.GetString(i);
         }
 
         return new RadioStation
@@ -3995,7 +4435,12 @@ public sealed class DatabaseService
             Frequency = frequency,
             Sources = sources,
             LastCheckedUtc = lastCheckedUtc,
-            HealthStatus = healthStatus
+            HealthStatus = healthStatus,
+            BackupUrl1 = backupUrl1,
+            BackupUrl2 = backupUrl2,
+            SampleRate = sampleRate,
+            Channels = channels,
+            StreamHealthCategory = streamHealthCategory
         };
     }
 }

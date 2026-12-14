@@ -297,6 +297,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _currentStationLocation = string.Empty;
     [ObservableProperty] private string _currentStationGenre = string.Empty;
     [ObservableProperty] private string _currentStationFormat = string.Empty;
+    [ObservableProperty] private string _currentAudioQualityAccessibleLabel = string.Empty;
     [ObservableProperty] private string _nowPlayingText = string.Empty;
     [ObservableProperty] private string _nowPlayingArtist = string.Empty;
     [ObservableProperty] private string _nowPlayingSongTitle = string.Empty;
@@ -501,6 +502,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedNavItem = NavigationItems[0];
 
         _player.StateChanged += OnPlayerStateChanged;
+        _player.AudioQualityChanged += OnPlayerAudioQualityChanged;
         _player.NowPlayingChanged += OnPlayerNowPlayingChanged;
         _player.NowPlayingInfoChanged += OnPlayerNowPlayingInfoChanged;
         _player.ElapsedChanged += OnPlayerElapsedChanged;
@@ -4848,6 +4850,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _loc.SetLanguage(s.LanguageCode);
         RebuildRecordingOptions();
         _theme.ApplyTheme(s.Theme, s.FontSize, s.HighContrastMode);
+        _player.ApplyVolumeNormalizationSetting(s.VolumeNormalizationEnabled);
         StartAutoRefreshTimer();
         RefreshRecordings();
         ShowNotification(_loc["Msg_SettingsSaved"], isError: false);
@@ -5693,6 +5696,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         });
     }
 
+    private void OnPlayerAudioQualityChanged(object? sender, LiveAudioQualityInfo info)
+    {
+        RunOnUi(() =>
+        {
+            var summary = info.FormatDisplaySummary();
+            if (info.ActiveStreamSlot > 0 && !string.IsNullOrWhiteSpace(summary))
+            {
+                summary = $"{summary} • {_loc.Format("Player_BackupStreamSlot", info.ActiveStreamSlot)}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(summary))
+            {
+                CurrentStationFormat = summary;
+                CurrentAudioQualityAccessibleLabel = $"{_loc["Player_AudioQuality"]}: {summary}";
+            }
+            else if (CurrentStation is not null)
+            {
+                CurrentStationFormat = CurrentStation.DisplayFormat;
+                CurrentAudioQualityAccessibleLabel = string.IsNullOrWhiteSpace(CurrentStation.DisplayFormat)
+                    ? string.Empty
+                    : $"{_loc["Player_AudioQuality"]}: {CurrentStation.DisplayFormat}";
+            }
+            else
+            {
+                CurrentStationFormat = string.Empty;
+                CurrentAudioQualityAccessibleLabel = string.Empty;
+            }
+        });
+    }
+
     private void OnPlayerNowPlayingChanged(object? sender, string nowPlaying)
     {
         if (!string.IsNullOrWhiteSpace(nowPlaying) &&
@@ -5771,6 +5804,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentStationLocation = station.DisplayLocation;
         CurrentStationGenre = station.DisplayGenre;
         CurrentStationFormat = station.DisplayFormat;
+        CurrentAudioQualityAccessibleLabel = string.IsNullOrWhiteSpace(station.DisplayFormat)
+            ? string.Empty
+            : $"{_loc["Player_AudioQuality"]}: {station.DisplayFormat}";
         IsCurrentStationFavorite = station.IsFavorite;
         NowPlayingText = string.Empty;
         NowPlayingArtist = string.Empty;
@@ -5902,6 +5938,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _player.StateChanged -= OnPlayerStateChanged;
+        _player.AudioQualityChanged -= OnPlayerAudioQualityChanged;
         _player.NowPlayingChanged -= OnPlayerNowPlayingChanged;
         _player.NowPlayingInfoChanged -= OnPlayerNowPlayingInfoChanged;
         _player.ElapsedChanged -= OnPlayerElapsedChanged;

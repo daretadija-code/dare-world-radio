@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.0
+# Dare World Radio 3.8.1
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.0 (unified release for Windows and Android `versionCode 30800`)
+- **Version:** 3.8.1 (unified release for Windows and Android `versionCode 30801`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -10,10 +10,25 @@
 - **Android Repository & Releases:** [dare-world-radio-android](https://github.com/daretadija-code/dare-world-radio-android/releases/latest)
 - **Official Community:** [Telegram Group](https://t.me/+ytDHHPW48pRjMThk) | [WhatsApp Group](https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
-- **3.7.0 Catalog Audit & Plan:** [Documentation/Catalog_Audit_and_Plan_3.7.0.md](Documentation/Catalog_Audit_and_Plan_3.7.0.md)
+- **3.8.1 EX-YU Stream Audit Reports:** [StreamAudit-3.8.1-EXYU.txt](Documentation/StreamAudit-3.8.1-EXYU.txt) | [StreamAudit-3.8.1-EXYU.csv](Documentation/StreamAudit-3.8.1-EXYU.csv)
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
+
+## What's New in 3.8.1 (Unified Windows & Android Reconstruction & Audio Upgrade)
+
+- **Deep Binary Audio-Frame Audit & Unified 3.8.1 Catalog (`63,076` stations, `232` countries, `3,887` cities — byte-identical SHA-256 on Windows & Android):**
+  - Inspected actual binary audio frames (MP3, ADTS AAC/HE-AAC, OGG Vorbis, Opus, FLAC, WAV/PCM, MPEG-TS HLS) across all `1,693` EX-YU stations (never trusting HTTP 200 alone).
+  - Repaired `7` broken EX-YU streams (**Radio IN Brčko**, **RTV Slovenija Radio Koper**, **Radio Virovitica**, **Novi Radio Bihać**, **Radio Goražde**, **Radio S3 Crna Gora**, **Radio Puls Grocka**), added `5` newly live-verified stations (including **Radio Danilovgrad**), merged/removed `7` confirmed duplicates, and enriched `473` station metadata records.
+  - Enabled cross-protocol `HTTPS → HTTP` redirect following (restoring RadioJar streams) and tolerant SSL stream-relay fallback for community Icecast/SHOUTcast servers with self-signed certificates.
+- **Controlled Multi-Stream Failover (`Primary → Backup 1 → Backup 2`):**
+  - Added `24` live-verified backup streams across flagship stations (**BN Radio Bijeljina**, **Kalman Radio**, **Makedonsko Radio 1/2/3/Sat**, **Radio Beograd 1/2/3/202 & RTS thematic channels**, **HRT HR 1/2/3**, **Radio Klik FM Kula**, **Radio Kameleon Tuzla**) with loop-free automatic failover on both Windows and Android.
+- **Real-Time Audio Quality Telemetry & Clip-Safe Volume Normalization:**
+  - Displays genuine decoded audio format (`Codec • Bitrate • Sample Rate • Stereo/Mono • Stream Type • Active Decoder • Backup Slot`) from live LibVLC / Media3 tracks without fabricating values, accessible to **NVDA, JAWS, Windows Narrator, and TalkBack**.
+  - Added toggleable, clip-safe **Volume Normalization** (`LibVLC normvol` with headroom `0.85` on Windows; noise-gated RMS auto-leveler + `tanh` soft-clip limiter inside Android's 32-bit float PCM DSP).
+- **7-Category Stream Audit System (TXT/CSV Export) & Atomic OTA Catalog Rollback:**
+  - Added `StreamCatalogAuditService` in Windows Settings → Database with TXT/CSV export plus `.github/workflows/catalog-stream-audit.yml` periodic review workflow (never auto-publishing unreviewed public changes).
+  - Hardened independent OTA catalog updates on both platforms with `.bak` backup, SQLite `PRAGMA quick_check` integrity checks, and automatic rollback on failure.
 
 ## What's New in 3.8.0 (Unified Windows & Android Upgrade)
 

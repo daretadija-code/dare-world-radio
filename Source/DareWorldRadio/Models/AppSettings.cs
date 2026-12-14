@@ -54,6 +54,7 @@ public sealed class AppSettings
     public bool AutoReconnect { get; set; } = true;
     public int MaxReconnectAttempts { get; set; } = 4;
     public bool AutoFallbackStream { get; set; } = true;
+    public bool VolumeNormalizationEnabled { get; set; } = false;
     public CloseBehavior CloseBehavior { get; set; } = CloseBehavior.ExitApplication;
     public bool ShowSongMetadata { get; set; } = true;
     public FavoriteSortMode FavoriteSortMode { get; set; } = FavoriteSortMode.AddedNewestFirst;
@@ -143,6 +144,7 @@ public sealed class AppSettings
             AutoReconnect = AutoReconnect,
             MaxReconnectAttempts = MaxReconnectAttempts,
             AutoFallbackStream = AutoFallbackStream,
+            VolumeNormalizationEnabled = VolumeNormalizationEnabled,
             CloseBehavior = CloseBehavior,
             ShowSongMetadata = ShowSongMetadata,
             FavoriteSortMode = FavoriteSortMode,

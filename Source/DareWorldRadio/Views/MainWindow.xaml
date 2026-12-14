@@ -11,7 +11,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.8.0"
+        Title="Dare World Radio 3.8.1"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -2064,7 +2064,13 @@
                     <WrapPanel Margin="0,3,0,0">
                         <TextBlock Text="{Binding CurrentStationLocation}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
                         <TextBlock Text="{Binding CurrentStationGenre}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding CurrentStationFormat}" FlowDirection="LeftToRight" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,0,12,0"/>
+                        <TextBlock x:Name="CurrentAudioQualityText"
+                                   Text="{Binding CurrentStationFormat}"
+                                   FlowDirection="LeftToRight"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   FontSize="{DynamicResource AppSmallFontSize}"
+                                   Margin="0,0,12,0"
+                                   AutomationProperties.Name="{Binding CurrentAudioQualityAccessibleLabel}"/>
                         <TextBlock Text="{Binding ElapsedTimeText}" FlowDirection="LeftToRight" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" FontWeight="SemiBold"/>
                     </WrapPanel>
 

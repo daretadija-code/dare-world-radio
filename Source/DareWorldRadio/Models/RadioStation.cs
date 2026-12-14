@@ -39,6 +39,11 @@ public partial class RadioStation : ObservableObject
     public string Sources { get; set; } = string.Empty;
     public string LastCheckedUtc { get; set; } = string.Empty;
     public string HealthStatus { get; set; } = "working";
+    public string BackupUrl1 { get; set; } = string.Empty;
+    public string BackupUrl2 { get; set; } = string.Empty;
+    public int SampleRate { get; set; }
+    public int Channels { get; set; }
+    public string StreamHealthCategory { get; set; } = string.Empty;
     public int FavoriteSortOrder { get; set; }
     public string FavoriteCategoryId { get; set; } = string.Empty;
     public string FavoriteCategoryName { get; set; } = string.Empty;
@@ -56,6 +61,32 @@ public partial class RadioStation : ObservableObject
     private string _playbackStatusText = string.Empty;
 
     public string EffectiveStreamUrl => !string.IsNullOrWhiteSpace(UrlResolved) ? UrlResolved : Url;
+
+    /// <summary>
+    /// Returns ordered distinct fallback stream candidates (Original Url, BackupUrl1, BackupUrl2)
+    /// excluding empty values so failover proceeds cleanly Primary -> Backup 1 -> Backup 2 without loops.
+    /// </summary>
+    public IReadOnlyList<(string Url, int SlotIndex)> GetOrderedFallbackUrls()
+    {
+        var list = new List<(string Url, int SlotIndex)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var primary = EffectiveStreamUrl.Trim();
+        if (!string.IsNullOrWhiteSpace(primary)) seen.Add(primary);
+
+        void TryAdd(string? candidate, int slot)
+        {
+            var trimmed = candidate?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(trimmed) && seen.Add(trimmed))
+            {
+                list.Add((trimmed, slot));
+            }
+        }
+
+        TryAdd(Url, 0);
+        TryAdd(BackupUrl1, 1);
+        TryAdd(BackupUrl2, 2);
+        return list;
+    }
 
     public string LocalizedCountry =>
         Services.CountryLocalizationService.GetLocalizedCountryName(CountryCode, Country);

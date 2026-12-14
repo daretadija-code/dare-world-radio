@@ -18,6 +18,49 @@ public sealed class PlaybackStateChangedEventArgs : EventArgs
     public string? Detail { get; init; }
 }
 
+public sealed record LiveAudioQualityInfo(
+    string Codec,
+    int BitrateKbps,
+    int SampleRateHz,
+    int Channels,
+    string StreamType,
+    string ActiveDecoder,
+    int ActiveStreamSlot,
+    PlaybackStatus Status)
+{
+    public static LiveAudioQualityInfo Empty { get; } = new(
+        string.Empty, 0, 0, 0, string.Empty, string.Empty, 0, PlaybackStatus.Stopped);
+
+    public string ChannelLayoutLabel => Channels switch
+    {
+        1 => "Mono",
+        2 => "Stereo",
+        > 2 => $"{Channels}ch",
+        _ => string.Empty
+    };
+
+    public string SampleRateLabel => SampleRateHz > 0
+        ? (SampleRateHz % 1000 == 0
+            ? $"{SampleRateHz / 1000} kHz"
+            : $"{(SampleRateHz / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} kHz")
+        : string.Empty;
+
+    /// <summary>
+    /// Formats ONLY genuinely detected fields (never fabricates bitrate, codec, sample rate, or channel layout).
+    /// </summary>
+    public string FormatDisplaySummary()
+    {
+        var parts = new List<string>(6);
+        if (!string.IsNullOrWhiteSpace(Codec)) parts.Add(Codec);
+        if (BitrateKbps > 0) parts.Add($"{BitrateKbps} kbps");
+        if (!string.IsNullOrEmpty(SampleRateLabel)) parts.Add(SampleRateLabel);
+        if (!string.IsNullOrEmpty(ChannelLayoutLabel)) parts.Add(ChannelLayoutLabel);
+        if (!string.IsNullOrWhiteSpace(StreamType)) parts.Add(StreamType);
+        if (!string.IsNullOrWhiteSpace(ActiveDecoder)) parts.Add(ActiveDecoder);
+        return string.Join(" • ", parts);
+    }
+}
+
 public sealed record PlaybackDiagnosticsSnapshot(
     string StationName,
     string StreamUrl,
@@ -68,6 +111,8 @@ public sealed class RadioPlayerService : IDisposable
     private bool _useHlsBridgeForActiveUrl;
     private string _activeTransportMode = "Direct";
     private int _activeCachingMs = 2500;
+    private int _activeStreamSlot;
+    private bool _lastAppliedVolumeNormalization;
     private bool _userStopped;
     private bool _userPausedLiveStream;
     private bool _hasReachedPlayingInSession;
@@ -85,6 +130,8 @@ public sealed class RadioPlayerService : IDisposable
     public RadioStation? CurrentStation { get; private set; }
     public string? CurrentLocalFilePath { get; private set; }
     public string? ActiveResolvedStreamUrl { get; private set; }
+    public int ActiveStreamSlot => Volatile.Read(ref _activeStreamSlot);
+    public LiveAudioQualityInfo CurrentAudioQuality { get; private set; } = LiveAudioQualityInfo.Empty;
     public PlaybackStatus Status { get; private set; } = PlaybackStatus.Stopped;
     public string NowPlaying { get; private set; } = string.Empty;
     public string NowPlayingArtist { get; private set; } = string.Empty;
@@ -98,6 +145,7 @@ public sealed class RadioPlayerService : IDisposable
     public int LibVlcAudioWarningCount => Volatile.Read(ref _libVlcAudioWarningCount);
 
     public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
+    public event EventHandler<LiveAudioQualityInfo>? AudioQualityChanged;
     public event EventHandler<string>? NowPlayingChanged;
     public event EventHandler<ParsedNowPlaying>? NowPlayingInfoChanged;
     public event EventHandler<TimeSpan>? ElapsedChanged;
@@ -194,8 +242,7 @@ public sealed class RadioPlayerService : IDisposable
 
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = 6,
+            AllowAutoRedirect = false,
             ConnectTimeout = TimeSpan.FromSeconds(5)
         };
         _resolveHttp = new HttpClient(handler)
@@ -203,6 +250,7 @@ public sealed class RadioPlayerService : IDisposable
             Timeout = TimeSpan.FromSeconds(6)
         };
         _resolveHttp.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", StreamUserAgent);
+        _lastAppliedVolumeNormalization = settings.Current.VolumeNormalizationEnabled;
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -315,6 +363,8 @@ public sealed class RadioPlayerService : IDisposable
             _useBridgeForActiveUrl = false;
             _useHlsBridgeForActiveUrl = false;
             _isLocalFile = false;
+            Interlocked.Exchange(ref _activeStreamSlot, 0);
+            UpdateAudioQuality(LiveAudioQualityInfo.Empty with { Status = PlaybackStatus.Connecting });
             CurrentLocalFilePath = null;
             _reconnectAttempt = 0;
             _triedStreamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { primaryUrl };
@@ -429,7 +479,8 @@ public sealed class RadioPlayerService : IDisposable
                 DisposeCurrentMedia();
 
                 var media = new Media(_libVlc, filePath, FromType.FromPath);
-                _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
+                _lastAppliedVolumeNormalization = _settings.Current.VolumeNormalizationEnabled;
+                _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer, _lastAppliedVolumeNormalization);
                 media.MetaChanged += OnMediaMetaChanged;
                 _currentMedia = media;
 
@@ -574,6 +625,8 @@ public sealed class RadioPlayerService : IDisposable
             _useBridgeForActiveUrl = false;
             _useHlsBridgeForActiveUrl = false;
             _isLocalFile = false;
+            Interlocked.Exchange(ref _activeStreamSlot, 0);
+            UpdateAudioQuality(LiveAudioQualityInfo.Empty);
             CurrentLocalFilePath = null;
             _accumulatedElapsed = TimeSpan.Zero;
             Elapsed = TimeSpan.Zero;
@@ -669,8 +722,8 @@ public sealed class RadioPlayerService : IDisposable
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
-            using var req = new HttpRequestMessage(HttpMethod.Get, trimmed);
-            using var resp = await _resolveHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+            using var resp = await LocalStreamProxyService.GetWithCrossProtocolRedirectsAsync(
+                _resolveHttp, trimmed, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
             if (!resp.IsSuccessStatusCode) return trimmed;
 
             var contentType = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? string.Empty;
@@ -732,9 +785,8 @@ public sealed class RadioPlayerService : IDisposable
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
-            using var req = new HttpRequestMessage(HttpMethod.Get, pageUrl);
-            req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml");
-            using var resp = await _resolveHttp.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
+            using var resp = await LocalStreamProxyService.GetWithCrossProtocolRedirectsAsync(
+                _resolveHttp, pageUrl, HttpCompletionOption.ResponseContentRead, timeoutCts.Token);
             if (!resp.IsSuccessStatusCode) return pageUrl;
 
             var html = await resp.Content.ReadAsStringAsync(timeoutCts.Token);
@@ -874,7 +926,8 @@ public sealed class RadioPlayerService : IDisposable
             {
                 media.AddOption(":adaptive-logic=highest");
             }
-            _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer);
+            _lastAppliedVolumeNormalization = _settings.Current.VolumeNormalizationEnabled;
+            _eqEngine.ConfigureMediaOptions(media, _settings.Current.Equalizer, _lastAppliedVolumeNormalization);
             media.MetaChanged += OnMediaMetaChanged;
             _currentMedia = media;
 
@@ -883,7 +936,7 @@ public sealed class RadioPlayerService : IDisposable
             // ApplyLive is a no-op when EQ was already configured via ConfigureMediaOptions or disabled with Balance=0
             _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
-            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, codec='{effectiveCodec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, url='{streamUrl}'");
+            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, slot={ActiveStreamSlot}, codec='{effectiveCodec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, normVol={_lastAppliedVolumeNormalization}, url='{streamUrl}'");
 
             if (!_mediaPlayer.Play(media))
             {
@@ -1002,6 +1055,19 @@ public sealed class RadioPlayerService : IDisposable
         }
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
+        RefreshLiveAudioQualityFromMedia(sessionId);
+
+        // Re-inspect LibVLC decoded audio tracks after 1.5s once demuxer & decoder finalize format headers
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(1500);
+                if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                RefreshLiveAudioQualityFromMedia(sessionId);
+            }
+            catch { }
+        });
 
         // Only sync per-app WASAPI left/right balance post-play when Balance != 0.
         // Equalizer is already attached cleanly via ConfigureMediaOptions before playback starts,
@@ -1022,29 +1088,171 @@ public sealed class RadioPlayerService : IDisposable
     public void ApplyEqualizerSettings(EqualizerSettings settings)
     {
         if (_disposed) return;
-        var needsRestart = _eqEngine.NeedsMediaFilterRestart(settings);
+        var normVol = _settings.Current.VolumeNormalizationEnabled;
+        var needsRestart = _eqEngine.NeedsMediaFilterRestart(settings, _lastAppliedVolumeNormalization, normVol);
         _eqEngine.ApplyLive(_mediaPlayer, settings);
 
         if (needsRestart && Status == PlaybackStatus.Playing && CurrentStation is not null && !_userStopped)
         {
-            var st = CurrentStation;
-            var localPath = CurrentLocalFilePath;
-            var isLocal = _isLocalFile;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    if (isLocal && !string.IsNullOrWhiteSpace(localPath))
-                        await PlayLocalFileAsync(localPath, st.Name);
-                    else
-                        await PlayStationAsync(st);
-                }
-                catch (Exception ex)
-                {
-                    _log.Warn("Could not reapply audio filter to active stream.", ex);
-                }
-            });
+            RestartActiveMediaForFilterChange();
         }
+    }
+
+    public void ApplyVolumeNormalizationSetting(bool enabled)
+    {
+        if (_disposed) return;
+        var eq = _settings.Current.Equalizer;
+        var needsRestart = _eqEngine.NeedsMediaFilterRestart(eq, _lastAppliedVolumeNormalization, enabled);
+        _lastAppliedVolumeNormalization = enabled;
+        if (needsRestart && Status == PlaybackStatus.Playing && CurrentStation is not null && !_userStopped)
+        {
+            RestartActiveMediaForFilterChange();
+        }
+    }
+
+    private void RestartActiveMediaForFilterChange()
+    {
+        if (CurrentStation is null) return;
+        var st = CurrentStation;
+        var localPath = CurrentLocalFilePath;
+        var isLocal = _isLocalFile;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (isLocal && !string.IsNullOrWhiteSpace(localPath))
+                    await PlayLocalFileAsync(localPath, st.Name);
+                else
+                    await PlayStationAsync(st);
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("Could not reapply audio filter to active stream.", ex);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Converts a LibVLC 32-bit FourCC audio codec identifier into a clean user-facing format name.
+    /// Returns empty string if unrecognized (never fabricates a codec name).
+    /// </summary>
+    public static string DecodeFourCcCodec(uint fourCc)
+    {
+        if (fourCc == 0) return string.Empty;
+        Span<char> chars = stackalloc char[4];
+        chars[0] = (char)(fourCc & 0xFF);
+        chars[1] = (char)((fourCc >> 8) & 0xFF);
+        chars[2] = (char)((fourCc >> 16) & 0xFF);
+        chars[3] = (char)((fourCc >> 24) & 0xFF);
+        var raw = new string(chars).Trim().ToLowerInvariant();
+        return raw switch
+        {
+            "mpga" or "mp3" or "mp2" or "mp1" => "MP3",
+            "mp4a" or "aac" or "adts" => "AAC",
+            "aacp" or "heac" => "HE-AAC",
+            "vorb" => "OGG Vorbis",
+            "opus" => "Opus",
+            "flac" => "FLAC",
+            "s16l" or "s16b" or "s24l" or "s32l" or "fl32" or "f32l" or "u8" or "araw" => "WAV / PCM",
+            "wma2" or "wmap" => "WMA",
+            _ => raw.All(c => char.IsLetterOrDigit(c)) && raw.Length >= 2 ? raw.ToUpperInvariant() : string.Empty
+        };
+    }
+
+    private void RefreshLiveAudioQualityFromMedia(long sessionId)
+    {
+        if (_disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+        try
+        {
+            var media = _currentMedia;
+            var station = CurrentStation;
+            if (media is null || station is null) return;
+
+            var codec = string.Empty;
+            var bitrateKbps = 0;
+            var sampleRateHz = 0;
+            var channels = 0;
+
+            var tracks = media.Tracks;
+            if (tracks is not null)
+            {
+                foreach (var track in tracks)
+                {
+                    if (track.TrackType != TrackType.Audio) continue;
+                    codec = DecodeFourCcCodec(track.Codec);
+                    if (string.IsNullOrEmpty(codec))
+                        codec = DecodeFourCcCodec(track.OriginalFourcc);
+                    if (track.Bitrate > 0)
+                        bitrateKbps = (int)Math.Round(track.Bitrate / 1000.0);
+                    if (track.Data.Audio.Rate > 0)
+                        sampleRateHz = (int)track.Data.Audio.Rate;
+                    if (track.Data.Audio.Channels > 0)
+                        channels = (int)track.Data.Audio.Channels;
+                    break;
+                }
+            }
+
+            if (bitrateKbps <= 0)
+            {
+                var inputKbps = media.Statistics.InputBitrate * 8000.0;
+                if (inputKbps >= 16 && inputKbps <= 2000)
+                {
+                    bitrateKbps = (int)Math.Round(inputKbps);
+                }
+                else if (station.Bitrate > 0)
+                {
+                    bitrateKbps = station.Bitrate;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(codec) && !string.IsNullOrWhiteSpace(station.Codec))
+            {
+                codec = station.Codec.Trim().ToUpperInvariant();
+            }
+            if (sampleRateHz <= 0 && station.SampleRate > 0)
+            {
+                sampleRateHz = station.SampleRate;
+            }
+            if (channels <= 0 && station.Channels > 0)
+            {
+                channels = station.Channels;
+            }
+
+            var streamType = _isLocalFile
+                ? "Local"
+                : ((_activeTransportMode is "HLS" or "HlsBridge" || IsHlsStreamUrl(ActiveResolvedStreamUrl ?? string.Empty))
+                    ? "HLS"
+                    : "HTTP/ICY");
+            var decoder = _activeTransportMode switch
+            {
+                "HlsBridge" => "LibVLC (HLS Bridge)",
+                "LocalBridge" => "LibVLC (HTTP/ICY Bridge)",
+                "HLS" => "LibVLC (HLS)",
+                "LocalFile" => "LibVLC",
+                _ => "LibVLC"
+            };
+
+            UpdateAudioQuality(new LiveAudioQualityInfo(
+                Codec: codec,
+                BitrateKbps: bitrateKbps,
+                SampleRateHz: sampleRateHz,
+                Channels: channels,
+                StreamType: streamType,
+                ActiveDecoder: decoder,
+                ActiveStreamSlot: ActiveStreamSlot,
+                Status: Status));
+        }
+        catch
+        {
+            // Ignore transient LibVLC track inspection errors
+        }
+    }
+
+    private void UpdateAudioQuality(LiveAudioQualityInfo info)
+    {
+        if (Equals(CurrentAudioQuality, info)) return;
+        CurrentAudioQuality = info;
+        AudioQualityChanged?.Invoke(this, info);
     }
 
     private void OnMediaPaused(object? sender, EventArgs e)
@@ -1297,20 +1505,30 @@ public sealed class RadioPlayerService : IDisposable
             }
         }
 
-        // Before burning reconnect attempts, try secondary station.Url if different from UrlResolved
-        if (!string.IsNullOrWhiteSpace(station.Url) &&
-            RadioBrowserApiService.IsValidStreamUrl(station.Url) &&
-            !_triedStreamUrls.Contains(station.Url.Trim()))
+        // Controlled multi-stream failover: try station's own alternate/backup URLs (Url -> BackupUrl1 -> BackupUrl2)
+        // in strict order without ever revisiting an already-tried URL (zero infinite loops, zero duplicate playback).
+        var orderedCandidates = station.GetOrderedFallbackUrls();
+        foreach (var (rawCandidate, nextSlot) in orderedCandidates)
         {
-            var fallbackUrl = station.Url.Trim();
+            var fallbackUrl = SanitizeStreamUrl(rawCandidate);
+            if (!RadioBrowserApiService.IsValidStreamUrl(fallbackUrl)) continue;
+            if (_triedStreamUrls.Contains(fallbackUrl)) continue;
+
             _triedStreamUrls.Add(fallbackUrl);
-            _log.Info($"Primary stream failed for '{station.Name}', trying original station URL: {fallbackUrl}");
-            RaiseState(PlaybackStatus.Reconnecting, station, "Status_Reconnecting");
+            Interlocked.Exchange(ref _activeStreamSlot, nextSlot);
+            _useBridgeForActiveUrl = false;
+            _useHlsBridgeForActiveUrl = false;
+            _hasReachedPlayingInSession = false;
+
+            var slotDetail = nextSlot > 0 ? $"Rezervni strim {nextSlot}" : null;
+            _log.Info($"Primary/current stream failed for '{station.Name}', switching to fallback slot {nextSlot}: {fallbackUrl}");
+            RaiseState(PlaybackStatus.Reconnecting, station, "Status_SwitchingAlternateStream", slotDetail);
 
             try
             {
                 var resolvedFallback = SanitizeStreamUrl(await ResolvePlayableStreamUrlAsync(fallbackUrl, CancellationToken.None));
                 if (Volatile.Read(ref _playbackSessionId) != sessionId || _userStopped) return;
+                _triedStreamUrls.Add(resolvedFallback);
 
                 await _opLock.WaitAsync();
                 try
@@ -1328,7 +1546,7 @@ public sealed class RadioPlayerService : IDisposable
             }
             catch (Exception ex)
             {
-                _log.Warn($"Fallback station URL also failed for '{station.Name}'.", ex);
+                _log.Warn($"Fallback slot {nextSlot} URL failed for '{station.Name}': {fallbackUrl}", ex);
             }
         }
 
@@ -1465,6 +1683,17 @@ public sealed class RadioPlayerService : IDisposable
             ? ParsedNowPlaying.Empty
             : NowPlayingMetadataParser.Parse(value, stationName: CurrentStation?.Name);
         SetParsedNowPlaying(parsed);
+    }
+
+    private static int ResolveStreamSlotIndex(RadioStation station, string candidateUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(station.BackupUrl2) &&
+            string.Equals(SanitizeStreamUrl(station.BackupUrl2), candidateUrl, StringComparison.OrdinalIgnoreCase))
+            return 2;
+        if (!string.IsNullOrWhiteSpace(station.BackupUrl1) &&
+            string.Equals(SanitizeStreamUrl(station.BackupUrl1), candidateUrl, StringComparison.OrdinalIgnoreCase))
+            return 1;
+        return 0;
     }
 
     private void RaiseState(PlaybackStatus status, RadioStation? station, string? messageKey = null, string? detail = null)

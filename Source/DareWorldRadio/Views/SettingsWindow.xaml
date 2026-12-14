@@ -133,6 +133,13 @@
                         <CheckBox Content="{Binding Loc[Set_AutoReconnect]}" IsChecked="{Binding AutoReconnect}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_AutoFallback]}" IsChecked="{Binding AutoFallbackStream}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_ShowSongInfo]}" IsChecked="{Binding ShowSongMetadata}" Margin="0,6"/>
+                        <CheckBox x:Name="VolumeNormalizationCheckBox"
+                                  Content="{Binding Loc[Set_VolumeNormalization]}"
+                                  IsChecked="{Binding VolumeNormalizationEnabled}"
+                                  ToolTip="{Binding Loc[Set_VolumeNormalization_Hint]}"
+                                  AutomationProperties.Name="{Binding Loc[Set_VolumeNormalization]}"
+                                  AutomationProperties.HelpText="{Binding Loc[Set_VolumeNormalization_Hint]}"
+                                  Margin="0,6"/>
 
                         <Label Content="{Binding Loc[Set_CloseBehavior]}" Target="{Binding ElementName=CloseBehaviorCombo}" Margin="0,14,0,4"/>
                         <ComboBox x:Name="CloseBehaviorCombo"
@@ -190,6 +197,53 @@
                                     Margin="0,0,0,8"
                                     AutomationProperties.Name="{Binding Loc[Set_ClearCache]}"/>
                         </WrapPanel>
+
+                        <Separator Margin="0,12,0,12"/>
+
+                        <TextBlock Text="{Binding Loc[Audit_SectionTitle]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock Text="{Binding Loc[Audit_SectionDesc]}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"/>
+
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button x:Name="RunStreamAuditButton"
+                                    Content="{Binding Loc[Audit_Btn_RunExYu]}"
+                                    Command="{Binding RunExYuStreamAuditCommand}"
+                                    IsEnabled="{Binding IsAuditingStreams, Converter={StaticResource InvBool}}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[Audit_Btn_RunExYu]}"/>
+                            <Button x:Name="CancelStreamAuditButton"
+                                    Content="{Binding Loc[Btn_Cancel]}"
+                                    Command="{Binding CancelStreamAuditCommand}"
+                                    Visibility="{Binding IsAuditingStreams, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[Btn_Cancel]}"/>
+                            <Button x:Name="ExportAuditTxtButton"
+                                    Content="{Binding Loc[Audit_Btn_ExportTxt]}"
+                                    Command="{Binding ExportStreamAuditTxtCommand}"
+                                    IsEnabled="{Binding HasStreamAuditReport}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[Audit_Btn_ExportTxt]}"/>
+                            <Button x:Name="ExportAuditCsvButton"
+                                    Content="{Binding Loc[Audit_Btn_ExportCsv]}"
+                                    Command="{Binding ExportStreamAuditCsvCommand}"
+                                    IsEnabled="{Binding HasStreamAuditReport}"
+                                    Margin="0,0,0,8"
+                                    AutomationProperties.Name="{Binding Loc[Audit_Btn_ExportCsv]}"/>
+                        </WrapPanel>
+
+                        <TextBlock x:Name="StreamAuditStatusText"
+                                   Text="{Binding StreamAuditStatusMessage}"
+                                   Visibility="{Binding HasStreamAuditStatus, Converter={StaticResource BoolToVis}}"
+                                   TextWrapping="Wrap"
+                                   FontWeight="SemiBold"
+                                   AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

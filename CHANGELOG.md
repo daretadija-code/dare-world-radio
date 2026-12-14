@@ -4,6 +4,28 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.1] — 2026-12-14
+
+### Kompletna rekonstrukcija strimova, rezervni strimovi, kvalitet zvuka i sistem za proveru (Windows + Android 3.8.1)
+- **Dubinska provera stvarnog audio-sadržaja i revizija EX-YU kataloga (`63.076` stanica, `232` države, `3.887` gradova — identičan SHA-256 na Windowsu i Androidu):**
+  - Provereno svih `1.693` EX-YU stanica inspekcijom stvarnih binarnih audio-frejmova (MP3, ADTS AAC/HE-AAC, OGG Vorbis, Opus, FLAC, WAV, MPEG-TS HLS) umesto oslanjanja samo na HTTP 200 odgovor.
+  - Popravljeno `7` neispravnih EX-YU strimova: **Radio IN Brčko**, **RTV Slovenija Radio Koper**, **Radio Virovitica**, **Novi Radio Bihać**, **Radio Goražde**, **Radio S3 Crna Gora** i **Radio Puls Grocka**.
+  - Dodato `5` novih uživo proverenih regionalnih stanica (uključujući **Radio Danilovgrad** na zvaničnom strimu `http://sirius.shoutca.st:8604/stream`), uklonjeno/spojeno `7` potvrđenih duplikata (Kalman Radio Surfmusic i 4 duplirana RTS tematska kanala spojeni kao rezervni strimovi) i obogaćeno `473` zapisa.
+- **Više alternativnih strimova (`Primarni → Rezervni 1 → Rezervni 2`) na obe platforme:**
+  - Dodato `24` proverena rezervna strima za ključne stanice (**BN Radio Bijeljina**, **Kalman Radio**, **Makedonsko Radio 1/2/3/Sat**, **Radio Beograd 1/2/3/202/Pletenica/Rokenroler/Džuboks/Vrteška**, **HRT HR 1/2/3**, **Radio Klik FM Kula**, **Radio Kameleon Tuzla**, **Radio Glas Drine**) sa kontrolisanim automatskim prebacivanjem bez beskonačnih petlji i duple reprodukcije.
+- **Cross-protocol `HTTPS → HTTP` preusmeravanja i tolerantni SSL audio-bridge:**
+  - Oporavljeni RadioJar strimovi (`Radio Mali Lošinj - Radio Jadranka`, `Starica Radio`) i strimovi sa samopotpisanim/isteklim SSL sertifikatima preko lokalnog audio-bridge sloja (API i ažuriranja zadržavaju strogu TLS validaciju).
+- **Prikaz stvarnih audio-parametara uživo (Windows + Android):**
+  - Prikaz stvarno očitanog kodeka, bitrate-a, frekvencije uzorkovanja (`kHz`), rasporeda kanala (`Stereo`/`Mono`), tipa strima, aktivnog dekodera i oznake rezervnog strima, potpuno pristupačno za **NVDA, JAWS, Narator i TalkBack**.
+- **Normalizacija jačine zvuka bez izobličenja (Windows + Android):**
+  - Windows: blaga LibVLC `normvol` normalizacija (`:norm-max-level=0.85`) u *Podešavanja → Reprodukcija*.
+  - Android: RMS automatsko ujednačavanje nivoa sa *noise-gate* zaštitom i `tanh` soft-clip limiterom u 32-bitnom float PCM DSP procesoru (`RadioAudioDspProcessor`).
+- **Napredni sistem provere strimova i bezbedan rollback ažuriranja kataloga:**
+  - Dodat `StreamCatalogAuditService` sa 7 standardnih kategorija i izvozom u **TXT** i **CSV** (u *Podešavanjima → Baza radio-stanica*), kao i nedeljni GitHub Actions workflow `.github/workflows/catalog-stream-audit.yml` (samo pregled — javne izmene zahtevaju administratorsko odobrenje).
+  - Nezavisno ažuriranje kataloga na obe platforme sada čuva `.bak` rezervnu kopiju, proverava SQLite `PRAGMA quick_check` integritet i automatski vraća prethodni katalog u slučaju greške.
+
+---
+
 ## [3.8.0] — 2026-12-13
 
 ### Veliko zajedničko unapređenje Windows i Android aplikacije (Windows + Android 3.8.0)
