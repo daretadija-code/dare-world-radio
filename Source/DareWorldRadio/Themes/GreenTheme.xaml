@@ -7,11 +7,14 @@
 
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#091E16"/>
-    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#0D281E"/>
+    <!-- Dare World Radio 3.8.3 Forest Studio Green Palette -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#081C15"/>
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#0C261D"/>
+    <SolidColorBrush x:Key="SidebarBrandBackgroundBrush" Color="#123629"/>
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="#133528"/>
     <SolidColorBrush x:Key="CardAltBackgroundBrush" Color="#1B4736"/>
-    <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="#0B2219"/>
+    <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="#0A2018"/>
+    <SolidColorBrush x:Key="PlayerBarAccentBorderBrush" Color="#10B981"/>
     <SolidColorBrush x:Key="BorderBrushColor" Color="#28634C"/>
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#ECFDF5"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A7F3D0"/>
@@ -26,4 +29,11 @@
     <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80"/>
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="#061610"/>
     <SolidColorBrush x:Key="ListAltRowBrush" Color="#102D22"/>
+    <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#144D38"/>
+    <SolidColorBrush x:Key="BadgeTextBrush" Color="#6EE7B7"/>
+    <SolidColorBrush x:Key="StatAccentBrush" Color="#34D399"/>
+    <LinearGradientBrush x:Key="BrandHeroBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#12382A" Offset="0"/>
+        <GradientStop Color="#194B38" Offset="1"/>
+    </LinearGradientBrush>
 </ResourceDictionary>

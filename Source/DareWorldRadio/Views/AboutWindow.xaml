@@ -26,23 +26,41 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,14">
-            <Image Source="pack://application:,,,/DareWorldRadio;component/Assets/app.png"
-                   Width="64" Height="64" Margin="0,0,16,0"
-                   AutomationProperties.Name="{Binding [A11y_AppIcon]}"/>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Dare World Radio"
-                           FontSize="{DynamicResource AppTitleFontSize}"
-                           FontWeight="Bold"
-                           AutomationProperties.HeadingLevel="Level1"/>
-                <WrapPanel Margin="0,3,0,0">
-                    <TextBlock Text="{Binding [App_Version]}" FontWeight="SemiBold" Margin="0,0,16,0"/>
-                    <TextBlock Text="{Binding [App_ReleaseDate]}" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                </WrapPanel>
-                <TextBlock Text="{Binding [App_Author]}" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                <TextBlock Text="{Binding [App_Copyright]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,2,0,0"/>
+        <Border Grid.Row="0"
+                Background="{DynamicResource SidebarBrandBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushColor}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="14,12"
+                Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="pack://application:,,,/DareWorldRadio;component/Assets/app.png"
+                       Width="68" Height="68" Margin="0,0,16,0"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       AutomationProperties.Name="{Binding [A11y_AppIcon]}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Dare World Radio"
+                               FontSize="{DynamicResource AppTitleFontSize}"
+                               FontWeight="Bold"
+                               AutomationProperties.HeadingLevel="Level1"/>
+                    <WrapPanel Margin="0,4,0,0">
+                        <Border Background="{DynamicResource BadgeBackgroundBrush}"
+                                CornerRadius="10"
+                                Padding="8,1"
+                                Margin="0,0,12,0">
+                            <TextBlock Text="{Binding [App_Version]}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BadgeTextBrush}"/>
+                        </Border>
+                        <TextBlock Text="{Binding [App_ReleaseDate]}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding [App_Author]}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding [App_Copyright]}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource AppSmallFontSize}" Margin="0,2,0,0"/>
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </Border>
 
         <!-- Body -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">

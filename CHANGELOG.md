@@ -4,6 +4,21 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.3] — 2026-12-14
+
+### Kompletno vizuelno unapređenje, nove profesionalne ikonice i usklađen moderan dizajn (Windows + Android 3.8.3)
+- **Potpuno nov vizuelni identitet i originalne ikonice (Windows + Android):**
+  - Izrađena nova, originalna i profesionalna ikonica **Dare World Radio** sa prepoznatljivim simbolom radio-predajnika, globusa i radio-talasa u svim formatima: višerezolucijski Windows `.ico` (`16–256 px`), `.png` (`256/512/1024 px`) i Android Adaptive Icon (`foreground`, `background`, `monochrome` + sve `mipmap` gustine `mdpi–xxxhdpi`).
+  - Nova ikonica primenjena na Windows instalaciji (`Setup.exe`), prenosivoj verziji (`Dare World Radio Portable.exe`), Desktop/Start Menu prečicama, glavnom prozoru, sistemskoj traci i svim dijalozima, kao i na Android početnom ekranu i ekranu pokretanja.
+- **Usklađen moderan interfejs obe aplikacije uz 100% očuvanje pristupačnosti:**
+  - Usklađene **Midnight Broadcast** (tamna) i **Daylight Broadcast** (svetla) teme između Windows i Android aplikacije, dok je režim visokog kontrasta (`HighContrast`) ostao strogo očuvan u AAA kontrastu za slabovide korisnike.
+  - Unapređen glavni ekran, bočni brend panel sa bedžom verzije `3.8.3`, kartice sa statistikama i traka plejera bez menjanja rasporeda funkcija i bez uklanjanja tekstualnih oznaka za **NVDA, JAWS, Narator i TalkBack**.
+- **Bezbedno ažuriranje za postojeće korisnike bez deinstalacije:**
+  - Windows instalacija automatski osvežava postojeće prečice i Windows keš ikonica (`SHChangeNotify`) pri ažuriranju postojeće instalacije, uz potpuno očuvanje podešavanja, omiljenih stanica, istorije i snimaka.
+  - Android verzija povećava `versionCode` na `30803` uz očuvan `applicationId` (`com.dareworldradio.android`) i stalno potpisivanje za direktno ažuriranje preko prethodnih verzija.
+
+---
+
 ## [3.8.2] — 2026-12-14
 
 ### Radio Aktual (7 zvaničnih kanala), MRT potvrda, proširen EX-YU katalog, trajni favoriti i Android Snimci (Windows + Android 3.8.2)

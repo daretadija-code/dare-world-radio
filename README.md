@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.2
+# Dare World Radio 3.8.3
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.2 (unified release for Windows and Android `versionCode 30802`)
+- **Version:** 3.8.3 (unified release for Windows and Android `versionCode 30803`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -14,6 +14,12 @@
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
+
+## What's New in 3.8.3 (Unified Windows & Android Visual Identity Upgrade)
+
+- **Brand-New Professional App Icons (Windows + Android):** Original unified Dare World Radio icon featuring a broadcast transmitter tower, world meridians, and concentric radio waves across multi-resolution Windows ICO/PNG (`16–256 px`, `512/1024 px`) and Android Adaptive Icon (`foreground`, `background`, `monochrome` + `mdpi–xxxhdpi` mipmaps).
+- **Unified Modern Visual Identity & Polished Main Screen:** Cohesive Midnight Broadcast (Dark) and Daylight Broadcast (Light) palettes shared across Windows and Android, refined brand header badge (`3.8.3`), modern rounded cards, and polished persistent player bar — while strictly preserving layout, all features, High Contrast AAA mode, and full NVDA, JAWS, Narrator, and TalkBack accessibility.
+- **Seamless In-Place Upgrade & Icon Cache Refresh:** Windows Setup refreshes existing Desktop shortcuts and triggers Windows Explorer icon cache refresh (`SHChangeNotify`) without touching user settings or favorites; Android increments `versionCode` to `30803` with identical `applicationId` and signing for upgrade-in-place.
 
 ## What's New in 3.8.2 (Unified Windows & Android Release)
 

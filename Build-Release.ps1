@@ -170,6 +170,12 @@ try {
         $src = Join-Path $stagingDir $fileName
         if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $patchTemp $fileName) -Force }
     }
+    $stagedAssetsDir = Join-Path $stagingDir "Assets"
+    if (Test-Path $stagedAssetsDir) {
+        $patchAssets = Join-Path $patchTemp "Assets"
+        New-Item -ItemType Directory -Path $patchAssets -Force | Out-Null
+        Copy-Item -Path (Join-Path $stagedAssetsDir "*") -Destination $patchAssets -Recurse -Force
+    }
     $patchLoc = Join-Path $patchTemp "Resources\Localization"
     New-Item -ItemType Directory -Path $patchLoc -Force | Out-Null
     Copy-Item -Path (Join-Path $stagingDir "Resources\Localization\*.json") -Destination $patchLoc -Force

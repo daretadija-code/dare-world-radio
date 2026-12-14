@@ -11,7 +11,7 @@
 ; - Subsequent automatic updates (small and major) execute 100% silently via /VERYSILENT /AUTOUPDATE=1 (zero wizard)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "3.8.2"
+#define MyAppVersion "3.8.3"
 #define MyAppPublisher "Darko Tadić – Dare"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -45,7 +45,7 @@ LanguageDetectionMethod=uilanguage
 OutputDir=.
 OutputBaseFilename=Dare World Radio {#MyAppVersion} Setup
 SetupIconFile=..\Assets\app.ico
-UninstallDisplayIcon={app}\{#MyAppExeName}
+UninstallDisplayIcon={app}\{#MyAppExeName},0
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 Compression=lzma2/normal
 SolidCompression=yes
@@ -255,9 +255,11 @@ Type: files; Name: "{app}\*.bak"
 Type: dirifempty; Name: "{app}"
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
+; Refresh existing Desktop shortcut icon during in-place upgrades even if desktopicon task was not re-toggled
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Check: ExistingDesktopShortcutNeedsRefresh
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\dareworldradio"; ValueType: string; ValueName: ""; ValueData: "URL:Dare World Radio Station Link"; Flags: uninsdeletekey
@@ -269,6 +271,18 @@ Root: HKCU; Subkey: "Software\Classes\dareworldradio\shell\open\command"; ValueT
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+procedure SHChangeNotify(wEventId: LongInt; uFlags: Cardinal; dwItem1, dwItem2: LongInt);
+  external 'SHChangeNotify@shell32.dll stdcall';
+
+const
+  SHCNE_ASSOCCHANGED = $08000000;
+  SHCNF_IDLIST = $0000;
+
+function ExistingDesktopShortcutNeedsRefresh: Boolean;
+begin
+  Result := (not WizardIsTaskSelected('desktopicon')) and FileExists(ExpandConstant('{autodesktop}\{#MyAppName}.lnk'));
+end;
+
 var
   LicenseAbortWithoutConfirm: Boolean;
   LicensePageVisited: Boolean;
@@ -727,5 +741,9 @@ begin
       JsonContent := '{' + #13#10 + '  "LanguageCode": "' + LangCode + '"' + #13#10 + '}' + #13#10;
       SaveStringToFile(SettingsPath, JsonContent, False);
     end;
+
+    // Notify Windows Explorer to immediately refresh Desktop, Start Menu, and Taskbar icon caches
+    // so existing users upgrading to 3.8.3 immediately see the new icon without restarting Explorer.
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
   end;
 end;
