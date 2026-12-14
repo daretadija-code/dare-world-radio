@@ -4,6 +4,25 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.2] — 2026-12-14
+
+### Radio Aktual (7 zvaničnih kanala), MRT potvrda, proširen EX-YU katalog, trajni favoriti i Android Snimci (Windows + Android 3.8.2)
+- **Svih 7 zvaničnih Radio Aktual kanala (Slovenija) potvrđeno uživo (`radioaktual.svet24.si/live/aktual.html`):**
+  - Dodata 4 nedostajuća kanala sa zasebnim verifikovanim audio-strimovima: **Radio Aktual Galama - Fešta**, **Radio Aktual Nostalgija**, **Radio Aktual Obala** i **Radio Aktual Studio D**.
+  - Nadograđen **Radio Aktual Kum** na zvanični HTTPS strim (`https://live.radio.si/AktualK`, grad Trbovlje) i osveženi **Radio Aktual (Osrednja Slovenija)** i **Radio Aktual Dalmacija**.
+- **Ponovna zvanična potvrda MRT makedonskih radio-stanica (`play.mrt.com.mk/live/47–50`):**
+  - Potvrđena sva 4 odvojena kanala javnog servisa bez mešanja i bez duplikata: **Makedonsko Radio 1 - Radio Skopje**, **Makedonsko Radio 2 (MRT 2)**, **Makedonsko Radio 3 (MRT 3)** i **Makedonsko Radio Sat (MRT 4)**.
+- **Prošireni jedinstveni centralni katalog `3.8.2` (`63.097` stanica, `232` države, `3.889` gradova — `0` tačnih URL duplikata, bajt-identičan SHA-256 na Windowsu i Androidu):**
+  - Dodate **21** nove uživo proverene EX-YU stanice (uključujući **Radio Rujnica Zavidovići**, **Radio Begov Han**, **Radio Marija** BiH/HR, **Prvi Karlovački**, **bravo! Lounge/Gym/Icons**, **Radio S Južni/Mix/Trap & Rap** i 4 nova Radio Aktual kanala), 1 dodatni rezervni strim i 15 preskočenih/spojenih duplikata.
+- **Trajno očuvanje omiljenih stanica i samo-obnavljanje URL adresa preko stabilnog ID-ja (Windows + Android):**
+  - Uvedena automatska sinhronizacija favorita sa centralnim katalogom po `station_uuid` pri pokretanju i nakon ažuriranja kataloga (`ReconcileFavoritesWithCatalogAsync` na Windowsu, `reconcileFavoritesWithCatalog` na Androidu).
+  - Promenjeni URL-ovi i rezervni strimovi se automatski osvežavaju bez brisanja favorita; ako stanica više nije u centralnom katalogu, favorit ostaje trajno sačuvan uz pristupačnu oznaku/obaveštenje za NVDA, JAWS, Narator i TalkBack.
+- **Android — direktna sekcija Snimci i otpornije snimanje u pozadini:**
+  - Dodato dugme **Snimci** u gornjoj traci aplikacije (`topbar_recordings_button`, sa TalkBack najavom aktivnog snimanja) za otvaranje sekcije jednim dodirom sa bilo kog ekrana.
+  - Unapređen `RadioRecorderService`: periodično upisivanje na disk svakih `5 s`, kontrolisano automatsko ponovno povezivanje pri privremenom prekidu interneta (do 3 pokušaja sa sinhronizacijom audio-frejmova) i tačna provera upisanih bajtova tekućeg segmenta da se nikada ne čuvaju prazne/oštećene datoteke dok ispravni delovi ostaju sačuvani.
+
+---
+
 ## [3.8.1] — 2026-12-14
 
 ### Kompletna rekonstrukcija strimova, rezervni strimovi, kvalitet zvuka i sistem za proveru (Windows + Android 3.8.1)

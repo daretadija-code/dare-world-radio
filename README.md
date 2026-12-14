@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.1
+# Dare World Radio 3.8.2
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.1 (unified release for Windows and Android `versionCode 30801`)
+- **Version:** 3.8.2 (unified release for Windows and Android `versionCode 30802`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -10,10 +10,17 @@
 - **Android Repository & Releases:** [dare-world-radio-android](https://github.com/daretadija-code/dare-world-radio-android/releases/latest)
 - **Official Community:** [Telegram Group](https://t.me/+ytDHHPW48pRjMThk) | [WhatsApp Group](https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
-- **3.8.1 EX-YU Stream Audit Reports:** [StreamAudit-3.8.1-EXYU.txt](Documentation/StreamAudit-3.8.1-EXYU.txt) | [StreamAudit-3.8.1-EXYU.csv](Documentation/StreamAudit-3.8.1-EXYU.csv)
+- **Stream Audit Reports:** [StreamAudit-3.8.1-EXYU.txt](Documentation/StreamAudit-3.8.1-EXYU.txt) | [StreamAudit-3.8.1-EXYU.csv](Documentation/StreamAudit-3.8.1-EXYU.csv)
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
+
+## What's New in 3.8.2 (Unified Windows & Android Release)
+
+- **All 7 Official Radio Aktual Channels Verified Live (`radioaktual.svet24.si`):** Added **Radio Aktual Galama - Fešta**, **Radio Aktual Nostalgija**, **Radio Aktual Obala**, and **Radio Aktual Studio D**, upgraded **Radio Aktual Kum** to official HTTPS (`https://live.radio.si/AktualK`), and verified **Radio Aktual** and **Radio Aktual Dalmacija**.
+- **Official MRT Macedonian Radio Verification (`play.mrt.com.mk/live/47–50`):** Re-verified all 4 distinct MRT radio channels (**Makedonsko Radio 1**, **2**, **3**, and **Sat**) with zero mix-ups or duplicates.
+- **Expanded Unified Central Catalog `3.8.2` (`63,097` stations, `232` countries, `3,889` cities, `0` exact URL duplicates):** Added **21** newly audio-frame verified EX-YU stations synced byte-for-byte between Windows and Android.
+- **Permanent Favorites Preservation & Stable-ID URL Self-Healing:** Automatic startup and post-update reconciliation by `station_uuid` refreshes changed stream URLs and preserves favorites even if a station leaves the central catalog, with an accessible screen-reader badge.
 
 ## What's New in 3.8.1 (Unified Windows & Android Reconstruction & Audio Upgrade)
 

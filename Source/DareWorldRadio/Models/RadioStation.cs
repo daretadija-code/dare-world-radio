@@ -47,6 +47,11 @@ public partial class RadioStation : ObservableObject
     public int FavoriteSortOrder { get; set; }
     public string FavoriteCategoryId { get; set; } = string.Empty;
     public string FavoriteCategoryName { get; set; } = string.Empty;
+    /// <summary>
+    /// True when this favorited station is no longer present in the central catalog,
+    /// yet strictly preserved locally with its saved metadata and URL snapshot.
+    /// </summary>
+    public bool IsMissingFromCatalog { get; set; }
 
     [ObservableProperty]
     private bool _isFavorite;
@@ -141,6 +146,8 @@ public partial class RadioStation : ObservableObject
                 parts.Add(string.IsNullOrWhiteSpace(PlaybackStatusText) ? (loc?["Status_Playing"] ?? "Playing") : PlaybackStatusText);
             if (IsFavorite)
                 parts.Add(loc?["A11y_FavoriteBadge"] ?? "Favorite");
+            if (IsMissingFromCatalog)
+                parts.Add(loc?["Fav_MissingFromCatalogBadge"] ?? "Nije više u centralnom katalogu, sačuvano u omiljenima");
             if (IsChecked)
                 parts.Add(loc?["A11y_CheckedBadge"] ?? "Selected");
             return string.Join(", ", parts);

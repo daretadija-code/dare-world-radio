@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internetne radijske postaje iz Srbije in z vsega sveta",
-    "App_Version":  "3.8.1",
+    "App_Version":  "3.8.2",
     "App_ReleaseDate":  "Datum izdaje: 2026-12-06",
     "App_Author":  "Avtor: Darko Tadić",
     "App_Copyright":  "Avtorske pravice: © 2026 Darko Tadić. Vse pravice pridržane.",
@@ -915,5 +915,6 @@
     "Audit_Status_Completed":  "Audit complete ({0} stations): valid {1}, unstable {2}, alternative {3}, broken/unreachable {4}.",
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
-    "Audit_Export_Success":  "Stream audit report saved: {0}"
+    "Audit_Export_Success":  "Stream audit report saved: {0}",
+  "Fav_MissingFromCatalogBadge": "Ni več v osrednjem katalogu, shranjeno med priljubljenimi"
 }

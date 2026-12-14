@@ -28,7 +28,10 @@ jobs:
           if ($csproj -notmatch "<Version>$([regex]::Escape($ver))</Version>") { throw "csproj version mismatch vs version.json ($ver)" }
           if ($iss -notmatch "#define MyAppVersion `"$([regex]::Escape($ver))`"") { throw "Inno Setup version mismatch vs version.json ($ver)" }
           if ($lic -notmatch "AppVersion\s*=\s*`"$([regex]::Escape($ver))`"") { throw "LicenseContentProvider.AppVersion mismatch vs version.json ($ver)" }
-          Write-Host "Windows version.json verified: $ver (tag=$($v.releaseTag))"
+          $manifest = (Get-Content Catalog/catalog-manifest.json -Raw | ConvertFrom-Json)
+          $actualGzSha = (Get-FileHash Catalog/catalog.db.gz -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualGzSha -ne $manifest.gzip_sha256.ToLowerInvariant()) { throw "Catalog/catalog.db.gz SHA-256 mismatch vs catalog-manifest.json" }
+          Write-Host "Windows version.json ($ver) and catalog.db.gz SHA-256 verified (tag=$($v.releaseTag))"
 
       - name: Setup .NET 8 SDK
         uses: actions/setup-dotnet@v4

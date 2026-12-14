@@ -525,6 +525,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 : null;
 
             await _db.InitializeAsync();
+            // 3.8.2: Self-heal favorite stream URLs via stable station_uuid while strictly preserving all favorites
+            try { await _db.ReconcileFavoritesWithCatalogAsync(); }
+            catch (Exception ex) { _log.Warn($"Favorite catalog reconciliation warning: {ex.Message}"); }
             _ = Task.Run(async () =>
             {
                 try { await _player.InitializeAsync(); }

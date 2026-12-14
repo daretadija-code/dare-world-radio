@@ -2252,7 +2252,8 @@ public sealed class DatabaseService
                     COALESCE(s.channels, 0) AS channels,
                     COALESCE(s.last_checked_utc, '') AS last_checked_utc,
                     COALESCE(s.health_status, 'working') AS health_status,
-                    COALESCE(s.stream_health_category, '') AS stream_health_category
+                    COALESCE(s.stream_health_category, '') AS stream_health_category,
+                    CASE WHEN s.station_uuid IS NULL THEN 1 ELSE 0 END AS is_missing_from_catalog
                 FROM favorites f
                 LEFT JOIN stations s ON s.station_uuid = f.station_uuid
                 LEFT JOIN favorite_categories c ON c.id = f.category_id
@@ -2270,6 +2271,7 @@ public sealed class DatabaseService
                 st.FavoriteSortOrder = reader.GetInt32(23);
                 st.FavoriteCategoryId = reader.GetString(24);
                 st.FavoriteCategoryName = reader.GetString(25);
+                st.IsMissingFromCatalog = reader.FieldCount > 33 && !reader.IsDBNull(33) && reader.GetInt32(33) == 1;
                 list.Add(st);
             }
 
@@ -2287,6 +2289,84 @@ public sealed class DatabaseService
 
             return list;
         }, ct);
+    }
+
+    /// <summary>
+    /// Synchronizes stored favorite URL and metadata snapshots against the active central catalog
+    /// by stable <c>station_uuid</c>. Never deletes any favorite even when a station is missing from
+    /// the central catalog; reports both healed URLs and preserved missing favorites.
+    /// </summary>
+    public async Task<(int UpdatedUrlsCount, int MissingFromCatalogCount)> ReconcileFavoritesWithCatalogAsync(CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+                var result = ReconcileFavoritesWithCatalogInternal(conn, tx);
+                tx.Commit();
+                return result;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private static (int UpdatedUrlsCount, int MissingFromCatalogCount) ReconcileFavoritesWithCatalogInternal(
+        SqliteConnection conn,
+        SqliteTransaction tx)
+    {
+        int updatedUrls = 0;
+        using (var upd = conn.CreateCommand())
+        {
+            upd.Transaction = tx;
+            upd.CommandText = """
+                UPDATE favorites
+                SET
+                    snapshot_name = COALESCE((SELECT s.name FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_name),
+                    snapshot_url = COALESCE(
+                        (SELECT CASE WHEN TRIM(COALESCE(s.url_resolved, '')) <> '' THEN s.url_resolved ELSE s.url END
+                         FROM stations s WHERE s.station_uuid = favorites.station_uuid),
+                        snapshot_url),
+                    snapshot_country = COALESCE((SELECT s.country FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_country),
+                    snapshot_country_code = COALESCE((SELECT NULLIF(s.country_code, '') FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_country_code),
+                    snapshot_city = COALESCE((SELECT s.city FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_city),
+                    snapshot_tags = COALESCE((SELECT s.tags FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_tags),
+                    snapshot_language = COALESCE((SELECT s.language FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_language),
+                    snapshot_codec = COALESCE((SELECT s.codec FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_codec),
+                    snapshot_bitrate = COALESCE((SELECT s.bitrate FROM stations s WHERE s.station_uuid = favorites.station_uuid), snapshot_bitrate)
+                WHERE EXISTS (
+                    SELECT 1 FROM stations s
+                    WHERE s.station_uuid = favorites.station_uuid
+                      AND (
+                          LOWER(TRIM(COALESCE(favorites.snapshot_url, ''))) <> LOWER(TRIM(CASE WHEN TRIM(COALESCE(s.url_resolved, '')) <> '' THEN s.url_resolved ELSE s.url END))
+                          OR COALESCE(favorites.snapshot_name, '') <> COALESCE(s.name, '')
+                          OR COALESCE(favorites.snapshot_city, '') <> COALESCE(s.city, '')
+                          OR COALESCE(favorites.snapshot_country, '') <> COALESCE(s.country, '')
+                      )
+                );
+                """;
+            updatedUrls = upd.ExecuteNonQuery();
+        }
+
+        int missingCount = 0;
+        using (var miss = conn.CreateCommand())
+        {
+            miss.Transaction = tx;
+            miss.CommandText = """
+                SELECT COUNT(*)
+                FROM favorites f
+                LEFT JOIN stations s ON s.station_uuid = f.station_uuid
+                WHERE s.station_uuid IS NULL;
+                """;
+            missingCount = Convert.ToInt32(miss.ExecuteScalar());
+        }
+
+        return (updatedUrls, missingCount);
     }
 
     public async Task<int> ClearAllFavoritesAsync(CancellationToken ct = default)
@@ -4324,6 +4404,9 @@ public sealed class DatabaseService
                             meta.Parameters.AddWithValue("$utc", DateTime.UtcNow.ToString("O"));
                             meta.ExecuteNonQuery();
                         }
+
+                        // Self-heal favorite URL & metadata snapshots via stable station_uuid while strictly preserving all favorites
+                        ReconcileFavoritesWithCatalogInternal(conn, tx);
 
                         tx.Commit();
                     }
