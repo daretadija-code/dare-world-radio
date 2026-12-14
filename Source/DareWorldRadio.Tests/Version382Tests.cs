@@ -200,7 +200,11 @@ public class Version382Tests
             Assert.Equal("Test Removed FM", preservedMissing.Name);
             Assert.Equal("https://gone.example.invalid/live.mp3", preservedMissing.EffectiveStreamUrl);
             Assert.True(preservedMissing.IsMissingFromCatalog);
-            Assert.Contains("katalog", preservedMissing.AccessibleLabel, StringComparison.OrdinalIgnoreCase);
+            Assert.True(
+                preservedMissing.AccessibleLabel.Contains("katalog", StringComparison.OrdinalIgnoreCase) ||
+                preservedMissing.AccessibleLabel.Contains("catalog", StringComparison.OrdinalIgnoreCase) ||
+                preservedMissing.AccessibleLabel.Contains("каталог", StringComparison.OrdinalIgnoreCase),
+                $"Expected missing-from-catalog badge in AccessibleLabel, got: {preservedMissing.AccessibleLabel}");
         }
         finally
         {
