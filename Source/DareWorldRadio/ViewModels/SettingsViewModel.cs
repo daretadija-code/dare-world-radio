@@ -153,6 +153,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private OptionItem<AppTheme>? _selectedTheme;
     [ObservableProperty] private double _fontSize;
     [ObservableProperty] private bool _highContrastMode;
+    [ObservableProperty] private bool _enableVisualAnimations;
+    [ObservableProperty] private bool _showSplashOnStartup;
+    [ObservableProperty] private bool _compactMode;
 
     // Accessibility & Voice Commands
     [ObservableProperty] private bool _announcePlaybackChanges;
@@ -328,6 +331,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void BuildOptions()
     {
         ThemeOptions.Clear();
+        ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.System, _loc["Theme_System"]));
         ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Light, _loc["Theme_Light"]));
         ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Dark, _loc["Theme_Dark"]));
         ThemeOptions.Add(new OptionItem<AppTheme>(AppTheme.Blue, _loc["Theme_Blue"]));
@@ -397,9 +401,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             : _loc["Home_Never"];
         OnlyWorkingStations = s.OnlyWorkingStations;
 
-        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == s.Theme) ?? ThemeOptions[1];
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == s.Theme) ?? ThemeOptions[2];
         FontSize = s.FontSize;
         HighContrastMode = s.HighContrastMode;
+        EnableVisualAnimations = s.EnableVisualAnimations;
+        ShowSplashOnStartup = s.ShowSplashOnStartup;
+        CompactMode = s.CompactMode;
 
         AnnouncePlaybackChanges = s.AnnouncePlaybackChanges;
         AnnounceSongChanges = s.AnnounceSongChanges;
@@ -722,6 +729,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.Theme = SelectedTheme?.Value ?? AppTheme.Dark;
             updated.FontSize = Math.Clamp(FontSize, 11, 24);
             updated.HighContrastMode = HighContrastMode;
+            updated.EnableVisualAnimations = EnableVisualAnimations;
+            updated.ShowSplashOnStartup = ShowSplashOnStartup;
+            updated.CompactMode = CompactMode;
 
             updated.AnnouncePlaybackChanges = AnnouncePlaybackChanges;
             updated.AnnounceSongChanges = AnnounceSongChanges;

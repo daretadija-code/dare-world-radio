@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "来自塞尔维亚和世界各地的网络广播电台",
-    "App_Version":  "3.8.3",
+    "App_Version":  "3.8.4",
     "App_ReleaseDate":  "发布日期：2026-12-06",
     "App_Author":  "作者：Darko Tadić",
     "App_Copyright":  "版权所有：© 2026 Darko Tadić。保留所有权利。",
@@ -916,5 +916,13 @@
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
     "Audit_Export_Success":  "Stream audit report saved: {0}",
-  "Fav_MissingFromCatalogBadge": "No longer in central catalog, preserved in Favorites"
+    "Fav_MissingFromCatalogBadge":  "No longer in central catalog, preserved in Favorites",
+    "Btn_NowPlaying":  "正在播放",
+    "Set_CompactMode":  "以紧凑模式启动",
+    "Btn_CompactMode":  "紧凑视图",
+    "Set_ShowSplashOnStartup":  "启动时显示带徽标的启动画面",
+    "Theme_System":  "系统主题 (Windows)",
+    "Set_EnableVisualAnimations":  "启用柔和视觉动画（音频均衡器）",
+    "NowPlaying_Title":  "正在播放",
+    "Btn_FullMode":  "完整视图"
 }

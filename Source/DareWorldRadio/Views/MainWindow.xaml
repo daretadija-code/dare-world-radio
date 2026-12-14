@@ -10,8 +10,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.8.3"
+        Title="Dare World Radio 3.8.4"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -40,12 +41,15 @@
         <!-- Main Workspace: Left Sidebar + Right Content -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="245" MinWidth="210"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- LEFT SIDEBAR NAVIGATION (14 Sections) -->
-            <Border Grid.Column="0"
+            <!-- LEFT SIDEBAR NAVIGATION (Hidden cleanly in Compact Mode) -->
+            <Border x:Name="SidebarBorder"
+                    Grid.Column="0"
+                    Width="245"
+                    Visibility="{Binding IsCompactMode, Converter={StaticResource InvBoolToVis}}"
                     Background="{DynamicResource SidebarBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderBrushColor}"
                     BorderThickness="0,0,1,0">
@@ -211,6 +215,11 @@
                                    AutomationProperties.HeadingLevel="Level1"/>
 
                         <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="CompactModeHeaderButton"
+                                    Content="{Binding CompactModeButtonText}"
+                                    Command="{Binding ToggleCompactModeCommand}"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding CompactModeButtonText}"/>
                             <Button x:Name="HeaderEqualizerButton"
                                     Content="{Binding Loc[Eq_Btn_Open]}"
                                     Command="{Binding OpenEqualizerCommand}"
@@ -2080,6 +2089,18 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource BadgeTextBrush}"/>
                         </Border>
+                        <controls:AudioEqualizerIndicator Margin="10,0,0,0"
+                                                          VerticalAlignment="Center"
+                                                          IsActive="{Binding IsAudioEqualizerActive}"
+                                                          AnimationsEnabled="{Binding EnableVisualAnimations}"/>
+                        <Button x:Name="OpenNowPlayingButton"
+                                Content="{Binding Loc[Btn_NowPlaying]}"
+                                Command="{Binding OpenNowPlayingCommand}"
+                                Padding="9,3"
+                                Margin="10,0,0,0"
+                                FontSize="{DynamicResource AppSmallFontSize}"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Loc[Btn_NowPlaying]}"/>
                     </StackPanel>
 
                     <WrapPanel Margin="0,3,0,0">

@@ -129,7 +129,8 @@ public enum AppTheme
     Dark,
     Blue,
     Green,
-    HighContrast
+    HighContrast,
+    System
 }
 
 public enum AutoRefreshInterval

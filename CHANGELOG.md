@@ -4,6 +4,25 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.4] — 2026-12-14
+
+### Kompletno vizuelno i funkcionalno unapređenje: sistemska tema, početni ekran, Now Playing ekran, diskretni audio-ekvilajzer i kompaktni prikaz (Windows + Android 3.8.4)
+- **Jedinstveni vizuelni identitet i podrška za tamnu, svetlu i sistemsku temu (Windows + Android):**
+  - Dodata podrška za **Sistemsku temu** na Windowsu (`AppTheme.System` automatski prati Windows svetlu/tamnu temu) uz postojeću **Tamnu**, **Svetlu**, **Plavu**, **Zelenu** i strogo očuvanu **Visoki kontrast (AAA)** temu.
+  - Izrađeni usklađeni grafički resursi (glavni logo PNG/SVG/ICO i prilagođene pozadine za Windows i Android).
+- **Brzi početni ekran sa logotipom (Windows + Android):**
+  - Dodat brz, moderan i neinvazivan početni ekran (`SplashWindow`) sa Dare World Radio logotipom koji ne uzima fokus, ne usporava pokretanje, ima opciju isključivanja u Podešavanjima i potpuno je tih za čitače ekrana (**NVDA, JAWS, Narator**).
+- **Poseban Now Playing ekran i diskretni animirani audio-ekvilajzer (Windows + Android):**
+  - Dodat poseban **Trenutno svira (Now Playing)** ekran na Windowsu (`NowPlayingWindow`) i unapređen Now Playing ekran na Androidu sa logotipom stanice (uz neutralnu Dare World Radio zamensku grafiku), statusom reprodukcije, kontrolama i diskretnim animiranim audio-ekvilajzerom.
+  - Audio-ekvilajzer se može isključiti u Podešavanjima, automatski poštuje sistemsko smanjenje kretanja i nikada ne opterećuje čitače ekrana.
+- **Kompaktni prikaz (Windows) i uvećano Play/Pause dugme (Android):**
+  - Na Windowsu dodat **Kompaktni prikaz** (mini plejer sa jednim klikom u traci plejera ili opcijom pri pokretanju) uz očuvanje svih postojećih funkcija, snimanja i prečica na tastaturi.
+  - Na Androidu uvećano dugme za reprodukciju/zaustavljanje u donjoj traci i Now Playing ekranu i modernizovana sekcija **O aplikaciji** sa Dare World Radio logotipom.
+- **Bezbedno ažuriranje bez gubitka podataka:**
+  - Sva podešavanja, omiljene stanice, istorija slušanja i snimci ostaju potpuno sačuvani prilikom ažuriranja na verziju `3.8.4` (`versionCode 30804` na Androidu).
+
+---
+
 ## [3.8.3] — 2026-12-14
 
 ### Kompletno vizuelno unapređenje, nove profesionalne ikonice i usklađen moderan dizajn (Windows + Android 3.8.3)

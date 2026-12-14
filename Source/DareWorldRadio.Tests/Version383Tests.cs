@@ -31,15 +31,15 @@ public class Version383Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("3.8.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("3.8.3.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(30803, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v3.8.3", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("3.8.4", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("3.8.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(30804, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v3.8.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("com.dareworldradio.android", vDoc.RootElement.GetProperty("androidApplicationId").GetString());
 
         using var hDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("3.8.3", hDoc.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("3.8.3", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("3.8.4", hDoc.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("3.8.4", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class Version383Tests
     {
         var root = FindRepoRoot();
         var issContent = File.ReadAllText(Path.Combine(root, "Installer", "DareWorldRadio.iss"));
-        Assert.Contains("#define MyAppVersion \"3.8.3\"", issContent);
+        Assert.Contains("#define MyAppVersion \"3.8.4\"", issContent);
         Assert.Contains("SHChangeNotify", issContent);
         Assert.Contains("ExistingDesktopShortcutNeedsRefresh", issContent);
         Assert.Contains("UsePreviousAppDir=yes", issContent);

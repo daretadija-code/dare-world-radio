@@ -276,7 +276,10 @@
                             <TextBlock Text="{Binding FontSize, StringFormat={}{0:0} pt}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         </StackPanel>
 
-                        <CheckBox Content="{Binding Loc[Set_HighContrast]}" IsChecked="{Binding HighContrastMode}" Margin="0,6"/>
+                        <CheckBox Content="{Binding Loc[Set_HighContrast]}" IsChecked="{Binding HighContrastMode}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_HighContrast]}"/>
+                        <CheckBox x:Name="EnableVisualAnimationsCheckBox" Content="{Binding Loc[Set_EnableVisualAnimations]}" IsChecked="{Binding EnableVisualAnimations}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_EnableVisualAnimations]}"/>
+                        <CheckBox x:Name="ShowSplashCheckBox" Content="{Binding Loc[Set_ShowSplashOnStartup]}" IsChecked="{Binding ShowSplashOnStartup}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_ShowSplashOnStartup]}"/>
+                        <CheckBox x:Name="CompactModeCheckBox" Content="{Binding Loc[Set_CompactMode]}" IsChecked="{Binding CompactMode}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_CompactMode]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

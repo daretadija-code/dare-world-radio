@@ -73,6 +73,9 @@ public sealed class AppSettings
     public AppTheme Theme { get; set; } = AppTheme.Dark;
     public double FontSize { get; set; } = 14;
     public bool HighContrastMode { get; set; }
+    public bool EnableVisualAnimations { get; set; } = true;
+    public bool ShowSplashOnStartup { get; set; } = true;
+    public bool CompactMode { get; set; } = false;
 
     // Accessibility
     public bool AnnouncePlaybackChanges { get; set; } = true;
@@ -157,6 +160,9 @@ public sealed class AppSettings
             Theme = Theme,
             FontSize = FontSize,
             HighContrastMode = HighContrastMode,
+            EnableVisualAnimations = EnableVisualAnimations,
+            ShowSplashOnStartup = ShowSplashOnStartup,
+            CompactMode = CompactMode,
             AnnouncePlaybackChanges = AnnouncePlaybackChanges,
             AnnounceSongChanges = AnnounceSongChanges,
             AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,

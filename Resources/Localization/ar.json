@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "محطات راديو عبر الإنترنت من صربيا ومن جميع أنحاء العالم",
-    "App_Version":  "3.8.3",
+    "App_Version":  "3.8.4",
     "App_ReleaseDate":  "تاريخ الإصدار: 2026-12-06",
     "App_Author":  "المؤلف: Darko Tadić",
     "App_Copyright":  "حقوق النشر: © 2026 Darko Tadić. جميع الحقوق محفوظة.",
@@ -916,5 +916,13 @@
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
     "Audit_Export_Success":  "Stream audit report saved: {0}",
-  "Fav_MissingFromCatalogBadge": "No longer in central catalog, preserved in Favorites"
+    "Fav_MissingFromCatalogBadge":  "No longer in central catalog, preserved in Favorites",
+    "Btn_NowPlaying":  "قيد التشغيل الآن",
+    "Set_CompactMode":  "البدء في الوضع المدمج",
+    "Btn_CompactMode":  "الوضع المدمج",
+    "Set_ShowSplashOnStartup":  "إظهار شاشة البداية مع الشعار عند التشغيل",
+    "Theme_System":  "سمة النظام (Windows)",
+    "Set_EnableVisualAnimations":  "تفعيل الرسوم المتحركة البصرية الخفيفة (معادل الصوت)",
+    "NowPlaying_Title":  "قيد التشغيل الآن",
+    "Btn_FullMode":  "العرض الكامل"
 }

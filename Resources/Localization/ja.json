@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "セルビアおよび世界中のインターネットラジオ局",
-    "App_Version":  "3.8.3",
+    "App_Version":  "3.8.4",
     "App_ReleaseDate":  "リリース日: 2026-12-06",
     "App_Author":  "作者: Darko Tadić",
     "App_Copyright":  "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -916,5 +916,13 @@
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
     "Audit_Export_Success":  "Stream audit report saved: {0}",
-  "Fav_MissingFromCatalogBadge": "No longer in central catalog, preserved in Favorites"
+    "Fav_MissingFromCatalogBadge":  "No longer in central catalog, preserved in Favorites",
+    "Btn_NowPlaying":  "再生中",
+    "Set_CompactMode":  "コンパクトモードで起動",
+    "Btn_CompactMode":  "コンパクト表示",
+    "Set_ShowSplashOnStartup":  "起動時にロゴ付きスプラッシュ画面を表示",
+    "Theme_System":  "システムテーマ (Windows)",
+    "Set_EnableVisualAnimations":  "控えめな視覚アニメーションを有効にする（オーディオイコライザー）",
+    "NowPlaying_Title":  "再生中",
+    "Btn_FullMode":  "フル表示"
 }

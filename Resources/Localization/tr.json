@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Sırbistan\u0027dan ve dünyanın dört bir yanından internet radyo istasyonları",
-    "App_Version":  "3.8.3",
+    "App_Version":  "3.8.4",
     "App_ReleaseDate":  "Yayın Tarihi: 2026-12-06",
     "App_Author":  "Geliştirici: Darko Tadić",
     "App_Copyright":  "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
@@ -916,5 +916,13 @@
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
     "Audit_Export_Success":  "Stream audit report saved: {0}",
-  "Fav_MissingFromCatalogBadge": "No longer in central catalog, preserved in Favorites"
+    "Fav_MissingFromCatalogBadge":  "No longer in central catalog, preserved in Favorites",
+    "Btn_NowPlaying":  "Şimdi Çalıyor",
+    "Set_CompactMode":  "Kompakt modda başlat",
+    "Btn_CompactMode":  "Kompakt Görünüm",
+    "Set_ShowSplashOnStartup":  "Başlangıçta logolu açılış ekranını göster",
+    "Theme_System":  "Sistem Teması (Windows)",
+    "Set_EnableVisualAnimations":  "Hafif görsel animasyonları etkinleştir (ses ekolayzırı)",
+    "NowPlaying_Title":  "Şimdi Çalıyor",
+    "Btn_FullMode":  "Tam Görünüm"
 }

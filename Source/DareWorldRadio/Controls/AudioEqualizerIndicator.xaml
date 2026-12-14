@@ -1,0 +1,19 @@
+<!--
+  Dare World Radio — Original software by Darko Tadić – Dare
+  Copyright (C) 2026 Darko Tadić – Dare
+  SPDX-License-Identifier: GPL-3.0-only
+-->
+<UserControl x:Class="DareWorldRadio.Controls.AudioEqualizerIndicator"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False"
+             IsHitTestVisible="False"
+             AutomationProperties.Name="">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Height="22">
+        <Border x:Name="Bar1" Width="4" Height="6" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
+        <Border x:Name="Bar2" Width="4" Height="11" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"/>
+        <Border x:Name="Bar3" Width="4" Height="16" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
+        <Border x:Name="Bar4" Width="4" Height="10" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"/>
+        <Border x:Name="Bar5" Width="4" Height="7" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
+    </StackPanel>
+</UserControl>

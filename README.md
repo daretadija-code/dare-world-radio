@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.3
+# Dare World Radio 3.8.4
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.3 (unified release for Windows and Android `versionCode 30803`)
+- **Version:** 3.8.4 (unified release for Windows and Android `versionCode 30804`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -14,6 +14,13 @@
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
+
+## What's New in 3.8.4 (Unified Windows & Android Visual & UX Upgrade)
+
+- **Dark, Light & System Themes (Preserving High Contrast AAA):** Windows now supports automatic **System Theme** (`AppTheme.System`) alongside Dark, Light, Blue, Green, and AAA High Contrast modes — fully unified with Android's Dark/Light/System/High Contrast themes.
+- **Fast Branded Startup Splash Screen:** Non-focus-stealing startup splash displaying the Dare World Radio logo (`ShowSplashOnStartup` toggle in Settings), completely silent to **NVDA, JAWS, and Windows Narrator**.
+- **Dedicated Now Playing Screen & Subtle Audio Equalizer:** Dedicated **Now Playing** view on both Windows and Android displaying the station logo (with neutral Dare World Radio fallback graphics), live track info, prominent playback controls, and a subtle animated audio equalizer that respects system reduced-motion settings and can be toggled off.
+- **Windows Compact Mode & Upgraded Android Controls:** One-click **Compact Mode** (mini player) on Windows, enlarged Play/Stop button and modernized About section with Dare World Radio logo on Android, and seamless in-place upgrade (`versionCode 30804`) preserving all favorites and user settings.
 
 ## What's New in 3.8.3 (Unified Windows & Android Visual Identity Upgrade)
 

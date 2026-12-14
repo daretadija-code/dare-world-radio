@@ -139,6 +139,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Func<FavoritesImportPreview, List<RadioStation>?>? ShowImportPreviewRequested;
     public event EventHandler? OpenSubmitStationRequested;
     public event EventHandler? OpenEqualizerDialogRequested;
+    public event EventHandler? OpenNowPlayingDialogRequested;
     public event Action<RadioStation>? ShareStationRequested;
     public event Action<RadioStation>? ReportStationProblemRequested;
     public event EventHandler? OpenAdminReportsRequested;
@@ -309,6 +310,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private bool _isPaused;
     [ObservableProperty] private bool _isCurrentStationFavorite;
+    [ObservableProperty] private bool _isCompactMode;
+    [ObservableProperty] private bool _enableVisualAnimations = true;
+
+    public bool IsAudioEqualizerActive => _player.Status == PlaybackStatus.Playing;
+    public string CompactModeButtonText => IsCompactMode ? _loc["Btn_FullMode"] : _loc["Btn_CompactMode"];
+
+    partial void OnIsCompactModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CompactModeButtonText));
+    }
     [ObservableProperty] private bool _saveListeningHistory = true;
 
     // My Radio Stations form fields
@@ -479,6 +490,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
         _onlyWorkingStations = _settings.Current.OnlyWorkingStations;
+        _isCompactMode = _settings.Current.CompactMode;
+        _enableVisualAnimations = _settings.Current.EnableVisualAnimations;
         _currentStationName = _loc["Player_NoStation"];
         _playbackStatusText = _loc["Status_Stopped"];
         _recordingStatusText = _loc["Rec_Status_Idle"];
@@ -4137,10 +4150,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void NotifyPlayStopButtonStateChanged()
     {
         OnPropertyChanged(nameof(IsAnyPlaybackActive));
+        OnPropertyChanged(nameof(IsAudioEqualizerActive));
         OnPropertyChanged(nameof(IsPlayStopButtonActive));
         OnPropertyChanged(nameof(PlayStopButtonText));
         OnPropertyChanged(nameof(PlayStopButtonItemStatus));
         OnPropertyChanged(nameof(PlayStopButtonAccessibleName));
+    }
+
+    [RelayCommand]
+    public void OpenNowPlaying()
+    {
+        OpenNowPlayingDialogRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void ToggleCompactMode()
+    {
+        IsCompactMode = !IsCompactMode;
+        _settings.Current.CompactMode = IsCompactMode;
+        try { _settings.Save(_settings.Current); } catch { }
+        _a11y.Announce(CompactModeButtonText);
     }
 
     /// <summary>
@@ -4853,6 +4882,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _loc.SetLanguage(s.LanguageCode);
         RebuildRecordingOptions();
         _theme.ApplyTheme(s.Theme, s.FontSize, s.HighContrastMode);
+        EnableVisualAnimations = s.EnableVisualAnimations;
+        IsCompactMode = s.CompactMode;
+        OnPropertyChanged(nameof(CompactModeButtonText));
+        OnPropertyChanged(nameof(IsAudioEqualizerActive));
         _player.ApplyVolumeNormalizationSetting(s.VolumeNormalizationEnabled);
         StartAutoRefreshTimer();
         RefreshRecordings();

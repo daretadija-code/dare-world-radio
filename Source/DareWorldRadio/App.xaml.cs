@@ -99,6 +99,23 @@ public partial class App : System.Windows.Application
 
             _log.Info($"Starting Dare World Radio {LicenseContentProvider.AppVersion} (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
 
+            var startMinimized = _settings.Current.StartMinimized ||
+                                 e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+
+            SplashWindow? splash = null;
+            if (!startMinimized && _settings.Current.ShowSplashOnStartup)
+            {
+                try
+                {
+                    splash = new SplashWindow(
+                        LicenseContentProvider.AppVersion,
+                        _loc["App_Author"],
+                        _settings.Current.EnableVisualAnimations);
+                    splash.Show();
+                }
+                catch { splash = null; }
+            }
+
             _theme = new ThemeService();
             _theme.ApplyTheme(_settings.Current.Theme, _settings.Current.FontSize, _settings.Current.HighContrastMode);
 
@@ -126,9 +143,6 @@ public partial class App : System.Windows.Application
                 PendingDeepLinkUri = deepLinkArg
             };
 
-            var startMinimized = _settings.Current.StartMinimized ||
-                                 e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
-
             var mainWindow = new MainWindow(_mainViewModel, _tray, startMinimized);
             MainWindow = mainWindow;
 
@@ -137,9 +151,15 @@ public partial class App : System.Windows.Application
             if (!startMinimized)
             {
                 mainWindow.Show();
+                if (splash is not null)
+                {
+                    var capturedSplash = splash;
+                    Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => capturedSplash.CloseGracefully());
+                }
             }
             else
             {
+                splash?.CloseGracefully();
                 mainWindow.ShowActivated = false;
                 mainWindow.ShowInTaskbar = true;
                 mainWindow.WindowState = WindowState.Minimized;

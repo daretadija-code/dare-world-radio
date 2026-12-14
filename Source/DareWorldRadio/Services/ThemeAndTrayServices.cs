@@ -5,6 +5,7 @@
 
 using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 using DareWorldRadio.Models;
 
 namespace DareWorldRadio.Services;
@@ -13,9 +14,30 @@ public sealed class ThemeService
 {
     private ResourceDictionary? _currentThemeDict;
 
+    public static AppTheme DetectWindowsSystemTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key?.GetValue("AppsUseLightTheme") is int lightVal)
+            {
+                return lightVal == 1 ? AppTheme.Light : AppTheme.Dark;
+            }
+        }
+        catch { }
+        return AppTheme.Dark;
+    }
+
+    public static AppTheme ResolveEffectiveTheme(AppTheme theme, bool highContrastOverride)
+    {
+        if (highContrastOverride) return AppTheme.HighContrast;
+        if (theme == AppTheme.System) return DetectWindowsSystemTheme();
+        return theme;
+    }
+
     public void ApplyTheme(AppTheme theme, double fontSize, bool highContrastOverride)
     {
-        var effectiveTheme = highContrastOverride ? AppTheme.HighContrast : theme;
+        var effectiveTheme = ResolveEffectiveTheme(theme, highContrastOverride);
         var uriPath = effectiveTheme switch
         {
             AppTheme.Light => "Themes/LightTheme.xaml",

@@ -89,6 +89,7 @@ public partial class MainWindow : Window
             dlg.ShowDialog();
         };
         _vm.OpenEqualizerDialogRequested += (_, _) => OpenEqualizerWindow();
+        _vm.OpenNowPlayingDialogRequested += (_, _) => OpenNowPlayingWindow();
         _vm.ShareStationRequested += station =>
         {
             var dlg = new ShareStationWindow(station, _vm.Loc, _vm.AccessibilityService, _vm.LogService)
@@ -1023,6 +1024,16 @@ public partial class MainWindow : Window
     private void OpenEqualizerWindow()
     {
         var dialog = new EqualizerWindow(_vm.SettingsService, _vm.PlayerService, _vm.Loc, _vm.AccessibilityService)
+        {
+            Owner = this
+        };
+        dialog.ShowDialog();
+        Activate();
+    }
+
+    private void OpenNowPlayingWindow()
+    {
+        var dialog = new NowPlayingWindow(_vm)
         {
             Owner = this
         };

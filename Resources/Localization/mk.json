@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Интернет радио-станици од Србија и целиот свет",
-    "App_Version":  "3.8.3",
+    "App_Version":  "3.8.4",
     "App_ReleaseDate":  "Датум на издавање: 2026-12-06",
     "App_Author":  "Автор: Darko Tadić",
     "App_Copyright":  "Авторски права: © 2026 Darko Tadić. Сите права се задржани.",
@@ -916,5 +916,13 @@
     "Audit_Status_Cancelled":  "Stream audit cancelled.",
     "Audit_Status_Failed":  "Stream audit error: {0}",
     "Audit_Export_Success":  "Stream audit report saved: {0}",
-  "Fav_MissingFromCatalogBadge": "Веќе не е во централниот каталог, зачувано во омилени"
+    "Fav_MissingFromCatalogBadge":  "Веќе не е во централниот каталог, зачувано во омилени",
+    "Btn_NowPlaying":  "Моментално свири",
+    "Set_CompactMode":  "Стартувај во компактен приказ",
+    "Btn_CompactMode":  "Компактен приказ",
+    "Set_ShowSplashOnStartup":  "Прикажи почетен екран со лого при стартување",
+    "Theme_System":  "Системска тема (Windows)",
+    "Set_EnableVisualAnimations":  "Овозможи дискретни визуелни анимации (аудио-еквилајзер)",
+    "NowPlaying_Title":  "Моментално свири",
+    "Btn_FullMode":  "Целосен приказ"
 }

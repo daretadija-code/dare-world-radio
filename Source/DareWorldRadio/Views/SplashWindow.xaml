@@ -1,0 +1,71 @@
+<!--
+  Dare World Radio — Original software by Darko Tadić – Dare
+  Copyright (C) 2026 Darko Tadić – Dare
+  SPDX-License-Identifier: GPL-3.0-only
+-->
+<Window x:Class="DareWorldRadio.Views.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dare World Radio"
+        Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
+        Width="520" Height="310"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="False"
+        Focusable="False">
+    <Border CornerRadius="18"
+            BorderThickness="1.5"
+            BorderBrush="#38BDF8"
+            Padding="28">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#09152E" Offset="0"/>
+                <GradientStop Color="#12316F" Offset="0.52"/>
+                <GradientStop Color="#081226" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.Background>
+        <Grid>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Image Source="pack://application:,,,/DareWorldRadio;component/Assets/app.png"
+                       Width="104" Height="104"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       HorizontalAlignment="Center"
+                       Focusable="False"
+                       AutomationProperties.Name=""/>
+                <TextBlock Text="Dare World Radio"
+                           FontSize="28"
+                           FontWeight="Bold"
+                           Foreground="#FFFFFF"
+                           HorizontalAlignment="Center"
+                           Margin="0,14,0,0"
+                           Focusable="False"/>
+                <Border Background="#1B3A75"
+                        BorderBrush="#38BDF8"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12,3"
+                        HorizontalAlignment="Center"
+                        Margin="0,8,0,0">
+                    <TextBlock x:Name="VersionText"
+                               Text="3.8.4"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="#7DD3FC"
+                               Focusable="False"/>
+                </Border>
+                <TextBlock x:Name="SubtitleText"
+                           Text="Autor: Darko Tadić"
+                           FontSize="13"
+                           Foreground="#CBD5E1"
+                           HorizontalAlignment="Center"
+                           Margin="0,12,0,0"
+                           Focusable="False"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>
