@@ -4,6 +4,20 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.6] - 2026-12-20
+
+### Veliko mesečno ažuriranje (Windows & Android)
+- **Windows – Stabilna jačina zvuka:** Otklonjen problem vraćanja jačine zvuka na 100% pri promeni stanice (pretraga, glasovne komande, Bluetooth slušalice) ponovnom primenom nivoa zvuka nakon otvaranja WASAPI audio-sesije.
+- **Android – Bezbedna početna jačina zvuka:** Rešen problem preglasnog pokretanja pojedinih stanica (uključujući nasumične stanice i Resavski radio) uvođenjem bezbednog podrazumevanog nivoa (75%) i mekog fade-in pojačavanja bez menjanja sistemske jačine.
+- **Popravka snimanja (Windows & Android):** Uveden status „Povezivanje sa radio-stanicom“, obavezna provera primljenih audio-podataka (>= 512 B) pre objave početka snimanja, integracija lokalnog proxy-ja i backup streamova (rešava Radio Čaršiju Sarajevo) i uklanjanje praznih datoteka.
+- **Pauziranje i nastavljanje u jednu datoteku:** Taster `SPACE` na Windowsu pauzira/nastavlja aktivno snimanje i spaja segmente u jednu ispravnu audio-datoteku (MP3/WAV/OGG).
+- **Zakazano snimanje (Windows & Android):** Dodato zakazano snimanje za bilo koju stanicu iz kompletnog kataloga na Windowsu (radi i kada je aplikacija minimizovana).
+- **Android – Moji snimci (Opcije) i formati:** Dodat pristupačan meni Opcije (Reprodukuj, Preimenuj, Sačuvaj preko SAF, Podeli preko Sharesheet-a, Postavi kao melodiju zvona, Obriši) i 64/128/192/320 kbps (podrazumevano 128 kbps) + MP3/AAC/OGG/WAV.
+- **Omiljene stanice i sinhronizacija:** Taster `DELETE` na Windowsu uklanja stanicu iz omiljenih (bez brisanja iz kataloga), popravljena vidljivost ponovo sačuvanih stanica i dodata bezbedna Cloud sinhronizacija omiljenih (Windows <-> Android) sa PBKDF2-SHA256 heširanjem lozinki.
+- **Radio mreže:** Dodat odeljak „Radio mreže“ (Radio Aktual, Radio S, Naxi, RTS, HRT, RTV Slovenija, BHRT i dr.) sa stvarnim kanalima iz kataloga.
+- **Prošireni EX-YU katalog (63.139 stanica):** Dodate 43 nove proverene EX-YU stanice (uključujući Radio Kosovska Mitrovica, Radio Kontakt Plus i manje gradove Srbije i regiona), popravljen BH Radio 1, potvrđen Radio Klik FM Kula i objedinjena Radio Čaršija Sarajevo.
+- **Android automatski updater i jezik:** Poboljšana kompatibilnost ažuriranja na starijim Android telefonima (API 26+) i potpuna Android 13–17 / Samsung sinhronizacija jezika sa engleskim kao podrazumevanim/rezervnim jezikom.
+
 ## [3.8.4] — 2026-12-14
 
 ### Kompletno vizuelno i funkcionalno unapređenje: sistemska tema, početni ekran, Now Playing ekran, diskretni audio-ekvilajzer i kompaktni prikaz (Windows + Android 3.8.4)

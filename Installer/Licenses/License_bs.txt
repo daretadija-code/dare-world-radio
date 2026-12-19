@@ -1,7 +1,7 @@
 LICENCA I OBAVJEŠTENJE O AUTORSKIM PRAVIMA — DARE WORLD RADIO
 
 Naziv programa: Dare World Radio
-Verzija: 3.8.4
+Verzija: 3.8.6
 Datum izdanja: 2026-12-12
 Originalni autor i vlasnik autorskih prava: Darko Tadić – Dare
 Autorska prava: Copyright © 2026 Darko Tadić – Dare

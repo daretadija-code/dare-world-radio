@@ -31,6 +31,8 @@ public partial class App : System.Windows.Application
     private RadioBrowserApiService? _api;
     private RadioPlayerService? _player;
     private RecordingService? _recorder;
+    private ScheduledRecordingService? _scheduledRecorder;
+    private FavoritesCloudSyncService? _cloudSync;
     private UpdateService? _updater;
     private VoiceCommandService? _voice;
     private NavigationStateService? _navState;
@@ -123,7 +125,10 @@ public partial class App : System.Windows.Application
             _db = new DatabaseService(_paths, _log);
             _api = new RadioBrowserApiService(_log);
             _player = new RadioPlayerService(_log, _db, _settings, _paths.LibVlcDirectory);
-            _recorder = new RecordingService(_paths, _settings, _log);
+            _recorder = new RecordingService(_paths, _settings, _log, _player.StreamProxy);
+            _scheduledRecorder = new ScheduledRecordingService(_paths, _recorder, _log);
+            _scheduledRecorder.Start();
+            _cloudSync = new FavoritesCloudSyncService(_paths, _db, _log);
             _updater = new UpdateService(_paths, _log);
             _voice = new VoiceCommandService(_paths, _log);
             _voice.SetLanguage(_settings.Current.VoiceRecognitionLanguage);
@@ -136,7 +141,7 @@ public partial class App : System.Windows.Application
                 _theme.ApplyLanguageFont(_loc.CurrentLanguageCode);
             };
 
-            _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _voice, _settings, _loc, _a11y, _theme, _log, _navState)
+            _mainViewModel = new MainViewModel(_db, _api, _player, _recorder, _updater, _voice, _settings, _loc, _a11y, _theme, _log, _navState, scheduledRecorder: _scheduledRecorder, cloudSync: _cloudSync)
             {
                 UpdatedFromVersion = updatedFromVersion,
                 UpdatedToVersion = updatedToVersion,

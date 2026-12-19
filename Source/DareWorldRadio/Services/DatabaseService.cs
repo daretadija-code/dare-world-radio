@@ -2751,19 +2751,43 @@ public sealed class DatabaseService
                     if (!string.IsNullOrWhiteSpace(existingUuid) &&
                         !existingUuid.Equals(station.StationUuid, StringComparison.OrdinalIgnoreCase))
                     {
+                        // Re-bind favorite to the currently selected station UUID and move it to the top
+                        // so users always see their newly saved station immediately in Favorites under its current name.
+                        using (var shiftCmd = conn.CreateCommand())
+                        {
+                            shiftCmd.CommandText = "UPDATE favorites SET sort_order = sort_order + 1;";
+                            shiftCmd.ExecuteNonQuery();
+                        }
                         using var upd = conn.CreateCommand();
                         upd.CommandText = """
                             UPDATE favorites SET
+                                station_uuid = $newUuid,
                                 category_id = $catId,
+                                sort_order = 0,
+                                added_at_utc = $addedAt,
                                 snapshot_name = $name,
                                 snapshot_url = $url,
-                                snapshot_country_code = $cc
+                                snapshot_country = $country,
+                                snapshot_country_code = $cc,
+                                snapshot_city = $city,
+                                snapshot_tags = $tags,
+                                snapshot_language = $lang,
+                                snapshot_codec = $codec,
+                                snapshot_bitrate = $bitrate
                             WHERE station_uuid = $existingUuid;
                             """;
+                        upd.Parameters.AddWithValue("$newUuid", station.StationUuid);
                         upd.Parameters.AddWithValue("$catId", string.IsNullOrWhiteSpace(categoryId) ? "default" : categoryId);
-                        upd.Parameters.AddWithValue("$name", station.Name);
-                        upd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl);
+                        upd.Parameters.AddWithValue("$addedAt", DateTime.UtcNow.ToString("O"));
+                        upd.Parameters.AddWithValue("$name", station.Name ?? string.Empty);
+                        upd.Parameters.AddWithValue("$url", station.EffectiveStreamUrl ?? string.Empty);
+                        upd.Parameters.AddWithValue("$country", station.Country ?? string.Empty);
                         upd.Parameters.AddWithValue("$cc", station.CountryCode ?? string.Empty);
+                        upd.Parameters.AddWithValue("$city", station.City ?? string.Empty);
+                        upd.Parameters.AddWithValue("$tags", station.Tags ?? string.Empty);
+                        upd.Parameters.AddWithValue("$lang", station.Language ?? string.Empty);
+                        upd.Parameters.AddWithValue("$codec", station.Codec ?? string.Empty);
+                        upd.Parameters.AddWithValue("$bitrate", station.Bitrate);
                         upd.Parameters.AddWithValue("$existingUuid", existingUuid);
                         upd.ExecuteNonQuery();
                         _statsCache = null;

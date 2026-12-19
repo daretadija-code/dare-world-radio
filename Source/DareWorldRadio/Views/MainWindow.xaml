@@ -12,7 +12,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.8.4"
+        Title="Dare World Radio 3.8.6"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -899,6 +899,11 @@
                             <Button Content="{Binding Loc[Btn_AssignCategory]}" Command="{Binding AssignSelectedFavoriteCategoryCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_AssignCategory]}"/>
                             <Button Content="{Binding Loc[Favorites_Export]}" Command="{Binding ExportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Export]}"/>
                             <Button Content="{Binding Loc[Favorites_Import]}" Command="{Binding ImportFavoritesCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Favorites_Import]}"/>
+                            <Button x:Name="FavoritesCloudSyncButton"
+                                    Content="{Binding Loc[FavSync_Button]}"
+                                    Command="{Binding OpenFavoritesSyncCommand}"
+                                    Margin="0,2,6,2"
+                                    AutomationProperties.Name="{Binding Loc[FavSync_Button]}"/>
                             <Button x:Name="FavoritesDeletedHistoryButton"
                                     Content="{Binding Loc[Fav_Btn_DeletedHistory]}"
                                     Command="{Binding ToggleDeletedFavoritesHistoryCommand}"
@@ -1669,6 +1674,11 @@
                                         IsEnabled="{Binding IsRecordingSessionActive}"
                                         Margin="0,0,10,4"
                                         AutomationProperties.Name="{Binding RecordingPauseResumeText}"/>
+                                <Button x:Name="RecScheduleButton"
+                                        Content="{Binding Loc[SchedRec_Button]}"
+                                        Command="{Binding OpenScheduledRecordingCommand}"
+                                        Margin="0,0,10,4"
+                                        AutomationProperties.Name="{Binding Loc[SchedRec_Button]}"/>
                                 <Button x:Name="RecStopButton"
                                         Content="{Binding Loc[Rec_Btn_Stop]}"
                                         Command="{Binding StopRecordingCommand}"
