@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.4
+# Dare World Radio 3.8.6
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.4 (unified release for Windows and Android `versionCode 30804`)
+- **Version:** 3.8.6 (Major Monthly Update — unified release for Windows and Android `versionCode 30806`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)
@@ -14,6 +14,14 @@
 - **License:** [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) — see also [COPYRIGHT](COPYRIGHT) and [NOTICE](NOTICE)
 
 ---
+
+## What's New in 3.8.6 (Major Monthly Update — Windows & Android)
+
+- **Stable Volume on Station Switch (Windows) & Safe Soft Fade-In (Android):** Fixed Windows volume resetting to 100% when switching stations (search, voice commands, Bluetooth headsets) by re-applying user volume/mute after WASAPI session init; fixed overly loud Android starts via a safe 75% default target volume + 400ms soft fade-in.
+- **Verified Radio Recording & Single-File Pause/Resume:** Added `Connecting` status, real audio-byte verification (>= 512 bytes) before announcing recording start, automatic proxy/backup failover (fixing Radio Čaršija Sarajevo), and SPACE-key pause/resume merging seamlessly into ONE playable audio file.
+- **Scheduled Recording (Full Catalog) & Radio Networks:** Added Windows Scheduled Recording for any catalog station (works while minimized), dedicated **Radio Networks** section (Radio Aktual, Radio S, Naxi, RTS, HRT, RTV Slovenija, BHRT, and more), DELETE key to remove favorites without deleting from the catalog, and cross-device **Favorites Cloud Sync** (`Server/cloudflare-sync-relay`).
+- **Expanded Shared EX-YU Catalog (`63,139` stations, `232` countries, `3,893` cities):** Added 43 newly live-verified EX-YU stations (including Radio Kosovska Mitrovica, Radio Kontakt Plus, and smaller regional towns), repaired **BH Radio 1**, verified **Radio Klik FM Kula**, and deduplicated **Radio Čaršija Sarajevo**.
+- **English Default/Fallback Language:** English (`en`) is unambiguously the default/fallback language when OS language is unsupported, preserving all 18 Windows and 15 Android localizations.
 
 ## What's New in 3.8.4 (Unified Windows & Android Visual & UX Upgrade)
 

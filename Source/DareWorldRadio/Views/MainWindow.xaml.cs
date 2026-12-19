@@ -570,6 +570,15 @@ public partial class MainWindow : Window
             _ = _vm.PlayPreviousStationAsync();
             e.Handled = true;
         }
+        else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && !e.IsRepeat &&
+                 _vm.IsRecordingSessionActive && !IsTextInputFocused(e.OriginalSource) &&
+                 Keyboard.FocusedElement is not System.Windows.Controls.Primitives.ButtonBase &&
+                 Keyboard.FocusedElement is not System.Windows.Controls.ComboBox &&
+                 Keyboard.FocusedElement is not System.Windows.Controls.Slider)
+        {
+            _ = _vm.TogglePauseRecordingAsync();
+            e.Handled = true;
+        }
     }
 
     private void NavListBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -845,7 +854,19 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedStation is not null)
         {
             e.Handled = true;
-            if (!e.IsRepeat) _vm.ToggleStationChecked(_vm.SelectedStation);
+            if (!e.IsRepeat)
+            {
+                if (_vm.IsRecordingSessionActive)
+                    await _vm.TogglePauseRecordingAsync();
+                else
+                    _vm.ToggleStationChecked(_vm.SelectedStation);
+            }
+        }
+        else if (e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None &&
+                 _vm.IsFavoritesToolbarVisible && _vm.SelectedStation is { IsFavorite: true } favToRemove)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) await _vm.ToggleFavoriteAsync(favToRemove);
         }
         else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
         {
@@ -905,7 +926,20 @@ public partial class MainWindow : Window
                  sender is System.Windows.Controls.ListBox listBox && listBox.SelectedItem is RadioStation checkedSt)
         {
             e.Handled = true;
-            if (!e.IsRepeat) _vm.ToggleStationChecked(checkedSt);
+            if (!e.IsRepeat)
+            {
+                if (_vm.IsRecordingSessionActive)
+                    await _vm.TogglePauseRecordingAsync();
+                else
+                    _vm.ToggleStationChecked(checkedSt);
+            }
+        }
+        else if (e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None &&
+                 ReferenceEquals(sender, HomeFavoriteListBox) &&
+                 HomeFavoriteListBox.SelectedItem is RadioStation { IsFavorite: true } homeFav)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) await _vm.ToggleFavoriteAsync(homeFav);
         }
     }
 

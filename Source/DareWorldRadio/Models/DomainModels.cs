@@ -9,6 +9,7 @@ public enum NavigationSection
 {
     Home,
     AllStations,
+    RadioNetworks,
     Countries,
     Continents,
     Cities,
@@ -47,9 +48,11 @@ public enum RecordingMode
 public enum RecordingStatus
 {
     Idle,
+    Connecting,
     Probing,
     Recording,
     Paused,
+    Reconnecting,
     Stopping,
     Completed,
     Interrupted,

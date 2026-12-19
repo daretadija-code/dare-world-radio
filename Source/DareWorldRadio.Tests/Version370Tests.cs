@@ -46,7 +46,7 @@ public sealed class Version370Tests
         Assert.True(File.Exists(winManifest));
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(winManifest));
-        Assert.Equal("3.8.4", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("3.8.6", mDoc.RootElement.GetProperty("catalog_version").GetString());
         var expectedGzSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString()!;
         var expectedCount = mDoc.RootElement.GetProperty("station_count").GetInt32();
 

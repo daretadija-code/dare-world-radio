@@ -335,7 +335,7 @@ public sealed class Version381Tests
         foreach (var f in files)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(f));
-            Assert.Equal("3.8.4", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("3.8.6", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var k in requiredKeys)
             {
                 Assert.True(doc.RootElement.TryGetProperty(k, out var val) && !string.IsNullOrWhiteSpace(val.GetString()),

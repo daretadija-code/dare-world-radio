@@ -139,6 +139,7 @@ public sealed class RadioPlayerService : IDisposable
     public ParsedNowPlaying CurrentTrackInfo { get; private set; } = ParsedNowPlaying.Empty;
     public int Volume { get; private set; } = 75;
     public bool IsMuted { get; private set; }
+    internal LocalStreamProxyService StreamProxy => _streamProxy;
     public TimeSpan Elapsed { get; private set; } = TimeSpan.Zero;
     public bool IsEngineReady => _libVlc is not null && _mediaPlayer is not null;
     public int MidStreamRebufferCount => Volatile.Read(ref _midStreamRebufferCount);
@@ -563,7 +564,11 @@ public sealed class RadioPlayerService : IDisposable
             {
                 if (_mediaPlayer is not null && _mediaPlayer.State == VLCState.Paused)
                 {
-                    await Task.Run(() => _mediaPlayer.SetPause(false), ct);
+                    await Task.Run(() =>
+                    {
+                        _mediaPlayer.SetPause(false);
+                        ApplyVolumeAndMuteToPlayer();
+                    }, ct);
                     _playbackStartedUtc = DateTime.UtcNow;
                     RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
                 }
@@ -1037,10 +1042,27 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
+    private void ApplyVolumeAndMuteToPlayer()
+    {
+        var mp = _mediaPlayer;
+        if (mp is null || _disposed) return;
+        try
+        {
+            mp.Volume = Volume;
+            mp.Mute = IsMuted;
+        }
+        catch { }
+    }
+
     private void OnMediaPlaying(object? sender, EventArgs e)
     {
         if (_userStopped || _userPausedLiveStream) return;
         CancelConnectWatchdog();
+        // Re-apply user volume & mute immediately once LibVLC's WASAPI/mmdevice output is active.
+        // With --aout=mmdevice + --no-volume-save, volume set prior to Play() can be reset to 100%
+        // by LibVLC when the new audio output stream opens (especially on Bluetooth endpoints).
+        ApplyVolumeAndMuteToPlayer();
+
         var sessionId = Volatile.Read(ref _playbackSessionId);
         var wasAlreadyPlaying = _hasReachedPlayingInSession;
         _hasReachedPlayingInSession = true;
@@ -1051,7 +1073,7 @@ public sealed class RadioPlayerService : IDisposable
             var connectMs = _sessionRequestedUtc == DateTime.MinValue
                 ? 0
                 : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
-            _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms.");
+            _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms, volume={Volume}%, muted={IsMuted}.");
         }
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
         ReadCurrentMetadata();
@@ -1069,18 +1091,30 @@ public sealed class RadioPlayerService : IDisposable
             catch { }
         });
 
-        // Only sync per-app WASAPI left/right balance post-play when Balance != 0.
-        // Equalizer is already attached cleanly via ConfigureMediaOptions before playback starts,
-        // avoiding any SetEqualizer()/SetChannel() AOUT_RESTART_OUTPUT dropouts on live streams.
-        var eqSnapshot = _settings.Current.Equalizer.Clone();
-        if (!_hasAppliedPostPlayForSession && eqSnapshot.Balance != 0)
+        // Re-assert user volume & mute (and optional WASAPI left/right balance) after WASAPI/Bluetooth
+        // session initialization completes, so station switching never jumps volume to 100%.
+        if (!_hasAppliedPostPlayForSession)
         {
             _hasAppliedPostPlayForSession = true;
+            var eqSnapshot = _settings.Current.Equalizer.Clone();
             _ = Task.Run(async () =>
             {
-                await Task.Delay(250);
-                if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                _eqEngine.SyncPostPlayWasapiBalanceOnly(_settings.Current.Equalizer);
+                try
+                {
+                    await Task.Delay(250);
+                    if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                    ApplyVolumeAndMuteToPlayer();
+                    if (eqSnapshot.Balance != 0)
+                    {
+                        _eqEngine.SyncPostPlayWasapiBalanceOnly(_settings.Current.Equalizer);
+                    }
+
+                    // Second guard for slower Bluetooth A2DP WASAPI endpoint handshakes
+                    await Task.Delay(550);
+                    if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                    ApplyVolumeAndMuteToPlayer();
+                }
+                catch { }
             });
         }
     }

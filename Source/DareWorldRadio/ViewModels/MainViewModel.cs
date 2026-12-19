@@ -42,6 +42,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly RadioBrowserApiService _api;
     private readonly RadioPlayerService _player;
     private readonly RecordingService _recorder;
+    private readonly ScheduledRecordingService? _scheduledRecorder;
+    private readonly FavoritesCloudSyncService? _cloudSync;
     private readonly UpdateService _updater;
     private readonly VoiceCommandService _voice;
     private readonly SettingsService _settings;
@@ -375,6 +377,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool CanGoBack => _navHistory.Count > 0;
     public bool IsHomeView => ActiveSection == NavigationSection.Home;
     public bool IsStationBrowseView => ActiveSection is NavigationSection.AllStations
+        or NavigationSection.RadioNetworks
         or NavigationSection.Countries
         or NavigationSection.Continents
         or NavigationSection.Cities
@@ -385,7 +388,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         or NavigationSection.Favorites
         or NavigationSection.RecentlyPlayed;
     public bool IsFilterBarVisible => ActiveSection is NavigationSection.AllStations or NavigationSection.Popular;
-    public bool IsFacetPaneVisible => ActiveSection is NavigationSection.Countries
+    public bool IsFacetPaneVisible => ActiveSection is NavigationSection.RadioNetworks
+        or NavigationSection.Countries
         or NavigationSection.Continents
         or NavigationSection.Cities
         or NavigationSection.Genres
@@ -411,6 +415,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string PrimaryFacetHeader => ActiveSection switch
     {
+        NavigationSection.RadioNetworks => _loc["Nav_RadioNetworks"],
         NavigationSection.Continents => _loc["Nav_Continents"],
         NavigationSection.Countries => _loc["Nav_Countries"],
         NavigationSection.Cities => _loc["Nav_Cities"],
@@ -461,12 +466,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ThemeService theme,
         LogService log,
         NavigationStateService? navState = null,
-        CentralCatalogSyncService? centralCatalogSync = null)
+        CentralCatalogSyncService? centralCatalogSync = null,
+        ScheduledRecordingService? scheduledRecorder = null,
+        FavoritesCloudSyncService? cloudSync = null)
     {
         _db = db;
         _api = api;
         _player = player;
         _recorder = recorder;
+        _scheduledRecorder = scheduledRecorder;
+        _cloudSync = cloudSync;
         _updater = updater;
         _voice = voice;
         _settings = settings;
@@ -636,6 +645,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         [
             (NavigationSection.Home, "⌂", "Nav_Home"),
             (NavigationSection.AllStations, "📻", "Nav_AllStations"),
+            (NavigationSection.RadioNetworks, "📡", "Nav_RadioNetworks"),
             (NavigationSection.Countries, "🌍", "Nav_Countries"),
             (NavigationSection.Continents, "🧭", "Nav_Continents"),
             (NavigationSection.Cities, "🏙", "Nav_Cities"),
@@ -1100,6 +1110,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 case NavigationSection.AllStations:
                     await QueryStationsCurrentViewAsync();
+                    break;
+
+                case NavigationSection.RadioNetworks:
+                    await LoadRadioNetworksFacetAsync(restorePrimaryKey);
                     break;
 
                 case NavigationSection.Countries:
@@ -2264,6 +2278,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task LoadRadioNetworksFacetAsync(string? restoreKey = null)
+    {
+        SetLoadingIndicator(true, _loc["Status_LoadingData"]);
+        try
+        {
+            var list = await RadioNetworkService.GetNetworkFacetsAsync(_db);
+            RunOnUi(() =>
+            {
+                _suppressFacetReload = true;
+                SecondaryFacets.ReplaceRange([]);
+                PrimaryFacets.ReplaceRange(list);
+                SelectedPrimaryFacet = ResolveFacetByCanonicalKey(PrimaryFacets, restoreKey, _pendingRestorePrimaryIndex);
+                _pendingRestorePrimaryIndex = 0;
+                _suppressFacetReload = false;
+                OnPropertyChanged(nameof(StationListAccessibleName));
+            });
+            await QueryStationsCurrentViewAsync();
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
+    }
+
     private async Task LoadGenresFacetAsync(string? restoreKey = null)
     {
         SetLoadingIndicator(true, _loc["Status_LoadingData"]);
@@ -2585,8 +2623,54 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task QueryStationsCurrentViewAsync(bool announceCount = false)
     {
+        if (ActiveSection == NavigationSection.RadioNetworks)
+        {
+            await QueryRadioNetworkStationsAsync(announceCount);
+            return;
+        }
         var q = BuildBaseQuery();
         await ExecutePagedQueryAsync(q, announceCount);
+    }
+
+    private async Task QueryRadioNetworkStationsAsync(bool announceCount)
+    {
+        if (SelectedPrimaryFacet is null)
+        {
+            RunOnUi(() =>
+            {
+                Stations.ReplaceRange([]);
+                TotalMatchingStations = 0;
+                CurrentPage = 1;
+                TotalPages = 1;
+            });
+            return;
+        }
+
+        SetLoadingIndicator(true, _loc["Status_LoadingStations"]);
+        try
+        {
+            var items = await RadioNetworkService.GetNetworkStationsAsync(_db, SelectedPrimaryFacet.Key);
+            foreach (var st in items) SyncStationPlayingState(st);
+            RunOnUi(() =>
+            {
+                Stations.ReplaceRange(items);
+                CurrentPage = 1;
+                TotalPages = 1;
+                TotalMatchingStations = items.Count;
+                CanGoPreviousPage = false;
+                CanGoNextPage = false;
+                PageSummaryText = _loc.Format("Page_Format", 1, 1, $"{items.Count:N0}");
+                SelectedStation = Stations.FirstOrDefault();
+            });
+            if (announceCount)
+            {
+                _a11y.Announce($"{SelectedPrimaryFacet.DisplayName}: {items.Count}");
+            }
+        }
+        finally
+        {
+            SetLoadingIndicator(false);
+        }
     }
 
     private async Task ExecutePagedQueryAsync(StationQuery query, bool announceCount)
@@ -5247,6 +5331,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ShowNotification(_loc["Rec_Err_OpenFolderFailed"], isError: true);
             _a11y.AnnounceError(_loc["Rec_Err_OpenFolderFailed"]);
         }
+    }
+
+    [RelayCommand]
+    private void OpenScheduledRecording()
+    {
+        if (_scheduledRecorder is null) return;
+        var initialStation = CurrentStation ?? SelectedStation;
+        var win = new Views.ScheduledRecordingWindow(_db, _scheduledRecorder, _settings, _loc, initialStation)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        };
+        win.ShowDialog();
+        RefreshRecordings();
+    }
+
+    [RelayCommand]
+    private void OpenFavoritesSync()
+    {
+        if (_cloudSync is null) return;
+        var win = new Views.FavoritesSyncWindow(_cloudSync, _settings, async () =>
+        {
+            await LoadFavoritesListAsync();
+            await RefreshStatsAndHomeAsync();
+        })
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        };
+        win.ShowDialog();
     }
 
     [RelayCommand]

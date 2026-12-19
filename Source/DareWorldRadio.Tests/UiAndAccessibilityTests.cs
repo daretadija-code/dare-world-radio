@@ -77,8 +77,8 @@ public sealed class UiAndAccessibilityTests
                 using var tray = new TrayIconService(log);
                 using var vm = new MainViewModel(db, api, player, recorder, updater, voice, settings, loc, a11y, theme, log);
 
-                // Verify all 20 main navigation sections exist (including Categories, Recordings, WhatsNew, Support, License, Community)
-                Assert.Equal(20, vm.NavigationItems.Count);
+                // Verify all 21 main navigation sections exist (including RadioNetworks, Categories, Recordings, WhatsNew, Support, License, Community)
+                Assert.Equal(21, vm.NavigationItems.Count);
 
                 // Instantiate MainWindow and audit UIA tree (Home + Recordings views)
                 var mainWin = new MainWindow(vm, tray, startMinimized: false);
@@ -232,13 +232,14 @@ public sealed class UiAndAccessibilityTests
                     Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
                 }
 
-                // Verify Card #19 is What's New & Card #20 is Our Community (Naša zajednica) without shifting items 1..19
-                Assert.Equal(20, vm.NavigationItems.Count);
-                Assert.Equal(NavigationSection.License, vm.NavigationItems[17].Section);
-                Assert.Equal(NavigationSection.WhatsNew, vm.NavigationItems[18].Section);
-                Assert.Equal(vm.Loc["Nav_WhatsNew"], vm.NavigationItems[18].Title);
-                Assert.Equal(NavigationSection.Community, vm.NavigationItems[19].Section);
-                Assert.Equal(vm.Loc["Nav_Community"], vm.NavigationItems[19].Title);
+                // Verify navigation includes RadioNetworks plus License, What's New & Our Community at the end
+                Assert.Equal(21, vm.NavigationItems.Count);
+                Assert.Equal(NavigationSection.RadioNetworks, vm.NavigationItems[2].Section);
+                Assert.Equal(NavigationSection.License, vm.NavigationItems[18].Section);
+                Assert.Equal(NavigationSection.WhatsNew, vm.NavigationItems[19].Section);
+                Assert.Equal(vm.Loc["Nav_WhatsNew"], vm.NavigationItems[19].Title);
+                Assert.Equal(NavigationSection.Community, vm.NavigationItems[20].Section);
+                Assert.Equal(vm.Loc["Nav_Community"], vm.NavigationItems[20].Title);
 
                 // Walk forward 0 -> 13 without skipping any tab
                 // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)

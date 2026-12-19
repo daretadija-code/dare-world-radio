@@ -39,7 +39,7 @@ public sealed class AppSettings
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
     public bool WindowMaximized { get; set; }
-    public string LanguageCode { get; set; } = "sr-Latn";
+    public string LanguageCode { get; set; } = "en";
 
     // Playback
     public int DefaultVolume { get; set; } = 75;
@@ -98,6 +98,7 @@ public sealed class AppSettings
 
     // Central Problem Report Relay (optional; empty = zero-secret serverless GitHub Issue Form)
     public string ReportRelayUrl { get; set; } = string.Empty;
+    public string SyncServerUrl { get; set; } = string.Empty;
 
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
@@ -174,7 +175,8 @@ public sealed class AppSettings
             RecordingBitrateKbps = RecordingBitrateKbps,
             RecordingSegmentMinutes = RecordingSegmentMinutes,
             CheckUpdatesOnStartup = CheckUpdatesOnStartup,
-            ReportRelayUrl = ReportRelayUrl
+            ReportRelayUrl = ReportRelayUrl,
+            SyncServerUrl = SyncServerUrl
         };
     }
 
@@ -184,9 +186,9 @@ public sealed class AppSettings
         if (LastVolume < 0 || LastVolume > 100) LastVolume = DefaultVolume;
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
-        if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "sr-Latn";
+        if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "en";
         if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
-        if (RecordingBitrateKbps is not (128 or 192 or 320)) RecordingBitrateKbps = 192;
+        if (RecordingBitrateKbps is not (64 or 128 or 192 or 320)) RecordingBitrateKbps = 128;
         if (RecordingSegmentMinutes is not (0 or 30 or 60 or 120)) RecordingSegmentMinutes = 0;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         Equalizer ??= new EqualizerSettings();
