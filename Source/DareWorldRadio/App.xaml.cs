@@ -61,8 +61,8 @@ public partial class App : System.Windows.Application
             _loc = new LocalizationService(_paths, _log);
             if (!_settings.SettingsFileExistedOnLoad)
             {
-                var detectedLang = LocalizationService.DetectSystemLanguageCode();
-                _settings.Current.LanguageCode = detectedLang;
+                // 3.8.7: English is the initial default language on fresh install (installer writes chosen language to settings.json)
+                _settings.Current.LanguageCode = "en";
             }
             _loc.SetLanguage(_settings.Current.LanguageCode);
 

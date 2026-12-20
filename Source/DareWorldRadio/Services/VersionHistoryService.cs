@@ -26,6 +26,7 @@ public sealed class VersionChangeItem
     public string Platform { get; init; } = "both";
     public string Sr { get; init; } = string.Empty;
     public string En { get; init; } = string.Empty;
+    public IReadOnlyDictionary<string, string> Translations { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class VersionReleaseRecord
@@ -35,8 +36,10 @@ public sealed class VersionReleaseRecord
     public IReadOnlyList<string> Platforms { get; init; } = Array.Empty<string>();
     public string TitleSr { get; init; } = string.Empty;
     public string TitleEn { get; init; } = string.Empty;
+    public IReadOnlyDictionary<string, string> TitleByLang { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public string SummarySr { get; init; } = string.Empty;
     public string SummaryEn { get; init; } = string.Empty;
+    public IReadOnlyDictionary<string, string> SummaryByLang { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<VersionChangeItem> Entries { get; init; } = Array.Empty<VersionChangeItem>();
 }
 
@@ -146,12 +149,36 @@ public sealed class VersionHistoryService
         return false;
     }
 
+    public static string ResolveLocalizedText(
+        IReadOnlyDictionary<string, string>? translations,
+        string srFallback,
+        string enFallback,
+        string languageCode)
+    {
+        var lang = (languageCode ?? "en").Trim();
+        var useCyrillic = string.Equals(lang, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+
+        if (translations is not null && translations.Count > 0)
+        {
+            if (translations.TryGetValue(lang, out var exact) && !string.IsNullOrWhiteSpace(exact))
+                return exact;
+            var baseLang = lang.Split('-', '_')[0];
+            if (!string.IsNullOrWhiteSpace(baseLang) && translations.TryGetValue(baseLang, out var byBase) && !string.IsNullOrWhiteSpace(byBase))
+                return useCyrillic && baseLang.Equals("sr", StringComparison.OrdinalIgnoreCase) ? LatinToCyrillic(byBase) : byBase;
+        }
+
+        var useSerbian = IsRegionalSerbianLanguage(lang);
+        var raw = useSerbian && !string.IsNullOrWhiteSpace(srFallback)
+            ? srFallback
+            : (!string.IsNullOrWhiteSpace(enFallback) ? enFallback : srFallback);
+        return useCyrillic ? LatinToCyrillic(raw) : raw;
+    }
+
     public IReadOnlyList<VersionReleaseDisplayItem> BuildDisplayItems(
         VersionPlatformFilter filter,
         LocalizationService loc)
     {
-        var useSerbian = IsRegionalSerbianLanguage(loc.CurrentLanguageCode);
-        var useCyrillic = string.Equals(loc.CurrentLanguageCode, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+        var langCode = loc.CurrentLanguageCode;
         var latestVersion = _releases.FirstOrDefault()?.Version;
         var list = new List<VersionReleaseDisplayItem>(_releases.Count);
 
@@ -165,16 +192,14 @@ public sealed class VersionHistoryService
             }
 
             var isLatest = string.Equals(rel.Version, latestVersion, StringComparison.OrdinalIgnoreCase);
-            var rawTitle = useSerbian && !string.IsNullOrWhiteSpace(rel.TitleSr) ? rel.TitleSr : rel.TitleEn;
-            var rawSummary = useSerbian && !string.IsNullOrWhiteSpace(rel.SummarySr) ? rel.SummarySr : rel.SummaryEn;
-            var title = useCyrillic ? LatinToCyrillic(rawTitle) : rawTitle;
-            var summary = useCyrillic ? LatinToCyrillic(rawSummary) : rawSummary;
+            var title = ResolveLocalizedText(rel.TitleByLang, rel.TitleSr, rel.TitleEn, langCode);
+            var summary = ResolveLocalizedText(rel.SummaryByLang, rel.SummarySr, rel.SummaryEn, langCode);
 
             var platformBadge = FormatReleasePlatformBadge(rel.Platforms, loc);
             var latestBadge = isLatest ? loc["WhatsNew_Badge_Latest"] : string.Empty;
             var stateExpanded = loc["WhatsNew_State_Expanded"];
             var stateCollapsed = loc["WhatsNew_State_Collapsed"];
-            var details = FormatReleaseDetails(rel, title, summary, platformBadge, latestBadge, filteredEntries, useSerbian, useCyrillic, loc);
+            var details = FormatReleaseDetails(rel, title, summary, platformBadge, latestBadge, filteredEntries, langCode, loc);
             var copyText = FormatSingleVersionForCopy(rel, filter, loc);
 
             list.Add(new VersionReleaseDisplayItem
@@ -262,8 +287,7 @@ public sealed class VersionHistoryService
         string platformBadge,
         string latestBadge,
         IReadOnlyList<VersionChangeItem> entries,
-        bool useSerbian,
-        bool useCyrillic,
+        string langCode,
         LocalizationService loc)
     {
         var sb = new StringBuilder();
@@ -306,8 +330,7 @@ public sealed class VersionHistoryService
                 sb.AppendLine($"  [{FormatCategoryHeading(cat, loc)}]");
                 foreach (var item in catItems)
                 {
-                    var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
-                    var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+                    var text = ResolveLocalizedText(item.Translations, item.Sr, item.En, langCode);
                     var badge = FormatItemPlatformBadge(item.Platform, loc);
                     sb.AppendLine($"  • [{badge}] {text}");
                 }
@@ -342,13 +365,10 @@ public sealed class VersionHistoryService
         VersionPlatformFilter filter,
         LocalizationService loc)
     {
-        var useSerbian = IsRegionalSerbianLanguage(loc.CurrentLanguageCode);
-        var useCyrillic = string.Equals(loc.CurrentLanguageCode, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+        var langCode = loc.CurrentLanguageCode;
         var entries = FilterEntries(rel.Entries, filter);
-        var rawTitle = useSerbian && !string.IsNullOrWhiteSpace(rel.TitleSr) ? rel.TitleSr : rel.TitleEn;
-        var rawSummary = useSerbian && !string.IsNullOrWhiteSpace(rel.SummarySr) ? rel.SummarySr : rel.SummaryEn;
-        var title = useCyrillic ? LatinToCyrillic(rawTitle) : rawTitle;
-        var summary = useCyrillic ? LatinToCyrillic(rawSummary) : rawSummary;
+        var title = ResolveLocalizedText(rel.TitleByLang, rel.TitleSr, rel.TitleEn, langCode);
+        var summary = ResolveLocalizedText(rel.SummaryByLang, rel.SummarySr, rel.SummaryEn, langCode);
 
         var sb = new StringBuilder();
         sb.AppendLine($"Dare World Radio {rel.Version} ({rel.ReleaseDate})");
@@ -370,8 +390,7 @@ public sealed class VersionHistoryService
             sb.AppendLine($"{GetFourSectionHeading(bucket, loc)}:");
             foreach (var item in bucketItems)
             {
-                var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
-                var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+                var text = ResolveLocalizedText(item.Translations, item.Sr, item.En, langCode);
                 var badge = FormatItemPlatformBadge(item.Platform, loc);
                 sb.AppendLine($"- [{badge}] {text}");
             }
@@ -386,8 +405,7 @@ public sealed class VersionHistoryService
         VersionPlatformFilter filter,
         LocalizationService loc)
     {
-        var useSerbian = IsRegionalSerbianLanguage(loc.CurrentLanguageCode);
-        var useCyrillic = string.Equals(loc.CurrentLanguageCode, "sr-Cyrl", StringComparison.OrdinalIgnoreCase);
+        var langCode = loc.CurrentLanguageCode;
         var bucket = NormalizeToFourSectionBucket(sectionBucket);
         var entries = FilterEntries(rel.Entries, filter)
             .Where(e => NormalizeToFourSectionBucket(e.Category) == bucket)
@@ -398,8 +416,7 @@ public sealed class VersionHistoryService
         sb.AppendLine($"Dare World Radio {rel.Version} ({rel.ReleaseDate}) — {GetFourSectionHeading(bucket, loc)}:");
         foreach (var item in entries)
         {
-            var raw = useSerbian && !string.IsNullOrWhiteSpace(item.Sr) ? item.Sr : item.En;
-            var text = useCyrillic ? LatinToCyrillic(raw) : raw;
+            var text = ResolveLocalizedText(item.Translations, item.Sr, item.En, langCode);
             var badge = FormatItemPlatformBadge(item.Platform, loc);
             sb.AppendLine($"- [{badge}] {text}");
         }
@@ -457,8 +474,12 @@ public sealed class VersionHistoryService
                 }
             }
 
-            var (titleSr, titleEn) = ReadLocalizedPair(r, "title");
-            var (summarySr, summaryEn) = ReadLocalizedPair(r, "summary");
+            var titleMap = ReadLocalizedMap(r, "title");
+            var summaryMap = ReadLocalizedMap(r, "summary");
+            var titleSr = titleMap.GetValueOrDefault("sr", string.Empty);
+            var titleEn = titleMap.GetValueOrDefault("en", string.Empty);
+            var summarySr = summaryMap.GetValueOrDefault("sr", string.Empty);
+            var summaryEn = summaryMap.GetValueOrDefault("en", string.Empty);
             var entries = new List<VersionChangeItem>();
             if (r.TryGetProperty("entries", out var eArr) && eArr.ValueKind == JsonValueKind.Array)
             {
@@ -466,15 +487,28 @@ public sealed class VersionHistoryService
                 {
                     var cat = e.TryGetProperty("category", out var cEl) ? cEl.GetString() ?? "added" : "added";
                     var plat = e.TryGetProperty("platform", out var plEl) ? plEl.GetString() ?? "both" : "both";
-                    var sr = e.TryGetProperty("sr", out var srEl) ? srEl.GetString() ?? "" : "";
-                    var en = e.TryGetProperty("en", out var enEl) ? enEl.GetString() ?? "" : "";
-                    if (string.IsNullOrWhiteSpace(sr) && string.IsNullOrWhiteSpace(en)) continue;
+                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var prop in e.EnumerateObject())
+                    {
+                        if (prop.Name.Equals("category", StringComparison.OrdinalIgnoreCase) ||
+                            prop.Name.Equals("platform", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        if (prop.Value.ValueKind == JsonValueKind.String)
+                        {
+                            var val = prop.Value.GetString()?.Trim();
+                            if (!string.IsNullOrWhiteSpace(val)) map[prop.Name] = val;
+                        }
+                    }
+                    var sr = map.GetValueOrDefault("sr", string.Empty);
+                    var en = map.GetValueOrDefault("en", string.Empty);
+                    if (map.Count == 0) continue;
                     entries.Add(new VersionChangeItem
                     {
                         Category = cat.Trim().ToLowerInvariant(),
                         Platform = plat.Trim().ToLowerInvariant(),
-                        Sr = sr.Trim(),
-                        En = en.Trim()
+                        Sr = sr,
+                        En = en,
+                        Translations = map
                     });
                 }
             }
@@ -486,8 +520,10 @@ public sealed class VersionHistoryService
                 Platforms = platforms,
                 TitleSr = titleSr,
                 TitleEn = titleEn,
+                TitleByLang = titleMap,
                 SummarySr = summarySr,
                 SummaryEn = summaryEn,
+                SummaryByLang = summaryMap,
                 Entries = entries
             });
         }
@@ -495,13 +531,20 @@ public sealed class VersionHistoryService
         return result;
     }
 
-    private static (string Sr, string En) ReadLocalizedPair(JsonElement parent, string propName)
+    private static Dictionary<string, string> ReadLocalizedMap(JsonElement parent, string propName)
     {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (!parent.TryGetProperty(propName, out var obj) || obj.ValueKind != JsonValueKind.Object)
-            return (string.Empty, string.Empty);
-        var sr = obj.TryGetProperty("sr", out var s) ? s.GetString() ?? string.Empty : string.Empty;
-        var en = obj.TryGetProperty("en", out var e) ? e.GetString() ?? string.Empty : string.Empty;
-        return (sr.Trim(), en.Trim());
+            return map;
+        foreach (var prop in obj.EnumerateObject())
+        {
+            if (prop.Value.ValueKind == JsonValueKind.String)
+            {
+                var val = prop.Value.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(val)) map[prop.Name] = val;
+            }
+        }
+        return map;
     }
 
     private static string? TryReadLocalFile()

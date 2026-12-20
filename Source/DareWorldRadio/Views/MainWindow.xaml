@@ -12,7 +12,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.8.6"
+        Title="Dare World Radio 3.8.7"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"

@@ -11,7 +11,7 @@
 ; - Subsequent automatic updates (small and major) execute 100% silently via /VERYSILENT /AUTOUPDATE=1 (zero wizard)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "3.8.6"
+#define MyAppVersion "3.8.7"
 #define MyAppPublisher "Darko Tadić – Dare"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -38,10 +38,10 @@ DisableDirPage=no
 DirExistsWarning=no
 DisableProgramGroupPage=no
 AllowNoIcons=yes
-; Automatic Windows OS language detection with NO blocking upfront prompt;
-; English is listed FIRST so unsupported Windows languages automatically fall back to English.
+; 3.8.7: Default installer language is ALWAYS English on startup;
+; user can switch to any of the 23 supported languages via the accessible Welcome page dropdown.
 ShowLanguageDialog=no
-LanguageDetectionMethod=uilanguage
+LanguageDetectionMethod=none
 OutputDir=.
 OutputBaseFilename=Dare World Radio {#MyAppVersion} Setup
 SetupIconFile=..\Assets\app.ico
@@ -79,18 +79,65 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"; LicenseFile: 
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"; LicenseFile: "Licenses\License_pt.txt"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"; LicenseFile: "Licenses\License_pl.txt"
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"; LicenseFile: "Licenses\License_tr.txt"
+Name: "swedish"; MessagesFile: "compiler:Languages\Swedish.isl"; LicenseFile: "Licenses\License_sv.txt"
+Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"; LicenseFile: "Licenses\License_nl.txt"
+Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"; LicenseFile: "Licenses\License_cs.txt"
+Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"; LicenseFile: "Licenses\License_hu.txt"
+Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"; LicenseFile: "Licenses\License_uk.txt"
 Name: "danish"; MessagesFile: "compiler:Languages\Danish.isl"; LicenseFile: "Licenses\License_en.txt"
 
 [CustomMessages]
-; English
+; English (default)
 english.InstallerLanguageLabel=Installer language:
+english.LicenseAgreeButton=&I Agree
 english.LicenseDeclinedTitle=License Terms Not Accepted
 english.LicenseDeclinedConfirm=To install %1, you must accept the license terms.%n%nYou can return to the license terms to review them again, or cancel the installation.
 english.LicenseDeclinedReturn=&Return to License Terms
 english.LicenseDeclinedCancel=&Cancel Installation
 
+; Swedish
+swedish.InstallerLanguageLabel=Installationsspråk:
+swedish.LicenseAgreeButton=&Jag godkänner
+swedish.LicenseDeclinedTitle=Licensvillkoren godkändes inte
+swedish.LicenseDeclinedConfirm=För att installera %1 måste du godkänna licensvillkoren.%n%nDu kan återgå till licensvillkoren eller avbryta installationen.
+swedish.LicenseDeclinedReturn=&Återgå till licensvillkoren
+swedish.LicenseDeclinedCancel=&Avbryt installationen
+
+; Dutch
+dutch.InstallerLanguageLabel=Installatietaal:
+dutch.LicenseAgreeButton=&Ik ga akkoord
+dutch.LicenseDeclinedTitle=Licentievoorwaarden niet geaccepteerd
+dutch.LicenseDeclinedConfirm=Om %1 te installeren moet u de licentievoorwaarden accepteren.%n%nU kunt terugkeren naar de licentievoorwaarden of de installatie annuleren.
+dutch.LicenseDeclinedReturn=&Terug naar licentievoorwaarden
+dutch.LicenseDeclinedCancel=&Installatie annuleren
+
+; Czech
+czech.InstallerLanguageLabel=Jazyk instalace:
+czech.LicenseAgreeButton=&Souhlasím
+czech.LicenseDeclinedTitle=Licenční podmínky nebyly přijaty
+czech.LicenseDeclinedConfirm=Pro instalaci %1 musíte přijmout licenční podmínky.%n%nMůžete se vrátit k licenčním podmínkám nebo instalaci zrušit.
+czech.LicenseDeclinedReturn=&Zpět k licenčním podmínkám
+czech.LicenseDeclinedCancel=&Zrušit instalaci
+
+; Hungarian
+hungarian.InstallerLanguageLabel=Telepítés nyelve:
+hungarian.LicenseAgreeButton=&Elfogadom
+hungarian.LicenseDeclinedTitle=A licencfeltételek nincsenek elfogadva
+hungarian.LicenseDeclinedConfirm=A(z) %1 telepítéséhez el kell fogadnia a licencfeltételeket.%n%nVisszatérhet a licencfeltételekhez, vagy megszakíthatja a telepítést.
+hungarian.LicenseDeclinedReturn=&Vissza a licencfeltételekhez
+hungarian.LicenseDeclinedCancel=&Telepítés megszakítása
+
+; Ukrainian
+ukrainian.InstallerLanguageLabel=Мова встановлення:
+ukrainian.LicenseAgreeButton=&Погоджуюся
+ukrainian.LicenseDeclinedTitle=Умови ліцензії не прийнято
+ukrainian.LicenseDeclinedConfirm=Щоб встановити %1, потрібно прийняти умови ліцензії.%n%nВи можете повернутися до умов ліцензії або скасувати встановлення.
+ukrainian.LicenseDeclinedReturn=&Повернутися до ліцензії
+ukrainian.LicenseDeclinedCancel=&Скасувати встановлення
+
 ; Serbian Latin
 serbian_latin.InstallerLanguageLabel=Jezik instalacije:
+serbian_latin.LicenseAgreeButton=&Prihvatam (I Agree)
 serbian_latin.LicenseDeclinedTitle=Uslovi korišćenja nisu prihvaćeni
 serbian_latin.LicenseDeclinedConfirm=Za instalaciju programa %1 potrebno je da prihvatite uslove korišćenja.%n%nMožete se vratiti na uslove korišćenja ili odustati od instalacije.
 serbian_latin.LicenseDeclinedReturn=&Vrati se na uslove korišćenja
@@ -98,6 +145,7 @@ serbian_latin.LicenseDeclinedCancel=&Odustani od instalacije
 
 ; Serbian Cyrillic
 serbian_cyrillic.InstallerLanguageLabel=Језик инсталације:
+serbian_cyrillic.LicenseAgreeButton=&Прихватам (I Agree)
 serbian_cyrillic.LicenseDeclinedTitle=Услови коришћења нису прихваћени
 serbian_cyrillic.LicenseDeclinedConfirm=За инсталацију програма %1 потребно је да прихватите услове коришћења.%n%nМожете се вратити на услове коришћења или одустати од инсталације.
 serbian_cyrillic.LicenseDeclinedReturn=&Врати се на услове коришћења
@@ -433,27 +481,32 @@ end;
 
 procedure InitLanguageList;
 begin
-  SetArrayLength(LangCodes, 18);
-  SetArrayLength(LangNativeNames, 18);
+  SetArrayLength(LangCodes, 23);
+  SetArrayLength(LangNativeNames, 23);
 
-  LangCodes[0] := 'serbian_latin';      LangNativeNames[0] := 'Srpski (latinica)';
-  LangCodes[1] := 'serbian_cyrillic';   LangNativeNames[1] := 'Српски (ћирилица)';
-  LangCodes[2] := 'english';            LangNativeNames[2] := 'English';
-  LangCodes[3] := 'german';             LangNativeNames[3] := 'Deutsch';
-  LangCodes[4] := 'french';             LangNativeNames[4] := 'Français';
-  LangCodes[5] := 'spanish';            LangNativeNames[5] := 'Español';
-  LangCodes[6] := 'italian';            LangNativeNames[6] := 'Italiano';
-  LangCodes[7] := 'russian';            LangNativeNames[7] := 'Русский';
-  LangCodes[8] := 'croatian';           LangNativeNames[8] := 'Hrvatski';
-  LangCodes[9] := 'bosnian';            LangNativeNames[9] := 'Bosanski';
-  LangCodes[10] := 'slovenian';         LangNativeNames[10] := 'Slovenščina';
-  LangCodes[11] := 'macedonian';        LangNativeNames[11] := 'Македонски';
-  LangCodes[12] := 'chinese_simplified'; LangNativeNames[12] := '中文';
-  LangCodes[13] := 'arabic';            LangNativeNames[13] := 'العربية';
-  LangCodes[14] := 'japanese';          LangNativeNames[14] := '日本語';
-  LangCodes[15] := 'portuguese';        LangNativeNames[15] := 'Português';
-  LangCodes[16] := 'polish';            LangNativeNames[16] := 'Polski';
-  LangCodes[17] := 'turkish';           LangNativeNames[17] := 'Türkçe';
+  LangCodes[0] := 'english';            LangNativeNames[0] := 'English';
+  LangCodes[1] := 'serbian_latin';      LangNativeNames[1] := 'Srpski (latinica)';
+  LangCodes[2] := 'serbian_cyrillic';   LangNativeNames[2] := 'Српски (ћирилица)';
+  LangCodes[3] := 'swedish';            LangNativeNames[3] := 'Svenska';
+  LangCodes[4] := 'german';             LangNativeNames[4] := 'Deutsch';
+  LangCodes[5] := 'french';             LangNativeNames[5] := 'Français';
+  LangCodes[6] := 'spanish';            LangNativeNames[6] := 'Español';
+  LangCodes[7] := 'italian';            LangNativeNames[7] := 'Italiano';
+  LangCodes[8] := 'dutch';              LangNativeNames[8] := 'Nederlands';
+  LangCodes[9] := 'czech';              LangNativeNames[9] := 'Čeština';
+  LangCodes[10] := 'hungarian';         LangNativeNames[10] := 'Magyar';
+  LangCodes[11] := 'ukrainian';         LangNativeNames[11] := 'Українська';
+  LangCodes[12] := 'russian';           LangNativeNames[12] := 'Русский';
+  LangCodes[13] := 'croatian';          LangNativeNames[13] := 'Hrvatski';
+  LangCodes[14] := 'bosnian';           LangNativeNames[14] := 'Bosanski';
+  LangCodes[15] := 'slovenian';         LangNativeNames[15] := 'Slovenščina';
+  LangCodes[16] := 'macedonian';        LangNativeNames[16] := 'Македонски';
+  LangCodes[17] := 'chinese_simplified'; LangNativeNames[17] := '中文';
+  LangCodes[18] := 'arabic';            LangNativeNames[18] := 'العربية';
+  LangCodes[19] := 'japanese';          LangNativeNames[19] := '日本語';
+  LangCodes[20] := 'portuguese';        LangNativeNames[20] := 'Português';
+  LangCodes[21] := 'polish';            LangNativeNames[21] := 'Polski';
+  LangCodes[22] := 'turkish';           LangNativeNames[22] := 'Türkçe';
 end;
 
 procedure LangComboChange(Sender: TObject);
@@ -586,8 +639,13 @@ begin
   SuppressLicenseClick := False;
   SuppressLangChange := True;
 
-  WizardForm.LicenseAcceptedRadio.OnClick := @LicenseAcceptedRadioClick;
-  WizardForm.LicenseNotAcceptedRadio.OnClick := @LicenseNotAcceptedRadioClick;
+  // 3.8.7: Remove mandatory license checkbox/radio buttons; user accepts directly via the "I Agree" button
+  WizardForm.LicenseAcceptedRadio.Visible := False;
+  WizardForm.LicenseAcceptedRadio.TabStop := False;
+  WizardForm.LicenseNotAcceptedRadio.Visible := False;
+  WizardForm.LicenseNotAcceptedRadio.TabStop := False;
+  WizardForm.LicenseAcceptedRadio.Checked := True;
+  WizardForm.LicenseMemo.Height := WizardForm.LicenseNotAcceptedRadio.Top + WizardForm.LicenseNotAcceptedRadio.Height - WizardForm.LicenseMemo.Top;
 
   if not WizardSilent then
   begin
@@ -609,7 +667,7 @@ begin
     LangCombo.Width := ScaleX(260);
     LangCombo.TabStop := True;
 
-    CurrentIdx := 2; // Default English
+    CurrentIdx := 0; // Default English
     for I := 0 to GetArrayLength(LangCodes) - 1 do
     begin
       LangCombo.Items.Add(LangNativeNames[I]);
@@ -631,44 +689,20 @@ begin
 
   if CurPageID = wpLicense then
   begin
-    if not LicensePageVisited then
-    begin
-      LicensePageVisited := True;
-      SuppressLicenseClick := True;
-      try
-        WizardForm.LicenseAcceptedRadio.Checked := False;
-        WizardForm.LicenseNotAcceptedRadio.Checked := False;
-        WizardForm.LicenseAcceptedRadio.TabStop := True;
-        WizardForm.LicenseNotAcceptedRadio.TabStop := True;
-        WizardForm.NextButton.Enabled := False;
-      finally
-        SuppressLicenseClick := False;
-      end;
-    end
-    else
-    begin
-      WizardForm.NextButton.Enabled := WizardForm.LicenseAcceptedRadio.Checked;
-    end;
+    LicensePageVisited := True;
+    WizardForm.LicenseAcceptedRadio.Checked := True;
+    WizardForm.NextButton.Enabled := True;
+    WizardForm.NextButton.Caption := CustomMessage('LicenseAgreeButton');
+  end
+  else if CurPageID <> wpReady then
+  begin
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
   end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if WizardSilent then
-    Exit;
-
-  if CurPageID = wpLicense then
-  begin
-    if not WizardForm.LicenseAcceptedRadio.Checked then
-    begin
-      Result := False;
-      if ShowLicenseDeclineConfirmationDialog then
-      begin
-        AbortDueToDeclinedLicense;
-      end;
-    end;
-  end;
 end;
 
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
@@ -680,7 +714,7 @@ begin
     Exit;
   end;
 
-  if (CurPageID = wpLicense) and (not WizardForm.LicenseAcceptedRadio.Checked) then
+  if CurPageID = wpLicense then
   begin
     Cancel := ShowLicenseDeclineConfirmationDialog;
     Confirm := False;
@@ -735,6 +769,16 @@ begin
         LangCode := 'pl'
       else if ActiveLanguage = 'turkish' then
         LangCode := 'tr'
+      else if ActiveLanguage = 'swedish' then
+        LangCode := 'sv'
+      else if ActiveLanguage = 'dutch' then
+        LangCode := 'nl'
+      else if ActiveLanguage = 'czech' then
+        LangCode := 'cs'
+      else if ActiveLanguage = 'hungarian' then
+        LangCode := 'hu'
+      else if ActiveLanguage = 'ukrainian' then
+        LangCode := 'uk'
       else
         LangCode := 'en';
 

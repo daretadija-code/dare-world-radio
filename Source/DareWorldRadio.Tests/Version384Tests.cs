@@ -33,15 +33,15 @@ public class Version384Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("3.8.6", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("3.8.6.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(30806, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v3.8.6", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("3.8.7", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("3.8.7.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(30807, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v3.8.7", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("com.dareworldradio.android", vDoc.RootElement.GetProperty("androidApplicationId").GetString());
 
         using var hDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("3.8.6", hDoc.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("3.8.6", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("3.8.7", hDoc.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("3.8.7", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class Version384Tests
         var root = FindRepoRoot();
         var locDir = Path.Combine(root, "Resources", "Localization");
         var files = Directory.GetFiles(locDir, "*.json");
-        Assert.Equal(18, files.Length);
+        Assert.Equal(23, files.Length);
 
         var requiredKeys = new[]
         {
@@ -89,7 +89,7 @@ public class Version384Tests
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             var el = doc.RootElement;
-            Assert.Equal("3.8.6", el.GetProperty("App_Version").GetString());
+            Assert.Equal("3.8.7", el.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(el.TryGetProperty(key, out var val) && !string.IsNullOrWhiteSpace(val.GetString()),

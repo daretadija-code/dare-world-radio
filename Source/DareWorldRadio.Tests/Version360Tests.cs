@@ -186,7 +186,7 @@ public sealed class Version360Tests
         var repoRoot = FindRepoRoot();
         var locDir = Path.Combine(repoRoot, "Resources", "Localization");
         var files = Directory.GetFiles(locDir, "*.json");
-        Assert.Equal(18, files.Length);
+        Assert.Equal(23, files.Length);
 
         string[] requiredKeys =
         [

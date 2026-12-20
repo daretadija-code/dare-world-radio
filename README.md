@@ -1,8 +1,8 @@
-# Dare World Radio 3.8.6
+# Dare World Radio 3.8.7
 
 **Dare World Radio** is a free, accessible Windows desktop internet radio player built with C#, .NET 8 (WPF, MVVM), LibVLCSharp, SQLite (with FTS5 full-text search), and a unified shared central catalog synchronized identically with **Dare World Radio for Android**.
 
-- **Version:** 3.8.6 (Major Monthly Update — unified release for Windows and Android `versionCode 30806`)
+- **Version:** 3.8.7 (Final December 2026 Update — unified release for Windows and Android `versionCode 30807`)
 - **Original Author & Copyright Holder:** Darko Tadić – Dare ([https://t.me/Dare988](https://t.me/Dare988))
 - **Admin Contact:** `dare.tadija@gmail.com`
 - **Supported OS:** Windows 10 and Windows 11 (64-bit / x64)

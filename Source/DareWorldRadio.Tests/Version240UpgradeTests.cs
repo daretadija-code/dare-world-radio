@@ -48,7 +48,7 @@ public sealed class Version240UpgradeTests : IDisposable
     public void Localization_All17Languages_18Locales_ExactPostUpdateMessages_And_EnglishFallback_Work()
     {
         // 18 locale entries covering all 17 distinct languages (Serbian Latin + Serbian Cyrillic preserved)
-        Assert.Equal(18, LocalizationService.SupportedLanguages.Count);
+        Assert.Equal(23, LocalizationService.SupportedLanguages.Count);
         var supportedCodes = LocalizationService.SupportedLanguages.Select(l => l.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var expectedPostUpdateMessages = new Dictionary<string, (string Message, string OkButton)>
@@ -659,7 +659,7 @@ public sealed class Version240UpgradeTests : IDisposable
 
         Assert.Contains($"#define MyAppVersion \"{LicenseContentProvider.AppVersion}\"", iss);
         Assert.Contains("ShowLanguageDialog=no", iss);
-        Assert.Contains("LanguageDetectionMethod=uilanguage", iss);
+        Assert.Contains("LanguageDetectionMethod=none", iss);
         Assert.Contains("DetectOptimalInnoLanguageFromWindowsUI", iss);
         Assert.Contains("ShowLicenseDeclineConfirmationDialog", iss);
         Assert.Contains("LicenseDeclinedReturn", iss);

@@ -321,7 +321,7 @@ public sealed class Version381Tests
         var root = FindRepoRoot();
         var locDir = Path.Combine(root, "Resources", "Localization");
         var files = Directory.GetFiles(locDir, "*.json");
-        Assert.Equal(18, files.Length);
+        Assert.Equal(23, files.Length);
         string[] requiredKeys = [
             "App_Version",
             "Set_VolumeNormalization",
@@ -335,7 +335,7 @@ public sealed class Version381Tests
         foreach (var f in files)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(f));
-            Assert.Equal("3.8.6", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("3.8.7", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var k in requiredKeys)
             {
                 Assert.True(doc.RootElement.TryGetProperty(k, out var val) && !string.IsNullOrWhiteSpace(val.GetString()),

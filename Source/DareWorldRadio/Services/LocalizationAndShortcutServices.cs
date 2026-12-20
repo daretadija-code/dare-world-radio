@@ -24,9 +24,9 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     public static readonly IReadOnlyList<LanguageOption> SupportedLanguages =
     [
+        new("en", "English"),
         new("sr-Latn", "Srpski (latinica)"),
         new("sr-Cyrl", "Српски (ћирилица)"),
-        new("en", "English"),
         new("de", "Deutsch"),
         new("fr", "Français"),
         new("es", "Español"),
@@ -36,6 +36,11 @@ public sealed class LocalizationService : INotifyPropertyChanged
         new("bs", "Bosanski"),
         new("sl", "Slovenščina"),
         new("mk", "Македонски"),
+        new("sv", "Svenska"),
+        new("nl", "Nederlands"),
+        new("cs", "Čeština"),
+        new("hu", "Magyar"),
+        new("uk", "Українська"),
         new("zh-CN", "中文"),
         new("ar", "العربية", IsRightToLeft: true),
         new("ja", "日本語"),
@@ -50,7 +55,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
     private Dictionary<string, string> _secondaryFallbackStrings = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _currentStrings = new(StringComparer.OrdinalIgnoreCase);
 
-    public string CurrentLanguageCode { get; private set; } = "sr-Latn";
+    public string CurrentLanguageCode { get; private set; } = "en";
     public bool IsRightToLeft => IsRightToLeftLanguage(CurrentLanguageCode);
     public System.Windows.FlowDirection CurrentFlowDirection =>
         IsRightToLeft ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
@@ -69,9 +74,9 @@ public sealed class LocalizationService : INotifyPropertyChanged
         Instance = this;
         _englishFallbackStrings = LoadFile("en");
         _secondaryFallbackStrings = LoadFile("sr-Latn");
-        _currentStrings = _secondaryFallbackStrings.Count > 0
-            ? new Dictionary<string, string>(_secondaryFallbackStrings, StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, string>(_englishFallbackStrings, StringComparer.OrdinalIgnoreCase);
+        _currentStrings = _englishFallbackStrings.Count > 0
+            ? new Dictionary<string, string>(_englishFallbackStrings, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(_secondaryFallbackStrings, StringComparer.OrdinalIgnoreCase);
     }
 
     public static bool IsRightToLeftLanguage(string? languageCode)

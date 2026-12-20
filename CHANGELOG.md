@@ -4,6 +4,15 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.7] - 2026-12-20
+
+### Završno ažuriranje za decembar 2026. (Windows & Android)
+- **Dve nove proverene radio-stanice:** Dodate **Radio 012** (Požarevac, Srbija) i **Radio Zavidovići** (Zavidovići, Bosna i Hercegovina) u zajednički katalog (ukupno 63,139 stanica).
+- **Novi jezici i engleski kao početni jezik:** Dodati švedski (Svenska), holandski (Nederlands), češki (Čeština), mađarski (Magyar) i ukrajinski (Українська) na obe platforme; engleski je početni podrazumevani jezik u Windows instalaciji i pri prvom pokretanju Android aplikacije.
+- **Prihvatanje licence dugmetom I Agree:** Uklonjeno obavezno označavanje checkbox polja za licencu i uvedeno direktno dugme **I Agree** na obe platforme.
+- **Višejezični odeljak „Šta je novo“:** Odeljak „Šta je novo“ automatski prati izabrani jezik aplikacije (sva 23 podržana jezika).
+- **Završetak decembarskog ciklusa:** Verzija 3.8.7 je poslednje ažuriranje za decembar 2026. godine; sledeće redovno mesečno ažuriranje očekuje se oko **20. januara 2027. godine**.
+
 ## [3.8.6] - 2026-12-20
 
 ### Veliko mesečno ažuriranje (Windows & Android)
