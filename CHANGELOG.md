@@ -1,3 +1,10 @@
+## [4.0.1] - 2026-12-21
+### Added & Improved (Windows & Android)
+- **Original & Alternative Menu Modes**: Restored the original Dare World Radio start menu (left sidebar) as default; alternative TapinRadio-inspired top menu bar remains selectable in Settings -> Menu Layout with all duplicate Alt shortcuts resolved (including Alt+O in Serbian) and verified across all 23 languages.
+- **Rich Context-Sensitive Station Menu**: Full Application/Menu key (Apps), Shift+F10, right-click, and Android TalkBack context menu with Quick Add to Favorites / Remove from Favorites (context-sensitive), Record Station (F3), Record Single Song (F4), Schedule Recording (Ctrl+Shift+Q), Play Externally, Open Station Website, Copy Station Name, Copy Stream URL, and Station Properties.
+- **Audio & Recording Formats**: Added FLAC (.flac), Opus (.opus), and Original Stream direct copy recording formats via LibVLC without conflicting libraries, plus codec-aware caching for FLAC, Opus, WMA, AAC/HE-AAC, HLS, and MP3.
+- **Dedicated Import & Export Section**: Added Import & Export tab in Settings (Windows & Android) supporting single/multi-file import and export across TXT, M3U/M3U8, PLS, TapinRadio-compatible XML, JSON, and CSV.
+- **Expanded File Menu & Shortcuts**: Added Open Stream URL, Open Data Folder, Open Recordings Folder, Ctrl+F2 (Play Random Station), and F5 (Toggle Favorite).
 # Changelog — Dare World Radio
 
 Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) dokumentovane su u ovom fajlu.

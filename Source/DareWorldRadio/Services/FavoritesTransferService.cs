@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Xml.Linq;
 using DareWorldRadio.Models;
 
 namespace DareWorldRadio.Services;
@@ -107,6 +108,76 @@ public sealed class FavoritesTransferService
             sb.AppendLine(url);
         }
         return sb.ToString();
+    }
+
+    public static string ExportToPls(IReadOnlyList<RadioStation> favorites)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("[playlist]");
+        var count = 0;
+        foreach (var f in favorites)
+        {
+            var url = f.EffectiveStreamUrl;
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            count++;
+            sb.Append("File").Append(count).Append('=').AppendLine(url);
+            sb.Append("Title").Append(count).Append('=').AppendLine(f.Name.Replace('\r', ' ').Replace('\n', ' '));
+            sb.Append("Length").Append(count).AppendLine("=-1");
+        }
+        sb.Append("NumberOfEntries=").AppendLine(count.ToString(CultureInfo.InvariantCulture));
+        sb.AppendLine("Version=2");
+        return sb.ToString();
+    }
+
+    public static string ExportToTxt(IReadOnlyList<RadioStation> favorites)
+    {
+        var sb = new StringBuilder();
+        foreach (var f in favorites)
+        {
+            var url = f.EffectiveStreamUrl;
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            var name = f.Name.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            sb.Append(name).Append(" | ").AppendLine(url);
+        }
+        return sb.ToString();
+    }
+
+    public static string ExportToXml(
+        IReadOnlyList<FavoriteCategory> categories,
+        IReadOnlyList<RadioStation> favorites)
+    {
+        var catNames = categories
+            .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+            .ToDictionary(c => c.Id, c => c.Name, StringComparer.OrdinalIgnoreCase);
+
+        var root = new XElement("Favorites",
+            new XAttribute("generator", "Dare World Radio"),
+            new XAttribute("version", "4.0.1"));
+
+        var grouped = favorites
+            .Where(f => !string.IsNullOrWhiteSpace(f.EffectiveStreamUrl))
+            .GroupBy(f => string.IsNullOrWhiteSpace(f.FavoriteCategoryId) ? "default" : f.FavoriteCategoryId, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var g in grouped)
+        {
+            var groupTitle = catNames.TryGetValue(g.Key, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "Favorites";
+            var groupEl = new XElement("Group", new XAttribute("Title", groupTitle));
+            foreach (var f in g)
+            {
+                groupEl.Add(new XElement("Station",
+                    new XAttribute("Name", f.Name ?? string.Empty),
+                    new XAttribute("URL", f.EffectiveStreamUrl),
+                    new XAttribute("Country", f.Country ?? string.Empty),
+                    new XAttribute("City", f.City ?? string.Empty),
+                    new XAttribute("Genre", f.Tags ?? string.Empty),
+                    new XAttribute("Codec", f.Codec ?? string.Empty),
+                    new XAttribute("Bitrate", f.Bitrate.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("Homepage", f.Homepage ?? string.Empty)));
+            }
+            root.Add(groupEl);
+        }
+
+        return new XDocument(new XDeclaration("1.0", "utf-8", "yes"), root).ToString();
     }
 
     private static readonly System.Text.RegularExpressions.Regex InlineUrlRegex = new(
@@ -232,6 +303,19 @@ public sealed class FavoritesTransferService
         {
             format = "PLS";
             ParsePls(trimmed, fallbackBaseName, rawCandidates, errors, ref invalidCount);
+        }
+        else if (ext == ".xml" || trimmed.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("<Favorites", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("<Stations", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("<playlist", StringComparison.OrdinalIgnoreCase))
+        {
+            format = "XML";
+            try
+            {
+                ParseXml(trimmed, categories, rawCandidates, ref invalidCount);
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"Neispravan XML format: {ex.Message}");
+                invalidCount++;
+            }
         }
         else if (ext == ".json" || trimmed.StartsWith('{') || trimmed.StartsWith('['))
         {
@@ -894,5 +978,106 @@ public sealed class FavoritesTransferService
         var seed = !string.IsNullOrWhiteSpace(normalizedUrl) ? normalizedUrl : name;
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes("dwr-fav:" + seed.Trim().ToLowerInvariant()));
         return "imp-" + Convert.ToHexString(hash)[..20].ToLowerInvariant();
+    }
+
+    private static void ParseXml(
+        string xml,
+        List<FavoriteCategory> categories,
+        List<RadioStation> stations,
+        ref int invalidCount)
+    {
+        var doc = XDocument.Parse(xml, LoadOptions.None);
+        if (doc.Root is null) return;
+
+        var seenCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        static string GetAttrOrElem(XElement el, params string[] names)
+        {
+            foreach (var n in names)
+            {
+                var attr = el.Attributes().FirstOrDefault(a => a.Name.LocalName.Equals(n, StringComparison.OrdinalIgnoreCase));
+                if (attr is not null && !string.IsNullOrWhiteSpace(attr.Value))
+                    return attr.Value.Trim();
+                var child = el.Elements().FirstOrDefault(c => c.Name.LocalName.Equals(n, StringComparison.OrdinalIgnoreCase));
+                if (child is not null && !string.IsNullOrWhiteSpace(child.Value))
+                    return child.Value.Trim();
+            }
+            return string.Empty;
+        }
+
+        // Supports TapinRadio favorites.xml (<Group Title="..."><Station .../></Group>), XSPF (<track><location>...</location></track>), and flat <Station> / <Item> elements
+        foreach (var el in doc.Root.Descendants())
+        {
+            var localName = el.Name.LocalName;
+            if (!localName.Equals("Station", StringComparison.OrdinalIgnoreCase) &&
+                !localName.Equals("track", StringComparison.OrdinalIgnoreCase) &&
+                !localName.Equals("Item", StringComparison.OrdinalIgnoreCase) &&
+                !localName.Equals("Entry", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var url = GetAttrOrElem(el, "URL", "Url", "StreamUrl", "Stream", "location", "href", "Address");
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                // Some TapinRadio XML files nest <Streams><Stream URL="..."/></Streams>
+                var streamChild = el.Descendants().FirstOrDefault(d => d.Name.LocalName.Equals("Stream", StringComparison.OrdinalIgnoreCase));
+                if (streamChild is not null)
+                    url = GetAttrOrElem(streamChild, "URL", "Url", "Address") is { Length: > 0 } u ? u : streamChild.Value.Trim();
+            }
+
+            if (!RadioBrowserApiService.IsValidStreamUrl(url))
+            {
+                if (!string.IsNullOrWhiteSpace(url)) invalidCount++;
+                continue;
+            }
+
+            var name = GetAttrOrElem(el, "Name", "Title", "Caption", "StationName");
+            if (string.IsNullOrWhiteSpace(name))
+                name = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
+
+            var catId = "default";
+            var parentGroup = el.Ancestors().FirstOrDefault(a =>
+                a.Name.LocalName.Equals("Group", StringComparison.OrdinalIgnoreCase) ||
+                a.Name.LocalName.Equals("Folder", StringComparison.OrdinalIgnoreCase) ||
+                a.Name.LocalName.Equals("Category", StringComparison.OrdinalIgnoreCase));
+            if (parentGroup is not null)
+            {
+                var groupTitle = GetAttrOrElem(parentGroup, "Title", "Name");
+                if (!string.IsNullOrWhiteSpace(groupTitle) &&
+                    !groupTitle.Equals("Favorites", StringComparison.OrdinalIgnoreCase) &&
+                    !groupTitle.Equals("Default", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!seenCategories.TryGetValue(groupTitle, out var existingCatId))
+                    {
+                        existingCatId = "xml-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(groupTitle.ToLowerInvariant())))[..10].ToLowerInvariant();
+                        seenCategories[groupTitle] = existingCatId;
+                        categories.Add(new FavoriteCategory
+                        {
+                            Id = existingCatId,
+                            Name = groupTitle,
+                            SortOrder = categories.Count + 1
+                        });
+                    }
+                    catId = existingCatId;
+                }
+            }
+
+            int.TryParse(GetAttrOrElem(el, "Bitrate"), out var bitrate);
+            stations.Add(new RadioStation
+            {
+                Name = name,
+                Url = url,
+                UrlResolved = url,
+                Country = GetAttrOrElem(el, "Country"),
+                City = GetAttrOrElem(el, "City"),
+                Tags = GetAttrOrElem(el, "Genre", "Tags"),
+                Codec = GetAttrOrElem(el, "Codec"),
+                Bitrate = bitrate,
+                Homepage = GetAttrOrElem(el, "Homepage", "Website", "Web"),
+                FavoriteCategoryId = catId,
+                IsCustom = true
+            });
+        }
     }
 }

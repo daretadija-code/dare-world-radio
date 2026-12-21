@@ -17,7 +17,7 @@ public sealed partial class MainViewModel
     private string _lastAutomatedTrackTitle = string.Empty;
     private bool _recordingStartedByWishlist;
 
-    [ObservableProperty] private bool _isClassicMenuMode = true;
+    [ObservableProperty] private bool _isClassicMenuMode = false;
     [ObservableProperty] private bool _isMonoOutputEnabled;
     [ObservableProperty] private VolumeBoostLevel _activeVolumeBoost = VolumeBoostLevel.Off;
 
@@ -28,6 +28,10 @@ public sealed partial class MainViewModel
     public event EventHandler? MinimizeToTrayRequested;
     public event EventHandler? OpenLocalFileDialogRequested;
     public event EventHandler<string?>? OpenSettingsTabRequested;
+    public event EventHandler? OpenUrlDirectRequested;
+    public event EventHandler<RadioStation>? OpenStationPropertiesRequested;
+    public event EventHandler? ImportStationsRequested;
+    public event EventHandler<string?>? ExportStationsRequested;
 
     partial void OnIsClassicMenuModeChanged(bool value)
     {
@@ -132,9 +136,237 @@ public sealed partial class MainViewModel
     [RelayCommand]
     public async Task QuickAddFavoriteAsync()
     {
-        var target = CurrentStation ?? SelectedStation;
+        var target = SelectedStation ?? CurrentStation;
         if (target is null) return;
-        await ToggleFavoriteAsync(target);
+        if (!target.IsFavorite)
+        {
+            await ToggleFavoriteAsync(target);
+        }
+        else
+        {
+            var msg = $"{target.Name}: {_loc["Nav_Favorites"]}";
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+    }
+
+    [RelayCommand]
+    public async Task QuickAddSelectedToFavoritesAsync(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null) return;
+        if (!target.IsFavorite)
+        {
+            await ToggleFavoriteAsync(target);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RemoveSelectedFromFavoritesAsync(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null) return;
+        if (target.IsFavorite)
+        {
+            await ToggleFavoriteAsync(target);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RecordSelectedStationAsync(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null)
+        {
+            ShowNotification(_loc["Err_NoStationSelected"], isError: true);
+            _a11y.AnnounceError(_loc["Err_NoStationSelected"]);
+            return;
+        }
+        if (_recorder.IsSessionActive)
+        {
+            await ToggleRecordingAsync();
+            return;
+        }
+        var res = await _recorder.StartRecordingAsync(
+            target,
+            _settings.Current.RecordingFormat,
+            _settings.Current.RecordingBitrateKbps,
+            resolvedStreamUrl: ReferenceEquals(target, CurrentStation) ? _player.ActiveResolvedStreamUrl : null);
+        if (res.Success)
+        {
+            var msg = $"{_loc["Rec_Menu_StartStop"]}: {target.Name}";
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        else
+        {
+            var err = !string.IsNullOrWhiteSpace(res.ErrorKey) ? _loc[res.ErrorKey] : _loc["Rec_Err_Generic"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RecordSelectedSingleSongAsync(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null)
+        {
+            ShowNotification(_loc["Err_NoStationSelected"], isError: true);
+            _a11y.AnnounceError(_loc["Err_NoStationSelected"]);
+            return;
+        }
+        if (_recorder.IsSessionActive)
+        {
+            await ToggleRecordingAsync();
+            return;
+        }
+        _recordingStartedByWishlist = false;
+        var res = await _recorder.StartRecordingAsync(
+            target,
+            _settings.Current.RecordingFormat,
+            _settings.Current.RecordingBitrateKbps,
+            resolvedStreamUrl: ReferenceEquals(target, CurrentStation) ? _player.ActiveResolvedStreamUrl : null,
+            mode: RecordingMode.SingleSong,
+            initialTrackTitle: ReferenceEquals(target, CurrentStation) ? _player.NowPlaying : null);
+        if (res.Success)
+        {
+            var msg = $"{_loc["Menu_RecordSingleSong"]}: {target.Name}";
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        else
+        {
+            var err = !string.IsNullOrWhiteSpace(res.ErrorKey) ? _loc[res.ErrorKey] : _loc["Rec_Err_Generic"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+        }
+    }
+
+    [RelayCommand]
+    public void CopySelectedStationName(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null || string.IsNullOrWhiteSpace(target.Name)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(target.Name);
+            var msg = $"{_loc["Ctx_CopyStationName"]}: {target.Name}";
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("CopySelectedStationName failed.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void OpenSelectedStationWebsite(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        var url = target?.Homepage?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(url) ||
+            (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+             !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowNotification(_loc["Ctx_NoWebsiteAvailable"], isError: true);
+            _a11y.AnnounceError(_loc["Ctx_NoWebsiteAvailable"]);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            _a11y.Announce(_loc["Ctx_OpenWebsite"]);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("OpenSelectedStationWebsite failed.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void PlaySelectedExternally(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        var url = target?.EffectiveStreamUrl?.Trim() ?? string.Empty;
+        if (!RadioBrowserApiService.IsValidStreamUrl(url))
+        {
+            ShowNotification(_loc["Err_InvalidStreamUrl"], isError: true);
+            _a11y.AnnounceError(_loc["Err_InvalidStreamUrl"]);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            _a11y.Announce(_loc["Ctx_PlayExternally"]);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("PlaySelectedExternally failed.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void ShowSelectedStationProperties(RadioStation? station)
+    {
+        var target = station ?? SelectedStation ?? CurrentStation;
+        if (target is null) return;
+        OpenStationPropertiesRequested?.Invoke(this, target);
+    }
+
+    [RelayCommand]
+    public void RequestOpenUrlDirect()
+    {
+        OpenUrlDirectRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task PlayDirectStreamUrlAsync(string rawUrl)
+    {
+        var raw = rawUrl?.Trim() ?? string.Empty;
+        if (!RadioBrowserApiService.IsValidStreamUrl(raw))
+        {
+            ShowNotification(_loc["Err_InvalidStreamUrl"], isError: true);
+            _a11y.AnnounceError(_loc["Err_InvalidStreamUrl"]);
+            return;
+        }
+        var station = new RadioStation
+        {
+            StationUuid = $"direct-{Guid.NewGuid():N}",
+            Name = Uri.TryCreate(raw, UriKind.Absolute, out var u) ? u.Host : raw,
+            Url = raw,
+            UrlResolved = raw,
+            IsCustom = true
+        };
+        await PlayStationAsync(station);
+    }
+
+    [RelayCommand]
+    public void OpenDataFolder()
+    {
+        try
+        {
+            var dir = new AppPaths().DataDirectory;
+            Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
+            _a11y.Announce(_loc["Menu_OpenDataFolder"]);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("OpenDataFolder failed.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void RequestImportStations()
+    {
+        ImportStationsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void RequestExportStations(string? format)
+    {
+        ExportStationsRequested?.Invoke(this, format);
     }
 
     [RelayCommand]

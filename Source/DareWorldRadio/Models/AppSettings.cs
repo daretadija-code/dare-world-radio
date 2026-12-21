@@ -103,7 +103,7 @@ public sealed class AppSettings
     public bool EnableVisualAnimations { get; set; } = true;
     public bool ShowSplashOnStartup { get; set; } = true;
     public bool CompactMode { get; set; } = false;
-    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.ClassicMenu;
+    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.LegacySidebar;
 
     // Accessibility
     public bool AnnouncePlaybackChanges { get; set; } = true;

@@ -371,8 +371,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         MinimizeBehaviorOptions.Add(new OptionItem<MinimizeBehavior>(MinimizeBehavior.MinimizeToTray, _loc["Set_MinimizeTray"]));
 
         MenuLayoutOptions.Clear();
-        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.ClassicMenu, _loc["MenuLayout_Classic"]));
         MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.LegacySidebar, _loc["MenuLayout_Legacy"]));
+        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.ClassicMenu, _loc["MenuLayout_Classic"]));
 
         AudioOutputDeviceOptions.Clear();
         foreach (var dev in _main.PlayerService.GetAvailableAudioOutputDevices())
@@ -405,7 +405,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Mp3, _loc["Rec_Format_Mp3"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Aac, _loc["Rec_Format_Aac"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Ogg, _loc["Rec_Format_Ogg"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Opus, _loc["Rec_Format_Opus"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Flac, _loc["Rec_Format_Flac"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Wav, _loc["Rec_Format_Wav"]));
+        RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Original, _loc["Rec_Format_Original"]));
         RecordingFormatOptions.Add(new OptionItem<RecordingFormat>(RecordingFormat.Avi, _loc["Rec_Format_Avi"]));
 
         RecordingModeOptions.Clear();
@@ -781,6 +784,76 @@ public sealed partial class SettingsViewModel : ObservableObject
         _main.RestoreLegacySidebarMenu();
     }
 
+    [ObservableProperty] private string _importExportStatusMessage = string.Empty;
+    public bool HasImportExportStatus => !string.IsNullOrWhiteSpace(ImportExportStatusMessage);
+
+    partial void OnImportExportStatusMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasImportExportStatus));
+    }
+
+    [RelayCommand]
+    private async Task ImportStationsFromSettingsAsync()
+    {
+        await _main.ImportFavoritesAsync();
+        ImportExportStatusMessage = _main.NotificationMessage;
+    }
+
+    [RelayCommand]
+    private async Task ExportStationsFromSettingsAsync(string? formatExt)
+    {
+        try
+        {
+            var favs = await _db.GetFavoritesAsync();
+            var cats = await _db.GetFavoriteCategoriesAsync();
+            var ext = (formatExt ?? ".json").Trim().ToLowerInvariant();
+            if (!ext.StartsWith('.')) ext = "." + ext;
+            var defaultName = $"DareWorldRadio_Stations_{DateTime.Now:yyyy-MM-dd}{ext}";
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = _loc["Favorites_Export"],
+                FileName = defaultName,
+                DefaultExt = ext,
+                Filter = "Text File (*.txt)|*.txt|M3U Playlist (*.m3u)|*.m3u|PLS Playlist (*.pls)|*.pls|TapinRadio XML (*.xml)|*.xml|Dare World Radio JSON (*.json)|*.json|CSV (*.csv)|*.csv|All Files (*.*)|*.*"
+            };
+            dlg.FilterIndex = ext switch
+            {
+                ".txt" => 1,
+                ".m3u" => 2,
+                ".pls" => 3,
+                ".xml" => 4,
+                ".json" => 5,
+                ".csv" => 6,
+                _ => 5
+            };
+            if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
+
+            var chosenExt = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            var content = chosenExt switch
+            {
+                ".txt" => FavoritesTransferService.ExportToTxt(favs),
+                ".m3u" or ".m3u8" => FavoritesTransferService.ExportToM3u(favs),
+                ".pls" => FavoritesTransferService.ExportToPls(favs),
+                ".xml" => FavoritesTransferService.ExportToXml(cats, favs),
+                ".csv" => FavoritesTransferService.ExportToCsv(favs),
+                _ => FavoritesTransferService.ExportToJson(cats, favs)
+            };
+            var enc = chosenExt == ".csv"
+                ? new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true)
+                : new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            await File.WriteAllTextAsync(dlg.FileName, content, enc);
+
+            ImportExportStatusMessage = _loc.Format("Favorites_ExportSuccess", favs.Count);
+            _a11y.Announce(ImportExportStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Warn("ExportStationsFromSettingsAsync failed.", ex);
+            ImportExportStatusMessage = ex.Message;
+            _a11y.AnnounceError(ImportExportStatusMessage);
+        }
+    }
+
     [RelayCommand]
     private void Save()
     {
@@ -818,7 +891,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.AutoFallbackStream = AutoFallbackStream;
             updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
             updated.MinimizeBehavior = SelectedMinimizeBehavior?.Value ?? MinimizeBehavior.MinimizeToTaskbar;
-            updated.MenuLayoutMode = SelectedMenuLayout?.Value ?? MenuLayoutMode.ClassicMenu;
+            updated.MenuLayoutMode = SelectedMenuLayout?.Value ?? MenuLayoutMode.LegacySidebar;
             updated.SelectedAudioDeviceId = SelectedAudioOutputDevice?.DeviceId ?? string.Empty;
             updated.MonoOutputEnabled = MonoOutputEnabled;
             updated.VolumeBoost = SelectedVolumeBoost?.Value ?? VolumeBoostLevel.Off;

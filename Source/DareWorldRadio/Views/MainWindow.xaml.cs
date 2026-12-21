@@ -142,6 +142,17 @@ public partial class MainWindow : Window
         });
         _vm.OpenLocalFileDialogRequested += (_, _) => Dispatcher.BeginInvoke(OpenLocalAudioFilePicker);
         _vm.OpenSettingsTabRequested += (_, tabName) => Dispatcher.BeginInvoke(() => OpenSettingsWindowWithTab(tabName));
+        _vm.OpenUrlDirectRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            var url = ShowTextPrompt(_vm.Loc["Menu_OpenUrl"], _vm.Loc["Menu_OpenUrlPrompt"]);
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                _ = _vm.PlayDirectStreamUrlAsync(url);
+            }
+        });
+        _vm.OpenStationPropertiesRequested += (_, station) => Dispatcher.BeginInvoke(() => ShowStationPropertiesDialog(station));
+        _vm.ImportStationsRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.ImportFavoritesAsync());
+        _vm.ExportStationsRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.ExportFavoritesAsync());
         StateChanged += Window_StateChanged_Minimize400;
 
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
@@ -720,6 +731,18 @@ public partial class MainWindow : Window
         else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.CycleVolumeBoost)))
         {
             _vm.CycleVolumeBoost();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            _ = _vm.PlayRandomStationAsync();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            var target = _vm.SelectedStation ?? _vm.CurrentStation;
+            if (target is not null)
+                _ = _vm.ToggleFavoriteAsync(target);
             e.Handled = true;
         }
         else if (e.Key == Key.F7 && Keyboard.Modifiers == ModifierKeys.None)
@@ -1354,6 +1377,31 @@ public partial class MainWindow : Window
         return result == MessageBoxResult.Yes;
     }
 
+    private void ShowStationPropertiesDialog(RadioStation station)
+    {
+        var lines = new List<string>
+        {
+            $"{_vm.Loc["Col_Station"]}: {station.Name}",
+            $"URL: {station.EffectiveStreamUrl}"
+        };
+        if (!string.IsNullOrWhiteSpace(station.Country)) lines.Add($"{_vm.Loc["Col_Country"]}: {station.Country}");
+        if (!string.IsNullOrWhiteSpace(station.City)) lines.Add($"{_vm.Loc["Col_City"]}: {station.City}");
+        if (!string.IsNullOrWhiteSpace(station.Codec) || station.Bitrate > 0)
+            lines.Add($"Codec / Bitrate: {station.Codec} {(station.Bitrate > 0 ? $"{station.Bitrate} kbps" : string.Empty)}".Trim());
+        if (!string.IsNullOrWhiteSpace(station.Language)) lines.Add($"{_vm.Loc["Nav_Languages"]}: {station.Language}");
+        if (!string.IsNullOrWhiteSpace(station.Tags)) lines.Add($"{_vm.Loc["Col_Genre"]}: {station.Tags}");
+        if (!string.IsNullOrWhiteSpace(station.Homepage)) lines.Add($"Web: {station.Homepage}");
+
+        var body = string.Join(Environment.NewLine, lines);
+        _vm.AccessibilityService.Announce(body);
+        System.Windows.MessageBox.Show(
+            this,
+            body,
+            _vm.Loc["Ctx_StationProperties"],
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
     private string? ShowSaveFavoritesFileDialog(string defaultFileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -1361,7 +1409,7 @@ public partial class MainWindow : Window
             Title = _vm.Loc["Favorites_Export"],
             FileName = defaultFileName,
             DefaultExt = ".json",
-            Filter = "Dare World Radio JSON (*.json)|*.json|CSV (*.csv)|*.csv|M3U Playlist (*.m3u)|*.m3u"
+            Filter = "Dare World Radio JSON (*.json)|*.json|Text File (*.txt)|*.txt|M3U Playlist (*.m3u)|*.m3u|PLS Playlist (*.pls)|*.pls|TapinRadio XML (*.xml)|*.xml|CSV (*.csv)|*.csv"
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
@@ -1371,7 +1419,7 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = _vm.Loc["Favorites_Import"],
-            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|All files (*.*)|*.*"
+            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.xml;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.xml;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|TapinRadio XML (*.xml)|*.xml|All files (*.*)|*.*"
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
@@ -1382,7 +1430,7 @@ public partial class MainWindow : Window
         {
             Title = _vm.Loc["Favorites_Import"],
             Multiselect = true,
-            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|M3U Playlist (*.m3u;*.m3u8)|*.m3u;*.m3u8|All files (*.*)|*.*"
+            Filter = "Supported lists (*.pls;*.txt;*.m3u;*.m3u8;*.xml;*.json;*.csv)|*.pls;*.txt;*.m3u;*.m3u8;*.xml;*.json;*.csv|PLS Playlist (*.pls)|*.pls|Text File (*.txt)|*.txt|M3U Playlist (*.m3u;*.m3u8)|*.m3u;*.m3u8|TapinRadio XML (*.xml)|*.xml|All files (*.*)|*.*"
         };
         return dialog.ShowDialog(this) == true ? dialog.FileNames : null;
     }

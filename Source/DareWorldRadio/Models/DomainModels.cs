@@ -36,7 +36,10 @@ public enum RecordingFormat
     Aac,
     Ogg,
     Wav,
-    Avi
+    Avi,
+    Flac,
+    Opus,
+    Original
 }
 
 public enum RecordingMode

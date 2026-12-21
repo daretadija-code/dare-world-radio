@@ -90,7 +90,7 @@
                      Header="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.PositionInSet="1"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
@@ -115,7 +115,7 @@
                      Header="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.PositionInSet="2"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
@@ -211,7 +211,7 @@
                      Header="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.PositionInSet="3"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
@@ -307,7 +307,7 @@
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.PositionInSet="4"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
@@ -343,7 +343,7 @@
                      Header="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.PositionInSet="5"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
@@ -390,7 +390,7 @@
                      Header="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.PositionInSet="6"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
@@ -415,7 +415,7 @@
                      Header="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.PositionInSet="7"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
@@ -514,7 +514,7 @@
                      Header="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.PositionInSet="8"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,8"/>
@@ -619,7 +619,7 @@
                      Header="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.PositionInSet="9"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -736,7 +736,7 @@
                      Header="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.PositionInSet="10"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -899,7 +899,7 @@
                      Header="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.PositionInSet="11"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <TextBlock Text="{Binding Loc[Settings_Cat_SubmitStations]}"
@@ -969,7 +969,7 @@
                      Header="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.PositionInSet="12"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1131,7 +1131,7 @@
                      Header="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.PositionInSet="13"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <Grid Margin="10,8,10,6">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1336,7 +1336,7 @@
                      Header="{Binding Loc[Settings_Cat_DownloadStats]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_DownloadStats]}"
                      AutomationProperties.PositionInSet="14"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <!-- Heading + Refresh bar -->
@@ -1546,7 +1546,7 @@
                      Header="{Binding Loc[Settings_Cat_MenuLayout]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_MenuLayout]}"
                      AutomationProperties.PositionInSet="15"
-                     AutomationProperties.SizeOfSet="15">
+                     AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <TextBlock Text="{Binding Loc[MenuLayout_Title]}"
@@ -1574,6 +1574,98 @@
                                 Margin="0,16,0,0"
                                 Padding="16,8"
                                 AutomationProperties.Name="{Binding Loc[MenuLayout_RestoreLegacy]}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 16. UVOZ I IZVOZ STANICA I PLEJLISTA (IMPORT & EXPORT) -->
+            <TabItem x:Name="TabImportExport"
+                     Header="{Binding Loc[Settings_Cat_ImportExport]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_ImportExport]}"
+                     AutomationProperties.PositionInSet="16"
+                     AutomationProperties.SizeOfSet="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="{Binding Loc[ImportExport_Title]}"
+                                   FontSize="{DynamicResource AppLargeFontSize}"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock Text="{Binding Loc[ImportExport_Description]}"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Margin="0,0,0,16"/>
+
+                        <TextBlock Text="{Binding Loc[ImportExport_ImportSection]}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <Button x:Name="ImportStationsMultiButton"
+                                Content="{Binding Loc[ImportExport_Btn_ImportFiles]}"
+                                Command="{Binding ImportStationsFromSettingsCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Padding="16,8"
+                                Margin="0,0,0,16"
+                                AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ImportFiles]}"/>
+
+                        <Separator Margin="0,4,0,14"/>
+
+                        <TextBlock Text="{Binding Loc[ImportExport_ExportSection]}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button x:Name="ExportTxtButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportTxt]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".txt"
+                                    Margin="0,0,10,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportTxt]}"/>
+                            <Button x:Name="ExportM3uButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportM3u]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".m3u"
+                                    Margin="0,0,10,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportM3u]}"/>
+                            <Button x:Name="ExportPlsButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportPls]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".pls"
+                                    Margin="0,0,10,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportPls]}"/>
+                            <Button x:Name="ExportXmlButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportXml]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".xml"
+                                    Margin="0,0,10,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportXml]}"/>
+                            <Button x:Name="ExportJsonButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportJson]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".json"
+                                    Margin="0,0,10,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportJson]}"/>
+                            <Button x:Name="ExportCsvButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportCsv]}"
+                                    Command="{Binding ExportStationsFromSettingsCommand}"
+                                    CommandParameter=".csv"
+                                    Margin="0,0,0,8"
+                                    Padding="14,7"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportCsv]}"/>
+                        </WrapPanel>
+
+                        <TextBlock x:Name="ImportExportStatusText"
+                                   Text="{Binding ImportExportStatusMessage}"
+                                   Visibility="{Binding HasImportExportStatus, Converter={StaticResource BoolToVis}}"
+                                   TextWrapping="Wrap"
+                                   FontWeight="SemiBold"
+                                   AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

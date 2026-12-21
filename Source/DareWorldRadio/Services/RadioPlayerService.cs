@@ -184,9 +184,18 @@ public sealed class RadioPlayerService : IDisposable
     {
         if (IsHlsStreamUrl(streamUrl)) return 4000;
         var normCodec = codec?.Trim() ?? string.Empty;
+        if (normCodec.Contains("FLAC", StringComparison.OrdinalIgnoreCase) ||
+            streamUrl.Contains(".flac", StringComparison.OrdinalIgnoreCase))
+        {
+            return 3500;
+        }
         if (normCodec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ||
+            normCodec.Contains("OPUS", StringComparison.OrdinalIgnoreCase) ||
+            normCodec.Contains("WMA", StringComparison.OrdinalIgnoreCase) ||
             streamUrl.Contains(".aac", StringComparison.OrdinalIgnoreCase) ||
-            streamUrl.Contains(".m4a", StringComparison.OrdinalIgnoreCase))
+            streamUrl.Contains(".m4a", StringComparison.OrdinalIgnoreCase) ||
+            streamUrl.Contains(".opus", StringComparison.OrdinalIgnoreCase) ||
+            streamUrl.Contains(".wma", StringComparison.OrdinalIgnoreCase))
         {
             return 3000;
         }

@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.0.0"
+        Title="Dare World Radio 4.0.1"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -43,12 +43,18 @@
               Padding="6,3"
               AutomationProperties.Name="{Binding Loc[MenuLayout_Classic]}">
             <MenuItem Header="{Binding Loc[Menu_File]}">
-                <MenuItem Header="{Binding Loc[Menu_PasteAndPlay]}" InputGestureText="Ctrl+Alt+V" Command="{Binding PasteAndPlayUrlFromClipboardCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_OpenUrl]}" Command="{Binding RequestOpenUrlDirectCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_OpenLocalFiles]}" InputGestureText="Ctrl+Shift+O" Command="{Binding RequestOpenLocalFilesCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_PasteAndPlay]}" InputGestureText="Ctrl+Alt+V" Command="{Binding PasteAndPlayUrlFromClipboardCommand}"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[Menu_OpenDataFolder]}" Command="{Binding OpenDataFolderCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_OpenRecordingsFolder]}" Command="{Binding OpenRecordingsFolderCommand}"/>
                 <MenuItem Header="{Binding Loc[Nav_Recordings]}" InputGestureText="Ctrl+E" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Recordings}"/>
-                <MenuItem Header="{Binding Loc[Menu_MinimizeToTray]}" InputGestureText="Ctrl+B" Command="{Binding RequestMinimizeToTrayCommand}"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[Menu_ImportStations]}" Command="{Binding RequestImportStationsCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_ExportStations]}" Command="{Binding RequestExportStationsCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Menu_MinimizeToTray]}" InputGestureText="Ctrl+B" Command="{Binding RequestMinimizeToTrayCommand}"/>
                 <MenuItem Header="{Binding Loc[Tray_Exit]}" InputGestureText="Ctrl+X" Command="{Binding ExitApplicationCommand}"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Playback]}">
@@ -87,6 +93,7 @@
                 <MenuItem Header="{Binding Loc[Menu_RecordSingleSong]}" InputGestureText="F4" Command="{Binding RecordSingleSongCommand}"/>
                 <MenuItem Header="{Binding Loc[Rec_Btn_Pause]}" Command="{Binding TogglePauseRecordingCommand}"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[Menu_OpenRecordingsFolder]}" Command="{Binding OpenRecordingsFolderCommand}"/>
                 <MenuItem Header="{Binding Loc[Shortcut_OpenScheduledRecordings]}" InputGestureText="Ctrl+Shift+Q" Command="{Binding OpenScheduledRecordingCommand}"/>
                 <MenuItem Header="{Binding Loc[Nav_Recordings]}" InputGestureText="Ctrl+E" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Recordings}"/>
                 <MenuItem Header="{Binding Loc[Menu_GenerateM3u]}" Command="{Binding GeneratePlaylistFromRecordingsCommand}"/>
@@ -102,6 +109,7 @@
                 <MenuItem Header="{Binding Loc[Menu_AnnounceNowPlaying]}" InputGestureText="F11" Command="{Binding AnnounceNowPlayingDetailsCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_AnnounceStreamInfo]}" InputGestureText="Shift+F11" Command="{Binding AnnounceStreamAndRecordingDetailsCommand}"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_ImportExport]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabImportExport"/>
                 <MenuItem Header="{Binding Loc[Settings_Cat_Shortcuts]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabShortcuts"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Settings]}">
@@ -109,6 +117,7 @@
                 <MenuItem Header="{Binding Loc[Settings_Cat_MenuLayout]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabMenuLayout"/>
                 <MenuItem Header="{Binding Loc[Settings_Cat_Playback]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabPlayback"/>
                 <MenuItem Header="{Binding Loc[Settings_Cat_Recording]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabRecording"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_ImportExport]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabImportExport"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Help]}">
                 <MenuItem Header="{Binding Loc[Nav_WhatsNew]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.WhatsNew}"/>
@@ -1321,8 +1330,43 @@
                                     <ListBox.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="{Binding PlayStopButtonText}" Command="{Binding ToggleOrPlaySelectedCommand}" AutomationProperties.Name="{Binding PlayStopButtonAccessibleName}"/>
-                                            <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding Loc[Ctx_QuickAddFavorite]}" InputGestureText="Shift+F5" Command="{Binding QuickAddSelectedToFavoritesCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_QuickAddFavorite]}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
+                                            <MenuItem Header="{Binding Loc[Btn_RemoveFavorite]}" Command="{Binding RemoveSelectedFromFavoritesCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_RemoveFavorite]}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding Loc[Ctx_RecordStation]}" InputGestureText="F3" Command="{Binding RecordSelectedStationCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_RecordStation]}"/>
+                                            <MenuItem Header="{Binding Loc[Menu_RecordSingleSong]}" InputGestureText="F4" Command="{Binding RecordSelectedSingleSongCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Menu_RecordSingleSong]}"/>
+                                            <MenuItem Header="{Binding Loc[Shortcut_OpenScheduledRecordings]}" InputGestureText="Ctrl+Shift+Q" Command="{Binding OpenScheduledRecordingCommand}" AutomationProperties.Name="{Binding Loc[Shortcut_OpenScheduledRecordings]}"/>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding Loc[Ctx_PlayExternally]}" Command="{Binding PlaySelectedExternallyCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_PlayExternally]}"/>
+                                            <MenuItem Header="{Binding Loc[Ctx_OpenWebsite]}" Command="{Binding OpenSelectedStationWebsiteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_OpenWebsite]}"/>
+                                            <MenuItem Header="{Binding Loc[Ctx_CopyStationName]}" Command="{Binding CopySelectedStationNameCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_CopyStationName]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Ctx_StationProperties]}" Command="{Binding ShowSelectedStationPropertiesCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_StationProperties]}"/>
+                                            <Separator/>
+                                            <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                             <MenuItem Header="{Binding Loc[Rep_Btn_ReportProblem]}" Command="{Binding ReportStationProblemCommand}" AutomationProperties.Name="{Binding Loc[Rep_Btn_ReportProblem]}"/>
                                             <Separator Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}"/>
@@ -1331,20 +1375,6 @@
                                             <MenuItem Header="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_MoveToBottom]}" Command="{Binding MoveFavoriteToBottomCommand}" Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding Loc[Btn_MoveToBottom]}"/>
                                             <Separator/>
-                                            <MenuItem Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}">
-                                                <MenuItem.Style>
-                                                    <Style TargetType="MenuItem">
-                                                        <Setter Property="Header" Value="{Binding Loc[Btn_AddFavorite]}"/>
-                                                        <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_AddFavorite]}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding SelectedStation.IsFavorite}" Value="True">
-                                                                <Setter Property="Header" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
-                                                                <Setter Property="AutomationProperties.Name" Value="{Binding Loc[Btn_RemoveFavorite]}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </MenuItem.Style>
-                                            </MenuItem>
                                             <MenuItem Header="{Binding Loc[Btn_Vote]}" Command="{Binding VoteSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_Vote]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_CheckStream]}" Command="{Binding CheckSelectedStreamAvailabilityCommand}" AutomationProperties.Name="{Binding Loc[Btn_CheckStream]}"/>
                                             <MenuItem Header="{Binding Loc[Btn_ReportBroken]}" Command="{Binding ReportBrokenSelectedStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ReportBroken]}"/>
@@ -1526,6 +1556,7 @@
                                      KeyboardNavigation.TabNavigation="Once"
                                      AutomationProperties.Name="{Binding Loc[MyStations_Title]}"
                                      MouseDoubleClick="CustomStationsListBox_DoubleClick"
+                                     PreviewKeyDown="StationList_PreviewKeyDown"
                                      KeyDown="CustomStationsListBox_KeyDown">
                                 <ListBox.ContextMenu>
                                     <ContextMenu>

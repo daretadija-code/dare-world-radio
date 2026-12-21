@@ -3677,6 +3677,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 ".csv" => FavoritesTransferService.ExportToCsv(favs),
                 ".m3u" or ".m3u8" => FavoritesTransferService.ExportToM3u(favs),
+                ".pls" => FavoritesTransferService.ExportToPls(favs),
+                ".txt" => FavoritesTransferService.ExportToTxt(favs),
+                ".xml" => FavoritesTransferService.ExportToXml(cats, favs),
                 _ => FavoritesTransferService.ExportToJson(cats, favs)
             };
 

@@ -127,6 +127,9 @@ public sealed class RecordingService : IDisposable
         RecordingFormat.Ogg => ".ogg",
         RecordingFormat.Wav => ".wav",
         RecordingFormat.Avi => ".avi",
+        RecordingFormat.Flac => ".flac",
+        RecordingFormat.Opus => ".opus",
+        RecordingFormat.Original => ".mp3",
         _ => ".mp3"
     };
 
@@ -918,6 +921,9 @@ public sealed class RecordingService : IDisposable
             RecordingFormat.Aac => $":sout=#transcode{{vcodec=none,acodec=mp4a,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=mp4,dst='{escapedDst}'}}",
             RecordingFormat.Ogg => $":sout=#transcode{{vcodec=none,acodec=vorb,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=ogg,dst='{escapedDst}'}}",
             RecordingFormat.Wav => $":sout=#transcode{{vcodec=none,acodec=s16l,channels=2,samplerate=44100}}:std{{access=file,mux=wav,dst='{escapedDst}'}}",
+            RecordingFormat.Flac => $":sout=#transcode{{vcodec=none,acodec=flac,channels=2,samplerate=44100}}:std{{access=file,mux=flac,dst='{escapedDst}'}}",
+            RecordingFormat.Opus => $":sout=#transcode{{vcodec=none,acodec=opus,ab={validBitrate},channels=2,samplerate=48000}}:std{{access=file,mux=ogg,dst='{escapedDst}'}}",
+            RecordingFormat.Original => $":sout=#std{{access=file,mux=raw,dst='{escapedDst}'}}",
             _ => $":sout=#transcode{{vcodec=none,acodec=mp3,ab={validBitrate},channels=2,samplerate=44100}}:std{{access=file,mux=raw,dst='{escapedDst}'}}"
         };
     }
