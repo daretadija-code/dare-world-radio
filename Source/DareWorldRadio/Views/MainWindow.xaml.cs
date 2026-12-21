@@ -149,6 +149,14 @@ public partial class MainWindow : Window
         _vm.MinimizeToTrayRequested += (_, _) => MinimizeToSystemTray();
         _vm.OpenLocalFileDialogRequested += (_, _) => Dispatcher.BeginInvoke(OpenLocalAudioFilePicker);
         _vm.OpenSettingsTabRequested += (_, tabName) => Dispatcher.BeginInvoke(() => OpenSettingsWindowWithTab(tabName));
+        _vm.OpenSourcesOverviewRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            var dlg = new SourcesOverviewWindow(new AppPaths(), _vm.DatabaseService, _vm.LogService, _vm.AccessibilityService)
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        });
         _vm.OpenUrlDirectRequested += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             var url = ShowTextPrompt(_vm.Loc["Menu_OpenUrl"], _vm.Loc["Menu_OpenUrlPrompt"]);

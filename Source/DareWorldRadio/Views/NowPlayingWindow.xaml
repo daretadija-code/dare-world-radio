@@ -125,6 +125,29 @@
                                    FontSize="{DynamicResource AppSmallFontSize}"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    FontWeight="SemiBold"/>
+                        <WrapPanel Margin="0,4,0,0">
+                            <TextBlock Text="Radio-stanica: " Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding CurrentStationName}" FontWeight="Bold" TextWrapping="Wrap"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,4,0,0" Visibility="{Binding NowPlayingArtist, Converter={StaticResource StrToVis}}">
+                            <TextBlock Text="{Binding Loc[Player_Artist], StringFormat={}{0}: }" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding NowPlayingArtist}"
+                                       FontSize="{DynamicResource AppLargeFontSize}"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource StatAccentBrush}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,2,0,0" Visibility="{Binding NowPlayingSongTitle, Converter={StaticResource StrToVis}}">
+                            <TextBlock Text="{Binding Loc[Player_Song], StringFormat={}{0}: }" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding NowPlayingSongTitle}"
+                                       FontSize="{DynamicResource AppLargeFontSize}"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.Name="{Binding NowPlayingAccessibleLabel}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </WrapPanel>
                         <TextBlock Text="{Binding NowPlayingText}"
                                    FontSize="{DynamicResource AppLargeFontSize}"
                                    FontWeight="Bold"
@@ -132,7 +155,18 @@
                                    TextWrapping="Wrap"
                                    Margin="0,4,0,0"
                                    AutomationProperties.Name="{Binding NowPlayingAccessibleLabel}"
-                                   AutomationProperties.LiveSetting="Polite"/>
+                                   AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSeparateArtistAndSong}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
 

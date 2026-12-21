@@ -26,14 +26,14 @@ public sealed class Version401Tests
     public void Version401_DefaultMenuIsOriginalSidebar_And_MetadataMatches()
     {
         var settings = new AppSettings();
-        Assert.Equal(MenuLayoutMode.LegacySidebar, settings.MenuLayoutMode);
+        Assert.Equal(MenuLayoutMode.ClassicMenu, settings.MenuLayoutMode);
 
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.3.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40001, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.0.3", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.0.4", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40004, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.0.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
     }
 
     [Fact]

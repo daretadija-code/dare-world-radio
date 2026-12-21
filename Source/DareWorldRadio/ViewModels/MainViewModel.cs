@@ -5915,6 +5915,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             NowPlayingArtist = parsed.Artist;
             NowPlayingSongTitle = parsed.Title;
+            OnPropertyChanged(nameof(HasSeparateArtistAndSong));
+            if (parsed.HasTrackInfo)
+            {
+                RecordTrackHistoryEntry(CurrentStation?.Name ?? string.Empty, parsed.Artist, parsed.Title);
+            }
             NowPlayingAccessibleLabel = parsed.HasTrackInfo
                 ? (!string.IsNullOrWhiteSpace(parsed.Artist)
                     ? $"{_loc["Player_Artist"]}: {parsed.Artist}, {_loc["Player_Song"]}: {parsed.Title}"
@@ -5935,7 +5940,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnPlayerElapsedChanged(object? sender, TimeSpan elapsed)
     {
-        RunOnUi(() => ElapsedTimeText = elapsed.ToString(@"hh\:mm\:ss"));
+        RunOnUi(() =>
+        {
+            ElapsedTimeText = elapsed.ToString(@"hh\:mm\:ss");
+            UpdateSessionPlaybackMetrics(elapsed);
+        });
     }
 
     private void OnPlayerVolumeChanged(object? sender, int vol)
@@ -5965,6 +5974,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         NowPlayingText = string.Empty;
         NowPlayingArtist = string.Empty;
         NowPlayingSongTitle = string.Empty;
+        OnPropertyChanged(nameof(HasSeparateArtistAndSong));
+        CurrentTrackDurationText = string.Empty;
         NowPlayingAccessibleLabel = string.Empty;
         RefreshPlayingIndicatorsInLists();
         NotifySystemMediaDisplay(_player.Status);

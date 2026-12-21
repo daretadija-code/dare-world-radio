@@ -69,7 +69,7 @@ public sealed class Version372Tests
 
         // 1. Verify manifest version & SHA-256
         using var mDoc = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        Assert.Equal("4.0.3", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.0.4", mDoc.RootElement.GetProperty("catalog_version").GetString());
         Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 63146);
         var expectedSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString();
         var actualSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(catalogGzPath))).ToLowerInvariant();
@@ -136,7 +136,7 @@ public sealed class Version372Tests
         var curated = JsonSerializer.Deserialize<CuratedCatalogDocument>(
             File.ReadAllText(curatedPath),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-        Assert.Equal("4.0.3", curated.CatalogVersion);
+        Assert.Equal("4.0.4", curated.CatalogVersion);
         Assert.Contains(curated.RemoveUuids, u => u == "dwr-rs-kula-medija");
         Assert.Contains(curated.RemoveUuids, u => u == "b70051c1-ed3b-4cdb-820a-226cb9ea965f");
         Assert.Contains(curated.ArchivedStations, a => a.StationUuid == "dwr-rs-kula-medija");
@@ -477,7 +477,7 @@ public sealed class Version372Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.0.3", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.0.4", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

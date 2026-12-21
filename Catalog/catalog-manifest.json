@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "catalog_version": "4.0.3",
+  "catalog_version": "4.0.4",
   "generated_at_utc": "2026-12-21T16:15:51Z",
   "station_count": 68555,
   "country_count": 239,
@@ -10,6 +10,6 @@
   "db_sha256": "af550a3c1e84a720b33bf3e4082130efcdde3ab3fd8fc5aa08f9bea58f374b17",
   "gzip_sha256": "41069dc2c214ff5cf84882dd32ea1c1790d1e82b669f425a57cbbb6423f3dd9e",
   "download_url": "https://github.com/daretadija-code/dare-world-radio/releases/latest/download/catalog.db.gz",
-  "app_version": "4.0.3",
-  "updated_at_utc": "2026-12-21T16:15:51Z"
+  "app_version": "4.0.4",
+  "updated_at_utc": "2026-12-21T18:27:00Z"
 }

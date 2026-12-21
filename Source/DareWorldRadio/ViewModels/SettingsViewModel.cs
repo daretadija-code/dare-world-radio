@@ -412,8 +412,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         MinimizeBehaviorOptions.Add(new OptionItem<MinimizeBehavior>(MinimizeBehavior.MinimizeToTray, _loc["Set_MinimizeTray"]));
 
         MenuLayoutOptions.Clear();
-        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.LegacySidebar, _loc["MenuLayout_Legacy"]));
         MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.ClassicMenu, _loc["MenuLayout_Classic"]));
+        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.LegacySidebar, _loc["MenuLayout_Legacy"]));
 
         AudioOutputDeviceOptions.Clear();
         foreach (var dev in _main.PlayerService.GetAvailableAudioOutputDevices())
@@ -983,7 +983,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.AutoFallbackStream = AutoFallbackStream;
             updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
             updated.MinimizeBehavior = SelectedMinimizeBehavior?.Value ?? MinimizeBehavior.MinimizeToTaskbar;
-            updated.MenuLayoutMode = MenuLayoutMode.LegacySidebar;
+            updated.MenuLayoutMode = SelectedMenuLayout?.Value ?? MenuLayoutMode.ClassicMenu;
+        updated.MenuLayout404Initialized = true;
             updated.SelectedAudioDeviceId = SelectedAudioOutputDevice?.DeviceId ?? string.Empty;
             updated.MonoOutputEnabled = MonoOutputEnabled;
             updated.VolumeBoost = SelectedVolumeBoost?.Value ?? VolumeBoostLevel.Off;
@@ -1712,6 +1713,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         sb.AppendLine();
         sb.AppendLine(_loc["Stats_AccuracyDisclaimer"]);
         CopyVersionTextToClipboard(sb.ToString());
+    }
+
+    [RelayCommand]
+    private void RestoreClassicMenu()
+    {
+        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == MenuLayoutMode.ClassicMenu) ?? SelectedMenuLayout;
+        _main.SwitchMenuLayoutMode(MenuLayoutMode.ClassicMenu);
+    }
+
+    [RelayCommand]
+    private void RestoreLegacyMenu()
+    {
+        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == MenuLayoutMode.LegacySidebar) ?? SelectedMenuLayout;
+        _main.SwitchMenuLayoutMode(MenuLayoutMode.LegacySidebar);
     }
 
     public void Cleanup()

@@ -104,7 +104,8 @@ public sealed class AppSettings
     public bool EnableVisualAnimations { get; set; } = true;
     public bool ShowSplashOnStartup { get; set; } = true;
     public bool CompactMode { get; set; } = false;
-    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.LegacySidebar;
+    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.ClassicMenu;
+    public bool MenuLayout404Initialized { get; set; } = false;
 
     // Accessibility
     public bool AnnouncePlaybackChanges { get; set; } = true;
@@ -230,6 +231,7 @@ public sealed class AppSettings
             ShowSplashOnStartup = ShowSplashOnStartup,
             CompactMode = CompactMode,
             MenuLayoutMode = MenuLayoutMode,
+            MenuLayout404Initialized = MenuLayout404Initialized,
             AnnouncePlaybackChanges = AnnouncePlaybackChanges,
             AnnounceSongChanges = AnnounceSongChanges,
             AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,
@@ -267,8 +269,17 @@ public sealed class AppSettings
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (RecordingBufferSeconds < 0 || RecordingBufferSeconds > 180) RecordingBufferSeconds = 30;
         if (string.IsNullOrWhiteSpace(ThemeId)) ThemeId = "midnight-broadcast";
-        // 4.0.2: Original Dare World Radio sidebar is the single main navigation menu
-        MenuLayoutMode = MenuLayoutMode.LegacySidebar;
+        // 4.0.4: Classic menu from v4.0.1 is default on fresh install and first upgrade to 4.0.4;
+        // subsequent user switches between ClassicMenu and LegacySidebar stay persisted across restarts.
+        if (!MenuLayout404Initialized)
+        {
+            MenuLayoutMode = MenuLayoutMode.ClassicMenu;
+            MenuLayout404Initialized = true;
+        }
+        else if (MenuLayoutMode is not (MenuLayoutMode.ClassicMenu or MenuLayoutMode.LegacySidebar))
+        {
+            MenuLayoutMode = MenuLayoutMode.ClassicMenu;
+        }
         SelectedAudioDeviceId ??= string.Empty;
         StationVolumes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         RecordingWishlistKeywords ??= [];

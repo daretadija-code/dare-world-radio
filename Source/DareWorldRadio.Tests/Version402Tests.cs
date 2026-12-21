@@ -27,16 +27,17 @@ public sealed class Version402Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.3.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal("v4.0.3", vDoc.RootElement.GetProperty("releaseTag").GetString());
-        Assert.Equal("windows", vDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.3", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.0.4", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("v4.0.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("both", vDoc.RootElement.GetProperty("releasePlatform").GetString());
+        Assert.Equal("4.0.4", LicenseContentProvider.AppVersion);
 
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"));
-        // Alternative top menu completely removed
-        Assert.DoesNotContain("x:Name=\"ClassicMenuBar\"", mainXaml);
-        // Header Equalizer button removed from main screen
+        // 4.0.4: Both ClassicMenuBar (default, from v4.0.1) AND SidebarBorder (new menu) exist side by side
+        Assert.Contains("x:Name=\"ClassicMenuBar\"", mainXaml);
+        Assert.Contains("x:Name=\"SidebarBorder\"", mainXaml);
+        // Header Equalizer button remains in dedicated Settings -> Equalizer tab
         Assert.DoesNotContain("x:Name=\"HeaderEqualizerButton\"", mainXaml);
         // Dedicated Minimize to System Tray + emphasized Exit buttons exist
         Assert.Contains("x:Name=\"SidebarMinimizeToTrayButton\"", mainXaml);
@@ -56,7 +57,7 @@ public sealed class Version402Tests
         Assert.Contains("x:Key=\"FullStationContextMenu\"", mainXaml);
 
         var settingsXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "SettingsWindow.xaml"));
-        Assert.DoesNotContain("x:Name=\"TabMenuLayout\"", settingsXaml);
+        Assert.Contains("x:Name=\"TabMenuLayout\"", settingsXaml);
         Assert.Contains("x:Name=\"TabEqualizer\"", settingsXaml);
         Assert.Contains("x:Name=\"ThemeGalleryListBox\"", settingsXaml);
         Assert.Contains("x:Name=\"SelectedThemeCounterTextBlock\"", settingsXaml);
@@ -96,10 +97,11 @@ public sealed class Version402Tests
         Assert.Equal("Ctrl+Shift+A", defaults[ShortcutActionNames.ToggleAutoVolume]);
         Assert.DoesNotContain("F6", defaults.Values, StringComparer.OrdinalIgnoreCase);
 
-        // Old user settings with conflicting F6 automatically migrate
+        // Old user settings with conflicting F6 automatically migrate; user's explicit menu choice stays preserved once 4.0.4 initialized
         var oldSettings = new AppSettings();
         oldSettings.Shortcuts[ShortcutActionNames.ToggleAutoVolume] = "F6";
-        oldSettings.MenuLayoutMode = MenuLayoutMode.ClassicMenu;
+        oldSettings.MenuLayout404Initialized = true;
+        oldSettings.MenuLayoutMode = MenuLayoutMode.LegacySidebar;
         oldSettings.EnsureValidDefaults();
         Assert.Equal("Ctrl+Shift+A", oldSettings.Shortcuts[ShortcutActionNames.ToggleAutoVolume]);
         Assert.Equal(MenuLayoutMode.LegacySidebar, oldSettings.MenuLayoutMode);

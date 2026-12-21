@@ -21,17 +21,34 @@ public sealed partial class MainViewModel
     [ObservableProperty] private VolumeBoostLevel _activeVolumeBoost = VolumeBoostLevel.Off;
     [ObservableProperty] private string _activeHomeCardPanel = string.Empty;
 
-    public bool IsLegacySidebarVisible => !IsCompactMode;
+    public bool IsClassicMenuMode => _settings.Current.MenuLayoutMode == MenuLayoutMode.ClassicMenu;
+    public bool IsLegacySidebarVisible => !IsCompactMode && !IsClassicMenuMode;
+    public bool HasSeparateArtistAndSong => !string.IsNullOrWhiteSpace(NowPlayingArtist) && !string.IsNullOrWhiteSpace(NowPlayingSongTitle);
     public bool IsHomeFilePanelVisible => ActiveHomeCardPanel == "File";
     public bool IsHomePlaybackPanelVisible => ActiveHomeCardPanel == "Playback";
     public bool IsHomeToolsPanelVisible => ActiveHomeCardPanel == "Tools";
     public bool IsHomeHelpPanelVisible => ActiveHomeCardPanel == "Help";
     public bool HasActiveHomeCardPanel => !string.IsNullOrEmpty(ActiveHomeCardPanel);
 
+    public sealed record TrackHistoryEntry(DateTime PlayedAtUtc, string StationName, string Artist, string SongTitle)
+    {
+        public string DisplayLine => !string.IsNullOrWhiteSpace(Artist)
+            ? $"[{PlayedAtUtc.ToLocalTime():HH:mm}] {Artist} — {SongTitle} ({StationName})"
+            : $"[{PlayedAtUtc.ToLocalTime():HH:mm}] {SongTitle} ({StationName})";
+    }
+
+    public System.Collections.ObjectModel.ObservableCollection<TrackHistoryEntry> TrackHistory { get; } = new();
+    private DateTime _currentTrackStartedUtc;
+    private double _sessionEstimatedBytes;
+
+    [ObservableProperty] private string _currentTrackDurationText = string.Empty;
+    [ObservableProperty] private string _sessionDataUsedText = string.Empty;
+
     public event EventHandler<bool>? AlwaysOnTopChangedRequested;
     public event EventHandler? MinimizeToTrayRequested;
     public event EventHandler? OpenLocalFileDialogRequested;
     public event EventHandler<string?>? OpenSettingsTabRequested;
+    public event EventHandler? OpenSourcesOverviewRequested;
     public event EventHandler? OpenUrlDirectRequested;
     public event EventHandler<RadioStation>? OpenStationPropertiesRequested;
     public event EventHandler? ImportStationsRequested;
@@ -65,6 +82,7 @@ public sealed partial class MainViewModel
         IsMonoOutputEnabled = s.MonoOutputEnabled;
         ActiveVolumeBoost = s.VolumeBoost;
 
+        OnPropertyChanged(nameof(IsClassicMenuMode));
         OnPropertyChanged(nameof(IsLegacySidebarVisible));
 
         _player.SetAudioOutputDevice(s.SelectedAudioDeviceId);
@@ -585,6 +603,125 @@ public sealed partial class MainViewModel
     public void NavigateToSectionCommand(NavigationSection section)
     {
         NavigateToSection(section);
+    }
+
+    [RelayCommand]
+    public void RestoreLegacySidebarMenu()
+    {
+        SwitchMenuLayoutMode(MenuLayoutMode.LegacySidebar);
+    }
+
+    [RelayCommand]
+    public void RestoreClassicTopMenu()
+    {
+        SwitchMenuLayoutMode(MenuLayoutMode.ClassicMenu);
+    }
+
+    public void SwitchMenuLayoutMode(MenuLayoutMode mode)
+    {
+        _settings.Current.MenuLayoutMode = mode;
+        _settings.Current.MenuLayout404Initialized = true;
+        _settings.Save(_settings.Current);
+        OnPropertyChanged(nameof(IsClassicMenuMode));
+        OnPropertyChanged(nameof(IsLegacySidebarVisible));
+        var msg = mode == MenuLayoutMode.ClassicMenu ? _loc["MenuLayout_Classic"] : _loc["MenuLayout_Legacy"];
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void OpenSourcesOverview()
+    {
+        OpenSourcesOverviewRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void OpenStationLog()
+    {
+        try
+        {
+            var logFile = _log.CurrentLogFilePath;
+            if (File.Exists(logFile))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = logFile,
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                OpenDataFolder();
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not open station log.", ex);
+            ShowNotification(ex.Message, isError: true);
+        }
+    }
+
+    [RelayCommand]
+    public void ExportTrackHistory()
+    {
+        try
+        {
+            var dir = Path.Combine(new AppPaths().DataDirectory, "Exports");
+            Directory.CreateDirectory(dir);
+            var outPath = Path.Combine(dir, $"track_history_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+            var lines = new List<string> { "PlayedAtUtc,Station,Artist,Song" };
+            foreach (var item in TrackHistory)
+            {
+                string Esc(string s) => "\"" + (s ?? string.Empty).Replace("\"", "\"\"") + "\"";
+                lines.Add($"{Esc(item.PlayedAtUtc.ToString("O"))},{Esc(item.StationName)},{Esc(item.Artist)},{Esc(item.SongTitle)}");
+            }
+            File.WriteAllLines(outPath, lines, System.Text.Encoding.UTF8);
+            var msg = $"Istorija pesama izvezena: {Path.GetFileName(outPath)} ({TrackHistory.Count})";
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not export track history.", ex);
+            ShowNotification(ex.Message, isError: true);
+        }
+    }
+
+    private void RecordTrackHistoryEntry(string stationName, string artist, string songTitle)
+    {
+        if (string.IsNullOrWhiteSpace(songTitle) && string.IsNullOrWhiteSpace(artist)) return;
+        _currentTrackStartedUtc = DateTime.UtcNow;
+        var last = TrackHistory.FirstOrDefault();
+        if (last is not null &&
+            string.Equals(last.Artist, artist, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(last.SongTitle, songTitle, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(last.StationName, stationName, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        TrackHistory.Insert(0, new TrackHistoryEntry(DateTime.UtcNow, stationName, artist, songTitle));
+        while (TrackHistory.Count > 500) TrackHistory.RemoveAt(TrackHistory.Count - 1);
+    }
+
+    private void UpdateSessionPlaybackMetrics(TimeSpan elapsed)
+    {
+        if (IsPlaying && CurrentStation is not null)
+        {
+            var kbps = CurrentStation.Bitrate > 0 ? CurrentStation.Bitrate : 128;
+            _sessionEstimatedBytes += (kbps * 1000.0) / 8.0;
+            SessionDataUsedText = $"{_sessionEstimatedBytes / (1024.0 * 1024.0):0.0} MB";
+            if (_currentTrackStartedUtc != default && !string.IsNullOrWhiteSpace(NowPlayingText))
+            {
+                var trackElapsed = DateTime.UtcNow - _currentTrackStartedUtc;
+                CurrentTrackDurationText = trackElapsed.TotalHours >= 1
+                    ? trackElapsed.ToString(@"hh\:mm\:ss")
+                    : trackElapsed.ToString(@"mm\:ss");
+            }
+            else
+            {
+                CurrentTrackDurationText = string.Empty;
+            }
+        }
     }
 
     private void OnPlayerNowPlayingForAutomation(object? sender, string newTrackTitle)
