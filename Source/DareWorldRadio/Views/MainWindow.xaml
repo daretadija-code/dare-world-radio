@@ -11,8 +11,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
+        xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 3.8.8"
+        Title="Dare World Radio 4.0.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -26,9 +27,99 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
+
+        <!-- 4.0.0 NEW CLASSIC TAPINRADIO-STYLE TOP MENU BAR (Switchable with Legacy Sidebar in Settings -> Menu Layout) -->
+        <Menu x:Name="ClassicMenuBar"
+              Grid.Row="0"
+              Visibility="{Binding IsClassicMenuMode, Converter={StaticResource BoolToVis}}"
+              Background="{DynamicResource SidebarBackgroundBrush}"
+              Foreground="{DynamicResource PrimaryTextBrush}"
+              BorderBrush="{DynamicResource BorderBrushColor}"
+              BorderThickness="0,0,0,1"
+              Padding="6,3"
+              AutomationProperties.Name="{Binding Loc[MenuLayout_Classic]}">
+            <MenuItem Header="{Binding Loc[Menu_File]}">
+                <MenuItem Header="{Binding Loc[Menu_PasteAndPlay]}" InputGestureText="Ctrl+Alt+V" Command="{Binding PasteAndPlayUrlFromClipboardCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_OpenLocalFiles]}" InputGestureText="Ctrl+Shift+O" Command="{Binding RequestOpenLocalFilesCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Nav_Recordings]}" InputGestureText="Ctrl+E" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Recordings}"/>
+                <MenuItem Header="{Binding Loc[Menu_MinimizeToTray]}" InputGestureText="Ctrl+B" Command="{Binding RequestMinimizeToTrayCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Tray_Exit]}" InputGestureText="Ctrl+X" Command="{Binding ExitApplicationCommand}"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Playback]}">
+                <MenuItem Header="{Binding Loc[Btn_PlayPause]}" InputGestureText="F2" Command="{Binding PlayPauseCommand}"/>
+                <MenuItem Header="{Binding Loc[Btn_Stop]}" InputGestureText="Ctrl+S" Command="{Binding StopPlaybackCommand}"/>
+                <MenuItem Header="{Binding Loc[Btn_Mute]}" InputGestureText="F7" Command="{Binding ToggleMuteCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Shortcut_VolumeUp]}" InputGestureText="F9" Command="{Binding VolumeUpCommand}"/>
+                <MenuItem Header="{Binding Loc[Shortcut_VolumeDown]}" InputGestureText="F8" Command="{Binding VolumeDownCommand}"/>
+                <MenuItem Header="{Binding Loc[Shortcut_ToggleAutoVolume]}" InputGestureText="F6" Command="{Binding ToggleAutoVolumeCommand}"/>
+                <MenuItem Header="{Binding Loc[Shortcut_ToggleMonoOutput]}" InputGestureText="Ctrl+Shift+M" Command="{Binding ToggleMonoOutputCommand}"/>
+                <MenuItem Header="{Binding Loc[Shortcut_CycleVolumeBoost]}" InputGestureText="Ctrl+Shift+B" Command="{Binding CycleVolumeBoostCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Btn_RandomStation]}" InputGestureText="Ctrl+L" Command="{Binding PlayRandomStationCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_EqualizerInSettings]}" Command="{Binding OpenEqualizerCommand}"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Stations]}">
+                <MenuItem Header="{Binding Loc[Nav_Home]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Home}"/>
+                <MenuItem Header="{Binding Loc[Nav_AllStations]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.AllStations}"/>
+                <MenuItem Header="{Binding Loc[Nav_Countries]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Countries}"/>
+                <MenuItem Header="{Binding Loc[Nav_Continents]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Continents}"/>
+                <MenuItem Header="{Binding Loc[Nav_RadioNetworks]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.RadioNetworks}"/>
+                <MenuItem Header="{Binding Loc[Nav_Categories]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Categories}"/>
+                <MenuItem Header="{Binding Loc[Nav_Popular]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Popular}"/>
+                <MenuItem Header="{Binding Loc[Nav_History]}" InputGestureText="Ctrl+H" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.History}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Shortcut_RefreshDatabase]}" InputGestureText="Ctrl+R" Command="{Binding RefreshDatabaseCommand}"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Favorites]}">
+                <MenuItem Header="{Binding Loc[Shortcut_QuickAddFavorite]}" InputGestureText="Shift+F5" Command="{Binding QuickAddFavoriteCommand}"/>
+                <MenuItem Header="{Binding Loc[Nav_Favorites]}" InputGestureText="Ctrl+O" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Favorites}"/>
+                <MenuItem Header="{Binding Loc[Nav_MyStations]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.MyStations}"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Recording]}">
+                <MenuItem Header="{Binding Loc[Rec_Menu_StartStop]}" InputGestureText="F3" Command="{Binding ToggleRecordingCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_RecordSingleSong]}" InputGestureText="F4" Command="{Binding RecordSingleSongCommand}"/>
+                <MenuItem Header="{Binding Loc[Rec_Btn_Pause]}" Command="{Binding TogglePauseRecordingCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Shortcut_OpenScheduledRecordings]}" InputGestureText="Ctrl+Shift+Q" Command="{Binding OpenScheduledRecordingCommand}"/>
+                <MenuItem Header="{Binding Loc[Nav_Recordings]}" InputGestureText="Ctrl+E" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Recordings}"/>
+                <MenuItem Header="{Binding Loc[Menu_GenerateM3u]}" Command="{Binding GeneratePlaylistFromRecordingsCommand}"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_Recording]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabRecording"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_View]}">
+                <MenuItem Header="{Binding CompactModeButtonText}" InputGestureText="F12" Command="{Binding ToggleCompactModeCommand}"/>
+                <MenuItem Header="{Binding Loc[MenuLayout_RestoreLegacy]}" Command="{Binding RestoreLegacySidebarMenuCommand}"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_MenuLayout]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabMenuLayout"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Tools]}">
+                <MenuItem Header="{Binding Loc[Voice_Btn_Main]}" InputGestureText="Ctrl+Shift+V" Command="{Binding ToggleVoicePanelCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_AnnounceNowPlaying]}" InputGestureText="F11" Command="{Binding AnnounceNowPlayingDetailsCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_AnnounceStreamInfo]}" InputGestureText="Shift+F11" Command="{Binding AnnounceStreamAndRecordingDetailsCommand}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_Shortcuts]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabShortcuts"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Settings]}">
+                <MenuItem Header="{Binding Loc[Settings_Title]}" InputGestureText="Ctrl+Shift+P" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabGeneral"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_MenuLayout]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabMenuLayout"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_Playback]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabPlayback"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_Recording]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabRecording"/>
+            </MenuItem>
+            <MenuItem Header="{Binding Loc[Menu_Help]}">
+                <MenuItem Header="{Binding Loc[Nav_WhatsNew]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.WhatsNew}"/>
+                <MenuItem Header="{Binding Loc[Nav_Community]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Community}"/>
+                <MenuItem Header="{Binding Loc[Shortcut_CheckUpdates]}" InputGestureText="Ctrl+U" Command="{Binding CheckForUpdatesManualCommand}"/>
+                <MenuItem Header="{Binding Loc[Nav_Support]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Support}"/>
+                <Separator/>
+                <MenuItem Header="{Binding Loc[Nav_About]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.About}"/>
+                <MenuItem Header="{Binding Loc[Nav_License]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.License}"/>
+            </MenuItem>
+        </Menu>
 
         <!-- Invisible UIA Live Regions for NVDA and JAWS announcements (NO static AutomationProperties.Name so UIA reads TextBlock.Text directly, never 'Status obaveštenja') -->
         <TextBlock x:Name="LivePoliteText"
@@ -39,17 +130,17 @@
                    AutomationProperties.LiveSetting="Assertive"/>
 
         <!-- Main Workspace: Left Sidebar + Right Content -->
-        <Grid Grid.Row="0">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- LEFT SIDEBAR NAVIGATION (Hidden cleanly in Compact Mode) -->
+            <!-- LEFT SIDEBAR NAVIGATION (Original Dare World Radio menu preserved 100%; visible in Legacy Sidebar mode) -->
             <Border x:Name="SidebarBorder"
                     Grid.Column="0"
                     Width="245"
-                    Visibility="{Binding IsCompactMode, Converter={StaticResource InvBoolToVis}}"
+                    Visibility="{Binding IsLegacySidebarVisible, Converter={StaticResource BoolToVis}}"
                     Background="{DynamicResource SidebarBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderBrushColor}"
                     BorderThickness="0,0,1,0">
@@ -223,6 +314,7 @@
                             <Button x:Name="HeaderEqualizerButton"
                                     Content="{Binding Loc[Eq_Btn_Open]}"
                                     Command="{Binding OpenEqualizerCommand}"
+                                    Visibility="{Binding IsHeaderEqualizerVisible, Converter={StaticResource BoolToVis}}"
                                     Margin="0,0,6,2"
                                     AutomationProperties.Name="{Binding Loc[Eq_Btn_Open]}"/>
                             <Button x:Name="HeaderRecordButton"
@@ -2067,7 +2159,7 @@
         </Grid>
 
         <!-- ==================== BOTTOM PERSISTENT PLAYER BAR ==================== -->
-        <Border Grid.Row="1"
+        <Border Grid.Row="2"
                 Background="{DynamicResource PlayerBarBackgroundBrush}"
                 BorderBrush="{DynamicResource PlayerBarAccentBorderBrush}"
                 BorderThickness="0,2,0,0"

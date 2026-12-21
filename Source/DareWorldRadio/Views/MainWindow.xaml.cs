@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         });
 
         RestoreWindowBounds();
-        StateChanged += Window_StateChanged;
+        StateChanged += Window_StateChanged_Version400;
         if (_startMinimized)
         {
             _pendingInitialFocusOnRestore = true;
@@ -130,6 +130,20 @@ public partial class MainWindow : Window
         _vm.MediaDisplayChanged += (station, artist, song, status) =>
             _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
 
+        // 4.0.0 Window & Menu integrations
+        Topmost = _vm.SettingsService.Current.AlwaysOnTop;
+        _vm.AlwaysOnTopChangedRequested += (_, topmost) => Dispatcher.BeginInvoke(() => Topmost = topmost);
+        _vm.MinimizeToTrayRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            Hide();
+            _tray.UpdateTooltip(_vm.CurrentStation is not null
+                ? $"Dare World Radio — {_vm.CurrentStation.Name}"
+                : "Dare World Radio");
+        });
+        _vm.OpenLocalFileDialogRequested += (_, _) => Dispatcher.BeginInvoke(OpenLocalAudioFilePicker);
+        _vm.OpenSettingsTabRequested += (_, tabName) => Dispatcher.BeginInvoke(() => OpenSettingsWindowWithTab(tabName));
+        StateChanged += Window_StateChanged_Minimize400;
+
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
         _tray.StopRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.StopPlaybackAsync());
@@ -208,7 +222,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Window_StateChanged(object? sender, EventArgs e)
+    private void Window_StateChanged_Version400(object? sender, EventArgs e)
     {
         if (WindowState == WindowState.Minimized) return;
 
@@ -279,6 +293,30 @@ public partial class MainWindow : Window
                 : "Dare World Radio");
             return;
         }
+        if (!_forceClose && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.AskEveryTime)
+        {
+            var answer = System.Windows.MessageBox.Show(
+                this,
+                _vm.Loc["Set_CloseAskPrompt"],
+                _vm.Loc["App_Title"],
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (answer == MessageBoxResult.Cancel)
+            {
+                e.Cancel = true;
+                return;
+            }
+            if (answer == MessageBoxResult.No)
+            {
+                e.Cancel = true;
+                Hide();
+                _tray.UpdateTooltip(_vm.CurrentStation is not null
+                    ? $"Dare World Radio — {_vm.CurrentStation.Name}"
+                    : "Dare World Radio");
+                return;
+            }
+        }
 
         // Safely stop voice recognition and finalize any active recording before closing the application
         _mediaControls.Dispose();
@@ -289,6 +327,44 @@ public partial class MainWindow : Window
     public void RestoreAndActivate()
     {
         RestoreFromTray();
+    }
+
+    private void Window_StateChanged_Minimize400(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized &&
+            _vm.SettingsService.Current.MinimizeBehavior == MinimizeBehavior.MinimizeToTray)
+        {
+            Hide();
+            _tray.UpdateTooltip(_vm.CurrentStation is not null
+                ? $"Dare World Radio — {_vm.CurrentStation.Name}"
+                : "Dare World Radio");
+        }
+    }
+
+    private void OpenLocalAudioFilePicker()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = _vm.Loc["Menu_OpenLocalFiles"],
+            Filter = "Audio Files|*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.flac;*.wav;*.wma|All Files|*.*"
+        };
+        if (dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName))
+        {
+            _ = _vm.PlayerService.PlayLocalFileAsync(dlg.FileName, System.IO.Path.GetFileNameWithoutExtension(dlg.FileName));
+        }
+    }
+
+    private void OpenSettingsWindowWithTab(string? tabName)
+    {
+        var dlg = new SettingsWindow(_vm)
+        {
+            Owner = this
+        };
+        if (!string.IsNullOrWhiteSpace(tabName) && dlg.FindName(tabName) is System.Windows.Controls.TabItem targetTab)
+        {
+            targetTab.IsSelected = true;
+        }
+        dlg.ShowDialog();
     }
 
     private void RestoreFromTray()
@@ -568,6 +644,97 @@ public partial class MainWindow : Window
         else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.PreviousStation)))
         {
             _ = _vm.PlayPreviousStationAsync();
+            e.Handled = true;
+        }
+        // 4.0.0 TapinRadio-aligned shortcuts
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.QuickPlayStop)))
+        {
+            _ = _vm.PlayPauseAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.QuickRecord)))
+        {
+            _ = _vm.ToggleRecordingAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.RecordSingleSong)))
+        {
+            _ = _vm.RecordSingleSongAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.QuickAddFavorite)))
+        {
+            _ = _vm.QuickAddFavoriteAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.ToggleAutoVolume)))
+        {
+            _vm.ToggleAutoVolume();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.AnnounceNowPlaying)))
+        {
+            _vm.AnnounceNowPlayingDetails();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.AnnounceStreamInfo)))
+        {
+            _vm.AnnounceStreamAndRecordingDetails();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.ToggleCompactWindow)))
+        {
+            _vm.ToggleCompactModeCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.OpenPreferences)))
+        {
+            OpenSettingsWindowWithTab("TabGeneral");
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.OpenScheduledRecordings)))
+        {
+            _vm.OpenScheduledRecordingCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.MinimizeToTray)))
+        {
+            _vm.RequestMinimizeToTray();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.PasteAndPlayUrl)))
+        {
+            _ = _vm.PasteAndPlayUrlFromClipboardAsync();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.OpenLocalFiles)))
+        {
+            OpenLocalAudioFilePicker();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.ToggleMonoOutput)))
+        {
+            _vm.ToggleMonoOutput();
+            e.Handled = true;
+        }
+        else if (ShortcutParser.Matches(e, shortcuts.GetValueOrDefault(ShortcutActionNames.CycleVolumeBoost)))
+        {
+            _vm.CycleVolumeBoost();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F7 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _vm.ToggleMute();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F8 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _vm.VolumeDown();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F9 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _vm.VolumeUp();
             e.Handled = true;
         }
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && !e.IsRepeat &&

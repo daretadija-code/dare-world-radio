@@ -321,6 +321,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnIsCompactModeChanged(bool value)
     {
         OnPropertyChanged(nameof(CompactModeButtonText));
+        OnPropertyChanged(nameof(IsLegacySidebarVisible));
     }
     [ObservableProperty] private bool _saveListeningHistory = true;
 
@@ -501,6 +502,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _onlyWorkingStations = _settings.Current.OnlyWorkingStations;
         _isCompactMode = _settings.Current.CompactMode;
         _enableVisualAnimations = _settings.Current.EnableVisualAnimations;
+        InitializeVersion400State();
         _currentStationName = _loc["Player_NoStation"];
         _playbackStatusText = _loc["Status_Stopped"];
         _recordingStatusText = _loc["Rec_Status_Idle"];
@@ -4970,6 +4972,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsCompactMode = s.CompactMode;
         OnPropertyChanged(nameof(CompactModeButtonText));
         OnPropertyChanged(nameof(IsAudioEqualizerActive));
+        ApplyVersion400Settings(s);
         _player.ApplyVolumeNormalizationSetting(s.VolumeNormalizationEnabled);
         StartAutoRefreshTimer();
         RefreshRecordings();

@@ -4,6 +4,17 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [4.0.0] - 2026-12-21
+
+### Dodato / Added
+- **Novi klasični meni na vrhu** (`Fajl`, `Reprodukcija`, `Stanice`, `Omiljene`, `Snimanje`, `Prikaz`, `Alati`, `Podešavanja`, `Pomoć`) uz 100% očuvan originalni bočni meni i novu karticu **Podešavanja → Izgled i organizacija menija** (sa opcijom „Vrati stari meni“).
+- **Ekvilajzer** organizovan u **Podešavanja → Reprodukcija → Ekvilajzer**.
+- **Napredno snimanje:** snimanje pojedinačne pesme (`F4`), automatsko snimanje po ključnim rečima (**Wishlist**), lista izuzetaka (**Exclude**), poseban folder po radio-stanici, automatsko generisanje M3U plejliste, bafer za snimanje unapred (0–180s), ponavljajuća zakazivanja (`Daily`/`Weekly`/`Monthly`) i bezbedne završne akcije (`Stop`, `Exit`, `Sleep`, `Shutdown` uz obaveznu potvrdu korisnika).
+- **Napredni zvuk i upravljanje prozorom:** izbor izlaznog audio uređaja, Mono izlaz, Volume Booster (+15%/+30%/+50%), pamćenje jačine zvuka po stanici, opcije minimizovanja (Taskbar / System Tray) i dugmeta X (`Exit` / `Tray` / `Pitaj svaki put`).
+- **Kompletne prečice na tastaturi (Windows + Android fizička tastatura):** `F2`–`F12`, `Shift+F5`, `Shift+F11`, `Ctrl+Shift+P/Q/M/B/O`, `Ctrl+Alt+V`, `Ctrl+B` i direktne najave trenutne pesme/strima za NVDA, JAWS i TalkBack.
+
+---
+
 ## [3.8.8] - 2026-12-21
 
 ### Dodato / Added

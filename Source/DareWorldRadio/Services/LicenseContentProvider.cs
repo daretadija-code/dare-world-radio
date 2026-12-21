@@ -16,7 +16,7 @@ namespace DareWorldRadio.Services;
 /// </summary>
 public static class LicenseContentProvider
 {
-    public const string AppVersion = "3.8.8";
+    public const string AppVersion = "4.0.0";
     public const string ReleaseDateIso = "2026-12-20";
     public const string AuthorEmail = "dare.tadija@gmail.com";
     public const string AuthorTelegramUrl = "https://t.me/Dare988";

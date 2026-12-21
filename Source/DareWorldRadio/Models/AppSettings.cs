@@ -25,6 +25,22 @@ public sealed class ShortcutActionNames
     public const string ToggleVoiceCommands = "ToggleVoiceCommands";
     public const string NextStation = "NextStation";
     public const string PreviousStation = "PreviousStation";
+    // 4.0.0 TapinRadio-aligned shortcuts
+    public const string QuickPlayStop = "QuickPlayStop";
+    public const string QuickRecord = "QuickRecord";
+    public const string RecordSingleSong = "RecordSingleSong";
+    public const string QuickAddFavorite = "QuickAddFavorite";
+    public const string ToggleAutoVolume = "ToggleAutoVolume";
+    public const string AnnounceNowPlaying = "AnnounceNowPlaying";
+    public const string AnnounceStreamInfo = "AnnounceStreamInfo";
+    public const string ToggleCompactWindow = "ToggleCompactWindow";
+    public const string OpenPreferences = "OpenPreferences";
+    public const string OpenScheduledRecordings = "OpenScheduledRecordings";
+    public const string MinimizeToTray = "MinimizeToTray";
+    public const string PasteAndPlayUrl = "PasteAndPlayUrl";
+    public const string OpenLocalFiles = "OpenLocalFiles";
+    public const string ToggleMonoOutput = "ToggleMonoOutput";
+    public const string CycleVolumeBoost = "CycleVolumeBoost";
 }
 
 public sealed class AppSettings
@@ -56,9 +72,20 @@ public sealed class AppSettings
     public bool AutoFallbackStream { get; set; } = true;
     public bool VolumeNormalizationEnabled { get; set; } = false;
     public CloseBehavior CloseBehavior { get; set; } = CloseBehavior.ExitApplication;
+    public MinimizeBehavior MinimizeBehavior { get; set; } = MinimizeBehavior.MinimizeToTaskbar;
     public bool ShowSongMetadata { get; set; } = true;
     public FavoriteSortMode FavoriteSortMode { get; set; } = FavoriteSortMode.AddedNewestFirst;
     public EqualizerSettings Equalizer { get; set; } = new();
+    // 4.0.0 Playback & Audio enhancements
+    public string SelectedAudioDeviceId { get; set; } = string.Empty;
+    public bool MonoOutputEnabled { get; set; } = false;
+    public VolumeBoostLevel VolumeBoost { get; set; } = VolumeBoostLevel.Off;
+    public bool FadeOnPlayStopEnabled { get; set; } = false;
+    public bool PerStationVolumeEnabled { get; set; } = false;
+    public Dictionary<string, int> StationVolumes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool AlwaysOnTop { get; set; } = false;
+    public bool MuteOnLeftTrayClick { get; set; } = false;
+    public TimerEndAction SleepTimerEndAction { get; set; } = TimerEndAction.StopPlayback;
 
     // Database
     public bool AutoRefreshDatabase { get; set; } = true;
@@ -76,6 +103,7 @@ public sealed class AppSettings
     public bool EnableVisualAnimations { get; set; } = true;
     public bool ShowSplashOnStartup { get; set; } = true;
     public bool CompactMode { get; set; } = false;
+    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.ClassicMenu;
 
     // Accessibility
     public bool AnnouncePlaybackChanges { get; set; } = true;
@@ -92,6 +120,15 @@ public sealed class AppSettings
     public RecordingMode RecordingMode { get; set; } = RecordingMode.SingleFile;
     public int RecordingBitrateKbps { get; set; } = 192;
     public int RecordingSegmentMinutes { get; set; } = 0;
+    // 4.0.0 Recording enhancements (Wishlist, Exclude, Folder per Station, Auto-M3U, Pre-Record Buffer)
+    public bool OrganizeRecordingsByStationFolder { get; set; } = true;
+    public bool AutoCreateRecordingPlaylist { get; set; } = true;
+    public bool OverwriteSameRecordingFile { get; set; } = false;
+    public int RecordingBufferSeconds { get; set; } = 30;
+    public bool RecordingWishlistEnabled { get; set; } = false;
+    public List<string> RecordingWishlistKeywords { get; set; } = [];
+    public List<string> RecordingExcludeKeywords { get; set; } = ["Reklame", "Commercial", "Jingle", "Promo"];
+    public TimerEndAction ScheduledRecordingEndAction { get; set; } = TimerEndAction.StopRecording;
 
     // Updates
     public bool CheckUpdatesOnStartup { get; set; } = true;
@@ -119,7 +156,23 @@ public sealed class AppSettings
         [ShortcutActionNames.CheckUpdates] = "Ctrl+U",
         [ShortcutActionNames.ToggleVoiceCommands] = "Ctrl+Shift+V",
         [ShortcutActionNames.NextStation] = "Ctrl+Right",
-        [ShortcutActionNames.PreviousStation] = "Ctrl+Left"
+        [ShortcutActionNames.PreviousStation] = "Ctrl+Left",
+        // 4.0.0 TapinRadio-aligned shortcuts
+        [ShortcutActionNames.QuickPlayStop] = "F2",
+        [ShortcutActionNames.QuickRecord] = "F3",
+        [ShortcutActionNames.RecordSingleSong] = "F4",
+        [ShortcutActionNames.QuickAddFavorite] = "Shift+F5",
+        [ShortcutActionNames.ToggleAutoVolume] = "F6",
+        [ShortcutActionNames.AnnounceNowPlaying] = "F11",
+        [ShortcutActionNames.AnnounceStreamInfo] = "Shift+F11",
+        [ShortcutActionNames.ToggleCompactWindow] = "F12",
+        [ShortcutActionNames.OpenPreferences] = "Ctrl+Shift+P",
+        [ShortcutActionNames.OpenScheduledRecordings] = "Ctrl+Shift+Q",
+        [ShortcutActionNames.MinimizeToTray] = "Ctrl+B",
+        [ShortcutActionNames.PasteAndPlayUrl] = "Ctrl+Alt+V",
+        [ShortcutActionNames.OpenLocalFiles] = "Ctrl+Shift+O",
+        [ShortcutActionNames.ToggleMonoOutput] = "Ctrl+Shift+M",
+        [ShortcutActionNames.CycleVolumeBoost] = "Ctrl+Shift+B"
     };
 
     public AppSettings Clone()
@@ -150,9 +203,19 @@ public sealed class AppSettings
             AutoFallbackStream = AutoFallbackStream,
             VolumeNormalizationEnabled = VolumeNormalizationEnabled,
             CloseBehavior = CloseBehavior,
+            MinimizeBehavior = MinimizeBehavior,
             ShowSongMetadata = ShowSongMetadata,
             FavoriteSortMode = FavoriteSortMode,
             Equalizer = Equalizer?.Clone() ?? new EqualizerSettings(),
+            SelectedAudioDeviceId = SelectedAudioDeviceId,
+            MonoOutputEnabled = MonoOutputEnabled,
+            VolumeBoost = VolumeBoost,
+            FadeOnPlayStopEnabled = FadeOnPlayStopEnabled,
+            PerStationVolumeEnabled = PerStationVolumeEnabled,
+            StationVolumes = new Dictionary<string, int>(StationVolumes ?? new(), StringComparer.OrdinalIgnoreCase),
+            AlwaysOnTop = AlwaysOnTop,
+            MuteOnLeftTrayClick = MuteOnLeftTrayClick,
+            SleepTimerEndAction = SleepTimerEndAction,
             AutoRefreshDatabase = AutoRefreshDatabase,
             RefreshInterval = RefreshInterval,
             LastDatabaseRefreshUtc = LastDatabaseRefreshUtc,
@@ -164,6 +227,7 @@ public sealed class AppSettings
             EnableVisualAnimations = EnableVisualAnimations,
             ShowSplashOnStartup = ShowSplashOnStartup,
             CompactMode = CompactMode,
+            MenuLayoutMode = MenuLayoutMode,
             AnnouncePlaybackChanges = AnnouncePlaybackChanges,
             AnnounceSongChanges = AnnounceSongChanges,
             AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,
@@ -174,6 +238,14 @@ public sealed class AppSettings
             RecordingMode = RecordingMode,
             RecordingBitrateKbps = RecordingBitrateKbps,
             RecordingSegmentMinutes = RecordingSegmentMinutes,
+            OrganizeRecordingsByStationFolder = OrganizeRecordingsByStationFolder,
+            AutoCreateRecordingPlaylist = AutoCreateRecordingPlaylist,
+            OverwriteSameRecordingFile = OverwriteSameRecordingFile,
+            RecordingBufferSeconds = RecordingBufferSeconds,
+            RecordingWishlistEnabled = RecordingWishlistEnabled,
+            RecordingWishlistKeywords = [.. (RecordingWishlistKeywords ?? [])],
+            RecordingExcludeKeywords = [.. (RecordingExcludeKeywords ?? [])],
+            ScheduledRecordingEndAction = ScheduledRecordingEndAction,
             CheckUpdatesOnStartup = CheckUpdatesOnStartup,
             ReportRelayUrl = ReportRelayUrl,
             SyncServerUrl = SyncServerUrl
@@ -191,6 +263,11 @@ public sealed class AppSettings
         if (RecordingBitrateKbps is not (64 or 128 or 192 or 320)) RecordingBitrateKbps = 128;
         if (RecordingSegmentMinutes is not (0 or 30 or 60 or 120)) RecordingSegmentMinutes = 0;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
+        if (RecordingBufferSeconds < 0 || RecordingBufferSeconds > 180) RecordingBufferSeconds = 30;
+        SelectedAudioDeviceId ??= string.Empty;
+        StationVolumes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        RecordingWishlistKeywords ??= [];
+        RecordingExcludeKeywords ??= ["Reklame", "Commercial", "Jingle", "Promo"];
         Equalizer ??= new EqualizerSettings();
         Equalizer.EnsureValidDefaults();
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();

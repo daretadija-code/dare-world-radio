@@ -29,14 +29,34 @@ public sealed class ScheduledRecordingJob
     public DateTime EndLocal { get; set; }
     public RecordingFormat Format { get; set; } = RecordingFormat.Mp3;
     public int BitrateKbps { get; set; } = 128;
+    public ScheduleRecurrence Recurrence { get; set; } = ScheduleRecurrence.OneTime;
+    public bool MuteDuringRecording { get; set; } = false;
+    public TimerEndAction EndAction { get; set; } = TimerEndAction.StopRecording;
     public bool Enabled { get; set; } = true;
     public ScheduledRecordingStatus Status { get; set; } = ScheduledRecordingStatus.Pending;
     public string OutputFilePath { get; set; } = string.Empty;
     public string ErrorMessage { get; set; } = string.Empty;
 
     public string TimeWindowDisplay => $"{StartLocal:dd.MM.yyyy. HH:mm} – {EndLocal:HH:mm}";
-    public string AccessibleLabel => $"{StationName}, {TimeWindowDisplay}, {Format} {BitrateKbps} kbps, {Status}";
+    public string AccessibleLabel => $"{StationName}, {TimeWindowDisplay}, {Recurrence}, {Format} {BitrateKbps} kbps, {Status}";
     public override string ToString() => AccessibleLabel;
+
+    public bool TryAdvanceRecurrence()
+    {
+        if (Recurrence == ScheduleRecurrence.OneTime) return false;
+        var duration = EndLocal - StartLocal;
+        StartLocal = Recurrence switch
+        {
+            ScheduleRecurrence.Daily => StartLocal.AddDays(1),
+            ScheduleRecurrence.Weekly => StartLocal.AddDays(7),
+            ScheduleRecurrence.Monthly => StartLocal.AddMonths(1),
+            _ => StartLocal
+        };
+        EndLocal = StartLocal + duration;
+        Status = ScheduledRecordingStatus.Pending;
+        ErrorMessage = string.Empty;
+        return true;
+    }
 }
 
 /// <summary>
@@ -63,6 +83,7 @@ public sealed class ScheduledRecordingService : IDisposable
 
     public event EventHandler? SchedulesChanged;
     public event EventHandler<string>? StatusNotification;
+    public event EventHandler<TimerEndAction>? EndActionRequested;
 
     public ScheduledRecordingService(AppPaths paths, RecordingService recorder, LogService log)
     {
@@ -92,7 +113,10 @@ public sealed class ScheduledRecordingService : IDisposable
         DateTime startLocal,
         DateTime endLocal,
         RecordingFormat format,
-        int bitrateKbps)
+        int bitrateKbps,
+        ScheduleRecurrence recurrence = ScheduleRecurrence.OneTime,
+        bool muteDuringRecording = false,
+        TimerEndAction endAction = TimerEndAction.StopRecording)
     {
         if (station is null) throw new ArgumentNullException(nameof(station));
         if (endLocal <= startLocal) throw new ArgumentException("End time must be after start time.", nameof(endLocal));
@@ -108,6 +132,9 @@ public sealed class ScheduledRecordingService : IDisposable
             EndLocal = endLocal,
             Format = format,
             BitrateKbps = bitrateKbps,
+            Recurrence = recurrence,
+            MuteDuringRecording = muteDuringRecording,
+            EndAction = endAction,
             Enabled = true,
             Status = ScheduledRecordingStatus.Pending
         };
@@ -189,16 +216,24 @@ public sealed class ScheduledRecordingService : IDisposable
             {
                 _log.Info($"Stopping scheduled recording '{jobToStop.StationName}' at {now:HH:mm:ss}.");
                 var stopResult = await _recorder.StopRecordingAsync();
+                var requestedEndAction = jobToStop.EndAction;
                 lock (_sync)
                 {
-                    jobToStop.Status = stopResult.FileSaved ? ScheduledRecordingStatus.Completed : ScheduledRecordingStatus.Failed;
                     if (!string.IsNullOrWhiteSpace(stopResult.FilePath))
                         jobToStop.OutputFilePath = stopResult.FilePath;
+                    if (!jobToStop.TryAdvanceRecurrence())
+                    {
+                        jobToStop.Status = stopResult.FileSaved ? ScheduledRecordingStatus.Completed : ScheduledRecordingStatus.Failed;
+                    }
                     _runningJobId = null;
                     SaveToDiskUnlocked();
                 }
                 StatusNotification?.Invoke(this, $"Scheduled recording finished: {jobToStop.StationName}");
                 SchedulesChanged?.Invoke(this, EventArgs.Empty);
+                if (requestedEndAction != TimerEndAction.StopRecording)
+                {
+                    EndActionRequested?.Invoke(this, requestedEndAction);
+                }
             }
             else if (jobToStart is not null && !_recorder.IsSessionActive)
             {

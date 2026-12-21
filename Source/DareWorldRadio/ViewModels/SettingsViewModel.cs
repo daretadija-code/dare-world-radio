@@ -56,6 +56,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<OptionItem<AppTheme>> ThemeOptions { get; } = new();
     public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
+    public ObservableCollection<OptionItem<MinimizeBehavior>> MinimizeBehaviorOptions { get; } = new();
+    public ObservableCollection<OptionItem<MenuLayoutMode>> MenuLayoutOptions { get; } = new();
+    public ObservableCollection<RadioPlayerService.AudioOutputDeviceInfo> AudioOutputDeviceOptions { get; } = new();
+    public ObservableCollection<OptionItem<VolumeBoostLevel>> VolumeBoostOptions { get; } = new();
+    public ObservableCollection<OptionItem<TimerEndAction>> EndActionOptions { get; } = new();
     public ObservableCollection<OptionItem<AutoRefreshInterval>> RefreshIntervalOptions { get; } = new();
     public ObservableCollection<OptionItem<RecordingFormat>> RecordingFormatOptions { get; } = new();
     public ObservableCollection<OptionItem<RecordingMode>> RecordingModeOptions { get; } = new();
@@ -140,6 +145,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _autoReconnect;
     [ObservableProperty] private bool _autoFallbackStream;
     [ObservableProperty] private OptionItem<CloseBehavior>? _selectedCloseBehavior;
+    [ObservableProperty] private OptionItem<MinimizeBehavior>? _selectedMinimizeBehavior;
+    [ObservableProperty] private OptionItem<MenuLayoutMode>? _selectedMenuLayout;
+    [ObservableProperty] private RadioPlayerService.AudioOutputDeviceInfo? _selectedAudioOutputDevice;
+    [ObservableProperty] private bool _monoOutputEnabled;
+    [ObservableProperty] private OptionItem<VolumeBoostLevel>? _selectedVolumeBoost;
+    [ObservableProperty] private bool _fadeOnPlayStopEnabled;
+    [ObservableProperty] private bool _perStationVolumeEnabled;
+    [ObservableProperty] private bool _alwaysOnTop;
+    [ObservableProperty] private bool _muteOnLeftTrayClick;
+    [ObservableProperty] private OptionItem<TimerEndAction>? _selectedSleepEndAction;
+    [ObservableProperty] private bool _organizeRecordingsByStationFolder = true;
+    [ObservableProperty] private bool _autoCreateRecordingPlaylist = true;
+    [ObservableProperty] private bool _overwriteSameRecordingFile;
+    [ObservableProperty] private int _recordingBufferSeconds = 30;
+    [ObservableProperty] private bool _recordingWishlistEnabled;
+    [ObservableProperty] private string _recordingWishlistKeywordsText = string.Empty;
+    [ObservableProperty] private string _recordingExcludeKeywordsText = string.Empty;
+    [ObservableProperty] private OptionItem<TimerEndAction>? _selectedScheduledEndAction;
     [ObservableProperty] private bool _showSongMetadata;
     [ObservableProperty] private bool _volumeNormalizationEnabled;
 
@@ -341,6 +364,34 @@ public sealed partial class SettingsViewModel : ObservableObject
         CloseBehaviorOptions.Clear();
         CloseBehaviorOptions.Add(new OptionItem<CloseBehavior>(CloseBehavior.ExitApplication, _loc["Set_CloseExit"]));
         CloseBehaviorOptions.Add(new OptionItem<CloseBehavior>(CloseBehavior.MinimizeToTray, _loc["Set_CloseTray"]));
+        CloseBehaviorOptions.Add(new OptionItem<CloseBehavior>(CloseBehavior.AskEveryTime, _loc["Set_CloseAsk"]));
+
+        MinimizeBehaviorOptions.Clear();
+        MinimizeBehaviorOptions.Add(new OptionItem<MinimizeBehavior>(MinimizeBehavior.MinimizeToTaskbar, _loc["Set_MinimizeTaskbar"]));
+        MinimizeBehaviorOptions.Add(new OptionItem<MinimizeBehavior>(MinimizeBehavior.MinimizeToTray, _loc["Set_MinimizeTray"]));
+
+        MenuLayoutOptions.Clear();
+        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.ClassicMenu, _loc["MenuLayout_Classic"]));
+        MenuLayoutOptions.Add(new OptionItem<MenuLayoutMode>(MenuLayoutMode.LegacySidebar, _loc["MenuLayout_Legacy"]));
+
+        AudioOutputDeviceOptions.Clear();
+        foreach (var dev in _main.PlayerService.GetAvailableAudioOutputDevices())
+        {
+            AudioOutputDeviceOptions.Add(dev);
+        }
+
+        VolumeBoostOptions.Clear();
+        VolumeBoostOptions.Add(new OptionItem<VolumeBoostLevel>(VolumeBoostLevel.Off, _loc["Set_VolumeBoost_Off"]));
+        VolumeBoostOptions.Add(new OptionItem<VolumeBoostLevel>(VolumeBoostLevel.Low, _loc["Set_VolumeBoost_Low"]));
+        VolumeBoostOptions.Add(new OptionItem<VolumeBoostLevel>(VolumeBoostLevel.Medium, _loc["Set_VolumeBoost_Medium"]));
+        VolumeBoostOptions.Add(new OptionItem<VolumeBoostLevel>(VolumeBoostLevel.High, _loc["Set_VolumeBoost_High"]));
+
+        EndActionOptions.Clear();
+        EndActionOptions.Add(new OptionItem<TimerEndAction>(TimerEndAction.StopPlayback, _loc["EndAction_StopPlayback"]));
+        EndActionOptions.Add(new OptionItem<TimerEndAction>(TimerEndAction.StopRecording, _loc["EndAction_StopRecording"]));
+        EndActionOptions.Add(new OptionItem<TimerEndAction>(TimerEndAction.ExitApplication, _loc["EndAction_ExitApp"]));
+        EndActionOptions.Add(new OptionItem<TimerEndAction>(TimerEndAction.SleepComputer, _loc["EndAction_SleepPc"]));
+        EndActionOptions.Add(new OptionItem<TimerEndAction>(TimerEndAction.ShutdownComputer, _loc["EndAction_ShutdownPc"]));
 
         RefreshIntervalOptions.Clear();
         RefreshIntervalOptions.Add(new OptionItem<AutoRefreshInterval>(AutoRefreshInterval.Disabled, _loc["Set_IntervalDisabled"]));
@@ -360,6 +411,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         RecordingModeOptions.Clear();
         RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SingleFile, _loc["Rec_Mode_SingleFile"]));
         RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SplitByTrack, _loc["Rec_Mode_SplitByTrack"]));
+        RecordingModeOptions.Add(new OptionItem<RecordingMode>(RecordingMode.SingleSong, _loc["Rec_Mode_SingleSong"]));
 
         RecordingBitrateOptions.Clear();
         RecordingBitrateOptions.Add(new OptionItem<int>(128, "128 kbps"));
@@ -391,6 +443,24 @@ public sealed partial class SettingsViewModel : ObservableObject
         AutoReconnect = s.AutoReconnect;
         AutoFallbackStream = s.AutoFallbackStream;
         SelectedCloseBehavior = CloseBehaviorOptions.FirstOrDefault(o => o.Value == s.CloseBehavior) ?? CloseBehaviorOptions[0];
+        SelectedMinimizeBehavior = MinimizeBehaviorOptions.FirstOrDefault(o => o.Value == s.MinimizeBehavior) ?? MinimizeBehaviorOptions[0];
+        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == s.MenuLayoutMode) ?? MenuLayoutOptions[0];
+        SelectedAudioOutputDevice = AudioOutputDeviceOptions.FirstOrDefault(d => d.DeviceId.Equals(s.SelectedAudioDeviceId, StringComparison.OrdinalIgnoreCase)) ?? AudioOutputDeviceOptions.FirstOrDefault();
+        MonoOutputEnabled = s.MonoOutputEnabled;
+        SelectedVolumeBoost = VolumeBoostOptions.FirstOrDefault(o => o.Value == s.VolumeBoost) ?? VolumeBoostOptions[0];
+        FadeOnPlayStopEnabled = s.FadeOnPlayStopEnabled;
+        PerStationVolumeEnabled = s.PerStationVolumeEnabled;
+        AlwaysOnTop = s.AlwaysOnTop;
+        MuteOnLeftTrayClick = s.MuteOnLeftTrayClick;
+        SelectedSleepEndAction = EndActionOptions.FirstOrDefault(o => o.Value == s.SleepTimerEndAction) ?? EndActionOptions[0];
+        OrganizeRecordingsByStationFolder = s.OrganizeRecordingsByStationFolder;
+        AutoCreateRecordingPlaylist = s.AutoCreateRecordingPlaylist;
+        OverwriteSameRecordingFile = s.OverwriteSameRecordingFile;
+        RecordingBufferSeconds = s.RecordingBufferSeconds;
+        RecordingWishlistEnabled = s.RecordingWishlistEnabled;
+        RecordingWishlistKeywordsText = RecordingAutomationService.FormatKeywordList(s.RecordingWishlistKeywords);
+        RecordingExcludeKeywordsText = RecordingAutomationService.FormatKeywordList(s.RecordingExcludeKeywords);
+        SelectedScheduledEndAction = EndActionOptions.FirstOrDefault(o => o.Value == s.ScheduledRecordingEndAction) ?? EndActionOptions[1];
         ShowSongMetadata = s.ShowSongMetadata;
         VolumeNormalizationEnabled = s.VolumeNormalizationEnabled;
 
@@ -451,7 +521,22 @@ public sealed partial class SettingsViewModel : ObservableObject
             (ShortcutActionNames.CopyStreamUrl, "Shortcut_CopyStreamUrl"),
             (ShortcutActionNames.PlayRandomStation, "Shortcut_PlayRandomStation"),
             (ShortcutActionNames.ToggleVoiceCommands, "Shortcut_ToggleVoiceCommands"),
-            (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates")
+            (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates"),
+            (ShortcutActionNames.QuickPlayStop, "Shortcut_QuickPlayStop"),
+            (ShortcutActionNames.QuickRecord, "Shortcut_QuickRecord"),
+            (ShortcutActionNames.RecordSingleSong, "Shortcut_RecordSingleSong"),
+            (ShortcutActionNames.QuickAddFavorite, "Shortcut_QuickAddFavorite"),
+            (ShortcutActionNames.ToggleAutoVolume, "Shortcut_ToggleAutoVolume"),
+            (ShortcutActionNames.AnnounceNowPlaying, "Shortcut_AnnounceNowPlaying"),
+            (ShortcutActionNames.AnnounceStreamInfo, "Shortcut_AnnounceStreamInfo"),
+            (ShortcutActionNames.ToggleCompactWindow, "Shortcut_ToggleCompactWindow"),
+            (ShortcutActionNames.OpenPreferences, "Shortcut_OpenPreferences"),
+            (ShortcutActionNames.OpenScheduledRecordings, "Shortcut_OpenScheduledRecordings"),
+            (ShortcutActionNames.MinimizeToTray, "Shortcut_MinimizeToTray"),
+            (ShortcutActionNames.PasteAndPlayUrl, "Shortcut_PasteAndPlayUrl"),
+            (ShortcutActionNames.OpenLocalFiles, "Shortcut_OpenLocalFiles"),
+            (ShortcutActionNames.ToggleMonoOutput, "Shortcut_ToggleMonoOutput"),
+            (ShortcutActionNames.CycleVolumeBoost, "Shortcut_CycleVolumeBoost")
         ];
 
         var defaults = AppSettings.CreateDefaultShortcuts();
@@ -684,6 +769,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void OpenEqualizerFromSettings()
+    {
+        _main.OpenEqualizer();
+    }
+
+    [RelayCommand]
+    public void RestoreLegacyMenu()
+    {
+        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == MenuLayoutMode.LegacySidebar);
+        _main.RestoreLegacySidebarMenu();
+    }
+
+    [RelayCommand]
     private void Save()
     {
         SaveErrorMessage = string.Empty;
@@ -719,6 +817,24 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.AutoReconnect = AutoReconnect;
             updated.AutoFallbackStream = AutoFallbackStream;
             updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
+            updated.MinimizeBehavior = SelectedMinimizeBehavior?.Value ?? MinimizeBehavior.MinimizeToTaskbar;
+            updated.MenuLayoutMode = SelectedMenuLayout?.Value ?? MenuLayoutMode.ClassicMenu;
+            updated.SelectedAudioDeviceId = SelectedAudioOutputDevice?.DeviceId ?? string.Empty;
+            updated.MonoOutputEnabled = MonoOutputEnabled;
+            updated.VolumeBoost = SelectedVolumeBoost?.Value ?? VolumeBoostLevel.Off;
+            updated.FadeOnPlayStopEnabled = FadeOnPlayStopEnabled;
+            updated.PerStationVolumeEnabled = PerStationVolumeEnabled;
+            updated.AlwaysOnTop = AlwaysOnTop;
+            updated.MuteOnLeftTrayClick = MuteOnLeftTrayClick;
+            updated.SleepTimerEndAction = SelectedSleepEndAction?.Value ?? TimerEndAction.StopPlayback;
+            updated.OrganizeRecordingsByStationFolder = OrganizeRecordingsByStationFolder;
+            updated.AutoCreateRecordingPlaylist = AutoCreateRecordingPlaylist;
+            updated.OverwriteSameRecordingFile = OverwriteSameRecordingFile;
+            updated.RecordingBufferSeconds = Math.Clamp(RecordingBufferSeconds, 0, 180);
+            updated.RecordingWishlistEnabled = RecordingWishlistEnabled;
+            updated.RecordingWishlistKeywords = RecordingAutomationService.ParseKeywordList(RecordingWishlistKeywordsText);
+            updated.RecordingExcludeKeywords = RecordingAutomationService.ParseKeywordList(RecordingExcludeKeywordsText);
+            updated.ScheduledRecordingEndAction = SelectedScheduledEndAction?.Value ?? TimerEndAction.StopRecording;
             updated.ShowSongMetadata = ShowSongMetadata;
             updated.VolumeNormalizationEnabled = VolumeNormalizationEnabled;
 

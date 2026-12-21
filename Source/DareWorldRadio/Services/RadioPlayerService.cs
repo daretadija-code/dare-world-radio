@@ -652,15 +652,108 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
+    public static int ComputeEffectiveBoostedVolume(int baseVolume, VolumeBoostLevel boost)
+    {
+        var clamped = Math.Clamp(baseVolume, 0, 100);
+        var multiplier = boost switch
+        {
+            VolumeBoostLevel.Low => 1.15,
+            VolumeBoostLevel.Medium => 1.30,
+            VolumeBoostLevel.High => 1.50,
+            _ => 1.0
+        };
+        return Math.Clamp((int)Math.Round(clamped * multiplier), 0, 150);
+    }
+
+    public sealed record AudioOutputDeviceInfo(string DeviceId, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
+    }
+
+    public IReadOnlyList<AudioOutputDeviceInfo> GetAvailableAudioOutputDevices()
+    {
+        var devices = new List<AudioOutputDeviceInfo>
+        {
+            new(string.Empty, "Default")
+        };
+        try
+        {
+            using var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            foreach (var dev in enumerator.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active))
+            {
+                if (!string.IsNullOrWhiteSpace(dev.ID))
+                    devices.Add(new AudioOutputDeviceInfo(dev.ID, dev.FriendlyName));
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Failed to enumerate Windows audio output devices.", ex);
+        }
+        return devices;
+    }
+
+    public void SetAudioOutputDevice(string? deviceId)
+    {
+        var id = deviceId?.Trim() ?? string.Empty;
+        if (_mediaPlayer is null) return;
+        try
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                _mediaPlayer.SetOutputDevice(string.Empty);
+            }
+            else
+            {
+                _mediaPlayer.SetOutputDevice(id);
+            }
+            _log.Info($"Audio output device set to: {(string.IsNullOrEmpty(id) ? "Default" : id)}");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Failed to switch LibVLC audio output device to '{id}'.", ex);
+        }
+    }
+
+    public void ApplyMonoOutput(bool enabled)
+    {
+        if (_mediaPlayer is null) return;
+        try
+        {
+            // LibVLC: --stereo-mode=5 (Mono) vs 1 (Stereo) via SetChannel (AudioOutputChannel: 1=Stereo, 3/5=Mono/Left)
+            _mediaPlayer.SetChannel(enabled ? AudioOutputChannel.Left : AudioOutputChannel.Stereo);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Failed to apply mono output mode.", ex);
+        }
+    }
+
+    public void ApplyVolumeBoost(VolumeBoostLevel boost)
+    {
+        if (_mediaPlayer is null) return;
+        try
+        {
+            _mediaPlayer.Volume = ComputeEffectiveBoostedVolume(Volume, boost);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Failed to apply volume boost.", ex);
+        }
+    }
+
     public void SetVolume(int volume)
     {
         var clamped = Math.Clamp(volume, 0, 100);
         Volume = clamped;
+        if (_settings.Current.PerStationVolumeEnabled && CurrentStation is not null && !string.IsNullOrWhiteSpace(CurrentStation.StationUuid))
+        {
+            _settings.Current.StationVolumes[CurrentStation.StationUuid] = clamped;
+        }
         if (_mediaPlayer is not null)
         {
             try
             {
-                _mediaPlayer.Volume = clamped;
+                _mediaPlayer.Volume = ComputeEffectiveBoostedVolume(clamped, _settings.Current.VolumeBoost);
                 if (clamped > 0 && IsMuted)
                 {
                     IsMuted = false;

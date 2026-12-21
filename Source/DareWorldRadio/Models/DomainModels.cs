@@ -42,7 +42,45 @@ public enum RecordingFormat
 public enum RecordingMode
 {
     SingleFile,
-    SplitByTrack
+    SplitByTrack,
+    SingleSong
+}
+
+public enum MenuLayoutMode
+{
+    ClassicMenu,
+    LegacySidebar
+}
+
+public enum MinimizeBehavior
+{
+    MinimizeToTaskbar,
+    MinimizeToTray
+}
+
+public enum VolumeBoostLevel
+{
+    Off = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3
+}
+
+public enum TimerEndAction
+{
+    StopPlayback = 0,
+    StopRecording = 1,
+    ExitApplication = 2,
+    SleepComputer = 3,
+    ShutdownComputer = 4
+}
+
+public enum ScheduleRecurrence
+{
+    OneTime = 0,
+    Daily = 1,
+    Weekly = 2,
+    Monthly = 3
 }
 
 public enum RecordingStatus
@@ -123,7 +161,8 @@ public enum PlaybackStatus
 public enum CloseBehavior
 {
     ExitApplication,
-    MinimizeToTray
+    MinimizeToTray,
+    AskEveryTime
 }
 
 public enum AppTheme

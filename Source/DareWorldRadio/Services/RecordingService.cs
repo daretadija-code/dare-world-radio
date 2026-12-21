@@ -289,14 +289,20 @@ public sealed class RecordingService : IDisposable
 
             var effectiveBitrate = SupportedMp3Bitrates.Contains(bitrateKbps) ? bitrateKbps : 192;
             var effectiveMode = mode ?? _settings.Current.RecordingMode;
-            var effectiveSegmentMinutes = effectiveMode == RecordingMode.SplitByTrack
+            var effectiveSegmentMinutes = effectiveMode is RecordingMode.SplitByTrack or RecordingMode.SingleSong
                 ? 0
                 : (segmentMinutes ?? _settings.Current.RecordingSegmentMinutes);
             if (effectiveSegmentMinutes is not (0 or 30 or 60 or 120)) effectiveSegmentMinutes = 0;
 
-            var targetDir = !string.IsNullOrWhiteSpace(overrideDirectory)
+            var baseDir = !string.IsNullOrWhiteSpace(overrideDirectory)
                 ? overrideDirectory
                 : GetEffectiveRecordingsDirectory();
+            var targetDir = !string.IsNullOrWhiteSpace(overrideDirectory)
+                ? baseDir
+                : RecordingAutomationService.ResolveStationRecordingDirectory(
+                    baseDir,
+                    station.Name,
+                    _settings.Current.OrganizeRecordingsByStationFolder);
             Directory.CreateDirectory(targetDir);
 
             // AVI is ONLY permitted when the source stream genuinely contains a video track.
@@ -315,10 +321,10 @@ public sealed class RecordingService : IDisposable
                 }
             }
 
-            var cleanInitialTrack = effectiveMode == RecordingMode.SplitByTrack
+            var cleanInitialTrack = effectiveMode is RecordingMode.SplitByTrack or RecordingMode.SingleSong
                 ? NormalizeTrackMetadataTitle(initialTrackTitle, station.Name)
                 : string.Empty;
-            var outputPath = effectiveMode == RecordingMode.SplitByTrack
+            var outputPath = effectiveMode is RecordingMode.SplitByTrack or RecordingMode.SingleSong
                 ? BuildTrackSplitFilePath(targetDir, station.Name, cleanInitialTrack, format, DateTime.Now)
                 : BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1);
 

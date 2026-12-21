@@ -213,22 +213,22 @@ public sealed class UiAndAccessibilityTests
 
                 var tabCtrl = settingsWin.FindName("SettingsTabControl") as TabControl;
                 Assert.NotNull(tabCtrl);
-                Assert.Equal(14, tabCtrl!.Items.Count);
+                Assert.Equal(15, tabCtrl!.Items.Count);
 
-                // Verify exact tab names, PositionInSet (1..14), SizeOfSet (14), and ZERO skipping on Right/Left navigation
+                // Verify exact tab names, PositionInSet (1..15), SizeOfSet (15), and ZERO skipping on Right/Left navigation
                 var expectedTabNames = new[]
                 {
                     "TabGeneral", "TabPlayback", "TabDatabase", "TabAppearance", "TabAccessibility",
                     "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts",
-                    "TabSubmitStations", "TabAdminSubmissions", "TabWhatsNew", "TabDownloadStats"
+                    "TabSubmitStations", "TabAdminSubmissions", "TabWhatsNew", "TabDownloadStats", "TabMenuLayout"
                 };
-                for (var i = 0; i < 14; i++)
+                for (var i = 0; i < 15; i++)
                 {
                     var ti = tabCtrl.Items[i] as TabItem;
                     Assert.NotNull(ti);
                     Assert.Equal(expectedTabNames[i], ti!.Name);
                     Assert.Equal(i + 1, AutomationProperties.GetPositionInSet(ti));
-                    Assert.Equal(14, AutomationProperties.GetSizeOfSet(ti));
+                    Assert.Equal(15, AutomationProperties.GetSizeOfSet(ti));
                     Assert.True(HasAccessibleName(ti), $"TabItem {ti.Name} must have AutomationProperties.Name");
                 }
 
@@ -245,22 +245,22 @@ public sealed class UiAndAccessibilityTests
                 // and verify ONLY the selected TabItem is a Tab stop (prevents Shift+Tab from jumping to Tab 1)
                 settingsWin.SelectAndFocusTab(0);
                 Assert.Equal(0, tabCtrl.SelectedIndex);
-                for (var expected = 1; expected < 14; expected++)
+                for (var expected = 1; expected < 15; expected++)
                 {
                     var actual = settingsWin.NavigateTabByDelta(+1);
                     Assert.Equal(expected, actual);
                     Assert.Equal(expected, tabCtrl.SelectedIndex);
-                    for (var k = 0; k < 14; k++)
+                    for (var k = 0; k < 15; k++)
                     {
                         var item = (TabItem)tabCtrl.Items[k];
                         Assert.Equal(k == expected, item.IsTabStop);
                     }
                 }
-                // Clamping at end (tab 14)
-                Assert.Equal(13, settingsWin.NavigateTabByDelta(+1));
+                // Clamping at end (tab 15)
+                Assert.Equal(14, settingsWin.NavigateTabByDelta(+1));
 
-                // Walk backward 13 -> 0 without skipping any tab
-                for (var expected = 12; expected >= 0; expected--)
+                // Walk backward 14 -> 0 without skipping any tab
+                for (var expected = 13; expected >= 0; expected--)
                 {
                     var actual = settingsWin.NavigateTabByDelta(-1);
                     Assert.Equal(expected, actual);
