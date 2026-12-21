@@ -22,7 +22,14 @@ public partial class MainWindow : Window
     private bool _forceClose;
     private bool _restoreMaximizedOnUnminimize;
     private bool _pendingInitialFocusOnRestore;
+    private bool _pendingMinimizeToTray;
+    private bool _isInSystemTray;
+    private uint _taskbarCreatedMsg;
+    private DateTime _lastTrayRestoreUtc = DateTime.MinValue;
     private UpdateReleaseInfo? _pendingStartupUpdateRelease;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string lpString);
 
     public MainWindow(MainViewModel vm, TrayIconService tray, bool startMinimized)
     {
@@ -133,7 +140,7 @@ public partial class MainWindow : Window
             var trackDisplay = !string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(song)
                 ? $"{artist} - {song}"
                 : (!string.IsNullOrWhiteSpace(song) ? song : artist);
-            _tray.UpdateNowPlayingTooltip(station, trackDisplay);
+            _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, station, trackDisplay);
         };
 
         // 4.0.2 Window, Tray & Settings integrations
@@ -165,6 +172,11 @@ public partial class MainWindow : Window
             if (_vm.SettingsService.Current.MuteOnLeftTrayClick)
             {
                 _vm.ToggleMute();
+                _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, _vm.CurrentStation?.Name, _vm.NowPlayingText);
+            }
+            else if (_isInSystemTray || !IsVisible || WindowState == WindowState.Minimized)
+            {
+                RestoreFromTray();
             }
         });
         _tray.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
@@ -178,6 +190,7 @@ public partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
+        _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
         if (System.Windows.Interop.HwndSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
         {
             source.AddHook(WndProcHook);
@@ -189,7 +202,13 @@ public partial class MainWindow : Window
     {
         const int WM_QUERYENDSESSION = 0x0011;
         const int WM_ENDSESSION = 0x0016;
-        if (msg == WM_QUERYENDSESSION)
+        if (_taskbarCreatedMsg != 0 && (uint)msg == _taskbarCreatedMsg)
+        {
+            // Explorer restarted: re-register the notification area icon immediately so the user never loses access
+            _tray.EnsureVisible();
+            _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, _vm.CurrentStation?.Name, _vm.NowPlayingText);
+        }
+        else if (msg == WM_QUERYENDSESSION)
         {
             // Allow Windows shutdown and Inno Setup Restart Manager to close cleanly even when MinimizeToTray is enabled
             _forceClose = true;
@@ -343,32 +362,82 @@ public partial class MainWindow : Window
         RestoreFromTray();
     }
 
-    private bool _isMinimizingToTray;
-
     public void MinimizeToSystemTray()
     {
-        if (_isMinimizingToTray) return;
-        _isMinimizingToTray = true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+        if (_forceClose) return;
+
+        // Safety fallback: never hide the window from taskbar if the tray icon is unavailable
+        if (!_tray.IsAvailable)
+        {
+            _tray.EnsureVisible();
+            if (!_tray.IsAvailable)
+            {
+                ShowInTaskbar = true;
+                WindowState = WindowState.Minimized;
+                _vm.LogService.Warn("System tray icon unavailable; minimizing to taskbar instead to keep window reachable.");
+                return;
+            }
+        }
+
+        // Preserve maximized state so restoring from tray returns to exact previous geometry
+        if (WindowState == WindowState.Maximized)
+        {
+            _restoreMaximizedOnUnminimize = true;
+        }
+        else if (WindowState == WindowState.Normal)
+        {
+            _restoreMaximizedOnUnminimize = false;
+        }
+
+        if (_pendingMinimizeToTray || _isInSystemTray) return;
+        _pendingMinimizeToTray = true;
+
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal, () =>
         {
             try
             {
-                if (_forceClose) return;
+                if (!_pendingMinimizeToTray || _forceClose) return;
+                // Avoid hiding the owner window underneath an active owned modal dialog
+                if (OwnedWindows.Cast<Window>().Any(w => w.IsVisible))
+                {
+                    return;
+                }
+                _tray.EnsureVisible();
+                if (!_tray.IsAvailable)
+                {
+                    ShowInTaskbar = true;
+                    WindowState = WindowState.Minimized;
+                    return;
+                }
                 ShowInTaskbar = false;
                 Hide();
-                _tray.UpdateNowPlayingTooltip(_vm.CurrentStation?.Name, _vm.NowPlayingText);
+                _isInSystemTray = true;
+                _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, _vm.CurrentStation?.Name, _vm.NowPlayingText);
+                _vm.AccessibilityService.Announce(_vm.Loc["Menu_MinimizeToTray"]);
             }
             finally
             {
-                _isMinimizingToTray = false;
+                _pendingMinimizeToTray = false;
             }
         });
     }
 
     private void Window_StateChanged_Minimize400(object? sender, EventArgs e)
     {
-        if (WindowState == WindowState.Minimized &&
-            _vm.SettingsService.Current.MinimizeBehavior == MinimizeBehavior.MinimizeToTray)
+        if (WindowState == WindowState.Maximized)
+        {
+            _restoreMaximizedOnUnminimize = true;
+            _isInSystemTray = false;
+            ShowInTaskbar = true;
+        }
+        else if (WindowState == WindowState.Normal)
+        {
+            _isInSystemTray = false;
+            ShowInTaskbar = true;
+        }
+        else if (WindowState == WindowState.Minimized &&
+                 !_forceClose &&
+                 _vm.SettingsService.Current.MinimizeBehavior == MinimizeBehavior.MinimizeToTray)
         {
             MinimizeToSystemTray();
         }
@@ -402,17 +471,28 @@ public partial class MainWindow : Window
 
     private void RestoreFromTray()
     {
-        _isMinimizingToTray = false;
+        var now = DateTime.UtcNow;
+        if ((now - _lastTrayRestoreUtc).TotalMilliseconds < 250 && IsVisible && WindowState != WindowState.Minimized)
+            return;
+        _lastTrayRestoreUtc = now;
+
+        _pendingMinimizeToTray = false;
+        _isInSystemTray = false;
         ShowInTaskbar = true;
         Show();
         if (WindowState == WindowState.Minimized)
         {
-            WindowState = WindowState.Normal;
+            WindowState = _restoreMaximizedOnUnminimize ? WindowState.Maximized : WindowState.Normal;
+        }
+        else if (_restoreMaximizedOnUnminimize && WindowState != WindowState.Maximized)
+        {
+            WindowState = WindowState.Maximized;
         }
         Activate();
         var prevTopmost = _vm.SettingsService.Current.AlwaysOnTop;
         Topmost = true;
         Topmost = prevTopmost;
+        _vm.AccessibilityService.Announce(_vm.Loc["Tray_Open"]);
 
         if (_pendingStartupUpdateRelease is not null)
         {
@@ -425,6 +505,9 @@ public partial class MainWindow : Window
     public void ForceExit()
     {
         _forceClose = true;
+        _pendingMinimizeToTray = false;
+        _isInSystemTray = false;
+        try { _tray.Dispose(); } catch { }
         foreach (Window owned in OwnedWindows.Cast<Window>().ToList())
         {
             try { owned.Close(); } catch { }
@@ -483,17 +566,27 @@ public partial class MainWindow : Window
 
             if (s.RememberWindowBounds)
             {
-                if (WindowState != WindowState.Minimized)
+                if (WindowState != WindowState.Minimized && !_isInSystemTray)
                 {
                     s.WindowMaximized = WindowState == WindowState.Maximized;
                 }
-                var rect = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-                if (rect.Width >= MinWidth && rect.Height >= MinHeight)
+                if (WindowState == WindowState.Normal && !_isInSystemTray)
                 {
-                    s.WindowWidth = rect.Width;
-                    s.WindowHeight = rect.Height;
-                    s.WindowLeft = rect.Left;
-                    s.WindowTop = rect.Top;
+                    var rect = new Rect(Left, Top, Width, Height);
+                    if (rect.Width >= MinWidth && rect.Height >= MinHeight)
+                    {
+                        s.WindowWidth = rect.Width;
+                        s.WindowHeight = rect.Height;
+                        s.WindowLeft = rect.Left;
+                        s.WindowTop = rect.Top;
+                    }
+                }
+                else if (RestoreBounds.Width >= MinWidth && RestoreBounds.Height >= MinHeight)
+                {
+                    s.WindowWidth = RestoreBounds.Width;
+                    s.WindowHeight = RestoreBounds.Height;
+                    s.WindowLeft = RestoreBounds.Left;
+                    s.WindowTop = RestoreBounds.Top;
                 }
             }
             _vm.SettingsService.Save(s);

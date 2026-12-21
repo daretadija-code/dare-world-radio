@@ -294,13 +294,17 @@ public sealed class ThemeService
 public sealed class TrayIconService : IDisposable
 {
     private System.Windows.Forms.NotifyIcon? _notifyIcon;
+    private System.Windows.Forms.ContextMenuStrip? _menu;
     private System.Windows.Forms.ToolStripMenuItem? _openItem;
     private System.Windows.Forms.ToolStripMenuItem? _playPauseItem;
     private System.Windows.Forms.ToolStripMenuItem? _stopItem;
     private System.Windows.Forms.ToolStripMenuItem? _recordItem;
     private System.Windows.Forms.ToolStripMenuItem? _muteItem;
     private System.Windows.Forms.ToolStripMenuItem? _exitItem;
+    private System.Drawing.Icon? _icon;
     private readonly LogService _log;
+
+    public bool IsAvailable => _notifyIcon is not null && _notifyIcon.Visible;
 
     public event EventHandler? RestoreRequested;
     public event EventHandler? PlayPauseRequested;
@@ -320,43 +324,43 @@ public sealed class TrayIconService : IDisposable
         try
         {
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
-            System.Drawing.Icon? icon = null;
             if (File.Exists(iconPath))
             {
-                icon = new System.Drawing.Icon(iconPath);
+                _icon = new System.Drawing.Icon(iconPath);
             }
             else
             {
                 var streamInfo = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/DareWorldRadio;component/Assets/app.ico"));
                 if (streamInfo is not null)
                 {
-                    icon = new System.Drawing.Icon(streamInfo.Stream);
+                    _icon = new System.Drawing.Icon(streamInfo.Stream);
                 }
             }
 
-            var menu = new System.Windows.Forms.ContextMenuStrip();
+            _menu = new System.Windows.Forms.ContextMenuStrip();
             _openItem = new System.Windows.Forms.ToolStripMenuItem(loc["Tray_Open"], null, (_, _) => RestoreRequested?.Invoke(this, EventArgs.Empty));
+            _openItem.Font = new System.Drawing.Font(_openItem.Font, System.Drawing.FontStyle.Bold);
             _playPauseItem = new System.Windows.Forms.ToolStripMenuItem(loc["Tray_PlayPause"], null, (_, _) => PlayPauseRequested?.Invoke(this, EventArgs.Empty));
             _stopItem = new System.Windows.Forms.ToolStripMenuItem(loc["Tray_Stop"], null, (_, _) => StopRequested?.Invoke(this, EventArgs.Empty));
             _recordItem = new System.Windows.Forms.ToolStripMenuItem(loc["Rec_Menu_StartStop"], null, (_, _) => ToggleRecordingRequested?.Invoke(this, EventArgs.Empty));
             _muteItem = new System.Windows.Forms.ToolStripMenuItem(loc["Btn_Mute"], null, (_, _) => ToggleMuteRequested?.Invoke(this, EventArgs.Empty));
             _exitItem = new System.Windows.Forms.ToolStripMenuItem(loc["Tray_Exit"], null, (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty));
 
-            menu.Items.Add(_openItem);
-            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            menu.Items.Add(_playPauseItem);
-            menu.Items.Add(_stopItem);
-            menu.Items.Add(_recordItem);
-            menu.Items.Add(_muteItem);
-            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            menu.Items.Add(_exitItem);
+            _menu.Items.Add(_openItem);
+            _menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            _menu.Items.Add(_playPauseItem);
+            _menu.Items.Add(_stopItem);
+            _menu.Items.Add(_recordItem);
+            _menu.Items.Add(_muteItem);
+            _menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            _menu.Items.Add(_exitItem);
 
             _notifyIcon = new System.Windows.Forms.NotifyIcon
             {
-                Icon = icon ?? System.Drawing.SystemIcons.Application,
+                Icon = _icon ?? System.Drawing.SystemIcons.Application,
                 Text = "Dare World Radio",
                 Visible = true,
-                ContextMenuStrip = menu
+                ContextMenuStrip = _menu
             };
             _notifyIcon.DoubleClick += (_, _) => RestoreRequested?.Invoke(this, EventArgs.Empty);
             _notifyIcon.MouseClick += (_, e) =>
@@ -371,6 +375,35 @@ public sealed class TrayIconService : IDisposable
         {
             _log.Warn("Could not initialize system tray icon.", ex);
         }
+    }
+
+    /// <summary>
+    /// Ensures the notification area icon stays visible (for example after Windows Explorer restarts).
+    /// </summary>
+    public void EnsureVisible()
+    {
+        if (_notifyIcon is null) return;
+        try
+        {
+            _notifyIcon.Visible = false;
+            _notifyIcon.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Could not refresh system tray icon visibility.", ex);
+        }
+    }
+
+    public void UpdatePlaybackState(bool isPlaying, bool isRecording, bool isMuted, string? stationName, string? songTitle = null)
+    {
+        try
+        {
+            if (_playPauseItem is not null) _playPauseItem.Checked = isPlaying;
+            if (_recordItem is not null) _recordItem.Checked = isRecording;
+            if (_muteItem is not null) _muteItem.Checked = isMuted;
+        }
+        catch { }
+        UpdateNowPlayingTooltip(stationName, songTitle);
     }
 
     public void UpdateLanguage(LocalizationService loc)
@@ -414,13 +447,25 @@ public sealed class TrayIconService : IDisposable
 
     public void Dispose()
     {
-        if (_notifyIcon is null) return;
-        try
+        if (_notifyIcon is not null)
         {
-            _notifyIcon.Visible = false;
-            _notifyIcon.Dispose();
+            try
+            {
+                _notifyIcon.Visible = false;
+                _notifyIcon.Dispose();
+            }
+            catch { }
+            _notifyIcon = null;
         }
-        catch { }
-        _notifyIcon = null;
+        if (_menu is not null)
+        {
+            try { _menu.Dispose(); } catch { }
+            _menu = null;
+        }
+        if (_icon is not null)
+        {
+            try { _icon.Dispose(); } catch { }
+            _icon = null;
+        }
     }
 }

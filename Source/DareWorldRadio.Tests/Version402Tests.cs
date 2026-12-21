@@ -27,11 +27,11 @@ public sealed class Version402Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.2", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.2.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal("v4.0.2", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.0.3", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.3.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("v4.0.3", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("windows", vDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.2", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.0.3", LicenseContentProvider.AppVersion);
 
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"));
         // Alternative top menu completely removed

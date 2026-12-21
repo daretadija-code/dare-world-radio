@@ -46,16 +46,18 @@ public sealed class Version370Tests
         Assert.True(File.Exists(winManifest));
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(winManifest));
-        Assert.Equal("4.0.2", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.0.3", mDoc.RootElement.GetProperty("catalog_version").GetString());
         var expectedGzSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString()!;
         var expectedCount = mDoc.RootElement.GetProperty("station_count").GetInt32();
 
         var actualGzSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(winGz))).ToLowerInvariant();
         Assert.Equal(expectedGzSha, actualGzSha);
 
-        // If sibling Android repo exists locally, verify byte-for-byte catalog & version parity
+        // If sibling Android repo exists locally AND release is unified (not windows-only), verify byte-for-byte parity
         var parent = Directory.GetParent(root)?.FullName;
-        if (!string.IsNullOrEmpty(parent))
+        using var vCheck = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
+        var isWindowsOnly = vCheck.RootElement.TryGetProperty("releasePlatform", out var rp) && rp.GetString() == "windows";
+        if (!isWindowsOnly && !string.IsNullOrEmpty(parent))
         {
             var andBin = Path.Combine(parent, "Dare World Radio Android", "app", "src", "main", "assets", "catalog", "catalog.db.bin");
             if (File.Exists(andBin))

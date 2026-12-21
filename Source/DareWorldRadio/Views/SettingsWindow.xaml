@@ -245,6 +245,11 @@
                                     Command="{Binding CleanupDatabaseNowCommand}"
                                     Margin="0,0,10,8"
                                     AutomationProperties.Name="{Binding Loc[Btn_CleanupDb]}"/>
+                            <Button x:Name="OpenSourcesOverviewButton"
+                                    Content="Pregled 9 izvora i uvoza..."
+                                    Margin="0,0,10,8"
+                                    Click="OpenSourcesOverviewButton_Click"
+                                    AutomationProperties.Name="Otvori pregled svih devet izvora radio-stanica i uvoza"/>
                             <Button Content="{Binding Loc[Set_ClearCache]}"
                                     Command="{Binding ClearCachedDatabaseCommand}"
                                     Style="{StaticResource DangerButtonStyle}"

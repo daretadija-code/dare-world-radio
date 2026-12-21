@@ -165,10 +165,20 @@ public partial class App : System.Windows.Application
             else
             {
                 splash?.CloseGracefully();
-                mainWindow.ShowActivated = false;
-                mainWindow.ShowInTaskbar = true;
-                mainWindow.WindowState = WindowState.Minimized;
-                mainWindow.Show();
+                if (_settings.Current.MinimizeBehavior == Models.MinimizeBehavior.MinimizeToTray && _tray.IsAvailable)
+                {
+                    mainWindow.ShowActivated = false;
+                    mainWindow.ShowInTaskbar = false;
+                    mainWindow.WindowState = WindowState.Normal;
+                    mainWindow.MinimizeToSystemTray();
+                }
+                else
+                {
+                    mainWindow.ShowActivated = false;
+                    mainWindow.ShowInTaskbar = true;
+                    mainWindow.WindowState = WindowState.Minimized;
+                    mainWindow.Show();
+                }
             }
         }
         catch (Exception ex)

@@ -4560,4 +4560,95 @@ public sealed class DatabaseService
             StreamHealthCategory = streamHealthCategory
         };
     }
+
+    public async Task<List<RadioStation>> GetAllStationsDedupSnapshotAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            var list = new List<RadioStation>();
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT station_uuid, name, country_code, city, url, url_resolved, backup_url_1, backup_url_2 FROM stations;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                list.Add(new RadioStation
+                {
+                    StationUuid = r.GetString(0),
+                    Name = r.GetString(1),
+                    CountryCode = r.GetString(2),
+                    City = r.GetString(3),
+                    Url = r.GetString(4),
+                    UrlResolved = r.GetString(5),
+                    BackupUrl1 = r.GetString(6),
+                    BackupUrl2 = r.GetString(7)
+                });
+            }
+            return list;
+        }, ct);
+    }
+
+    /// <summary>
+    /// Fills ONLY empty backup_url_1 / backup_url_2 slots on existing matching stations.
+    /// Never modifies primary url / url_resolved and never deletes any station.
+    /// </summary>
+    public async Task<int> EnrichBackupUrlsOnlyAsync(
+        IReadOnlyList<(RadioStation Existing, string AltUrl)> pairs,
+        CancellationToken ct = default)
+    {
+        if (pairs.Count == 0) return 0;
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                var updated = 0;
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+                foreach (var (existing, altUrlRaw) in pairs)
+                {
+                    var altUrl = altUrlRaw?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(altUrl)) continue;
+                    var altKey = RadioBrowserApiService.NormalizeStreamUrlKey(altUrl);
+                    if (string.IsNullOrEmpty(altKey)) continue;
+
+                    using var sel = conn.CreateCommand();
+                    sel.Transaction = tx;
+                    sel.CommandText = "SELECT url, url_resolved, backup_url_1, backup_url_2 FROM stations WHERE station_uuid = $uuid;";
+                    sel.Parameters.AddWithValue("$uuid", existing.StationUuid);
+                    using var r = sel.ExecuteReader();
+                    if (!r.Read()) continue;
+                    var u = r.GetString(0);
+                    var ur = r.GetString(1);
+                    var b1 = r.GetString(2);
+                    var b2 = r.GetString(3);
+                    r.Close();
+
+                    var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var k in new[] { u, ur, b1, b2 }.Select(RadioBrowserApiService.NormalizeStreamUrlKey))
+                    {
+                        if (!string.IsNullOrEmpty(k)) known.Add(k);
+                    }
+                    if (!known.Add(altKey)) continue;
+
+                    string? col = string.IsNullOrWhiteSpace(b1) ? "backup_url_1" : (string.IsNullOrWhiteSpace(b2) ? "backup_url_2" : null);
+                    if (col is null) continue;
+
+                    using var upd = conn.CreateCommand();
+                    upd.Transaction = tx;
+                    upd.CommandText = $"UPDATE stations SET {col} = $alt WHERE station_uuid = $uuid;";
+                    upd.Parameters.AddWithValue("$alt", altUrl);
+                    upd.Parameters.AddWithValue("$uuid", existing.StationUuid);
+                    updated += upd.ExecuteNonQuery();
+                }
+                tx.Commit();
+                if (updated > 0) InvalidateReadCaches();
+                return updated;
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
 }

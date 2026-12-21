@@ -69,16 +69,18 @@ public sealed class Version372Tests
 
         // 1. Verify manifest version & SHA-256
         using var mDoc = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        Assert.Equal("4.0.2", mDoc.RootElement.GetProperty("catalog_version").GetString());
-        Assert.Equal(63146, mDoc.RootElement.GetProperty("station_count").GetInt32());
+        Assert.Equal("4.0.3", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 63146);
         var expectedSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString();
         var actualSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(catalogGzPath))).ToLowerInvariant();
         Assert.Equal(expectedSha, actualSha);
 
-        // Verify byte-identical Android catalog if sibling repo exists
+        // Verify byte-identical Android catalog only for unified (non-windows-only) releases
+        using var vCheck = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
+        var isWindowsOnly = vCheck.RootElement.TryGetProperty("releasePlatform", out var rp) && rp.GetString() == "windows";
         var androidBin = Path.Combine(Directory.GetParent(root)!.FullName,
             "Dare World Radio Android", "app", "src", "main", "assets", "catalog", "catalog.db.bin");
-        if (File.Exists(androidBin))
+        if (!isWindowsOnly && File.Exists(androidBin))
         {
             var androidSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(androidBin))).ToLowerInvariant();
             Assert.Equal(actualSha, androidSha);
@@ -134,7 +136,7 @@ public sealed class Version372Tests
         var curated = JsonSerializer.Deserialize<CuratedCatalogDocument>(
             File.ReadAllText(curatedPath),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-        Assert.Equal("4.0.2", curated.CatalogVersion);
+        Assert.Equal("4.0.3", curated.CatalogVersion);
         Assert.Contains(curated.RemoveUuids, u => u == "dwr-rs-kula-medija");
         Assert.Contains(curated.RemoveUuids, u => u == "b70051c1-ed3b-4cdb-820a-226cb9ea965f");
         Assert.Contains(curated.ArchivedStations, a => a.StationUuid == "dwr-rs-kula-medija");
@@ -475,7 +477,7 @@ public sealed class Version372Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.0.2", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.0.3", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

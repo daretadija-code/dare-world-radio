@@ -16,12 +16,14 @@ namespace DareWorldRadio.Views;
 public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _vm;
+    private readonly MainViewModel _main;
 
     public SettingsViewModel ViewModel => _vm;
 
     public SettingsWindow(MainViewModel mainViewModel)
     {
         InitializeComponent();
+        _main = mainViewModel;
         _vm = new SettingsViewModel(mainViewModel);
         DataContext = _vm;
         Language = _vm.Loc.CurrentXmlLanguage;
@@ -405,5 +407,14 @@ public partial class SettingsWindow : Window
         var modifiers = Keyboard.Modifiers;
         _vm.TryAssignShortcut(_vm.SelectedShortcutRow, modifiers, key);
         e.Handled = true;
+    }
+
+    private void OpenSourcesOverviewButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SourcesOverviewWindow(new AppPaths(), _main.DatabaseService, _main.LogService, _vm.AccessibilityService)
+        {
+            Owner = this
+        };
+        dlg.ShowDialog();
     }
 }

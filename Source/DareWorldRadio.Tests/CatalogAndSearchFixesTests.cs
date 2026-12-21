@@ -372,7 +372,9 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
         Assert.True(File.Exists(winGz));
         Assert.True(File.Exists(winManifestPath));
 
-        var hasSiblingAndroid = File.Exists(androidBin) && File.Exists(androidManifestPath);
+        using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir.FullName, "version.json")));
+        var isWindowsOnly = vDoc.RootElement.TryGetProperty("releasePlatform", out var rp) && rp.GetString() == "windows";
+        var hasSiblingAndroid = !isWindowsOnly && File.Exists(androidBin) && File.Exists(androidManifestPath);
         var winManifestText = File.ReadAllText(winManifestPath, Encoding.UTF8);
         if (hasSiblingAndroid)
         {
