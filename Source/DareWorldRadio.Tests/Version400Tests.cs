@@ -27,14 +27,14 @@ public sealed class Version400Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.1", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.1.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("4.0.2", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.2.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
         Assert.Equal(40001, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.0.1", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("v4.0.2", vDoc.RootElement.GetProperty("releaseTag").GetString());
 
         using var hDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("4.0.1", hDoc.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("4.0.1", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("4.0.2", hDoc.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("4.0.2", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class Version400Tests
         Assert.Equal("F3", shortcuts[ShortcutActionNames.QuickRecord]);
         Assert.Equal("F4", shortcuts[ShortcutActionNames.RecordSingleSong]);
         Assert.Equal("Shift+F5", shortcuts[ShortcutActionNames.QuickAddFavorite]);
-        Assert.Equal("F6", shortcuts[ShortcutActionNames.ToggleAutoVolume]);
+        Assert.Equal("Ctrl+Shift+A", shortcuts[ShortcutActionNames.ToggleAutoVolume]);
         Assert.Equal("F11", shortcuts[ShortcutActionNames.AnnounceNowPlaying]);
         Assert.Equal("Shift+F11", shortcuts[ShortcutActionNames.AnnounceStreamInfo]);
         Assert.Equal("F12", shortcuts[ShortcutActionNames.ToggleCompactWindow]);

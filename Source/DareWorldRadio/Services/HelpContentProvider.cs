@@ -104,7 +104,22 @@ public static partial class HelpContentProvider
             (ShortcutActionNames.CopyStreamUrl, "Shortcut_CopyStreamUrl"),
             (ShortcutActionNames.PlayRandomStation, "Shortcut_PlayRandomStation"),
             (ShortcutActionNames.ToggleVoiceCommands, "Shortcut_ToggleVoiceCommands"),
-            (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates")
+            (ShortcutActionNames.CheckUpdates, "Shortcut_CheckUpdates"),
+            (ShortcutActionNames.QuickPlayStop, "Shortcut_QuickPlayStop"),
+            (ShortcutActionNames.QuickRecord, "Shortcut_QuickRecord"),
+            (ShortcutActionNames.RecordSingleSong, "Shortcut_RecordSingleSong"),
+            (ShortcutActionNames.QuickAddFavorite, "Shortcut_QuickAddFavorite"),
+            (ShortcutActionNames.ToggleAutoVolume, "Shortcut_ToggleAutoVolume"),
+            (ShortcutActionNames.AnnounceNowPlaying, "Shortcut_AnnounceNowPlaying"),
+            (ShortcutActionNames.AnnounceStreamInfo, "Shortcut_AnnounceStreamInfo"),
+            (ShortcutActionNames.ToggleCompactWindow, "Shortcut_ToggleCompactWindow"),
+            (ShortcutActionNames.OpenPreferences, "Shortcut_OpenPreferences"),
+            (ShortcutActionNames.OpenScheduledRecordings, "Shortcut_OpenScheduledRecordings"),
+            (ShortcutActionNames.MinimizeToTray, "Shortcut_MinimizeToTray"),
+            (ShortcutActionNames.PasteAndPlayUrl, "Shortcut_PasteAndPlayUrl"),
+            (ShortcutActionNames.OpenLocalFiles, "Shortcut_OpenLocalFiles"),
+            (ShortcutActionNames.ToggleMonoOutput, "Shortcut_ToggleMonoOutput"),
+            (ShortcutActionNames.CycleVolumeBoost, "Shortcut_CycleVolumeBoost")
         ];
 
         var sb = new StringBuilder();

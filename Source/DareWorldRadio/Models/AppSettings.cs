@@ -98,6 +98,7 @@ public sealed class AppSettings
 
     // Appearance
     public AppTheme Theme { get; set; } = AppTheme.Dark;
+    public string ThemeId { get; set; } = "midnight-broadcast";
     public double FontSize { get; set; } = 14;
     public bool HighContrastMode { get; set; }
     public bool EnableVisualAnimations { get; set; } = true;
@@ -162,7 +163,7 @@ public sealed class AppSettings
         [ShortcutActionNames.QuickRecord] = "F3",
         [ShortcutActionNames.RecordSingleSong] = "F4",
         [ShortcutActionNames.QuickAddFavorite] = "Shift+F5",
-        [ShortcutActionNames.ToggleAutoVolume] = "F6",
+        [ShortcutActionNames.ToggleAutoVolume] = "Ctrl+Shift+A",
         [ShortcutActionNames.AnnounceNowPlaying] = "F11",
         [ShortcutActionNames.AnnounceStreamInfo] = "Shift+F11",
         [ShortcutActionNames.ToggleCompactWindow] = "F12",
@@ -222,6 +223,7 @@ public sealed class AppSettings
             OnlyWorkingStations = OnlyWorkingStations,
             VoiceRecognitionLanguage = VoiceRecognitionLanguage,
             Theme = Theme,
+            ThemeId = ThemeId,
             FontSize = FontSize,
             HighContrastMode = HighContrastMode,
             EnableVisualAnimations = EnableVisualAnimations,
@@ -264,6 +266,9 @@ public sealed class AppSettings
         if (RecordingSegmentMinutes is not (0 or 30 or 60 or 120)) RecordingSegmentMinutes = 0;
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (RecordingBufferSeconds < 0 || RecordingBufferSeconds > 180) RecordingBufferSeconds = 30;
+        if (string.IsNullOrWhiteSpace(ThemeId)) ThemeId = "midnight-broadcast";
+        // 4.0.2: Original Dare World Radio sidebar is the single main navigation menu
+        MenuLayoutMode = MenuLayoutMode.LegacySidebar;
         SelectedAudioDeviceId ??= string.Empty;
         StationVolumes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         RecordingWishlistKeywords ??= [];
@@ -271,6 +276,12 @@ public sealed class AppSettings
         Equalizer ??= new EqualizerSettings();
         Equalizer.EnsureValidDefaults();
         if (Shortcuts is null) Shortcuts = CreateDefaultShortcuts();
+        // 4.0.2: Migrate conflicting F6 (reserved for pane cycling) on ToggleAutoVolume to Ctrl+Shift+A
+        if (Shortcuts.TryGetValue(ShortcutActionNames.ToggleAutoVolume, out var autoVolShortcut) &&
+            string.Equals(autoVolShortcut?.Trim(), "F6", StringComparison.OrdinalIgnoreCase))
+        {
+            Shortcuts[ShortcutActionNames.ToggleAutoVolume] = "Ctrl+Shift+A";
+        }
         foreach (var pair in CreateDefaultShortcuts())
         {
             if (!Shortcuts.ContainsKey(pair.Key) || string.IsNullOrWhiteSpace(Shortcuts[pair.Key]))

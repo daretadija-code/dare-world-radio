@@ -1,3 +1,12 @@
+## [4.0.2] - 2026-12-21
+### Added, Fixed & Completed (Windows Final Release)
+- **Original Sidebar Only + 9 Accessible Home Cards**: Completely removed the alternative top menu bar (`ClassicMenuBar`) and restored the original Dare World Radio left sidebar as the sole main navigation, paired with 9 accessible Home Screen navigation cards (`Alt+F`, `Alt+R`, `Alt+S`, `Alt+O`, `Alt+N`, `Alt+P`, `Alt+A`, `Alt+D`, `Alt+M`).
+- **Reliable System Tray + Dedicated Buttons**: Fixed System Tray minimization/restoration (`DispatcherPriority.ApplicationIdle`, `ShowInTaskbar`, `StateChanged`), added dedicated **Minimize to System Tray** and visually emphasized **Exit** buttons, expanded Tray context menu (Open, Play/Pause, Stop, Record, Mute, Exit), live Station + Song tooltip, and wired `MuteOnLeftTrayClick`.
+- **16 Original Radio Themes Gallery**: Added a visual gallery of 16 original radio themes in `Settings -> Appearance` with `"Selected: X of 16"` counter and default reset.
+- **Equalizer Moved to Settings**: Removed Equalizer from the main header bar and created a dedicated `Settings -> Equalizer` section connected to live LibVLC audio output.
+- **Complete Recording & Scheduling**: Implemented genuine `PreRecordRingBuffer` in `LocalStreamProxyService`, wired `OverwriteSameRecordingFile`, wired `FadeOnPlayStopEnabled`, added Recurrence / Mute / End Action / FLAC-Opus-Original / Windows Task Scheduler integration in `ScheduledRecordingWindow`, and fixed `F4` / context menu recording edge cases.
+- **Shortcuts & Station Context Menus**: Resolved `F6` conflict (`ToggleAutoVolume` moved to `Ctrl+Shift+A`), updated Help shortcuts summary to all 33 shortcuts, and unified the full station context menu across all station lists (`Apps` / `Shift+F10` / right-click).
+
 ## [4.0.1] - 2026-12-21
 ### Added & Improved (Windows & Android)
 - **Original & Alternative Menu Modes**: Restored the original Dare World Radio start menu (left sidebar) as default; alternative TapinRadio-inspired top menu bar remains selectable in Settings -> Menu Layout with all duplicate Alt shortcuts resolved (including Alt+O in Serbian) and verified across all 23 languages.

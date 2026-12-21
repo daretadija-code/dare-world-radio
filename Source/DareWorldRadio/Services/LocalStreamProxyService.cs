@@ -53,7 +53,103 @@ public sealed class LocalStreamProxyService : IDisposable
 
     public event EventHandler<string>? IcyMetadataReceived;
 
-    private sealed record ProxySession(string UpstreamUrl, long PlaybackSessionId, bool IsHlsRelay);
+    private sealed record ProxySession(string UpstreamUrl, long PlaybackSessionId, bool IsHlsRelay, int PreRecordReplaySeconds = 0);
+
+    /// <summary>
+    /// Thread-safe circular pre-record ring buffer storing timestamped audio chunks for the active stream
+    /// so starting a recording can genuinely include the preceding N seconds of audio.
+    /// </summary>
+    public sealed class PreRecordRingBuffer
+    {
+        private readonly object _lock = new();
+        private readonly Queue<(DateTime Utc, byte[] Data)> _chunks = new();
+        private readonly int _maxBytes;
+        private readonly int _maxSeconds;
+        private int _totalBytes;
+        private string _streamKey = string.Empty;
+
+        public PreRecordRingBuffer(int maxSeconds = 180, int maxBytes = 8 * 1024 * 1024)
+        {
+            _maxSeconds = Math.Clamp(maxSeconds, 5, 300);
+            _maxBytes = Math.Max(65536, maxBytes);
+        }
+
+        public int TotalBytes { get { lock (_lock) return _totalBytes; } }
+
+        public void Append(string streamKey, ReadOnlySpan<byte> data, DateTime? utcNow = null)
+        {
+            if (data.IsEmpty || string.IsNullOrWhiteSpace(streamKey)) return;
+            var now = utcNow ?? DateTime.UtcNow;
+            var copy = data.ToArray();
+            lock (_lock)
+            {
+                if (!string.Equals(_streamKey, streamKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    _chunks.Clear();
+                    _totalBytes = 0;
+                    _streamKey = streamKey;
+                }
+                _chunks.Enqueue((now, copy));
+                _totalBytes += copy.Length;
+                TrimUnlocked(now);
+            }
+        }
+
+        public byte[] GetSnapshot(string streamKey, int seconds, DateTime? utcNow = null)
+        {
+            if (seconds <= 0 || string.IsNullOrWhiteSpace(streamKey)) return [];
+            var now = utcNow ?? DateTime.UtcNow;
+            var cutoff = now - TimeSpan.FromSeconds(Math.Clamp(seconds, 1, _maxSeconds));
+            lock (_lock)
+            {
+                if (!string.Equals(_streamKey, streamKey, StringComparison.OrdinalIgnoreCase) || _chunks.Count == 0)
+                    return [];
+                TrimUnlocked(now);
+                var selected = new List<byte[]>();
+                var len = 0;
+                foreach (var (ts, chunk) in _chunks)
+                {
+                    if (ts >= cutoff)
+                    {
+                        selected.Add(chunk);
+                        len += chunk.Length;
+                    }
+                }
+                if (len == 0) return [];
+                var result = new byte[len];
+                var offset = 0;
+                foreach (var c in selected)
+                {
+                    Buffer.BlockCopy(c, 0, result, offset, c.Length);
+                    offset += c.Length;
+                }
+                return result;
+            }
+        }
+
+        public void Clear()
+        {
+            lock (_lock)
+            {
+                _chunks.Clear();
+                _totalBytes = 0;
+                _streamKey = string.Empty;
+            }
+        }
+
+        private void TrimUnlocked(DateTime now)
+        {
+            var cutoff = now - TimeSpan.FromSeconds(_maxSeconds);
+            while (_chunks.Count > 0 && (_totalBytes > _maxBytes || _chunks.Peek().Utc < cutoff))
+            {
+                var dropped = _chunks.Dequeue();
+                _totalBytes -= dropped.Data.Length;
+            }
+        }
+    }
+
+    private readonly PreRecordRingBuffer _preRecordBuffer = new();
+    public PreRecordRingBuffer PreRecordBuffer => _preRecordBuffer;
 
     public LocalStreamProxyService(LogService log)
     {
@@ -142,7 +238,12 @@ public sealed class LocalStreamProxyService : IDisposable
 
     public string CreateBridgeUrl(string upstreamUrl, long playbackSessionId)
     {
-        return CreateSessionUrl(upstreamUrl, playbackSessionId, isHlsRelay: false);
+        return CreateSessionUrl(upstreamUrl, playbackSessionId, isHlsRelay: false, preRecordReplaySeconds: 0);
+    }
+
+    public string CreateBufferedRecordBridgeUrl(string upstreamUrl, long playbackSessionId, int bufferSeconds)
+    {
+        return CreateSessionUrl(upstreamUrl, playbackSessionId, isHlsRelay: false, preRecordReplaySeconds: Math.Clamp(bufferSeconds, 0, 180));
     }
 
     /// <summary>
@@ -152,14 +253,14 @@ public sealed class LocalStreamProxyService : IDisposable
     /// </summary>
     public string CreateHlsBridgeUrl(string upstreamHlsUrl, long playbackSessionId)
     {
-        return CreateSessionUrl(upstreamHlsUrl, playbackSessionId, isHlsRelay: true);
+        return CreateSessionUrl(upstreamHlsUrl, playbackSessionId, isHlsRelay: true, preRecordReplaySeconds: 0);
     }
 
-    private string CreateSessionUrl(string upstreamUrl, long playbackSessionId, bool isHlsRelay)
+    private string CreateSessionUrl(string upstreamUrl, long playbackSessionId, bool isHlsRelay, int preRecordReplaySeconds)
     {
         EnsureStarted();
         var token = Guid.NewGuid().ToString("N");
-        _sessions[token] = new ProxySession(upstreamUrl.Trim(), playbackSessionId, isHlsRelay);
+        _sessions[token] = new ProxySession(upstreamUrl.Trim(), playbackSessionId, isHlsRelay, preRecordReplaySeconds);
 
         // Keep dictionary bounded to most recent sessions
         if (_sessions.Count > 16)
@@ -346,14 +447,26 @@ public sealed class LocalStreamProxyService : IDisposable
                 await clientStream.WriteAsync(headerBytes, relayCt);
                 await clientStream.FlushAsync(relayCt);
 
+                var streamKey = RadioBrowserApiService.NormalizeStreamUrlKey(session.UpstreamUrl);
+                if (session.PreRecordReplaySeconds > 0)
+                {
+                    var preBytes = _preRecordBuffer.GetSnapshot(streamKey, session.PreRecordReplaySeconds);
+                    if (preBytes.Length > 0)
+                    {
+                        await clientStream.WriteAsync(preBytes, relayCt);
+                        await clientStream.FlushAsync(relayCt);
+                    }
+                }
+
+                var recordToPreBuffer = session.PreRecordReplaySeconds <= 0;
                 var payloadReader = new UpstreamPayloadReader(upstream);
                 if (upstream.IcyMetaInt > 0)
                 {
-                    await PumpIcyDemuxedAsync(payloadReader, upstream.IcyMetaInt, clientStream, relayCt);
+                    await PumpIcyDemuxedAsync(payloadReader, upstream.IcyMetaInt, clientStream, recordToPreBuffer ? streamKey : null, relayCt);
                 }
                 else
                 {
-                    await PumpRawAsync(payloadReader, clientStream, relayCt);
+                    await PumpRawAsync(payloadReader, clientStream, recordToPreBuffer ? streamKey : null, relayCt);
                 }
             }
             catch (OperationCanceledException) { }
@@ -388,18 +501,22 @@ public sealed class LocalStreamProxyService : IDisposable
         });
     }
 
-    private static async Task PumpRawAsync(UpstreamPayloadReader reader, Stream downstream, CancellationToken ct)
+    private async Task PumpRawAsync(UpstreamPayloadReader reader, Stream downstream, string? preBufferStreamKey, CancellationToken ct)
     {
         var buffer = new byte[16384];
         while (!ct.IsCancellationRequested)
         {
             var read = await reader.ReadPayloadAsync(buffer, 0, buffer.Length, ct);
             if (read <= 0) break;
+            if (!string.IsNullOrEmpty(preBufferStreamKey))
+            {
+                _preRecordBuffer.Append(preBufferStreamKey, buffer.AsSpan(0, read));
+            }
             await downstream.WriteAsync(buffer.AsMemory(0, read), ct);
         }
     }
 
-    private async Task PumpIcyDemuxedAsync(UpstreamPayloadReader reader, int metaInt, Stream downstream, CancellationToken ct)
+    private async Task PumpIcyDemuxedAsync(UpstreamPayloadReader reader, int metaInt, Stream downstream, string? preBufferStreamKey, CancellationToken ct)
     {
         var audioRemaining = metaInt;
         var readBuf = new byte[16384];
@@ -412,6 +529,10 @@ public sealed class LocalStreamProxyService : IDisposable
             var n = await reader.ReadPayloadAsync(readBuf, 0, toRead, ct);
             if (n <= 0) break;
 
+            if (!string.IsNullOrEmpty(preBufferStreamKey))
+            {
+                _preRecordBuffer.Append(preBufferStreamKey, readBuf.AsSpan(0, n));
+            }
             await downstream.WriteAsync(readBuf.AsMemory(0, n), ct);
             audioRemaining -= n;
 

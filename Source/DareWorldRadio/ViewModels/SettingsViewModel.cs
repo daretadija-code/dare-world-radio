@@ -55,6 +55,47 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<VoiceLanguageOption> VoiceLanguages => VoiceCommandService.SupportedVoiceLanguages;
 
     public ObservableCollection<OptionItem<AppTheme>> ThemeOptions { get; } = new();
+    public IReadOnlyList<RadioThemeDefinition> RadioThemes => RadioThemeCatalog.Themes;
+    [ObservableProperty] private RadioThemeDefinition? _selectedRadioTheme;
+    public string SelectedThemeCounterText => _loc.Format("Theme_SelectedCounter", SelectedRadioTheme?.Index ?? 1, RadioThemeCatalog.Themes.Count);
+
+    private bool _syncingThemeSelection;
+
+    partial void OnSelectedRadioThemeChanged(RadioThemeDefinition? value)
+    {
+        OnPropertyChanged(nameof(SelectedThemeCounterText));
+        if (_syncingThemeSelection || value is null) return;
+        _syncingThemeSelection = true;
+        try
+        {
+            SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == value.LegacyTheme) ?? SelectedTheme;
+        }
+        finally
+        {
+            _syncingThemeSelection = false;
+        }
+    }
+
+    partial void OnSelectedThemeChanged(OptionItem<AppTheme>? value)
+    {
+        if (_syncingThemeSelection || value is null) return;
+        _syncingThemeSelection = true;
+        try
+        {
+            SelectedRadioTheme = RadioThemeCatalog.ResolveFromLegacyTheme(value.Value);
+        }
+        finally
+        {
+            _syncingThemeSelection = false;
+        }
+    }
+
+    // Equalizer (dedicated Settings -> Equalizer section)
+    public IReadOnlyList<EqualizerPresetDefinition> EqualizerPresetOptions => EqualizerPresets.BuiltIn;
+    [ObservableProperty] private bool _equalizerEnabled;
+    [ObservableProperty] private double _equalizerPreampDb;
+    [ObservableProperty] private EqualizerPresetDefinition? _selectedEqualizerPreset;
+
     public ObservableCollection<OptionItem<CloseBehavior>> CloseBehaviorOptions { get; } = new();
     public ObservableCollection<OptionItem<MinimizeBehavior>> MinimizeBehaviorOptions { get; } = new();
     public ObservableCollection<OptionItem<MenuLayoutMode>> MenuLayoutOptions { get; } = new();
@@ -475,9 +516,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnlyWorkingStations = s.OnlyWorkingStations;
 
         SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == s.Theme) ?? ThemeOptions[2];
+        SelectedRadioTheme = RadioThemeCatalog.ResolveById(s.ThemeId, s.Theme);
+        OnPropertyChanged(nameof(SelectedThemeCounterText));
         FontSize = s.FontSize;
         HighContrastMode = s.HighContrastMode;
         EnableVisualAnimations = s.EnableVisualAnimations;
+
+        var eq = s.Equalizer ?? new EqualizerSettings();
+        eq.EnsureValidDefaults();
+        EqualizerEnabled = eq.Enabled;
+        EqualizerPreampDb = eq.PreampDb;
+        SelectedEqualizerPreset = EqualizerPresets.BuiltIn.FirstOrDefault(p => p.Name.Equals(eq.ActivePresetName, StringComparison.OrdinalIgnoreCase))
+                                  ?? EqualizerPresets.BuiltIn[0];
         ShowSplashOnStartup = s.ShowSplashOnStartup;
         CompactMode = s.CompactMode;
 
@@ -775,13 +825,55 @@ public sealed partial class SettingsViewModel : ObservableObject
     public void OpenEqualizerFromSettings()
     {
         _main.OpenEqualizer();
+        var eq = _settingsService.Current.Equalizer ?? new EqualizerSettings();
+        eq.EnsureValidDefaults();
+        EqualizerEnabled = eq.Enabled;
+        EqualizerPreampDb = eq.PreampDb;
+        SelectedEqualizerPreset = EqualizerPresets.BuiltIn.FirstOrDefault(p => p.Name.Equals(eq.ActivePresetName, StringComparison.OrdinalIgnoreCase))
+                                  ?? EqualizerPresets.BuiltIn[0];
     }
 
     [RelayCommand]
-    public void RestoreLegacyMenu()
+    public void ResetAppearanceToDefault()
     {
-        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == MenuLayoutMode.LegacySidebar);
-        _main.RestoreLegacySidebarMenu();
+        SelectedRadioTheme = RadioThemeCatalog.Themes[0];
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == AppTheme.Dark) ?? ThemeOptions.FirstOrDefault();
+        FontSize = 14;
+        HighContrastMode = false;
+        _a11y.Announce(SelectedThemeCounterText);
+    }
+
+    [RelayCommand]
+    public void ResetEqualizerToFlat()
+    {
+        EqualizerEnabled = false;
+        EqualizerPreampDb = 0;
+        SelectedEqualizerPreset = EqualizerPresets.BuiltIn[0];
+        var eq = _settingsService.Current.Equalizer.Clone();
+        eq.Enabled = false;
+        eq.PreampDb = 0f;
+        eq.ActivePresetName = EqualizerPresets.BuiltIn[0].Name;
+        eq.BandsDb = CustomEqualizerProfile.EnsureTenBands(EqualizerPresets.BuiltIn[0].BandsDb);
+        _main.PlayerService.ApplyEqualizerSettings(eq);
+        _a11y.Announce(_loc["Eq_Msg_Reset"]);
+    }
+
+    [RelayCommand]
+    public void ApplyEqualizerNow()
+    {
+        var updated = _settingsService.Current.Clone();
+        updated.Equalizer ??= new EqualizerSettings();
+        updated.Equalizer.EnsureValidDefaults();
+        updated.Equalizer.Enabled = EqualizerEnabled;
+        updated.Equalizer.PreampDb = (float)Math.Clamp(EqualizerPreampDb, -12.0, 12.0);
+        if (SelectedEqualizerPreset is not null)
+        {
+            updated.Equalizer.ActivePresetName = SelectedEqualizerPreset.Name;
+            updated.Equalizer.BandsDb = CustomEqualizerProfile.EnsureTenBands(SelectedEqualizerPreset.BandsDb);
+        }
+        _settingsService.Save(updated);
+        _main.PlayerService.ApplyEqualizerSettings(updated.Equalizer);
+        _a11y.Announce(_loc["Msg_SettingsSaved"]);
     }
 
     [ObservableProperty] private string _importExportStatusMessage = string.Empty;
@@ -891,7 +983,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.AutoFallbackStream = AutoFallbackStream;
             updated.CloseBehavior = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
             updated.MinimizeBehavior = SelectedMinimizeBehavior?.Value ?? MinimizeBehavior.MinimizeToTaskbar;
-            updated.MenuLayoutMode = SelectedMenuLayout?.Value ?? MenuLayoutMode.LegacySidebar;
+            updated.MenuLayoutMode = MenuLayoutMode.LegacySidebar;
             updated.SelectedAudioDeviceId = SelectedAudioOutputDevice?.DeviceId ?? string.Empty;
             updated.MonoOutputEnabled = MonoOutputEnabled;
             updated.VolumeBoost = SelectedVolumeBoost?.Value ?? VolumeBoostLevel.Off;
@@ -915,12 +1007,25 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.RefreshInterval = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
             updated.OnlyWorkingStations = OnlyWorkingStations;
 
-            updated.Theme = SelectedTheme?.Value ?? AppTheme.Dark;
+            var chosenTheme = SelectedRadioTheme ?? RadioThemeCatalog.ResolveFromLegacyTheme(SelectedTheme?.Value ?? AppTheme.Dark);
+            updated.ThemeId = chosenTheme.Id;
+            updated.Theme = chosenTheme.LegacyTheme;
             updated.FontSize = Math.Clamp(FontSize, 11, 24);
             updated.HighContrastMode = HighContrastMode;
             updated.EnableVisualAnimations = EnableVisualAnimations;
             updated.ShowSplashOnStartup = ShowSplashOnStartup;
             updated.CompactMode = CompactMode;
+
+            updated.Equalizer ??= new EqualizerSettings();
+            updated.Equalizer.EnsureValidDefaults();
+            updated.Equalizer.Enabled = EqualizerEnabled;
+            updated.Equalizer.PreampDb = (float)Math.Clamp(EqualizerPreampDb, -12.0, 12.0);
+            if (SelectedEqualizerPreset is not null && !string.Equals(updated.Equalizer.ActivePresetName, SelectedEqualizerPreset.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                updated.Equalizer.ActivePresetName = SelectedEqualizerPreset.Name;
+                updated.Equalizer.BandsDb = CustomEqualizerProfile.EnsureTenBands(SelectedEqualizerPreset.BandsDb);
+            }
+            _main.PlayerService.ApplyEqualizerSettings(updated.Equalizer);
 
             updated.AnnouncePlaybackChanges = AnnouncePlaybackChanges;
             updated.AnnounceSongChanges = AnnounceSongChanges;

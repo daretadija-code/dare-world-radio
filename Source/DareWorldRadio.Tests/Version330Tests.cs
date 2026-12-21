@@ -21,9 +21,9 @@ public sealed class Version330Tests
         Assert.True(svc.Releases.Count >= 21, $"Expected >= 21 real releases, got {svc.Releases.Count}");
 
         // Newest release is first (3.8.0), oldest public release is last (2.0.0)
-        Assert.Equal("4.0.1", svc.Releases[0].Version);
+        Assert.Equal("4.0.2", svc.Releases[0].Version);
         Assert.Equal("2.0.0", svc.Releases[^1].Version);
-        Assert.Equal("4.0.1", svc.LatestRelease?.Version);
+        Assert.Equal("4.0.2", svc.LatestRelease?.Version);
 
         foreach (var rel in svc.Releases)
         {
@@ -77,7 +77,7 @@ public sealed class Version330Tests
             // Exact Serbian title & separated platform sections inside unified 3.7.3 and 3.7.2
             Assert.Equal("Šta je novo i izmenjeno", loc["Nav_WhatsNew"]);
             Assert.Contains(loc["WhatsNew_Sec_Windows"], all[0].FormattedDetails);
-            Assert.Contains(loc["WhatsNew_Sec_Android"], all[0].FormattedDetails);
+            Assert.Contains(loc["WhatsNew_Sec_Android"], all[1].FormattedDetails);
             Assert.Contains(and, r => r.Version == "3.7.3");
             var latestShared = all.First(r => r.Version == "3.7.2");
             Assert.Contains(loc["WhatsNew_Sec_Shared"], latestShared.FormattedDetails);

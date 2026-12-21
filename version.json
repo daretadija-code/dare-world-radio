@@ -1,9 +1,10 @@
 {
-  "version": "4.0.1",
-  "assemblyVersion": "4.0.1.0",
+  "version": "4.0.2",
+  "assemblyVersion": "4.0.2.0",
   "androidVersionCode": 40001,
   "releaseDate": "2026-12-21",
-  "releaseTag": "v4.0.1",
+  "releaseTag": "v4.0.2",
+  "releasePlatform": "windows",
   "unifiedReleaseRepo": "daretadija-code/dare-world-radio",
   "androidRepo": "daretadija-code/dare-world-radio-android",
   "minAndroidSdk": 26,

@@ -302,7 +302,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 4. IZGLED (APPEARANCE) -->
+            <!-- 4. IZGLED (APPEARANCE — 16 ORIGINAL RADIO THEMES GALLERY) -->
             <TabItem x:Name="TabAppearance"
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
@@ -310,14 +310,82 @@
                      AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <Label Content="{Binding Loc[Set_Theme]}" Target="{Binding ElementName=ThemeCombo}"/>
-                        <ComboBox x:Name="ThemeCombo"
-                                  Width="260"
-                                  HorizontalAlignment="Left"
-                                  ItemsSource="{Binding ThemeOptions}"
-                                  SelectedItem="{Binding SelectedTheme}"
-                                  Margin="0,4,0,14"
-                                  AutomationProperties.Name="{Binding Loc[Set_Theme]}"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button x:Name="ResetAppearanceButton"
+                                    DockPanel.Dock="Right"
+                                    Content="{Binding Loc[Theme_Btn_ResetDefault]}"
+                                    Command="{Binding ResetAppearanceToDefaultCommand}"
+                                    Padding="12,5"
+                                    AutomationProperties.Name="{Binding Loc[Theme_Btn_ResetDefault]}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Loc[Theme_GalleryHeading]}"
+                                           FontSize="{DynamicResource AppLargeFontSize}"
+                                           FontWeight="Bold"
+                                           Margin="0,0,12,0"
+                                           AutomationProperties.HeadingLevel="Level2"/>
+                                <Border Background="{DynamicResource BadgeBackgroundBrush}" CornerRadius="8" Padding="10,2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="SelectedThemeCounterTextBlock"
+                                               Text="{Binding SelectedThemeCounterText}"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource BadgeTextBrush}"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <ListBox x:Name="ThemeGalleryListBox"
+                                 ItemsSource="{Binding RadioThemes}"
+                                 SelectedItem="{Binding SelectedRadioTheme, Mode=TwoWay}"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 MaxHeight="340"
+                                 Margin="0,0,0,14"
+                                 KeyboardNavigation.TabNavigation="Once"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="{Binding Loc[Theme_GalleryHeading]}">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                    <Setter Property="Padding" Value="4"/>
+                                    <Setter Property="Margin" Value="0,0,6,6"/>
+                                    <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisual}"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="188" CornerRadius="8" Padding="8"
+                                            Background="{Binding PreviewBackgroundBrush}"
+                                            BorderBrush="{Binding PreviewBorderBrush}"
+                                            BorderThickness="2">
+                                        <StackPanel>
+                                            <!-- Mini Radio Console Preview Graphic -->
+                                            <Grid Height="26" Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="36"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Background="{Binding PreviewSidebarBrush}" CornerRadius="4,0,0,4" Margin="0,0,3,0"/>
+                                                <Border Grid.Column="1" Background="{Binding PreviewCardBrush}" CornerRadius="0,4,4,0" Padding="4,3">
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" Width="28" Height="10" Background="{Binding PreviewAccentBrush}" CornerRadius="3" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding IconGlyph}" FontSize="12" Foreground="{Binding PreviewTextBrush}" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="12"
+                                                       Foreground="{Binding PreviewTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="10" Opacity="0.85"
+                                                       Foreground="{Binding PreviewTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
 
                         <Label Content="{Binding Loc[Set_FontSize]}" Target="{Binding ElementName=FontSizeSlider}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,14">
@@ -1542,38 +1610,69 @@
             </TabItem>
 
             <!-- 15. IZGLED I ORGANIZACIJA MENIJA (MENU LAYOUT & STYLE - 4.0.0) -->
-            <TabItem x:Name="TabMenuLayout"
-                     Header="{Binding Loc[Settings_Cat_MenuLayout]}"
-                     AutomationProperties.Name="{Binding Loc[Settings_Cat_MenuLayout]}"
+            <!-- 15. EKVILAJZER (DEDICATED EQUALIZER SECTION IN SETTINGS — 4.0.2) -->
+            <TabItem x:Name="TabEqualizer"
+                     Header="{Binding Loc[Settings_Cat_Equalizer]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Equalizer]}"
                      AutomationProperties.PositionInSet="15"
                      AutomationProperties.SizeOfSet="16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="{Binding Loc[MenuLayout_Title]}"
+                        <TextBlock Text="{Binding Loc[Set_EqualizerSection]}"
                                    FontSize="{DynamicResource AppLargeFontSize}"
                                    FontWeight="Bold"
                                    Margin="0,0,0,8"
                                    AutomationProperties.HeadingLevel="Level2"/>
-                        <TextBlock Text="{Binding Loc[MenuLayout_Description]}"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Margin="0,0,0,16"/>
 
-                        <Label Content="{Binding Loc[Settings_Cat_MenuLayout]}" Target="{Binding ElementName=MenuLayoutCombo}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="MenuLayoutCombo"
-                                  Width="400"
+                        <CheckBox x:Name="SettingsEqualizerEnabledCheckBox"
+                                  Content="{Binding Loc[Eq_Enable]}"
+                                  IsChecked="{Binding EqualizerEnabled}"
+                                  Margin="0,4,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Eq_Enable]}"/>
+
+                        <Label Content="{Binding Loc[Eq_Preset]}" Target="{Binding ElementName=SettingsEqPresetCombo}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="SettingsEqPresetCombo"
+                                  Width="320"
                                   HorizontalAlignment="Left"
-                                  ItemsSource="{Binding MenuLayoutOptions}"
-                                  SelectedItem="{Binding SelectedMenuLayout}"
-                                  AutomationProperties.Name="{Binding Loc[Settings_Cat_MenuLayout]}"/>
+                                  ItemsSource="{Binding EqualizerPresetOptions}"
+                                  SelectedItem="{Binding SelectedEqualizerPreset}"
+                                  DisplayMemberPath="Name"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Eq_Preset]}"/>
 
-                        <Button x:Name="RestoreLegacyMenuButton"
-                                Content="{Binding Loc[MenuLayout_RestoreLegacy]}"
-                                Command="{Binding RestoreLegacyMenuCommand}"
-                                HorizontalAlignment="Left"
-                                Margin="0,16,0,0"
-                                Padding="16,8"
-                                AutomationProperties.Name="{Binding Loc[MenuLayout_RestoreLegacy]}"/>
+                        <Label Content="{Binding Loc[Eq_Preamp]}" Target="{Binding ElementName=SettingsEqPreampSlider}" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Slider x:Name="SettingsEqPreampSlider"
+                                    Width="280"
+                                    Minimum="-12" Maximum="12"
+                                    SmallChange="0.5" LargeChange="2"
+                                    Value="{Binding EqualizerPreampDb, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Preamp]}"/>
+                            <TextBlock Text="{Binding EqualizerPreampDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"
+                                       Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button x:Name="ApplyEqualizerNowButton"
+                                    Content="{Binding Loc[Btn_Save]}"
+                                    Command="{Binding ApplyEqualizerNowCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="16,7"
+                                    Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Btn_Save]}"/>
+                            <Button x:Name="ResetEqualizerFlatButton"
+                                    Content="{Binding Loc[Eq_Btn_Reset]}"
+                                    Command="{Binding ResetEqualizerToFlatCommand}"
+                                    Padding="14,7"
+                                    Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_Reset]}"/>
+                            <Button x:Name="OpenFull10BandEqualizerButton"
+                                    Content="{Binding Loc[Set_OpenEqualizer]}"
+                                    Command="{Binding OpenEqualizerFromSettingsCommand}"
+                                    Padding="16,7"
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[Set_OpenEqualizer]}"/>
+                        </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

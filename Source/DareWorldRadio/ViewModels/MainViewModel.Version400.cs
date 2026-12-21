@@ -17,12 +17,16 @@ public sealed partial class MainViewModel
     private string _lastAutomatedTrackTitle = string.Empty;
     private bool _recordingStartedByWishlist;
 
-    [ObservableProperty] private bool _isClassicMenuMode = false;
     [ObservableProperty] private bool _isMonoOutputEnabled;
     [ObservableProperty] private VolumeBoostLevel _activeVolumeBoost = VolumeBoostLevel.Off;
+    [ObservableProperty] private string _activeHomeCardPanel = string.Empty;
 
-    public bool IsLegacySidebarVisible => !IsCompactMode && !IsClassicMenuMode;
-    public bool IsHeaderEqualizerVisible => !IsClassicMenuMode;
+    public bool IsLegacySidebarVisible => !IsCompactMode;
+    public bool IsHomeFilePanelVisible => ActiveHomeCardPanel == "File";
+    public bool IsHomePlaybackPanelVisible => ActiveHomeCardPanel == "Playback";
+    public bool IsHomeToolsPanelVisible => ActiveHomeCardPanel == "Tools";
+    public bool IsHomeHelpPanelVisible => ActiveHomeCardPanel == "Help";
+    public bool HasActiveHomeCardPanel => !string.IsNullOrEmpty(ActiveHomeCardPanel);
 
     public event EventHandler<bool>? AlwaysOnTopChangedRequested;
     public event EventHandler? MinimizeToTrayRequested;
@@ -33,16 +37,18 @@ public sealed partial class MainViewModel
     public event EventHandler? ImportStationsRequested;
     public event EventHandler<string?>? ExportStationsRequested;
 
-    partial void OnIsClassicMenuModeChanged(bool value)
+    partial void OnActiveHomeCardPanelChanged(string value)
     {
-        OnPropertyChanged(nameof(IsLegacySidebarVisible));
-        OnPropertyChanged(nameof(IsHeaderEqualizerVisible));
+        OnPropertyChanged(nameof(IsHomeFilePanelVisible));
+        OnPropertyChanged(nameof(IsHomePlaybackPanelVisible));
+        OnPropertyChanged(nameof(IsHomeToolsPanelVisible));
+        OnPropertyChanged(nameof(IsHomeHelpPanelVisible));
+        OnPropertyChanged(nameof(HasActiveHomeCardPanel));
     }
 
     private void InitializeVersion400State()
     {
         var s = _settings.Current;
-        IsClassicMenuMode = s.MenuLayoutMode == MenuLayoutMode.ClassicMenu;
         IsMonoOutputEnabled = s.MonoOutputEnabled;
         ActiveVolumeBoost = s.VolumeBoost;
 
@@ -56,12 +62,10 @@ public sealed partial class MainViewModel
 
     private void ApplyVersion400Settings(AppSettings s)
     {
-        IsClassicMenuMode = s.MenuLayoutMode == MenuLayoutMode.ClassicMenu;
         IsMonoOutputEnabled = s.MonoOutputEnabled;
         ActiveVolumeBoost = s.VolumeBoost;
 
         OnPropertyChanged(nameof(IsLegacySidebarVisible));
-        OnPropertyChanged(nameof(IsHeaderEqualizerVisible));
 
         _player.SetAudioOutputDevice(s.SelectedAudioDeviceId);
         _player.ApplyMonoOutput(s.MonoOutputEnabled);
@@ -70,34 +74,67 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    public void SwitchToClassicMenu()
+    public void ActivateHomeCard(string? cardId)
     {
-        SetMenuLayoutMode(MenuLayoutMode.ClassicMenu);
+        if (string.IsNullOrWhiteSpace(cardId)) return;
+        switch (cardId.Trim())
+        {
+            case "File":
+                NavigateToSection(NavigationSection.Home);
+                ActiveHomeCardPanel = ActiveHomeCardPanel == "File" ? string.Empty : "File";
+                _a11y.Announce(_loc["Card_File_Title"]);
+                break;
+            case "Playback":
+                NavigateToSection(NavigationSection.Home);
+                ActiveHomeCardPanel = ActiveHomeCardPanel == "Playback" ? string.Empty : "Playback";
+                _a11y.Announce(_loc["Card_Playback_Title"]);
+                break;
+            case "Stations":
+                ActiveHomeCardPanel = string.Empty;
+                NavigateToSection(NavigationSection.AllStations);
+                FocusStationListRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case "Favorites":
+                ActiveHomeCardPanel = string.Empty;
+                NavigateToSection(NavigationSection.Favorites);
+                FocusStationListRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case "Recording":
+                ActiveHomeCardPanel = string.Empty;
+                NavigateToSection(NavigationSection.Recordings);
+                break;
+            case "View":
+                ActiveHomeCardPanel = string.Empty;
+                OpenSettingsTabRequested?.Invoke(this, "TabAppearance");
+                break;
+            case "Tools":
+                NavigateToSection(NavigationSection.Home);
+                ActiveHomeCardPanel = ActiveHomeCardPanel == "Tools" ? string.Empty : "Tools";
+                _a11y.Announce(_loc["Card_Tools_Title"]);
+                break;
+            case "Settings":
+                ActiveHomeCardPanel = string.Empty;
+                OpenSettingsTabRequested?.Invoke(this, "TabGeneral");
+                break;
+            case "Help":
+                NavigateToSection(NavigationSection.Home);
+                ActiveHomeCardPanel = ActiveHomeCardPanel == "Help" ? string.Empty : "Help";
+                _a11y.Announce(_loc["Card_Help_Title"]);
+                break;
+        }
     }
 
     [RelayCommand]
-    public void RestoreLegacySidebarMenu()
+    public void CloseHomeCardPanel()
     {
-        SetMenuLayoutMode(MenuLayoutMode.LegacySidebar);
-    }
-
-    public void SetMenuLayoutMode(MenuLayoutMode mode)
-    {
-        var updated = _settings.Current.Clone();
-        updated.MenuLayoutMode = mode;
-        _settings.Save(updated);
-        IsClassicMenuMode = mode == MenuLayoutMode.ClassicMenu;
-        var msg = mode == MenuLayoutMode.ClassicMenu
-            ? _loc["MenuLayout_Classic"]
-            : _loc["MenuLayout_Legacy"];
-        ShowNotification(msg, isError: false);
-        _a11y.Announce(msg);
+        ActiveHomeCardPanel = string.Empty;
     }
 
     [RelayCommand]
     public async Task RecordSingleSongAsync()
     {
-        if (CurrentStation is null)
+        var target = CurrentStation ?? (ActiveSection == NavigationSection.MyStations ? SelectedCustomStation : SelectedStation);
+        if (target is null)
         {
             ShowNotification(_loc["Err_NoStationSelected"], isError: true);
             _a11y.AnnounceError(_loc["Err_NoStationSelected"]);
@@ -106,18 +143,28 @@ public sealed partial class MainViewModel
 
         if (_recorder.IsSessionActive)
         {
-            await ToggleRecordingAsync();
+            if (_recorder.IsRecordingStation(target))
+            {
+                await ToggleRecordingAsync();
+            }
+            else
+            {
+                var busy = _loc.Format("Rec_Err_AlreadyRecordingOther", _recorder.ActiveStationName);
+                ShowNotification(busy, isError: true);
+                _a11y.AnnounceError(busy);
+            }
             return;
         }
 
         _recordingStartedByWishlist = false;
+        var isCurrent = CurrentStation is not null && IsSameStation(CurrentStation, target);
         var res = await _recorder.StartRecordingAsync(
-            CurrentStation,
+            target,
             _settings.Current.RecordingFormat,
             _settings.Current.RecordingBitrateKbps,
-            resolvedStreamUrl: _player.ActiveResolvedStreamUrl,
+            resolvedStreamUrl: isCurrent ? _player.ActiveResolvedStreamUrl : null,
             mode: RecordingMode.SingleSong,
-            initialTrackTitle: _player.NowPlaying);
+            initialTrackTitle: isCurrent ? _player.NowPlaying : null);
 
         if (res.Success)
         {
@@ -184,14 +231,25 @@ public sealed partial class MainViewModel
         }
         if (_recorder.IsSessionActive)
         {
-            await ToggleRecordingAsync();
+            if (_recorder.IsRecordingStation(target))
+            {
+                await ToggleRecordingAsync();
+            }
+            else
+            {
+                var busy = _loc.Format("Rec_Err_AlreadyRecordingOther", _recorder.ActiveStationName);
+                ShowNotification(busy, isError: true);
+                _a11y.AnnounceError(busy);
+            }
             return;
         }
+        var isCurrent = CurrentStation is not null && IsSameStation(CurrentStation, target);
         var res = await _recorder.StartRecordingAsync(
             target,
             _settings.Current.RecordingFormat,
             _settings.Current.RecordingBitrateKbps,
-            resolvedStreamUrl: ReferenceEquals(target, CurrentStation) ? _player.ActiveResolvedStreamUrl : null);
+            resolvedStreamUrl: isCurrent ? _player.ActiveResolvedStreamUrl : null,
+            initialTrackTitle: isCurrent && _settings.Current.RecordingMode == RecordingMode.SplitByTrack ? _player.NowPlaying : null);
         if (res.Success)
         {
             var msg = $"{_loc["Rec_Menu_StartStop"]}: {target.Name}";
@@ -218,17 +276,27 @@ public sealed partial class MainViewModel
         }
         if (_recorder.IsSessionActive)
         {
-            await ToggleRecordingAsync();
+            if (_recorder.IsRecordingStation(target))
+            {
+                await ToggleRecordingAsync();
+            }
+            else
+            {
+                var busy = _loc.Format("Rec_Err_AlreadyRecordingOther", _recorder.ActiveStationName);
+                ShowNotification(busy, isError: true);
+                _a11y.AnnounceError(busy);
+            }
             return;
         }
         _recordingStartedByWishlist = false;
+        var isCurrent = CurrentStation is not null && IsSameStation(CurrentStation, target);
         var res = await _recorder.StartRecordingAsync(
             target,
             _settings.Current.RecordingFormat,
             _settings.Current.RecordingBitrateKbps,
-            resolvedStreamUrl: ReferenceEquals(target, CurrentStation) ? _player.ActiveResolvedStreamUrl : null,
+            resolvedStreamUrl: isCurrent ? _player.ActiveResolvedStreamUrl : null,
             mode: RecordingMode.SingleSong,
-            initialTrackTitle: ReferenceEquals(target, CurrentStation) ? _player.NowPlaying : null);
+            initialTrackTitle: isCurrent ? _player.NowPlaying : null);
         if (res.Success)
         {
             var msg = $"{_loc["Menu_RecordSingleSong"]}: {target.Name}";

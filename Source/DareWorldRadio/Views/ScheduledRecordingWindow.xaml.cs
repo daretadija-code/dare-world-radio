@@ -39,10 +39,38 @@ public partial class ScheduledRecordingWindow : Window
         StartTimeBox.Text = $"{nextHour:HH}:00";
         EndTimeBox.Text = $"{nextHour.AddHours(1):HH}:00";
 
-        FormatCombo.ItemsSource = new[] { RecordingFormat.Mp3, RecordingFormat.Aac, RecordingFormat.Ogg, RecordingFormat.Wav };
+        FormatCombo.ItemsSource = new[]
+        {
+            RecordingFormat.Mp3,
+            RecordingFormat.Aac,
+            RecordingFormat.Ogg,
+            RecordingFormat.Opus,
+            RecordingFormat.Flac,
+            RecordingFormat.Wav,
+            RecordingFormat.Original
+        };
         FormatCombo.SelectedItem = _settings.Current.RecordingFormat == RecordingFormat.Avi
             ? RecordingFormat.Mp3
             : _settings.Current.RecordingFormat;
+
+        RecurrenceCombo.ItemsSource = new[]
+        {
+            ScheduleRecurrence.OneTime,
+            ScheduleRecurrence.Daily,
+            ScheduleRecurrence.Weekly,
+            ScheduleRecurrence.Monthly
+        };
+        RecurrenceCombo.SelectedItem = ScheduleRecurrence.OneTime;
+
+        EndActionCombo.ItemsSource = new[]
+        {
+            TimerEndAction.StopRecording,
+            TimerEndAction.StopPlayback,
+            TimerEndAction.ExitApplication,
+            TimerEndAction.SleepComputer,
+            TimerEndAction.ShutdownComputer
+        };
+        EndActionCombo.SelectedItem = _settings.Current.ScheduledRecordingEndAction;
 
         _scheduler.SchedulesChanged += OnSchedulesChanged;
         Closed += (_, _) => _scheduler.SchedulesChanged -= OnSchedulesChanged;
@@ -128,11 +156,28 @@ public partial class ScheduledRecordingWindow : Window
         }
 
         var format = FormatCombo.SelectedItem is RecordingFormat rf ? rf : RecordingFormat.Mp3;
+        var recurrence = RecurrenceCombo.SelectedItem is ScheduleRecurrence sr ? sr : ScheduleRecurrence.OneTime;
+        var endAction = EndActionCombo.SelectedItem is TimerEndAction ea ? ea : TimerEndAction.StopRecording;
+        var muteDuringRec = MuteDuringRecCheckBox.IsChecked == true;
         var bitrate = _settings.Current.RecordingBitrateKbps;
 
-        _scheduler.AddSchedule(station, startLocal, endLocal, format, bitrate);
+        var job = _scheduler.AddSchedule(station, startLocal, endLocal, format, bitrate, recurrence, muteDuringRec, endAction);
+        var msg = _loc.Format("SchedRec_Added", station.Name, startLocal.ToString("dd.MM.yyyy HH:mm"), endLocal.ToString("HH:mm"));
+
+        if (WindowsTaskSchedulerCheckBox.IsChecked == true)
+        {
+            if (_scheduler.RegisterWindowsTaskSchedulerJob(job, out var taskDetail))
+            {
+                msg += $" [Task Scheduler: {taskDetail}]";
+            }
+            else
+            {
+                msg += $" [Task Scheduler skipped: {taskDetail}]";
+            }
+        }
+
         RefreshSchedulesList();
-        StatusText.Text = _loc.Format("SchedRec_Added", station.Name, startLocal.ToString("dd.MM.yyyy HH:mm"), endLocal.ToString("HH:mm"));
+        StatusText.Text = msg;
     }
 
     private void RemoveScheduleButton_Click(object sender, RoutedEventArgs e)

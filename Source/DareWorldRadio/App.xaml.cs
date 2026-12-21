@@ -119,7 +119,7 @@ public partial class App : System.Windows.Application
             }
 
             _theme = new ThemeService();
-            _theme.ApplyTheme(_settings.Current.Theme, _settings.Current.FontSize, _settings.Current.HighContrastMode);
+            _theme.ApplyThemeById(_settings.Current.ThemeId, _settings.Current.Theme, _settings.Current.FontSize, _settings.Current.HighContrastMode);
 
             _a11y = new AccessibilityService(_settings);
             _db = new DatabaseService(_paths, _log);

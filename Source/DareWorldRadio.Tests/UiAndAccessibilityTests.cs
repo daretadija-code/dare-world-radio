@@ -220,7 +220,7 @@ public sealed class UiAndAccessibilityTests
                 {
                     "TabGeneral", "TabPlayback", "TabDatabase", "TabAppearance", "TabAccessibility",
                     "TabPrivacy", "TabRecording", "TabUpdates", "TabHelp", "TabShortcuts",
-                    "TabSubmitStations", "TabAdminSubmissions", "TabWhatsNew", "TabDownloadStats", "TabMenuLayout", "TabImportExport"
+                    "TabSubmitStations", "TabAdminSubmissions", "TabWhatsNew", "TabDownloadStats", "TabEqualizer", "TabImportExport"
                 };
                 for (var i = 0; i < 16; i++)
                 {

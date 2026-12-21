@@ -128,18 +128,18 @@ public partial class MainWindow : Window
             _ = _vm.RefreshAdminAuthStateAsync(adminSvc);
         };
         _vm.MediaDisplayChanged += (station, artist, song, status) =>
+        {
             _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
+            var trackDisplay = !string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(song)
+                ? $"{artist} - {song}"
+                : (!string.IsNullOrWhiteSpace(song) ? song : artist);
+            _tray.UpdateNowPlayingTooltip(station, trackDisplay);
+        };
 
-        // 4.0.0 Window & Menu integrations
+        // 4.0.2 Window, Tray & Settings integrations
         Topmost = _vm.SettingsService.Current.AlwaysOnTop;
         _vm.AlwaysOnTopChangedRequested += (_, topmost) => Dispatcher.BeginInvoke(() => Topmost = topmost);
-        _vm.MinimizeToTrayRequested += (_, _) => Dispatcher.BeginInvoke(() =>
-        {
-            Hide();
-            _tray.UpdateTooltip(_vm.CurrentStation is not null
-                ? $"Dare World Radio — {_vm.CurrentStation.Name}"
-                : "Dare World Radio");
-        });
+        _vm.MinimizeToTrayRequested += (_, _) => MinimizeToSystemTray();
         _vm.OpenLocalFileDialogRequested += (_, _) => Dispatcher.BeginInvoke(OpenLocalAudioFilePicker);
         _vm.OpenSettingsTabRequested += (_, tabName) => Dispatcher.BeginInvoke(() => OpenSettingsWindowWithTab(tabName));
         _vm.OpenUrlDirectRequested += (_, _) => Dispatcher.BeginInvoke(() =>
@@ -158,6 +158,15 @@ public partial class MainWindow : Window
         _tray.RestoreRequested += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
         _tray.StopRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.StopPlaybackAsync());
+        _tray.ToggleRecordingRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.ToggleRecordingAsync());
+        _tray.ToggleMuteRequested += (_, _) => Dispatcher.BeginInvoke(() => _vm.ToggleMute());
+        _tray.LeftClickRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_vm.SettingsService.Current.MuteOnLeftTrayClick)
+            {
+                _vm.ToggleMute();
+            }
+        });
         _tray.ExitRequested += (_, _) => Dispatcher.BeginInvoke(ForceExit);
 
         if (System.Windows.Application.Current is { } app && app.Dispatcher == Dispatcher)
@@ -298,10 +307,7 @@ public partial class MainWindow : Window
         if (!_forceClose && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.MinimizeToTray)
         {
             e.Cancel = true;
-            Hide();
-            _tray.UpdateTooltip(_vm.CurrentStation is not null
-                ? $"Dare World Radio — {_vm.CurrentStation.Name}"
-                : "Dare World Radio");
+            MinimizeToSystemTray();
             return;
         }
         if (!_forceClose && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.AskEveryTime)
@@ -321,10 +327,7 @@ public partial class MainWindow : Window
             if (answer == MessageBoxResult.No)
             {
                 e.Cancel = true;
-                Hide();
-                _tray.UpdateTooltip(_vm.CurrentStation is not null
-                    ? $"Dare World Radio — {_vm.CurrentStation.Name}"
-                    : "Dare World Radio");
+                MinimizeToSystemTray();
                 return;
             }
         }
@@ -340,15 +343,34 @@ public partial class MainWindow : Window
         RestoreFromTray();
     }
 
+    private bool _isMinimizingToTray;
+
+    public void MinimizeToSystemTray()
+    {
+        if (_isMinimizingToTray) return;
+        _isMinimizingToTray = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+        {
+            try
+            {
+                if (_forceClose) return;
+                ShowInTaskbar = false;
+                Hide();
+                _tray.UpdateNowPlayingTooltip(_vm.CurrentStation?.Name, _vm.NowPlayingText);
+            }
+            finally
+            {
+                _isMinimizingToTray = false;
+            }
+        });
+    }
+
     private void Window_StateChanged_Minimize400(object? sender, EventArgs e)
     {
         if (WindowState == WindowState.Minimized &&
             _vm.SettingsService.Current.MinimizeBehavior == MinimizeBehavior.MinimizeToTray)
         {
-            Hide();
-            _tray.UpdateTooltip(_vm.CurrentStation is not null
-                ? $"Dare World Radio — {_vm.CurrentStation.Name}"
-                : "Dare World Radio");
+            MinimizeToSystemTray();
         }
     }
 
@@ -380,12 +402,17 @@ public partial class MainWindow : Window
 
     private void RestoreFromTray()
     {
+        _isMinimizingToTray = false;
+        ShowInTaskbar = true;
         Show();
         if (WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
         }
         Activate();
+        var prevTopmost = _vm.SettingsService.Current.AlwaysOnTop;
+        Topmost = true;
+        Topmost = prevTopmost;
 
         if (_pendingStartupUpdateRelease is not null)
         {
@@ -488,6 +515,30 @@ public partial class MainWindow : Window
             e.Handled = true;
             ForceExit();
             return;
+        }
+
+        // 4.0.2: 9 Home Screen Cards Alt+<key> shortcuts (work cleanly from anywhere in MainWindow)
+        if (Keyboard.Modifiers == ModifierKeys.Alt && !inTextInput)
+        {
+            string? cardTarget = pressedKey switch
+            {
+                Key.F => "File",
+                Key.R => "Playback",
+                Key.S => "Stations",
+                Key.O => "Favorites",
+                Key.N => "Recording",
+                Key.P => "View",
+                Key.A => "Tools",
+                Key.D => "Settings",
+                Key.M => "Help",
+                _ => null
+            };
+            if (cardTarget is not null)
+            {
+                e.Handled = true;
+                _vm.ActivateHomeCard(cardTarget);
+                return;
+            }
         }
 
         // Escape inside SearchTextBox: clear search text cleanly and keep keyboard focus in the search input
@@ -929,7 +980,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
-            if (_vm.IsUpdateDialogOpen) return;
+            if (_vm.IsUpdateDialogOpen || !IsVisible || !listBox.IsVisible) return;
 
             if (listBox.Items.Count > 0 && listBox.SelectedIndex < 0)
             {

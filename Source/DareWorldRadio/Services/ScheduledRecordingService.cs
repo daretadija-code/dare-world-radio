@@ -165,9 +165,100 @@ public sealed class ScheduledRecordingService : IDisposable
         }
         if (removed)
         {
+            UnregisterWindowsTaskSchedulerJob(jobId);
             SchedulesChanged?.Invoke(this, EventArgs.Empty);
         }
         return removed;
+    }
+
+    public static string GetWindowsTaskName(string jobId) => $"DareWorldRadio_Sched_{jobId}";
+
+    /// <summary>
+    /// Registers a per-user Windows Task Scheduler task (schtasks.exe) that launches Dare World Radio
+    /// minimized 1 minute before the scheduled recording starts. Works while logged in / waking from sleep
+    /// (if wake timers are enabled in Windows), but cannot power on a completely shut-down computer.
+    /// </summary>
+    public bool RegisterWindowsTaskSchedulerJob(ScheduledRecordingJob job, out string detail)
+    {
+        detail = string.Empty;
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+            {
+                detail = "Executable path not available.";
+                return false;
+            }
+            var launchTime = job.StartLocal.AddMinutes(-1);
+            if (launchTime < DateTime.Now.AddMinutes(1))
+                launchTime = job.StartLocal;
+
+            var scheduleFlag = job.Recurrence switch
+            {
+                ScheduleRecurrence.Daily => "DAILY",
+                ScheduleRecurrence.Weekly => "WEEKLY",
+                ScheduleRecurrence.Monthly => "MONTHLY",
+                _ => "ONCE"
+            };
+            var taskName = GetWindowsTaskName(job.Id);
+            var st = launchTime.ToString("HH:mm");
+            var sd = launchTime.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            var args = $"/Create /F /TN \"{taskName}\" /TR \"\\\"{exePath}\\\" --minimized\" /SC {scheduleFlag} /ST {st}";
+            if (scheduleFlag == "ONCE")
+                args += $" /SD {sd}";
+
+            using var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "schtasks.exe",
+                Arguments = args,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            if (proc is null)
+            {
+                detail = "Could not start schtasks.exe.";
+                return false;
+            }
+            proc.WaitForExit(6000);
+            var stdout = proc.StandardOutput.ReadToEnd().Trim();
+            var stderr = proc.StandardError.ReadToEnd().Trim();
+            if (proc.ExitCode == 0)
+            {
+                detail = taskName;
+                _log.Info($"Registered Windows Task Scheduler job '{taskName}' ({scheduleFlag} at {st}).");
+                return true;
+            }
+            detail = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
+            _log.Warn($"schtasks.exe failed ({proc.ExitCode}): {detail}");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            detail = ex.Message;
+            _log.Warn("RegisterWindowsTaskSchedulerJob failed.", ex);
+            return false;
+        }
+    }
+
+    public void UnregisterWindowsTaskSchedulerJob(string jobId)
+    {
+        try
+        {
+            var taskName = GetWindowsTaskName(jobId);
+            using var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "schtasks.exe",
+                Arguments = $"/Delete /F /TN \"{taskName}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            proc?.WaitForExit(4000);
+        }
+        catch { }
     }
 
     internal async Task CheckSchedulesAsync(DateTime? nowOverride = null)

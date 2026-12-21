@@ -327,9 +327,10 @@ public sealed class RecordingService : IDisposable
             var cleanInitialTrack = effectiveMode is RecordingMode.SplitByTrack or RecordingMode.SingleSong
                 ? NormalizeTrackMetadataTitle(initialTrackTitle, station.Name)
                 : string.Empty;
+            var overwrite = _settings.Current.OverwriteSameRecordingFile;
             var outputPath = effectiveMode is RecordingMode.SplitByTrack or RecordingMode.SingleSong
-                ? BuildTrackSplitFilePath(targetDir, station.Name, cleanInitialTrack, format, DateTime.Now)
-                : BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1);
+                ? BuildTrackSplitFilePath(targetDir, station.Name, cleanInitialTrack, format, DateTime.Now, overwrite)
+                : BuildUniqueFilePath(targetDir, station.Name, format, DateTime.Now, customFileName, segmentIndex: 1, overwriteExisting: overwrite);
 
             _userStopping = false;
             _isRotatingSegment = false;
@@ -994,7 +995,8 @@ public sealed class RecordingService : IDisposable
         string stationName,
         string? trackTitle,
         RecordingFormat format,
-        DateTime localNow)
+        DateTime localNow,
+        bool overwriteExisting = false)
     {
         var ext = GetFileExtension(format);
         var cleanTrack = NormalizeTrackMetadataTitle(trackTitle, stationName);
@@ -1018,6 +1020,9 @@ public sealed class RecordingService : IDisposable
         }
 
         var candidate = Path.Combine(directory, baseName + ext);
+        if (overwriteExisting)
+            return candidate;
+
         var counter = 2;
         while (File.Exists(candidate))
         {
@@ -1126,7 +1131,7 @@ public sealed class RecordingService : IDisposable
             _activeTrackNormKey = trackNormKey;
             _lastTrackSplitUtc = DateTime.UtcNow;
 
-            var nextPath = BuildTrackSplitFilePath(_activeDirectory, _activeStationName, cleanTrackTitle, _activeFormat, DateTime.Now);
+            var nextPath = BuildTrackSplitFilePath(_activeDirectory, _activeStationName, cleanTrackTitle, _activeFormat, DateTime.Now, _settings.Current.OverwriteSameRecordingFile);
             var soutOption = BuildSoutOption(nextPath, _activeFormat, _activeBitrateKbps);
 
             _userStopping = false;
@@ -1173,7 +1178,8 @@ public sealed class RecordingService : IDisposable
         RecordingFormat format,
         DateTime localNow,
         string? customBaseName = null,
-        int segmentIndex = 1)
+        int segmentIndex = 1,
+        bool overwriteExisting = false)
     {
         var ext = GetFileExtension(format);
         string baseName;
@@ -1194,6 +1200,9 @@ public sealed class RecordingService : IDisposable
         }
 
         var candidate = Path.Combine(directory, baseName + ext);
+        if (overwriteExisting)
+            return candidate;
+
         var counter = 2;
         while (File.Exists(candidate))
         {
@@ -1525,6 +1534,16 @@ public sealed class RecordingService : IDisposable
         {
             var hlsBridge = _streamProxy.CreateHlsBridgeUrl(directUrl, proxySessionId);
             if (!string.IsNullOrWhiteSpace(hlsBridge)) AddUnique(hlsBridge);
+        }
+
+        if (!isHls && _streamProxy is not null && _settings.Current.RecordingBufferSeconds > 0)
+        {
+            var streamKey = RadioBrowserApiService.NormalizeStreamUrlKey(directUrl);
+            if (_streamProxy.PreRecordBuffer.GetSnapshot(streamKey, _settings.Current.RecordingBufferSeconds).Length > 0)
+            {
+                var bufferedBridge = _streamProxy.CreateBufferedRecordBridgeUrl(directUrl, proxySessionId, _settings.Current.RecordingBufferSeconds);
+                if (!string.IsNullOrWhiteSpace(bufferedBridge)) AddUnique(bufferedBridge);
+            }
         }
 
         AddUnique(directUrl);

@@ -33,15 +33,15 @@ public class Version384Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.1", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.1.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("4.0.2", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.2.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
         Assert.Equal(40001, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.0.1", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("v4.0.2", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("com.dareworldradio.android", vDoc.RootElement.GetProperty("androidApplicationId").GetString());
 
         using var hDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("4.0.1", hDoc.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("4.0.1", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("4.0.2", hDoc.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("4.0.2", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class Version384Tests
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             var el = doc.RootElement;
-            Assert.Equal("4.0.1", el.GetProperty("App_Version").GetString());
+            Assert.Equal("4.0.2", el.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(el.TryGetProperty(key, out var val) && !string.IsNullOrWhiteSpace(val.GetString()),

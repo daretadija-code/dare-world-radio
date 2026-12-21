@@ -649,7 +649,12 @@ public sealed class RadioPlayerService : IDisposable
 
             if (_mediaPlayer is not null)
             {
+                if (_settings.Current.FadeOnPlayStopEnabled && !IsMuted)
+                {
+                    await FadeVolumeAsync(_mediaPlayer, _mediaPlayer.Volume, 0, steps: 6, stepDelayMs: 35, ct);
+                }
                 await Task.Run(StopMediaPlayerSafe, ct);
+                try { _mediaPlayer.Volume = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost); } catch { }
             }
 
             DisposeCurrentMedia();
@@ -672,6 +677,32 @@ public sealed class RadioPlayerService : IDisposable
             _ => 1.0
         };
         return Math.Clamp((int)Math.Round(clamped * multiplier), 0, 150);
+    }
+
+    public static IReadOnlyList<int> ComputeFadeSteps(int fromVolume, int toVolume, int steps)
+    {
+        if (steps <= 1) return [Math.Clamp(toVolume, 0, 150)];
+        var result = new int[steps];
+        for (var i = 1; i <= steps; i++)
+        {
+            var ratio = (double)i / steps;
+            result[i - 1] = Math.Clamp((int)Math.Round(fromVolume + (toVolume - fromVolume) * ratio), 0, 150);
+        }
+        return result;
+    }
+
+    private static async Task FadeVolumeAsync(MediaPlayer player, int fromVolume, int toVolume, int steps, int stepDelayMs, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var v in ComputeFadeSteps(fromVolume, toVolume, steps))
+            {
+                if (ct.IsCancellationRequested) break;
+                player.Volume = v;
+                await Task.Delay(stepDelayMs, ct);
+            }
+        }
+        catch { }
     }
 
     public sealed record AudioOutputDeviceInfo(string DeviceId, string DisplayName)
@@ -1178,6 +1209,20 @@ public sealed class RadioPlayerService : IDisposable
             _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms, volume={Volume}%, muted={IsMuted}.");
         }
         RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
+        if (_settings.Current.FadeOnPlayStopEnabled && !IsMuted && _mediaPlayer is not null)
+        {
+            var targetVol = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost);
+            var playerRef = _mediaPlayer;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    playerRef.Volume = 0;
+                    await FadeVolumeAsync(playerRef, 0, targetVol, steps: 8, stepDelayMs: 35, CancellationToken.None);
+                }
+                catch { }
+            });
+        }
         ReadCurrentMetadata();
         RefreshLiveAudioQualityFromMedia(sessionId);
 

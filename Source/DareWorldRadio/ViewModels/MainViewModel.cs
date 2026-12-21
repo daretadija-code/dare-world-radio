@@ -4970,7 +4970,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RecordingDirectory = _recorder.GetEffectiveRecordingsDirectory();
         _loc.SetLanguage(s.LanguageCode);
         RebuildRecordingOptions();
-        _theme.ApplyTheme(s.Theme, s.FontSize, s.HighContrastMode);
+        _theme.ApplyThemeById(s.ThemeId, s.Theme, s.FontSize, s.HighContrastMode);
         EnableVisualAnimations = s.EnableVisualAnimations;
         IsCompactMode = s.CompactMode;
         OnPropertyChanged(nameof(CompactModeButtonText));
