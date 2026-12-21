@@ -4,6 +4,21 @@ Sve značajne promene u programu **Dare World Radio** (autor: **Darko Tadić**) 
 
 ---
 
+## [3.8.8] - 2026-12-21
+
+### Dodato / Added
+- Nova verzija aplikacije 3.8.8 za Windows i Android.
+- Dopunjen zajednički katalog makedonskim radio-stanicama: **Modea Radio 97.7 FM** (Sveti Nikole), **Holidej Radio 102.1 FM** (Prilep), **Plus Forte Radio 103.2 FM** (Tetovo), **Angels FM 106.4 FM** (Štip) i **Hit FM Radio Strumica** (88.1 FM).
+- Proširena kategorija **Dijaspora** sa 12 novih proverenih stanica (Nemačka, Austrija, Švajcarska, SAD, Švedska, Luksemburg, Australija, Belgija, Francuska).
+
+### Uklonjeno / Removed
+- Uklonjen ugašeni **Radio Rosa 98.1 FM** (Skoplje, `dwr-v27-59f8ec1f89dd95df`) iz centralnog kataloga i `curated_stations.json`.
+
+### Provereno / Verified
+- Kompletna provera ispravnosti 1.830 postojećih EX-YU i dijasporskih streamova u svih 7 kategorija (ukupno **63.146** stanica u **232** države i **3.895** gradova).
+
+---
+
 ## [3.8.7] - 2026-12-20
 
 ### Završno ažuriranje za decembar 2026. (Windows & Android)
