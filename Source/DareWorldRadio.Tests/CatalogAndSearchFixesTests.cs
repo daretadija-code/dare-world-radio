@@ -117,6 +117,7 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
                 var theme = new ThemeService();
                 var a11y = new AccessibilityService(settings);
                 var db = new DatabaseService(paths, log);
+                db.InitializeAsync().GetAwaiter().GetResult();
                 using var api = new RadioBrowserApiService(log);
                 using var player = new RadioPlayerService(log, db, settings);
                 using var recorder = new RecordingService(paths, settings, log);
