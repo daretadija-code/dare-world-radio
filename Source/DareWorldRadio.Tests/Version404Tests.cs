@@ -28,12 +28,12 @@ public sealed class Version404Tests
     {
         var root = GetRepoRoot();
         using var wDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.5", wDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.5.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40005, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.0.5", wDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.1.5", wDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.1.5.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40105, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.1.5", wDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("both", wDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.5", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.1.5", LicenseContentProvider.AppVersion);
 
         var parent = Directory.GetParent(root)?.FullName;
         var andRoot = parent is null ? null : Path.Combine(parent, "Dare World Radio Android");
@@ -51,7 +51,7 @@ public sealed class Version404Tests
         }
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "catalog-manifest.json")));
-        Assert.Equal("4.0.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.1.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
         Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 84516);
     }
 

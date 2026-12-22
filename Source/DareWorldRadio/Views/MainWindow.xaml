@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.0.5"
+        Title="Dare World Radio 4.1.5"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
