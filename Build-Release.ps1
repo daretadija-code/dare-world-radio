@@ -11,7 +11,8 @@
 #>
 param(
     [string]$Version = "",
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$SkipAndroidParity
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +40,7 @@ $issText = Get-Content -Path $issPathCheck -Raw -Encoding UTF8
 if ($issText -notmatch "#define MyAppVersion `"$([regex]::Escape($Version))`"") {
     throw "DareWorldRadio.iss MyAppVersion does not match version.json ($Version)!"
 }
-$isWindowsOnlyRelease = ($versionMeta.PSObject.Properties['releasePlatform'] -and [string]$versionMeta.releasePlatform -eq 'windows')
+$isWindowsOnlyRelease = $SkipAndroidParity -or ($versionMeta.PSObject.Properties['releasePlatform'] -and [string]$versionMeta.releasePlatform -eq 'windows')
 $androidVersionFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\version.json"
 if (Test-Path $androidVersionFile) {
     $androidMeta = Get-Content -Path $androidVersionFile -Raw -Encoding UTF8 | ConvertFrom-Json
