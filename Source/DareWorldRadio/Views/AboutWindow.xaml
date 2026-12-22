@@ -83,6 +83,31 @@
                     </StackPanel>
                 </Border>
 
+                <!-- About the Author -->
+                <TextBlock Text="{Binding [About_Author_Header]}"
+                           FontSize="{DynamicResource AppLargeFontSize}"
+                           FontWeight="SemiBold"
+                           Margin="0,2,0,6"
+                           AutomationProperties.HeadingLevel="Level2"/>
+
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12"
+                        Margin="0,0,0,12">
+                    <TextBox x:Name="AboutAuthorBioTextBox"
+                             Text="{Binding [About_Author_Bio_Full], Mode=OneWay}"
+                             IsReadOnly="True"
+                             IsReadOnlyCaretVisible="True"
+                             Focusable="True"
+                             TextWrapping="Wrap"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             AutomationProperties.Name="{Binding [About_Author_Header]}"/>
+                </Border>
+
                 <!-- Author Contact Information -->
                 <TextBlock Text="{Binding [Contact_Header]}"
                            FontSize="{DynamicResource AppLargeFontSize}"

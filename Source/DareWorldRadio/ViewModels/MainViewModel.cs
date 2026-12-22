@@ -5745,6 +5745,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public void OpenAboutDialog()
+    {
+        OpenAboutDialogRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public void OpenLicenseDialog()
+    {
+        OpenLicenseDialogRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
     public void OpenDonationDialog()
     {
         OpenDonationDialogRequested?.Invoke(this, EventArgs.Empty);
@@ -5754,6 +5766,83 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenCommunityDialog()
     {
         OpenCommunityDialogRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ==================== SLEEP TIMER (4.2.5) ====================
+    private System.Timers.Timer? _sleepTimer;
+    private DateTime? _sleepTimerEndUtc;
+    public event EventHandler? SleepTimerStateChanged;
+
+    public bool IsSleepTimerActive => _sleepTimerEndUtc.HasValue && _sleepTimerEndUtc.Value > DateTime.UtcNow;
+
+    public string GetSleepTimerStatusDisplay()
+    {
+        if (!_sleepTimerEndUtc.HasValue) return _loc["Timer_SleepInactive"];
+        var remaining = _sleepTimerEndUtc.Value - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero) return _loc["Timer_SleepInactive"];
+        var mins = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
+        return _loc.Format("Timer_SleepActiveFormat", mins, _sleepTimerEndUtc.Value.ToLocalTime().ToString("HH:mm"));
+    }
+
+    public void StartSleepTimer(int minutes)
+    {
+        var clamped = Math.Clamp(minutes, 1, 240);
+        CancelSleepTimer(announce: false);
+        _sleepTimerEndUtc = DateTime.UtcNow.AddMinutes(clamped);
+        _sleepTimer = new System.Timers.Timer(15_000) { AutoReset = true };
+        _sleepTimer.Elapsed += (_, _) =>
+        {
+            if (_sleepTimerEndUtc.HasValue && DateTime.UtcNow >= _sleepTimerEndUtc.Value)
+            {
+                RunOnUi(() =>
+                {
+                    var action = _settings.Current.SleepTimerEndAction;
+                    CancelSleepTimer(announce: false);
+                    _ = StopPlaybackAsync();
+                    var msg = _loc["Timer_SleepExpired"];
+                    ShowNotification(msg, isError: false);
+                    _a11y.Announce(msg);
+                    if (action == TimerEndAction.ExitApplication)
+                    {
+                        System.Windows.Application.Current?.Shutdown();
+                    }
+                });
+            }
+            else
+            {
+                RunOnUi(() => SleepTimerStateChanged?.Invoke(this, EventArgs.Empty));
+            }
+        };
+        _sleepTimer.Start();
+        var started = GetSleepTimerStatusDisplay();
+        ShowNotification(started, isError: false);
+        _a11y.Announce(started);
+        SleepTimerStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CancelSleepTimer(bool announce = true)
+    {
+        if (_sleepTimer is not null)
+        {
+            try { _sleepTimer.Stop(); _sleepTimer.Dispose(); } catch { }
+            _sleepTimer = null;
+        }
+        var wasActive = _sleepTimerEndUtc.HasValue;
+        _sleepTimerEndUtc = null;
+        if (announce && wasActive)
+        {
+            var msg = _loc["Timer_SleepCancelled"];
+            ShowNotification(msg, isError: false);
+            _a11y.Announce(msg);
+        }
+        SleepTimerStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void TriggerTestNotification()
+    {
+        var msg = _loc["Notif_TestMessage"];
+        ShowNotification(msg, isError: false);
+        _a11y.Announce(msg);
     }
 
     // ==================== PLAYER EVENT HANDLERS ====================

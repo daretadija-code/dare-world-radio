@@ -359,6 +359,23 @@ public partial class MainWindow : Window
             }
         }
 
+        if (!_forceClose && _vm.SettingsService.Current.CloseBehavior == CloseBehavior.ExitApplication &&
+            _vm.SettingsService.Current.ConfirmBeforeExit)
+        {
+            var confirmExit = System.Windows.MessageBox.Show(
+                this,
+                _vm.Loc["Set_ConfirmExitPrompt"],
+                _vm.Loc["Confirm_Title"],
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (confirmExit != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
         // Safely stop voice recognition and finalize any active recording before closing the application
         _mediaControls.Dispose();
         _vm.StopVoiceListening();

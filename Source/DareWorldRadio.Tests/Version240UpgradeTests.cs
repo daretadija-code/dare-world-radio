@@ -154,7 +154,8 @@ public sealed class Version240UpgradeTests : IDisposable
     [InlineData("tr-TR", "tr")]
     // Unsupported OS languages MUST fall back cleanly to English
     [InlineData("ko-KR", "en")]
-    [InlineData("sv-SE", "en")]
+    [InlineData("sv-SE", "sv")]
+    [InlineData("fi-FI", "en")]
     [InlineData("hi-IN", "en")]
     [InlineData("th-TH", "en")]
     public void SystemLanguageDetection_MapsRegionalVariants_And_FallsBackToEnglish(string cultureName, string expectedCode)

@@ -43,8 +43,8 @@ public sealed class Version350Tests
             // 2. /releases/latest returns stale 3.7.0 while /releases list contains newer 3.9.0 -> MUST detect 3.9.0!
             var sha = new string('A', 64);
             var latest370 = "{\"tag_name\":\"v3.7.0\",\"name\":\"Dare World Radio 3.7.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v3.7.0\",\"assets\":[{\"name\":\"Dare.World.Radio.3.7.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v3.7.0/Dare.World.Radio.3.7.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
-            var release390 = "{\"tag_name\":\"v4.2.0\",\"prerelease\":false,\"draft\":false,\"name\":\"Dare World Radio 4.2.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v4.2.0\",\"assets\":[{\"name\":\"Dare.World.Radio.4.2.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v4.2.0/Dare.World.Radio.4.2.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
-            var listWith390 = "[{\"tag_name\":\"v4.2.5-beta.1\",\"prerelease\":true,\"draft\":false,\"assets\":[]}," + release390 + "," + latest370 + "]";
+            var release390 = "{\"tag_name\":\"v4.9.0\",\"prerelease\":false,\"draft\":false,\"name\":\"Dare World Radio 4.9.0\",\"html_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/tag/v4.9.0\",\"assets\":[{\"name\":\"Dare.World.Radio.4.9.0.Setup.exe\",\"size\":180000000,\"browser_download_url\":\"https://github.com/daretadija-code/dare-world-radio/releases/download/v4.9.0/Dare.World.Radio.4.9.0.Setup.exe\",\"digest\":\"sha256:" + sha + "\"}]}";
+            var listWith390 = "[{\"tag_name\":\"v4.9.5-beta.1\",\"prerelease\":true,\"draft\":false,\"assets\":[]}," + release390 + "," + latest370 + "]";
 
             using var smartHttp = new HttpClient(new StubHandler(req =>
             {
@@ -59,7 +59,7 @@ public sealed class Version350Tests
             var okResult = await smartUpdater.CheckForUpdatesAsync();
             Assert.True(okResult.Success);
             Assert.True(okResult.IsUpdateAvailable);
-            Assert.Equal("4.2.0", okResult.LatestRelease?.Version);
+            Assert.Equal("4.9.0", okResult.LatestRelease?.Version);
             Assert.StartsWith("https://github.com/daretadija-code/dare-world-radio", UpdateService.OfficialLatestReleasePageUrl);
             Assert.StartsWith("https://github.com/daretadija-code/dare-world-radio-android", UpdateService.OfficialAndroidLatestReleasePageUrl);
         }

@@ -148,6 +148,19 @@ public sealed class AppSettings
     public bool ShowSongInTrayTooltip { get; set; } = true;
     public string StartupScreen { get; set; } = "Home";
 
+    // 4.2.5 All-23-Tab Practical Enhancements
+    public bool ConfirmBeforeExit { get; set; } = false;
+    public bool RestoreLastVolumeOnStartup { get; set; } = true;
+    public bool ShowTechnicalBadgesInList { get; set; } = true;
+    public bool EnhancedFocusIndicator { get; set; } = false;
+    public bool AnnounceExtendedStationDetails { get; set; } = false;
+    public int MaxHistoryItems { get; set; } = 250;
+    public string RecordingFilenameTemplate { get; set; } = "Station_Date_Time";
+    public bool NotifyOnStreamError { get; set; } = true;
+    public int StereoBalance { get; set; } = 0;
+    public bool RememberLastSettingsTab { get; set; } = false;
+    public int LastSettingsTabIndex { get; set; } = 0;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -268,7 +281,18 @@ public sealed class AppSettings
             DefaultSleepTimerMinutes = DefaultSleepTimerMinutes,
             TrayNotificationsEnabled = TrayNotificationsEnabled,
             ShowSongInTrayTooltip = ShowSongInTrayTooltip,
-            StartupScreen = StartupScreen
+            StartupScreen = StartupScreen,
+            ConfirmBeforeExit = ConfirmBeforeExit,
+            RestoreLastVolumeOnStartup = RestoreLastVolumeOnStartup,
+            ShowTechnicalBadgesInList = ShowTechnicalBadgesInList,
+            EnhancedFocusIndicator = EnhancedFocusIndicator,
+            AnnounceExtendedStationDetails = AnnounceExtendedStationDetails,
+            MaxHistoryItems = MaxHistoryItems,
+            RecordingFilenameTemplate = RecordingFilenameTemplate,
+            NotifyOnStreamError = NotifyOnStreamError,
+            StereoBalance = StereoBalance,
+            RememberLastSettingsTab = RememberLastSettingsTab,
+            LastSettingsTabIndex = LastSettingsTabIndex
         };
     }
 
@@ -281,6 +305,11 @@ public sealed class AppSettings
         if (PlaybackBufferMs < 500 || PlaybackBufferMs > 5000) PlaybackBufferMs = 1500;
         if (DefaultSleepTimerMinutes < 5 || DefaultSleepTimerMinutes > 240) DefaultSleepTimerMinutes = 30;
         if (string.IsNullOrWhiteSpace(StartupScreen)) StartupScreen = "Home";
+        if (MaxHistoryItems is not (0 or 50 or 100 or 250 or 500)) MaxHistoryItems = 250;
+        if (RecordingFilenameTemplate is not ("Station_Date_Time" or "Station_Track" or "Date_Station_Track"))
+            RecordingFilenameTemplate = "Station_Date_Time";
+        if (StereoBalance < -100 || StereoBalance > 100) StereoBalance = 0;
+        if (LastSettingsTabIndex < 0 || LastSettingsTabIndex > 22) LastSettingsTabIndex = 0;
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "en";
         if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
         if (RecordingBitrateKbps is not (64 or 128 or 192 or 320)) RecordingBitrateKbps = 128;

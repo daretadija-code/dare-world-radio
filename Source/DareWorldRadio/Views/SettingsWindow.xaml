@@ -97,15 +97,33 @@
                         <CheckBox Content="{Binding Loc[Set_StartMinimized]}" IsChecked="{Binding StartMinimized}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_RememberWindow]}" IsChecked="{Binding RememberWindowBounds}" Margin="0,6"/>
                         <CheckBox Content="{Binding Loc[Set_RememberNavPosition]}" IsChecked="{Binding RememberNavigationPosition}" Margin="0,6"/>
+                        <CheckBox x:Name="ConfirmBeforeExitCheckBox"
+                                  Content="{Binding Loc[Set_ConfirmBeforeExit]}"
+                                  IsChecked="{Binding ConfirmBeforeExit}"
+                                  AutomationProperties.Name="{Binding Loc[Set_ConfirmBeforeExit]}"
+                                  Margin="0,6"/>
 
                         <Label Content="{Binding Loc[Set_Language]}" Target="{Binding ElementName=LanguageCombo}" Margin="0,14,0,4"/>
-                        <ComboBox x:Name="LanguageCombo"
-                                  Width="280"
-                                  HorizontalAlignment="Left"
-                                  ItemsSource="{Binding Languages}"
-                                  SelectedItem="{Binding SelectedLanguage}"
-                                  DisplayMemberPath="NativeName"
-                                  AutomationProperties.Name="{Binding Loc[Set_Language]}"/>
+                        <WrapPanel>
+                            <ComboBox x:Name="LanguageCombo"
+                                      Width="280"
+                                      ItemsSource="{Binding Languages}"
+                                      SelectedItem="{Binding SelectedLanguage}"
+                                      DisplayMemberPath="NativeName"
+                                      Margin="0,0,8,4"
+                                      AutomationProperties.Name="{Binding Loc[Set_Language]}"/>
+                            <Button x:Name="ApplyLanguageNowButton"
+                                    Content="{Binding Loc[General_Btn_ApplyLanguageNow]}"
+                                    Command="{Binding ApplyLanguageNowCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="12,5" Margin="0,0,8,4"
+                                    AutomationProperties.Name="{Binding Loc[General_Btn_ApplyLanguageNow]}"/>
+                            <Button x:Name="DetectSystemLanguageButton"
+                                    Content="{Binding Loc[General_Btn_DetectSystemLang]}"
+                                    Command="{Binding DetectSystemLanguageCommand}"
+                                    Padding="12,5" Margin="0,0,0,4"
+                                    AutomationProperties.Name="{Binding Loc[General_Btn_DetectSystemLang]}"/>
+                        </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -180,12 +198,17 @@
                         <CheckBox Content="{Binding Loc[Set_AlwaysOnTop]}" IsChecked="{Binding AlwaysOnTop}" Margin="0,4"/>
                         <CheckBox Content="{Binding Loc[Set_MuteOnLeftTrayClick]}" IsChecked="{Binding MuteOnLeftTrayClick}" Margin="0,4"/>
                         <CheckBox x:Name="AutoSkipBrokenStationCheckBox"
-                                  Content="Automatski preskoči neispravnu stanicu pri pokretanju"
+                                  Content="{Binding Loc[Set_AutoSkipBroken]}"
                                   IsChecked="{Binding AutoSkipBrokenStation}"
-                                  AutomationProperties.Name="Automatski preskoči neispravnu stanicu pri pokretanju"
+                                  AutomationProperties.Name="{Binding Loc[Set_AutoSkipBroken]}"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="RestoreLastVolumeCheckBox"
+                                  Content="{Binding Loc[Set_RestoreLastVolume]}"
+                                  IsChecked="{Binding RestoreLastVolumeOnStartup}"
+                                  AutomationProperties.Name="{Binding Loc[Set_RestoreLastVolume]}"
                                   Margin="0,4"/>
 
-                        <Label Content="Bafer reprodukcije (ms):" Target="{Binding ElementName=PlaybackBufferSlider}" Margin="0,10,0,4"/>
+                        <Label Content="{Binding Loc[Set_PlaybackBufferMs]}" Target="{Binding ElementName=PlaybackBufferSlider}" Margin="0,10,0,4"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <Slider x:Name="PlaybackBufferSlider"
                                     Width="260"
@@ -193,8 +216,17 @@
                                     SmallChange="250" LargeChange="500"
                                     TickFrequency="500" IsSnapToTickEnabled="False"
                                     Value="{Binding PlaybackBufferMs, Mode=TwoWay}"
-                                    AutomationProperties.Name="Bafer reprodukcije u milisekundama"/>
+                                    AutomationProperties.Name="{Binding Loc[Set_PlaybackBufferMs]}"/>
                             <TextBlock Text="{Binding PlaybackBufferMs, StringFormat={}{0} ms}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+
+                        <Label Content="{Binding Loc[Set_MaxReconnectAttempts]}" Target="{Binding ElementName=MaxReconnectSlider}" Margin="0,6,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Slider x:Name="MaxReconnectSlider"
+                                    Width="220" Minimum="1" Maximum="10" SmallChange="1" LargeChange="2"
+                                    Value="{Binding MaxReconnectAttempts, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding Loc[Set_MaxReconnectAttempts]}"/>
+                            <TextBlock Text="{Binding MaxReconnectAttempts}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         </StackPanel>
 
                         <Label Content="{Binding Loc[Set_SleepEndAction]}" Target="{Binding ElementName=SleepEndActionCombo}" Margin="0,10,0,4"/>
@@ -263,10 +295,15 @@
                                     Margin="0,0,10,8"
                                     AutomationProperties.Name="{Binding Loc[Btn_CleanupDb]}"/>
                             <Button x:Name="OpenSourcesOverviewButton"
-                                    Content="Pregled 9 izvora i uvoza..."
+                                    Content="{Binding Loc[Db_Btn_SourcesOverview]}"
                                     Margin="0,0,10,8"
                                     Click="OpenSourcesOverviewButton_Click"
-                                    AutomationProperties.Name="Otvori pregled svih devet izvora radio-stanica i uvoza"/>
+                                    AutomationProperties.Name="{Binding Loc[Db_Btn_SourcesOverview]}"/>
+                            <Button x:Name="CopyCatalogDiagnosticsButton"
+                                    Content="{Binding Loc[Db_Btn_CopyDiagnostics]}"
+                                    Command="{Binding CopyCatalogDiagnosticsCommand}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[Db_Btn_CopyDiagnostics]}"/>
                             <Button Content="{Binding Loc[Set_ClearCache]}"
                                     Command="{Binding ClearCachedDatabaseCommand}"
                                     Style="{StaticResource DangerButtonStyle}"
@@ -424,6 +461,8 @@
                         <CheckBox x:Name="EnableVisualAnimationsCheckBox" Content="{Binding Loc[Set_EnableVisualAnimations]}" IsChecked="{Binding EnableVisualAnimations}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_EnableVisualAnimations]}"/>
                         <CheckBox x:Name="ShowSplashCheckBox" Content="{Binding Loc[Set_ShowSplashOnStartup]}" IsChecked="{Binding ShowSplashOnStartup}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_ShowSplashOnStartup]}"/>
                         <CheckBox x:Name="CompactModeCheckBox" Content="{Binding Loc[Set_CompactMode]}" IsChecked="{Binding CompactMode}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_CompactMode]}"/>
+                        <CheckBox x:Name="ShowTechnicalBadgesCheckBox" Content="{Binding Loc[Set_ShowTechnicalBadges]}" IsChecked="{Binding ShowTechnicalBadgesInList}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_ShowTechnicalBadges]}"/>
+                        <CheckBox x:Name="EnhancedFocusCheckBox" Content="{Binding Loc[Set_EnhancedFocusIndicator]}" IsChecked="{Binding EnhancedFocusIndicator}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_EnhancedFocusIndicator]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -439,6 +478,12 @@
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
                         <CheckBox Content="{Binding Loc[Set_AnnounceSong]}" IsChecked="{Binding AnnounceSongChanges}" Margin="0,5"/>
                         <CheckBox Content="{Binding Loc[Set_AccessibleNotifications]}" IsChecked="{Binding AccessibleNotificationsEnabled}" Margin="0,5"/>
+                        <CheckBox x:Name="AnnounceExtendedDetailsCheckBox" Content="{Binding Loc[A11y_AnnounceExtendedDetails]}" IsChecked="{Binding AnnounceExtendedStationDetails}" Margin="0,5" AutomationProperties.Name="{Binding Loc[A11y_AnnounceExtendedDetails]}"/>
+                        <Button x:Name="TestScreenReaderButton"
+                                Content="{Binding Loc[A11y_Btn_TestAnnouncement]}"
+                                Command="{Binding TestScreenReaderAnnouncementCommand}"
+                                HorizontalAlignment="Left" Padding="12,6" Margin="0,8,0,4"
+                                AutomationProperties.Name="{Binding Loc[A11y_Btn_TestAnnouncement]}"/>
 
                         <Separator Margin="0,14,0,12"/>
 
@@ -483,9 +528,22 @@
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
+                        <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,12"/>
+
+                        <Label Content="{Binding Loc[Privacy_HistoryLimitLabel]}" Target="{Binding ElementName=MaxHistoryCombo}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="MaxHistoryCombo"
+                                  Width="260" HorizontalAlignment="Left"
+                                  ItemsSource="{Binding MaxHistoryOptions}"
+                                  SelectedItem="{Binding SelectedMaxHistory}"
+                                  Margin="0,0,0,14"
+                                  AutomationProperties.Name="{Binding Loc[Privacy_HistoryLimitLabel]}"/>
 
                         <StackPanel HorizontalAlignment="Left">
+                            <Button x:Name="ExportHistoryCsvButton"
+                                    Content="{Binding Loc[Privacy_Btn_ExportHistory]}"
+                                    Command="{Binding ExportListeningHistoryCommand}"
+                                    Margin="0,0,0,10"
+                                    AutomationProperties.Name="{Binding Loc[Privacy_Btn_ExportHistory]}"/>
                             <Button Content="{Binding Loc[Set_ClearHistory]}"
                                     Command="{Binding ClearHistoryCommand}"
                                     Style="{StaticResource DangerButtonStyle}"
@@ -525,6 +583,22 @@
                                     Command="{Binding BrowseRecordingFolderCommand}"
                                     AutomationProperties.Name="{Binding Loc[Rec_Btn_ChooseFolder]}"/>
                         </Grid>
+
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button x:Name="OpenRecordingsFolderButton"
+                                    Content="{Binding Loc[Rec_Btn_OpenFolder]}"
+                                    Command="{Binding OpenRecordingsFolderCommand}"
+                                    Padding="12,5" Margin="0,0,12,4"
+                                    AutomationProperties.Name="{Binding Loc[Rec_Btn_OpenFolder]}"/>
+                        </WrapPanel>
+
+                        <Label Content="{Binding Loc[Rec_FilenameTemplateLabel]}" Target="{Binding ElementName=RecFilenameTemplateCombo}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="RecFilenameTemplateCombo"
+                                  Width="360" HorizontalAlignment="Left"
+                                  ItemsSource="{Binding RecordingFilenameTemplateOptions}"
+                                  SelectedItem="{Binding SelectedRecordingFilenameTemplate}"
+                                  Margin="0,0,0,12"
+                                  AutomationProperties.Name="{Binding Loc[Rec_FilenameTemplateLabel]}"/>
 
                         <Label Content="{Binding Loc[Rec_ModeLabel]}" Target="{Binding ElementName=SetRecordingModeCombo}" Margin="0,4,0,4"/>
                         <ComboBox x:Name="SetRecordingModeCombo"
@@ -638,6 +712,16 @@
                                     MinWidth="220"
                                     Margin="0,0,10,8"
                                     AutomationProperties.Name="{Binding Loc[Update_Btn_CheckAndInstall]}"/>
+                            <Button x:Name="UpdatesJumpWhatsNewButton"
+                                    Content="{Binding Loc[Nav_WhatsNew]}"
+                                    Command="{Binding JumpToWhatsNewTabCommand}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"/>
+                            <Button x:Name="UpdatesCopyDiagButton"
+                                    Content="{Binding Loc[CommunityAbout_Btn_CopyVersionInfo]}"
+                                    Command="{Binding CopyDiagnosticsInfoCommand}"
+                                    Margin="0,0,10,8"
+                                    AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_CopyVersionInfo]}"/>
                             <Button x:Name="SetManualDownloadButton"
                                     Content="{Binding Loc[Update_Btn_ManualDownload]}"
                                     Command="{Binding OpenManualDownloadPageCommand}"
@@ -747,8 +831,18 @@
                                         Content="{Binding Loc[Help_Btn_DownloadManual]}"
                                         Command="{Binding DownloadCompleteManualCommand}"
                                         Style="{StaticResource PrimaryButtonStyle}"
-                                        MinWidth="210"
+                                        MinWidth="210" Margin="0,0,8,0"
                                         AutomationProperties.Name="{Binding Loc[Help_Btn_DownloadManual]}"/>
+                                <Button x:Name="CopyHelpTopicButton"
+                                        Content="{Binding Loc[Help_Btn_CopyTopic]}"
+                                        Command="{Binding CopyCurrentHelpTopicCommand}"
+                                        Margin="0,0,8,0"
+                                        AutomationProperties.Name="{Binding Loc[Help_Btn_CopyTopic]}"/>
+                                <Label Content="{Binding Loc[Help_SearchLabel]}" Target="{Binding ElementName=HelpSearchBox}" VerticalAlignment="Center" Margin="4,0,4,0"/>
+                                <TextBox x:Name="HelpSearchBox"
+                                         Width="170"
+                                         Text="{Binding HelpSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="{Binding Loc[Help_SearchLabel]}"/>
                             </WrapPanel>
                             <TextBlock x:Name="HelpManualStatusText"
                                        Text="{Binding ManualExportStatusMessage}"
@@ -842,15 +936,27 @@
                                TextWrapping="Wrap"
                                Margin="0,0,0,8"/>
 
-                    <!-- List of all 18 shortcuts -->
+                    <!-- List of all 33 shortcuts with live filter & export -->
                     <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6" VerticalAlignment="Center">
+                            <Label Content="{Binding Loc[Shortcut_SearchLabel]}" Target="{Binding ElementName=ShortcutSearchBox}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox x:Name="ShortcutSearchBox"
+                                     Width="240" Margin="0,0,10,0"
+                                     Text="{Binding ShortcutSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{Binding Loc[Shortcut_SearchLabel]}"/>
+                            <Button x:Name="ExportShortcutsCheatSheetButton"
+                                    Content="{Binding Loc[Shortcut_Btn_CopyCheatSheet]}"
+                                    Command="{Binding ExportShortcutsCheatSheetCommand}"
+                                    Padding="10,4"
+                                    AutomationProperties.Name="{Binding Loc[Shortcut_Btn_CopyCheatSheet]}"/>
+                        </WrapPanel>
                         <Label DockPanel.Dock="Top"
                                Content="{Binding Loc[Shortcut_ListLabel]}"
                                Target="{Binding ElementName=ShortcutsListBox}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,4"/>
                         <ListBox x:Name="ShortcutsListBox"
-                                 ItemsSource="{Binding ShortcutRows}"
+                                 ItemsSource="{Binding FilteredShortcutRows}"
                                  SelectedItem="{Binding SelectedShortcutRow, Mode=TwoWay}"
                                  KeyboardNavigation.TabNavigation="Once"
                                  KeyboardNavigation.DirectionalNavigation="Contained"
@@ -1017,8 +1123,13 @@
                             <Button x:Name="SetOpenAdminReportsButton"
                                     Content="{Binding Loc[Admin_Btn_OpenReports]}"
                                     Command="{Binding OpenAdminReportsFromSettingsCommand}"
-                                    Margin="0,0,0,6"
+                                    Margin="0,0,10,6"
                                     AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenReports]}"/>
+                            <Button x:Name="CopySubmissionGuideButton"
+                                    Content="{Binding Loc[Sub_Btn_CopyGuide]}"
+                                    Command="{Binding CopySubmissionTemplateCommand}"
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[Sub_Btn_CopyGuide]}"/>
                         </WrapPanel>
 
                         <TextBlock Text="{Binding Loc[Sub_UserTab_PublicStatusHeading]}" FontWeight="SemiBold" Margin="0,4,0,6"/>
@@ -1182,6 +1293,12 @@
                                                 IsEnabled="{Binding HasSelectedSubmission}"
                                                 Margin="0,0,6,6"
                                                 AutomationProperties.Name="{Binding Loc[Admin_Btn_OpenGitHub]}"/>
+                                        <Button x:Name="AdminCopySubmissionDetailsButton"
+                                                Content="{Binding Loc[Admin_Btn_CopyDetails]}"
+                                                Command="{Binding CopySelectedSubmissionDetailsCommand}"
+                                                IsEnabled="{Binding HasSelectedSubmission}"
+                                                Margin="0,0,0,6"
+                                                AutomationProperties.Name="{Binding Loc[Admin_Btn_CopyDetails]}"/>
                                     </WrapPanel>
 
                                     <WrapPanel Margin="0,2,0,6">
@@ -1259,6 +1376,11 @@
                                          Margin="0,2,12,2"
                                          VerticalAlignment="Center"
                                          AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Windows]}"/>
+                            <Label Content="{Binding Loc[WhatsNew_SearchLabel]}" Target="{Binding ElementName=WhatsNewSearchBox}" VerticalAlignment="Center" Margin="12,0,4,0"/>
+                            <TextBox x:Name="WhatsNewSearchBox"
+                                     Width="180"
+                                     Text="{Binding VersionSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{Binding Loc[WhatsNew_SearchLabel]}"/>
                             <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
                                          Content="{Binding Loc[WhatsNew_Filter_Android]}"
                                          IsChecked="{Binding IsVersionFilterAndroid, Mode=OneWay}"
@@ -1451,6 +1573,12 @@
                                     IsEnabled="{Binding HasDownloadStatsData}"
                                     Margin="0,0,10,6"
                                     AutomationProperties.Name="{Binding Loc[Stats_Btn_CopySummary]}"/>
+                            <Button x:Name="ExportDownloadStatsCsvButton"
+                                    Content="{Binding Loc[Stats_Btn_CopyCsv]}"
+                                    Command="{Binding ExportDownloadStatsCsvCommand}"
+                                    IsEnabled="{Binding HasDownloadStatsData}"
+                                    Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[Stats_Btn_CopyCsv]}"/>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
                                 <TextBlock Text="{Binding Loc[Stats_LastRefreshedLabel]}" FontWeight="SemiBold" Margin="0,0,4,0"/>
                                 <TextBlock Text=": "/>
@@ -1692,9 +1820,23 @@
                                     Content="{Binding Loc[Set_OpenEqualizer]}"
                                     Command="{Binding OpenEqualizerFromSettingsCommand}"
                                     Padding="16,7"
-                                    Margin="0,0,0,6"
+                                    Margin="0,0,10,6"
                                     AutomationProperties.Name="{Binding Loc[Set_OpenEqualizer]}"/>
+                            <Button x:Name="QuickToggleEqBypassButton"
+                                    Content="{Binding Loc[Eq_Btn_QuickBypass]}"
+                                    Command="{Binding ToggleEqualizerBypassQuickCommand}"
+                                    Padding="14,7"
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[Eq_Btn_QuickBypass]}"/>
                         </WrapPanel>
+
+                        <TextBox x:Name="ActiveEqualizerSummaryBox"
+                                 Text="{Binding ActiveEqualizerSummary, Mode=OneWay}"
+                                 IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                 BorderThickness="0" Background="Transparent" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource SecondaryTextBrush}"
+                                 AutomationProperties.Name="{Binding Loc[Set_EqualizerSection]}"
+                                 Margin="0,4,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1787,6 +1929,24 @@
                                    TextWrapping="Wrap"
                                    FontWeight="SemiBold"
                                    AutomationProperties.LiveSetting="Polite"/>
+
+                        <Separator Margin="0,14,0,14"/>
+                        <TextBlock Text="{Binding Loc[ImportExport_BackupSection]}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <WrapPanel>
+                            <Button x:Name="ExportSettingsBackupButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ExportBackup]}"
+                                    Command="{Binding ExportSettingsBackupCommand}"
+                                    Padding="14,7" Margin="0,0,10,6"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ExportBackup]}"/>
+                            <Button x:Name="ImportSettingsBackupButton"
+                                    Content="{Binding Loc[ImportExport_Btn_ImportBackup]}"
+                                    Command="{Binding ImportSettingsBackupCommand}"
+                                    Padding="14,7" Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ImportBackup]}"/>
+                        </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1833,31 +1993,69 @@
                                     AutomationProperties.Name="{Binding Loc[MenuLayout_RestoreLegacy]}"/>
                         </WrapPanel>
 
-                        <TextBlock Text="Oba menija dele iste omiljene stanice, istoriju, snimke, radio-liste i podešavanja. Promena ostaje sačuvana nakon ponovnog pokretanja."
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Margin="0,12,0,0"/>
+                        <TextBox x:Name="MenuLayoutSharedNoteBox"
+                                 Text="{Binding Loc[MenuLayout_SharedNote], Mode=OneWay}"
+                                 IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                 TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                 Foreground="{DynamicResource SecondaryTextBrush}"
+                                 AutomationProperties.Name="{Binding Loc[MenuLayout_Title]}"
+                                 Margin="0,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 18. ALARM I TAJMER ZA SPAVANJE -->
+            <!-- 18. ALARM & SLEEP TIMER -->
             <TabItem x:Name="TabAlarmTimer"
-                     Header="Alarm i tajmer"
-                     AutomationProperties.Name="Alarm i tajmer za spavanje"
+                     Header="{Binding Loc[Settings_Cat_AlarmTimer]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_AlarmTimer]}"
                      AutomationProperties.PositionInSet="18"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Alarm i tajmer za spavanje" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
-                        <Label Content="Podrazumevano trajanje tajmera za spavanje (minuti):" Target="{Binding ElementName=DefaultSleepTimerSlider}"/>
+                        <TextBlock Text="{Binding Loc[Settings_Cat_AlarmTimer]}" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBox x:Name="SleepTimerStatusBox"
+                                         Text="{Binding SleepTimerStatusDisplay, Mode=OneWay}"
+                                         IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                         BorderThickness="0" Background="Transparent" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[Timer_StatusLabel]}"
+                                         Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <Button x:Name="StartSleepTimerNowButton"
+                                            Content="{Binding Loc[Timer_Btn_StartNow]}"
+                                            Command="{Binding StartSleepTimerNowCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="14,6" Margin="0,0,8,4"
+                                            AutomationProperties.Name="{Binding Loc[Timer_Btn_StartNow]}"/>
+                                    <Button x:Name="CancelSleepTimerButton"
+                                            Content="{Binding Loc[Timer_Btn_Cancel]}"
+                                            Command="{Binding CancelSleepTimerCommand}"
+                                            IsEnabled="{Binding IsSleepTimerActive}"
+                                            Padding="12,6" Margin="0,0,8,4"
+                                            AutomationProperties.Name="{Binding Loc[Timer_Btn_Cancel]}"/>
+                                    <Button x:Name="OpenScheduledRecordingsFromTimerButton"
+                                            Content="{Binding Loc[Timer_Btn_OpenScheduledRecordings]}"
+                                            Command="{Binding OpenScheduledRecordingsCommand}"
+                                            Padding="12,6" Margin="0,0,0,4"
+                                            AutomationProperties.Name="{Binding Loc[Timer_Btn_OpenScheduledRecordings]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Label Content="{Binding Loc[Timer_DefaultMinutesLabel]}" Target="{Binding ElementName=DefaultSleepTimerSlider}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
                             <Slider x:Name="DefaultSleepTimerSlider"
                                     Width="280"
                                     Minimum="5" Maximum="240"
                                     SmallChange="5" LargeChange="15"
                                     Value="{Binding DefaultSleepTimerMinutes, Mode=TwoWay}"
-                                    AutomationProperties.Name="Podrazumevano trajanje tajmera za spavanje u minutima"/>
+                                    AutomationProperties.Name="{Binding Loc[Timer_DefaultMinutesLabel]}"/>
                             <TextBlock Text="{Binding DefaultSleepTimerMinutes, StringFormat={}{0} min}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         </StackPanel>
 
@@ -1869,35 +2067,41 @@
                                   SelectedItem="{Binding SelectedSleepEndAction}"
                                   AutomationProperties.Name="{Binding Loc[Set_SleepEndAction]}"/>
 
-                        <Label Content="Radnja po završetku zakazanog snimanja:" Target="{Binding ElementName=AlarmTabScheduledEndActionCombo}" Margin="0,12,0,4"/>
+                        <Label Content="{Binding Loc[Rec_ScheduledEndAction]}" Target="{Binding ElementName=AlarmTabScheduledEndActionCombo}" Margin="0,12,0,4"/>
                         <ComboBox x:Name="AlarmTabScheduledEndActionCombo"
                                   Width="340"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding EndActionOptions}"
                                   SelectedItem="{Binding SelectedScheduledEndAction}"
-                                  AutomationProperties.Name="Radnja po završetku zakazanog snimanja"/>
+                                  AutomationProperties.Name="{Binding Loc[Rec_ScheduledEndAction]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 19. OBAVEŠTENJA -->
+            <!-- 19. NOTIFICATIONS -->
             <TabItem x:Name="TabNotifications"
-                     Header="Obaveštenja"
-                     AutomationProperties.Name="Obaveštenja"
+                     Header="{Binding Loc[Settings_Cat_Notifications]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Notifications]}"
                      AutomationProperties.PositionInSet="19"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Obaveštenja i najave za čitače ekrana" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Loc[Notif_SectionTitle]}" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
                         <CheckBox x:Name="NotifTrayEnabledCheckBox"
-                                  Content="Prikaži obaveštenja u sistemskoj traci (System Tray)"
+                                  Content="{Binding Loc[Notif_TrayEnabled]}"
                                   IsChecked="{Binding TrayNotificationsEnabled}"
-                                  AutomationProperties.Name="Prikaži obaveštenja u sistemskoj traci"
+                                  AutomationProperties.Name="{Binding Loc[Notif_TrayEnabled]}"
                                   Margin="0,6"/>
                         <CheckBox x:Name="NotifTraySongTooltipCheckBox"
-                                  Content="Prikaži naziv pesme i stanice u opisu ikonice u sistemskoj traci"
+                                  Content="{Binding Loc[Notif_TraySongTooltip]}"
                                   IsChecked="{Binding ShowSongInTrayTooltip}"
-                                  AutomationProperties.Name="Prikaži naziv pesme u opisu ikonice"
+                                  AutomationProperties.Name="{Binding Loc[Notif_TraySongTooltip]}"
+                                  Margin="0,6"/>
+                        <CheckBox x:Name="NotifStreamErrorCheckBox"
+                                  Content="{Binding Loc[Notif_StreamError]}"
+                                  IsChecked="{Binding NotifyOnStreamError}"
+                                  AutomationProperties.Name="{Binding Loc[Notif_StreamError]}"
                                   Margin="0,6"/>
                         <CheckBox x:Name="NotifAccessibleCheckBox"
                                   Content="{Binding Loc[Set_AccessibleNotifications]}"
@@ -1914,69 +2118,210 @@
                                   IsChecked="{Binding AnnounceSongChanges}"
                                   AutomationProperties.Name="{Binding Loc[Set_AnnounceSong]}"
                                   Margin="0,6"/>
+                        <Button x:Name="TestNotificationButton"
+                                Content="{Binding Loc[Notif_Btn_Test]}"
+                                Command="{Binding TestNotificationCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="14,6" Margin="0,12,0,0"
+                                AutomationProperties.Name="{Binding Loc[Notif_Btn_Test]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 20. ZAJEDNICA, O APLIKACIJI I AUTORU -->
+            <!-- 20. COMMUNITY, ABOUT APP & AUTHOR -->
             <TabItem x:Name="TabCommunityAbout"
-                     Header="Zajednica i o programu"
-                     AutomationProperties.Name="Zajednica, o aplikaciji i autoru"
+                     Header="{Binding Loc[Settings_Cat_CommunityAbout]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_CommunityAbout_Full]}"
                      AutomationProperties.PositionInSet="20"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Dare World Radio" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-                        <TextBlock Text="Autor i vlasnik projekta: Darko Tadić – Dare" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                        <TextBlock Text="Besplatan i potpuno pristupačan internet radio plejer sa podrškom za NVDA, JAWS i Windows Narrator, centralnim katalogom stanica iz Srbije, Balkana i celog sveta, ekvilajzerom i snimanjem."
-                                   TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <TextBlock Text="GitHub repozitorijum: https://github.com/daretadija-code/dare-world-radio"
-                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding Loc[Settings_Cat_CommunityAbout_Full]}"
+                                   FontSize="17" FontWeight="Bold" Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+
+                        <!-- Section 1: About Dare World Radio -->
+                        <TextBlock Text="{Binding Loc[CommunityAbout_SectionApp]}"
+                                   FontSize="14" FontWeight="SemiBold" Margin="0,2,0,6"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBox x:Name="CommunityAboutAppTextBox"
+                                         Text="{Binding AboutAppDetailedSummary, Mode=OneWay}"
+                                         IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                         TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[CommunityAbout_SectionApp]}"
+                                         Margin="0,0,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="CommunityOpenAboutButton"
+                                            Content="{Binding Loc[Nav_About]}"
+                                            Command="{Binding OpenAboutWindowCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Nav_About]}"/>
+                                    <Button x:Name="CommunityOpenLicenseButton"
+                                            Content="{Binding Loc[Btn_ViewLicense]}"
+                                            Command="{Binding OpenLicenseWindowCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Btn_ViewLicense]}"/>
+                                    <Button x:Name="CommunityOpenDonationButton"
+                                            Content="{Binding Loc[Nav_Support]}"
+                                            Command="{Binding OpenDonationWindowCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Nav_Support]}"/>
+                                    <Button x:Name="CommunityOpenWinGitHubButton"
+                                            Content="{Binding Loc[CommunityAbout_Btn_WinGitHub]}"
+                                            Command="{Binding OpenWindowsGitHubCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_WinGitHub]}"/>
+                                    <Button x:Name="CommunityOpenAndroidGitHubButton"
+                                            Content="{Binding Loc[CommunityAbout_Btn_AndroidGitHub]}"
+                                            Command="{Binding OpenAndroidGitHubCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_AndroidGitHub]}"/>
+                                    <Button x:Name="CommunityCopyDiagButton"
+                                            Content="{Binding Loc[CommunityAbout_Btn_CopyVersionInfo]}"
+                                            Command="{Binding CopyDiagnosticsInfoCommand}"
+                                            Padding="12,6" Margin="0,0,0,6"
+                                            AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_CopyVersionInfo]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Section 2: About the Author — Darko Tadić -->
+                        <TextBlock Text="{Binding Loc[About_Author_Header]}"
+                                   FontSize="14" FontWeight="SemiBold" Margin="0,2,0,6"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBox x:Name="CommunityAuthorBioTextBox"
+                                         Text="{Binding AboutAuthorFullBio, Mode=OneWay}"
+                                         IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                         TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[About_Author_Header]}"
+                                         Margin="0,0,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="CommunityAuthorEmailButton"
+                                            Content="{Binding Loc[Contact_EmailButton]}"
+                                            Command="{Binding OpenAuthorEmailCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Contact_EmailButton]}"/>
+                                    <Button x:Name="CommunityAuthorTelegramButton"
+                                            Content="{Binding Loc[Contact_TelegramButton]}"
+                                            Command="{Binding OpenAuthorTelegramCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Contact_TelegramButton]}"/>
+                                    <Button x:Name="CommunityCopyContactButton"
+                                            Content="{Binding Loc[CommunityAbout_Btn_CopyContact]}"
+                                            Command="{Binding CopyAuthorContactCommand}"
+                                            Padding="12,6" Margin="0,0,0,6"
+                                            AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_CopyContact]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Section 3: Community (Telegram & WhatsApp) -->
+                        <TextBlock Text="{Binding Loc[Nav_Community]}"
+                                   FontSize="14" FontWeight="SemiBold" Margin="0,2,0,6"
+                                   AutomationProperties.HeadingLevel="Level3"/>
+                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBox x:Name="CommunityWelcomeInfoTextBox"
+                                         Text="{Binding CommunityWelcomeText, Mode=OneWay}"
+                                         IsReadOnly="True" IsReadOnlyCaretVisible="True" Focusable="True"
+                                         TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[Nav_Community]}"
+                                         Margin="0,0,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="CommunityTelegramGroupButton"
+                                            Content="{Binding Loc[Community_Btn_Telegram]}"
+                                            Command="{Binding OpenTelegramGroupCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Community_Btn_Telegram]}"/>
+                                    <Button x:Name="CommunityWhatsAppGroupButton"
+                                            Content="{Binding Loc[Community_Btn_WhatsApp]}"
+                                            Command="{Binding OpenWhatsAppGroupCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[Community_Btn_WhatsApp]}"/>
+                                    <Button x:Name="CommunityOpenWindowButton"
+                                            Content="{Binding Loc[CommunityAbout_Btn_OpenCommunityWindow]}"
+                                            Command="{Binding OpenCommunityWindowCommand}"
+                                            Padding="12,6" Margin="0,0,8,6"
+                                            AutomationProperties.Name="{Binding Loc[CommunityAbout_Btn_OpenCommunityWindow]}"/>
+                                    <Button x:Name="CommunityJumpSubmitButton"
+                                            Content="{Binding Loc[Settings_Cat_SubmitStations]}"
+                                            Command="{Binding JumpToSubmitStationsTabCommand}"
+                                            Padding="12,6" Margin="0,0,0,6"
+                                            AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding CommunityActionStatusMessage}"
+                                   Visibility="{Binding HasCommunityActionStatus, Converter={StaticResource BoolToVis}}"
+                                   FontWeight="SemiBold" Margin="0,4,0,4"
+                                   AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 21. OMILJENE STANICE I KOLEKCIJE (NOVA KATEGORIJA) -->
+            <!-- 21. FAVORITES & COLLECTIONS -->
             <TabItem x:Name="TabFavoritesCollections"
-                     Header="Omiljene i kolekcije"
-                     AutomationProperties.Name="Omiljene stanice i kolekcije"
+                     Header="{Binding Loc[Settings_Cat_FavoritesCollections]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_FavoritesCollections_Full]}"
                      AutomationProperties.PositionInSet="21"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Omiljene stanice i korisničke kolekcije" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
-                        <TextBlock Text="Organizujte omiljene stanice u sopstvene kolekcije. Svi postojeći favoriti ostaju u potpunosti sačuvani."
+                        <TextBlock Text="{Binding Loc[Settings_Cat_FavoritesCollections_Full]}" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock Text="{Binding Loc[Fav_Collections_Desc]}"
                                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
 
-                        <Label Content="Podrazumevano sortiranje omiljenih stanica:" Target="{Binding ElementName=FavoriteSortModeCombo}"/>
+                        <Label Content="{Binding Loc[Fav_DefaultSortLabel]}" Target="{Binding ElementName=FavoriteSortModeCombo}"/>
                         <ComboBox x:Name="FavoriteSortModeCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding FavoriteSortOptions}"
                                   SelectedItem="{Binding SelectedFavoriteSortMode}"
-                                  AutomationProperties.Name="Podrazumevano sortiranje omiljenih stanica"
+                                  AutomationProperties.Name="{Binding Loc[Fav_DefaultSortLabel]}"
                                   Margin="0,4,0,14"/>
 
-                        <Label Content="Kreiraj novu korisničku kolekciju:" Target="{Binding ElementName=NewCollectionNameTextBox}"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                        <Label Content="{Binding Loc[Fav_Collections_NewLabel]}" Target="{Binding ElementName=NewCollectionNameTextBox}"/>
+                        <WrapPanel Margin="0,4,0,10">
                             <TextBox x:Name="NewCollectionNameTextBox"
                                      Width="280"
                                      Text="{Binding NewCollectionName, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.Name="Naziv nove korisničke kolekcije"
-                                     Margin="0,0,10,0"/>
+                                     AutomationProperties.Name="{Binding Loc[Fav_Collections_NewLabel]}"
+                                     Margin="0,0,10,4"/>
                             <Button x:Name="CreateCollectionButton"
-                                    Content="Kreiraj kolekciju"
+                                    Content="{Binding Loc[Fav_Collections_Btn_Create]}"
                                     Command="{Binding CreateCollectionCommand}"
                                     Style="{StaticResource PrimaryButtonStyle}"
-                                    Padding="14,6"
-                                    AutomationProperties.Name="Kreiraj novu kolekciju"/>
+                                    Padding="14,6" Margin="0,0,8,4"
+                                    AutomationProperties.Name="{Binding Loc[Fav_Collections_Btn_Create]}"/>
                             <Button x:Name="RefreshCollectionsButton"
-                                    Content="Osveži"
+                                    Content="{Binding Loc[Btn_Refresh]}"
                                     Command="{Binding RefreshFavoriteCollectionsCommand}"
-                                    Margin="8,0,0,0"
-                                    Padding="12,6"
-                                    AutomationProperties.Name="Osveži listu kolekcija"/>
-                        </StackPanel>
+                                    Padding="12,6" Margin="0,0,8,4"
+                                    AutomationProperties.Name="{Binding Loc[Btn_Refresh]}"/>
+                            <Button x:Name="DeleteCollectionButton"
+                                    Content="{Binding Loc[Fav_Collections_Btn_Delete]}"
+                                    Command="{Binding DeleteSelectedCollectionCommand}"
+                                    IsEnabled="{Binding HasSelectedFavoriteCollection}"
+                                    Padding="12,6" Margin="0,0,0,4"
+                                    AutomationProperties.Name="{Binding Loc[Fav_Collections_Btn_Delete]}"/>
+                        </WrapPanel>
 
                         <TextBlock Text="{Binding CollectionsStatusMessage}"
                                    Visibility="{Binding HasCollectionsStatus, Converter={StaticResource BoolToVis}}"
@@ -1984,16 +2329,18 @@
                                    Margin="0,0,0,10"
                                    AutomationProperties.LiveSetting="Polite"/>
 
-                        <Label Content="Postojeće kolekcije:" Target="{Binding ElementName=FavoriteCollectionsListBox}"/>
+                        <Label Content="{Binding Loc[Fav_Collections_ListLabel]}" Target="{Binding ElementName=FavoriteCollectionsListBox}"/>
                         <ListBox x:Name="FavoriteCollectionsListBox"
                                  Height="180"
+                                 KeyboardNavigation.TabNavigation="Once"
                                  ItemsSource="{Binding FavoriteCollections}"
-                                 AutomationProperties.Name="Lista korisničkih kolekcija omiljenih stanica">
+                                 SelectedItem="{Binding SelectedFavoriteCollection}"
+                                 AutomationProperties.Name="{Binding Loc[Fav_Collections_ListLabel]}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding StationCount, StringFormat=' ({0} stanica)'}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBlock Text="{Binding StationCount, StringFormat=' ({0})'}" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -2002,15 +2349,16 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 22. AUDIO UREĐAJI I ZVUK (NOVA KATEGORIJA) -->
+            <!-- 22. AUDIO DEVICES & SOUND -->
             <TabItem x:Name="TabAudioDevicesSound"
-                     Header="Audio uređaji i zvuk"
-                     AutomationProperties.Name="Audio uređaji i zvuk"
+                     Header="{Binding Loc[Settings_Cat_AudioDevices]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_AudioDevices]}"
                      AutomationProperties.PositionInSet="22"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Audio uređaji i izlazni zvuk" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Loc[Audio_SectionTitle]}" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"
+                                   AutomationProperties.HeadingLevel="Level2"/>
 
                         <Label Content="{Binding Loc[Set_AudioOutputDevice]}" Target="{Binding ElementName=AudioTabDeviceCombo}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
@@ -2019,13 +2367,13 @@
                                       ItemsSource="{Binding AudioOutputDeviceOptions}"
                                       SelectedItem="{Binding SelectedAudioOutputDevice}"
                                       DisplayMemberPath="DisplayName"
-                                      AutomationProperties.Name="Izbor dostupnog audio izlaza"/>
+                                      AutomationProperties.Name="{Binding Loc[Set_AudioOutputDevice]}"/>
                             <Button x:Name="RefreshAudioDevicesButton"
-                                    Content="Osveži uređaje"
+                                    Content="{Binding Loc[Audio_Btn_RefreshDevices]}"
                                     Command="{Binding RefreshAudioDevicesCommand}"
                                     Margin="10,0,0,0"
                                     Padding="12,6"
-                                    AutomationProperties.Name="Osveži listu dostupnih audio uređaja"/>
+                                    AutomationProperties.Name="{Binding Loc[Audio_Btn_RefreshDevices]}"/>
                         </StackPanel>
 
                         <Label Content="{Binding Loc[Set_VolumeBoost]}" Target="{Binding ElementName=AudioTabVolumeBoostCombo}" Margin="0,6,0,4"/>
@@ -2036,11 +2384,20 @@
                                   SelectedItem="{Binding SelectedVolumeBoost}"
                                   AutomationProperties.Name="{Binding Loc[Set_VolumeBoost]}"/>
 
+                        <Label Content="{Binding Loc[Audio_BalanceLabel]}" Target="{Binding ElementName=AudioStereoBalanceSlider}" Margin="0,12,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Slider x:Name="AudioStereoBalanceSlider"
+                                    Width="280" Minimum="-100" Maximum="100" SmallChange="5" LargeChange="10"
+                                    Value="{Binding StereoBalance, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding Loc[Audio_BalanceLabel]}"/>
+                            <TextBlock Text="{Binding StereoBalanceDisplay}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+
                         <CheckBox x:Name="AudioTabMonoCheckBox"
                                   Content="{Binding Loc[Set_MonoOutput]}"
                                   IsChecked="{Binding MonoOutputEnabled}"
                                   AutomationProperties.Name="{Binding Loc[Set_MonoOutput]}"
-                                  Margin="0,12,0,4"/>
+                                  Margin="0,6,0,4"/>
                         <CheckBox x:Name="AudioTabNormCheckBox"
                                   Content="{Binding Loc[Set_VolumeNormalization]}"
                                   IsChecked="{Binding VolumeNormalizationEnabled}"
@@ -2056,29 +2413,37 @@
                                   IsChecked="{Binding PerStationVolumeEnabled}"
                                   AutomationProperties.Name="{Binding Loc[Set_PerStationVolume]}"
                                   Margin="0,4"/>
+
+                        <Button x:Name="ResetAudioSettingsButton"
+                                Content="{Binding Loc[Audio_Btn_ResetDefaults]}"
+                                Command="{Binding ResetAudioSettingsToDefaultCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="12,6" Margin="0,12,0,0"
+                                AutomationProperties.Name="{Binding Loc[Audio_Btn_ResetDefaults]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 23. PERSONALIZACIJA (NOVA KATEGORIJA) -->
+            <!-- 23. PERSONALIZATION -->
             <TabItem x:Name="TabPersonalization"
-                     Header="Personalizacija"
-                     AutomationProperties.Name="Personalizacija"
+                     Header="{Binding Loc[Settings_Cat_Personalization]}"
+                     AutomationProperties.Name="{Binding Loc[Settings_Cat_Personalization]}"
                      AutomationProperties.PositionInSet="23"
                      AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Personalizacija aplikacije" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
-                        <TextBlock Text="Izaberite početni ekran i ponašanje prikaza. Sve promene ostaju trajno sačuvane nakon ponovnog pokretanja aplikacije."
+                        <TextBlock Text="{Binding Loc[Pers_SectionTitle]}" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock Text="{Binding Loc[Pers_SectionDesc]}"
                                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
 
-                        <Label Content="Izbor početnog ekrana pri pokretanju aplikacije:" Target="{Binding ElementName=StartupScreenCombo}"/>
+                        <Label Content="{Binding Loc[Pers_StartupScreenLabel]}" Target="{Binding ElementName=StartupScreenCombo}"/>
                         <ComboBox x:Name="StartupScreenCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding StartupScreenOptions}"
                                   SelectedItem="{Binding SelectedStartupScreen}"
-                                  AutomationProperties.Name="Izbor početnog ekrana pri pokretanju aplikacije"
+                                  AutomationProperties.Name="{Binding Loc[Pers_StartupScreenLabel]}"
                                   Margin="0,4,0,14"/>
 
                         <CheckBox x:Name="PersRememberNavCheckBox"
@@ -2086,21 +2451,33 @@
                                   IsChecked="{Binding RememberNavigationPosition}"
                                   AutomationProperties.Name="{Binding Loc[Set_RememberNavPosition]}"
                                   Margin="0,4"/>
+                        <CheckBox x:Name="PersRememberSettingsTabCheckBox"
+                                  Content="{Binding Loc[Pers_RememberLastSettingsTab]}"
+                                  IsChecked="{Binding RememberLastSettingsTab}"
+                                  AutomationProperties.Name="{Binding Loc[Pers_RememberLastSettingsTab]}"
+                                  Margin="0,4"/>
                         <CheckBox x:Name="PersCompactModeCheckBox"
-                                  Content="Kompaktni režim prozora"
+                                  Content="{Binding Loc[Set_CompactMode]}"
                                   IsChecked="{Binding CompactMode}"
-                                  AutomationProperties.Name="Kompaktni režim prozora"
+                                  AutomationProperties.Name="{Binding Loc[Set_CompactMode]}"
                                   Margin="0,4"/>
                         <CheckBox x:Name="PersAnimationsCheckBox"
-                                  Content="Vizuelne animacije interfejsa"
+                                  Content="{Binding Loc[Set_EnableVisualAnimations]}"
                                   IsChecked="{Binding EnableVisualAnimations}"
-                                  AutomationProperties.Name="Vizuelne animacije interfejsa"
+                                  AutomationProperties.Name="{Binding Loc[Set_EnableVisualAnimations]}"
                                   Margin="0,4"/>
                         <CheckBox x:Name="PersSplashCheckBox"
-                                  Content="Prikaži uvodni (Splash) ekran pri pokretanju"
+                                  Content="{Binding Loc[Set_ShowSplashOnStartup]}"
                                   IsChecked="{Binding ShowSplashOnStartup}"
-                                  AutomationProperties.Name="Prikaži uvodni ekran pri pokretanju"
+                                  AutomationProperties.Name="{Binding Loc[Set_ShowSplashOnStartup]}"
                                   Margin="0,4"/>
+
+                        <Button x:Name="ResetPersonalizationButton"
+                                Content="{Binding Loc[Pers_Btn_ResetDefaults]}"
+                                Command="{Binding ResetPersonalizationToDefaultCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="12,6" Margin="0,12,0,0"
+                                AutomationProperties.Name="{Binding Loc[Pers_Btn_ResetDefaults]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

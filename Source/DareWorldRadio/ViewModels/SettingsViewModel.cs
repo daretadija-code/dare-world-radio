@@ -115,18 +115,71 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<OptionItem<string>> StartupScreenOptions { get; } = new();
     public ObservableCollection<OptionItem<FavoriteSortMode>> FavoriteSortOptions { get; } = new();
     public ObservableCollection<FavoriteCategory> FavoriteCollections { get; } = new();
+    public ObservableCollection<OptionItem<int>> MaxHistoryOptions { get; } = new();
+    public ObservableCollection<OptionItem<string>> RecordingFilenameTemplateOptions { get; } = new();
+    public ObservableCollection<ShortcutBindingRow> FilteredShortcutRows { get; } = new();
+    private List<HelpTopicItem> _allHelpTopics = [];
     [ObservableProperty] private int _playbackBufferMs = 1500;
     [ObservableProperty] private bool _autoSkipBrokenStation;
+    [ObservableProperty] private int _maxReconnectAttempts = 4;
+    [ObservableProperty] private bool _restoreLastVolumeOnStartup = true;
+    [ObservableProperty] private bool _confirmBeforeExit;
+    [ObservableProperty] private bool _showTechnicalBadgesInList = true;
+    [ObservableProperty] private bool _enhancedFocusIndicator;
+    [ObservableProperty] private bool _announceExtendedStationDetails;
+    [ObservableProperty] private OptionItem<int>? _selectedMaxHistory;
+    [ObservableProperty] private OptionItem<string>? _selectedRecordingFilenameTemplate;
+    [ObservableProperty] private bool _notifyOnStreamError = true;
+    [ObservableProperty] private int _stereoBalance;
+    [ObservableProperty] private bool _rememberLastSettingsTab;
     [ObservableProperty] private int _defaultSleepTimerMinutes = 30;
     [ObservableProperty] private bool _trayNotificationsEnabled = true;
     [ObservableProperty] private bool _showSongInTrayTooltip = true;
     [ObservableProperty] private OptionItem<string>? _selectedStartupScreen;
     [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortMode;
+    [ObservableProperty] private FavoriteCategory? _selectedFavoriteCollection;
     [ObservableProperty] private string _newCollectionName = string.Empty;
     [ObservableProperty] private string _collectionsStatusMessage = string.Empty;
+    [ObservableProperty] private string _communityActionStatusMessage = string.Empty;
+    [ObservableProperty] private string _helpSearchText = string.Empty;
+    [ObservableProperty] private string _shortcutSearchText = string.Empty;
+    [ObservableProperty] private string _versionSearchText = string.Empty;
     public bool HasCollectionsStatus => !string.IsNullOrWhiteSpace(CollectionsStatusMessage);
+    public bool HasCommunityActionStatus => !string.IsNullOrWhiteSpace(CommunityActionStatusMessage);
+    public bool HasSelectedFavoriteCollection => SelectedFavoriteCollection is not null;
     public string AppAuthorDisplay => "Darko Tadić – Dare";
     public string AppRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio";
+    public string AndroidRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio-android";
+    public string SleepTimerStatusDisplay => _main.GetSleepTimerStatusDisplay();
+    public bool IsSleepTimerActive => _main.IsSleepTimerActive;
+    public string StereoBalanceDisplay => StereoBalance == 0
+        ? _loc["Audio_Balance_Center"]
+        : StereoBalance < 0
+            ? _loc.Format("Audio_Balance_Left", Math.Abs(StereoBalance))
+            : _loc.Format("Audio_Balance_Right", StereoBalance);
+    public string ActiveEqualizerSummary => _loc.Format(
+        "Eq_ActiveSummaryFormat",
+        EqualizerEnabled ? _loc["Common_Enabled"] : _loc["Common_Disabled"],
+        SelectedEqualizerPreset?.Name ?? "Normal",
+        EqualizerPreampDb >= 0 ? $"+{EqualizerPreampDb:0.0} dB" : $"{EqualizerPreampDb:0.0} dB");
+    public string CatalogDiagnosticsSummary => _loc.Format(
+        "Db_DiagnosticsSummaryFormat",
+        LicenseContentProvider.AppVersion,
+        LastRefreshDisplay,
+        OnlyWorkingStations ? _loc["Common_Enabled"] : _loc["Common_Disabled"],
+        _settingsService.Current.RefreshInterval.ToString());
+    public string AboutAppDetailedSummary => _loc.Format(
+        "CommunityAbout_AppSummaryFormat",
+        LicenseContentProvider.AppVersion,
+        LicenseContentProvider.ReleaseDateIso,
+        AppAuthorDisplay);
+    public string AboutAuthorFullBio => _loc["About_Author_Bio_Full"];
+    public string CommunityWelcomeText => _loc["Community_Welcome"];
+
+    public event EventHandler<int>? NavigateToTabRequested;
+    public event Func<string, string?>? SaveSettingsBackupDialogRequested;
+    public event Func<string?>? OpenSettingsBackupDialogRequested;
+    public event Func<string, string?>? SaveHistoryExportDialogRequested;
 
     // Station Submissions & Admin Review (Tabs 11 & 12 — public GitHub Issues intake, zero embedded secrets)
     private List<StationSubmissionItem> _allSubmissions = [];
@@ -500,11 +553,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         StartupScreenOptions.Add(new OptionItem<string>("RadioNetworks", _loc["Nav_RadioNetworks"]));
 
         FavoriteSortOptions.Clear();
-        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedNewestFirst, "Najnovije dodate"));
-        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedOldestFirst, "Najstarije dodate"));
-        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameAsc, "Po nazivu (A–Ž)"));
-        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameDesc, "Po nazivu (Ž–A)"));
-        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.Manual, "Ručni redosled"));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedNewestFirst, _loc["Fav_Sort_Newest"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedOldestFirst, _loc["Fav_Sort_Oldest"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameAsc, _loc["Fav_Sort_NameAsc"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameDesc, _loc["Fav_Sort_NameDesc"]));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.Manual, _loc["Fav_Sort_Manual"]));
+
+        MaxHistoryOptions.Clear();
+        MaxHistoryOptions.Add(new OptionItem<int>(50, _loc.Format("Privacy_HistoryLimit_Items", 50)));
+        MaxHistoryOptions.Add(new OptionItem<int>(100, _loc.Format("Privacy_HistoryLimit_Items", 100)));
+        MaxHistoryOptions.Add(new OptionItem<int>(250, _loc.Format("Privacy_HistoryLimit_Items", 250)));
+        MaxHistoryOptions.Add(new OptionItem<int>(500, _loc.Format("Privacy_HistoryLimit_Items", 500)));
+        MaxHistoryOptions.Add(new OptionItem<int>(0, _loc["Privacy_HistoryLimit_Unlimited"]));
+
+        RecordingFilenameTemplateOptions.Clear();
+        RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Station_Date_Time", _loc["Rec_Template_StationDateTime"]));
+        RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Station_Track", _loc["Rec_Template_StationTrack"]));
+        RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Date_Station_Track", _loc["Rec_Template_DateStationTrack"]));
     }
 
     private void LoadFromSettings(AppSettings s)
@@ -583,6 +648,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         PlaybackBufferMs = s.PlaybackBufferMs;
         AutoSkipBrokenStation = s.AutoSkipBrokenStation;
+        MaxReconnectAttempts = s.MaxReconnectAttempts;
+        RestoreLastVolumeOnStartup = s.RestoreLastVolumeOnStartup;
+        ConfirmBeforeExit = s.ConfirmBeforeExit;
+        ShowTechnicalBadgesInList = s.ShowTechnicalBadgesInList;
+        EnhancedFocusIndicator = s.EnhancedFocusIndicator;
+        AnnounceExtendedStationDetails = s.AnnounceExtendedStationDetails;
+        SelectedMaxHistory = MaxHistoryOptions.FirstOrDefault(o => o.Value == s.MaxHistoryItems) ?? MaxHistoryOptions[2];
+        SelectedRecordingFilenameTemplate = RecordingFilenameTemplateOptions.FirstOrDefault(o => o.Value.Equals(s.RecordingFilenameTemplate, StringComparison.OrdinalIgnoreCase)) ?? RecordingFilenameTemplateOptions[0];
+        NotifyOnStreamError = s.NotifyOnStreamError;
+        StereoBalance = s.StereoBalance;
+        RememberLastSettingsTab = s.RememberLastSettingsTab;
         DefaultSleepTimerMinutes = s.DefaultSleepTimerMinutes;
         TrayNotificationsEnabled = s.TrayNotificationsEnabled;
         ShowSongInTrayTooltip = s.ShowSongInTrayTooltip;
@@ -591,6 +667,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         _ = RefreshFavoriteCollectionsAsync();
 
         LoadShortcutRows(s.Shortcuts);
+        OnPropertyChanged(nameof(SleepTimerStatusDisplay));
+        OnPropertyChanged(nameof(IsSleepTimerActive));
+        OnPropertyChanged(nameof(StereoBalanceDisplay));
+        OnPropertyChanged(nameof(ActiveEqualizerSummary));
+        OnPropertyChanged(nameof(CatalogDiagnosticsSummary));
+        OnPropertyChanged(nameof(AboutAppDetailedSummary));
+        OnPropertyChanged(nameof(AboutAuthorFullBio));
+        OnPropertyChanged(nameof(CommunityWelcomeText));
     }
 
     private void LoadShortcutRows(IReadOnlyDictionary<string, string> sourceShortcuts)
@@ -653,22 +737,65 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedShortcutRow = !string.IsNullOrWhiteSpace(previousSelectedKey)
             ? ShortcutRows.FirstOrDefault(r => r.ActionKey == previousSelectedKey) ?? ShortcutRows.FirstOrDefault()
             : ShortcutRows.FirstOrDefault();
+        ApplyShortcutFilter();
     }
 
     public void RefreshHelpTopics()
     {
         var previousId = SelectedHelpTopic?.Id;
         var activeMap = ShortcutRows.ToDictionary(r => r.ActionKey, r => r.Gesture, StringComparer.OrdinalIgnoreCase);
-        var topics = HelpContentProvider.GetTopics(_loc, activeMap);
+        _allHelpTopics = HelpContentProvider.GetTopics(_loc, activeMap).ToList();
+
+        ApplyHelpTopicFilter(previousId);
+    }
+
+    private void ApplyHelpTopicFilter(string? preferredId = null)
+    {
+        var query = (HelpSearchText ?? string.Empty).Trim();
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? _allHelpTopics
+            : _allHelpTopics.Where(t =>
+                t.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.Content.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
 
         HelpTopics.Clear();
-        foreach (var t in topics)
-            HelpTopics.Add(t);
+        foreach (var t in filtered) HelpTopics.Add(t);
 
-        SelectedHelpTopic = !string.IsNullOrWhiteSpace(previousId)
-            ? HelpTopics.FirstOrDefault(t => t.Id == previousId) ?? HelpTopics.FirstOrDefault()
+        var targetId = preferredId ?? SelectedHelpTopic?.Id;
+        SelectedHelpTopic = !string.IsNullOrWhiteSpace(targetId)
+            ? HelpTopics.FirstOrDefault(t => t.Id == targetId) ?? HelpTopics.FirstOrDefault()
             : HelpTopics.FirstOrDefault();
     }
+
+    private void ApplyShortcutFilter()
+    {
+        var query = (ShortcutSearchText ?? string.Empty).Trim();
+        var prevKey = SelectedShortcutRow?.ActionKey;
+        FilteredShortcutRows.Clear();
+        foreach (var row in ShortcutRows)
+        {
+            if (string.IsNullOrWhiteSpace(query) ||
+                row.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Gesture.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.ActionKey.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredShortcutRows.Add(row);
+            }
+        }
+        SelectedShortcutRow = !string.IsNullOrWhiteSpace(prevKey)
+            ? FilteredShortcutRows.FirstOrDefault(r => r.ActionKey == prevKey) ?? FilteredShortcutRows.FirstOrDefault()
+            : FilteredShortcutRows.FirstOrDefault();
+    }
+
+    partial void OnHelpSearchTextChanged(string value) => ApplyHelpTopicFilter();
+    partial void OnShortcutSearchTextChanged(string value) => ApplyShortcutFilter();
+    partial void OnStereoBalanceChanged(int value) => OnPropertyChanged(nameof(StereoBalanceDisplay));
+    partial void OnEqualizerEnabledChanged(bool value) => OnPropertyChanged(nameof(ActiveEqualizerSummary));
+    partial void OnEqualizerPreampDbChanged(double value) => OnPropertyChanged(nameof(ActiveEqualizerSummary));
+    partial void OnSelectedEqualizerPresetChanged(EqualizerPresetDefinition? value) => OnPropertyChanged(nameof(ActiveEqualizerSummary));
+    partial void OnSelectedFavoriteCollectionChanged(FavoriteCategory? value) => OnPropertyChanged(nameof(HasSelectedFavoriteCollection));
+    partial void OnCommunityActionStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasCommunityActionStatus));
+    partial void OnVersionSearchTextChanged(string value) => RebuildVersionHistory();
 
     public void BeginShortcutCapture()
     {
@@ -1087,6 +1214,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             updated.PlaybackBufferMs = Math.Clamp(PlaybackBufferMs, 500, 5000);
             updated.AutoSkipBrokenStation = AutoSkipBrokenStation;
+            updated.MaxReconnectAttempts = Math.Clamp(MaxReconnectAttempts, 1, 10);
+            updated.RestoreLastVolumeOnStartup = RestoreLastVolumeOnStartup;
+            updated.ConfirmBeforeExit = ConfirmBeforeExit;
+            updated.ShowTechnicalBadgesInList = ShowTechnicalBadgesInList;
+            updated.EnhancedFocusIndicator = EnhancedFocusIndicator;
+            updated.AnnounceExtendedStationDetails = AnnounceExtendedStationDetails;
+            updated.MaxHistoryItems = SelectedMaxHistory?.Value ?? 250;
+            updated.RecordingFilenameTemplate = SelectedRecordingFilenameTemplate?.Value ?? "Station_Date_Time";
+            updated.NotifyOnStreamError = NotifyOnStreamError;
+            updated.StereoBalance = Math.Clamp(StereoBalance, -100, 100);
+            updated.RememberLastSettingsTab = RememberLastSettingsTab;
             updated.DefaultSleepTimerMinutes = Math.Clamp(DefaultSleepTimerMinutes, 5, 240);
             updated.TrayNotificationsEnabled = TrayNotificationsEnabled;
             updated.ShowSongInTrayTooltip = ShowSongInTrayTooltip;
@@ -1559,10 +1697,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         LatestVersionDisplayItem = allItems.FirstOrDefault();
 
         var filtered = _main.VersionHistoryService.BuildDisplayItems(VersionPlatformFilter, _loc);
+        var query = (VersionSearchText ?? string.Empty).Trim();
         VersionHistoryItems.Clear();
         foreach (var item in filtered)
         {
-            item.IsExpanded = ShowAllVersionHistory || item.IsLatest;
+            if (!string.IsNullOrWhiteSpace(query) &&
+                !item.Version.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !item.Summary.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !item.CopyableText.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            item.IsExpanded = ShowAllVersionHistory || item.IsLatest || !string.IsNullOrWhiteSpace(query);
             VersionHistoryItems.Add(item);
         }
 
@@ -1812,7 +1959,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var name = (NewCollectionName ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            CollectionsStatusMessage = "Unesite naziv nove kolekcije.";
+            CollectionsStatusMessage = _loc["Fav_Collections_EnterName"];
             _a11y.Announce(CollectionsStatusMessage);
             return;
         }
@@ -1821,12 +1968,39 @@ public sealed partial class SettingsViewModel : ObservableObject
             var created = await _db.AddFavoriteCategoryAsync(name);
             NewCollectionName = string.Empty;
             await RefreshFavoriteCollectionsAsync();
-            CollectionsStatusMessage = $"Kolekcija \"{created.Name}\" je kreirana. Postojeći favoriti su sačuvani.";
+            CollectionsStatusMessage = _loc.Format("Fav_Collections_Created", created.Name);
             _a11y.Announce(CollectionsStatusMessage);
         }
         catch (Exception ex)
         {
-            CollectionsStatusMessage = $"Nije moguće kreirati kolekciju: {ex.Message}";
+            CollectionsStatusMessage = _loc.Format("Fav_Collections_CreateError", ex.Message);
+            _a11y.Announce(CollectionsStatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    public async Task DeleteSelectedCollectionAsync()
+    {
+        if (SelectedFavoriteCollection is null)
+        {
+            CollectionsStatusMessage = _loc["Fav_Collections_SelectToDelete"];
+            _a11y.Announce(CollectionsStatusMessage);
+            return;
+        }
+        var target = SelectedFavoriteCollection;
+        if (ConfirmRequested?.Invoke(_loc.Format("Fav_Collections_ConfirmDelete", target.Name)) == false)
+            return;
+        try
+        {
+            await _db.DeleteFavoriteCategoryAsync(target.Id);
+            SelectedFavoriteCollection = null;
+            await RefreshFavoriteCollectionsAsync();
+            CollectionsStatusMessage = _loc.Format("Fav_Collections_Deleted", target.Name);
+            _a11y.Announce(CollectionsStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            CollectionsStatusMessage = _loc.Format("Fav_Collections_DeleteError", ex.Message);
             _a11y.Announce(CollectionsStatusMessage);
         }
     }
@@ -1842,7 +2016,382 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         SelectedAudioOutputDevice = AudioOutputDeviceOptions.FirstOrDefault(d => d.DeviceId.Equals(currentId, StringComparison.OrdinalIgnoreCase))
                                     ?? AudioOutputDeviceOptions.FirstOrDefault();
-        _a11y.Announce($"Osvežena lista audio uređaja ({AudioOutputDeviceOptions.Count}).");
+        _a11y.Announce(_loc.Format("Audio_Devices_Refreshed", AudioOutputDeviceOptions.Count));
+    }
+
+    // ==================== 4.2.5 ENHANCEMENT COMMANDS (ALL 23 TABS) ====================
+
+    [RelayCommand]
+    public void DetectSystemLanguage()
+    {
+        var detected = LocalizationService.DetectSystemLanguageCode();
+        var match = Languages.FirstOrDefault(l => l.Code.Equals(detected, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
+        SelectedLanguage = match;
+        ApplyLanguageNow();
+    }
+
+    [RelayCommand]
+    public void ApplyLanguageNow()
+    {
+        var code = SelectedLanguage?.Code ?? "en";
+        var updated = _settingsService.Current.Clone();
+        updated.LanguageCode = code;
+        _settingsService.Save(updated);
+        _loc.SetLanguage(code);
+
+        // Rebuild all localized option lists and preserve selections
+        var curTheme = SelectedTheme?.Value ?? AppTheme.Dark;
+        var curClose = SelectedCloseBehavior?.Value ?? CloseBehavior.ExitApplication;
+        var curMin = SelectedMinimizeBehavior?.Value ?? MinimizeBehavior.MinimizeToTaskbar;
+        var curMenu = SelectedMenuLayout?.Value ?? MenuLayoutMode.LegacySidebar;
+        var curBoost = SelectedVolumeBoost?.Value ?? VolumeBoostLevel.Off;
+        var curSleepEnd = SelectedSleepEndAction?.Value ?? TimerEndAction.StopPlayback;
+        var curSchedEnd = SelectedScheduledEndAction?.Value ?? TimerEndAction.StopRecording;
+        var curRefresh = SelectedRefreshInterval?.Value ?? AutoRefreshInterval.Weekly;
+        var curRecFmt = SelectedRecordingFormat?.Value ?? RecordingFormat.Mp3;
+        var curRecMode = SelectedRecordingMode?.Value ?? RecordingMode.SingleFile;
+        var curRecBitrate = SelectedRecordingBitrate?.Value ?? 192;
+        var curRecSeg = SelectedRecordingSegment?.Value ?? 0;
+        var curStartup = SelectedStartupScreen?.Value ?? "Home";
+        var curFavSort = SelectedFavoriteSortMode?.Value ?? FavoriteSortMode.AddedNewestFirst;
+        var curMaxHist = SelectedMaxHistory?.Value ?? 250;
+        var curRecTpl = SelectedRecordingFilenameTemplate?.Value ?? "Station_Date_Time";
+
+        BuildOptions();
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == curTheme) ?? ThemeOptions[2];
+        SelectedCloseBehavior = CloseBehaviorOptions.FirstOrDefault(o => o.Value == curClose) ?? CloseBehaviorOptions[0];
+        SelectedMinimizeBehavior = MinimizeBehaviorOptions.FirstOrDefault(o => o.Value == curMin) ?? MinimizeBehaviorOptions[0];
+        SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == curMenu) ?? MenuLayoutOptions[0];
+        SelectedVolumeBoost = VolumeBoostOptions.FirstOrDefault(o => o.Value == curBoost) ?? VolumeBoostOptions[0];
+        SelectedSleepEndAction = EndActionOptions.FirstOrDefault(o => o.Value == curSleepEnd) ?? EndActionOptions[0];
+        SelectedScheduledEndAction = EndActionOptions.FirstOrDefault(o => o.Value == curSchedEnd) ?? EndActionOptions[1];
+        SelectedRefreshInterval = RefreshIntervalOptions.FirstOrDefault(o => o.Value == curRefresh) ?? RefreshIntervalOptions[3];
+        SelectedRecordingFormat = RecordingFormatOptions.FirstOrDefault(o => o.Value == curRecFmt) ?? RecordingFormatOptions[0];
+        SelectedRecordingMode = RecordingModeOptions.FirstOrDefault(o => o.Value == curRecMode) ?? RecordingModeOptions[0];
+        SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == curRecBitrate) ?? RecordingBitrateOptions[1];
+        SelectedRecordingSegment = RecordingSegmentOptions.FirstOrDefault(o => o.Value == curRecSeg) ?? RecordingSegmentOptions[0];
+        SelectedStartupScreen = StartupScreenOptions.FirstOrDefault(o => o.Value.Equals(curStartup, StringComparison.OrdinalIgnoreCase)) ?? StartupScreenOptions[0];
+        SelectedFavoriteSortMode = FavoriteSortOptions.FirstOrDefault(o => o.Value == curFavSort) ?? FavoriteSortOptions[0];
+        SelectedMaxHistory = MaxHistoryOptions.FirstOrDefault(o => o.Value == curMaxHist) ?? MaxHistoryOptions[2];
+        SelectedRecordingFilenameTemplate = RecordingFilenameTemplateOptions.FirstOrDefault(o => o.Value.Equals(curRecTpl, StringComparison.OrdinalIgnoreCase)) ?? RecordingFilenameTemplateOptions[0];
+
+        LoadShortcutRows(_settingsService.Current.Shortcuts);
+        RefreshHelpTopics();
+        RebuildVersionHistory();
+
+        OnPropertyChanged(nameof(SleepTimerStatusDisplay));
+        OnPropertyChanged(nameof(StereoBalanceDisplay));
+        OnPropertyChanged(nameof(ActiveEqualizerSummary));
+        OnPropertyChanged(nameof(CatalogDiagnosticsSummary));
+        OnPropertyChanged(nameof(AboutAppDetailedSummary));
+        OnPropertyChanged(nameof(AboutAuthorFullBio));
+        OnPropertyChanged(nameof(CommunityWelcomeText));
+        OnPropertyChanged(nameof(SelectedThemeCounterText));
+
+        _a11y.Announce(_loc.Format("General_LanguageApplied", SelectedLanguage?.NativeName ?? code));
+    }
+
+    [RelayCommand]
+    public void CopyCatalogDiagnostics()
+    {
+        CopyVersionTextToClipboard(CatalogDiagnosticsSummary);
+    }
+
+    [RelayCommand]
+    public void TestScreenReaderAnnouncement()
+    {
+        _a11y.Announce(_loc["A11y_TestAnnouncementMessage"]);
+    }
+
+    [RelayCommand]
+    public async Task ExportListeningHistoryAsync()
+    {
+        var path = SaveHistoryExportDialogRequested?.Invoke($"dare-world-radio-history-{DateTime.Now:yyyyMMdd}.csv");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            var history = await _db.GetHistoryAsync(500);
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Name,Country,City,Tags,Bitrate,Url");
+            foreach (var st in history)
+            {
+                static string Csv(string? v) => $"\"{(v ?? string.Empty).Replace("\"", "\"\"")}\"";
+                sb.AppendLine($"{Csv(st.StationName)},{Csv(st.Country)},{Csv(st.City)},{Csv(st.Tags)},{st.Bitrate},{Csv(st.StreamUrl)}");
+            }
+            await File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            _a11y.Announce(_loc.Format("Privacy_HistoryExported", history.Count));
+        }
+        catch (Exception ex)
+        {
+            _a11y.AnnounceError(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    public void OpenRecordingsFolder()
+    {
+        var dir = string.IsNullOrWhiteSpace(RecordingDirectory)
+            ? _main.RecordingService.GetEffectiveRecordingsDirectory()
+            : RecordingDirectory;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            LicenseContentProvider.TryOpenExternalUri(dir, _main.LogService);
+            _a11y.Announce(_loc["Rec_FolderOpened"]);
+        }
+        catch (Exception ex)
+        {
+            _a11y.AnnounceError(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    public void JumpToWhatsNewTab()
+    {
+        NavigateToTabRequested?.Invoke(this, 12);
+    }
+
+    [RelayCommand]
+    public void JumpToSubmitStationsTab()
+    {
+        NavigateToTabRequested?.Invoke(this, 10);
+    }
+
+    [RelayCommand]
+    public void CopyDiagnosticsInfo()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Dare World Radio {LicenseContentProvider.AppVersion} (Windows)");
+        sb.AppendLine($"Release Date: {LicenseContentProvider.ReleaseDateIso}");
+        sb.AppendLine($"OS: {Environment.OSVersion}");
+        sb.AppendLine($".NET: {Environment.Version}");
+        sb.AppendLine($"Language: {_loc.CurrentLanguageCode}");
+        sb.AppendLine($"Repository: {AppRepositoryUrl}");
+        CopyVersionTextToClipboard(sb.ToString());
+        CommunityActionStatusMessage = _loc["CommunityAbout_CopiedDiagnostics"];
+    }
+
+    [RelayCommand]
+    public void CopyCurrentHelpTopic()
+    {
+        if (SelectedHelpTopic is null) return;
+        CopyVersionTextToClipboard($"{SelectedHelpTopic.Title}{Environment.NewLine}{Environment.NewLine}{SelectedHelpTopic.Content}");
+    }
+
+    [RelayCommand]
+    public void ExportShortcutsCheatSheet()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Dare World Radio {LicenseContentProvider.AppVersion} — {_loc["Settings_Cat_Shortcuts"]}");
+        sb.AppendLine(new string('-', 50));
+        foreach (var row in ShortcutRows)
+        {
+            sb.AppendLine($"{row.DisplayName}: {row.Gesture}");
+        }
+        CopyVersionTextToClipboard(sb.ToString());
+    }
+
+    [RelayCommand]
+    public void CopySubmissionTemplate()
+    {
+        CopyVersionTextToClipboard(_loc["Submit_GuideBody"]);
+    }
+
+    [RelayCommand]
+    public void CopySelectedSubmissionDetails()
+    {
+        if (SelectedSubmission is null) return;
+        var s = SelectedSubmission;
+        var text = $"Station: {s.StationName}{Environment.NewLine}Country: {s.Country}{Environment.NewLine}Stream: {s.StreamUrl}{Environment.NewLine}Status: {s.Status}";
+        CopyVersionTextToClipboard(text);
+    }
+
+    [RelayCommand]
+    public void ExportDownloadStatsCsv()
+    {
+        if (DownloadStatsSnapshot is null) return;
+        var s = DownloadStatsSnapshot;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Category,LatestVersion,Downloads");
+        sb.AppendLine($"\"Windows (Total)\",\"{s.LatestWindowsVersion}\",{s.TotalWindowsDownloads}");
+        sb.AppendLine($"\"Windows Setup\",\"{s.LatestWindowsVersion}\",{s.WindowsSetupDownloads}");
+        sb.AppendLine($"\"Windows Portable\",\"{s.LatestWindowsVersion}\",{s.WindowsPortableDownloads}");
+        sb.AppendLine($"\"Windows Update ZIP\",\"{s.LatestWindowsVersion}\",{s.WindowsUpdateZipDownloads}");
+        sb.AppendLine($"\"Android (Total)\",\"{s.LatestAndroidVersion}\",{s.TotalAndroidDownloads}");
+        sb.AppendLine($"\"Android APK\",\"{s.LatestAndroidVersion}\",{s.AndroidApkDownloads}");
+        sb.AppendLine($"\"Combined Total\",\"\",{s.TotalCombinedDownloads}");
+        CopyVersionTextToClipboard(sb.ToString());
+    }
+
+    [RelayCommand]
+    public void ToggleEqualizerBypassQuick()
+    {
+        EqualizerEnabled = !EqualizerEnabled;
+        var eq = _settingsService.Current.Equalizer?.Clone() ?? new EqualizerSettings();
+        eq.Enabled = EqualizerEnabled;
+        eq.PreampDb = (float)Math.Clamp(EqualizerPreampDb, -12.0, 12.0);
+        _main.PlayerService.ApplyEqualizerSettings(eq);
+        _a11y.Announce(ActiveEqualizerSummary);
+    }
+
+    [RelayCommand]
+    public void ExportSettingsBackup()
+    {
+        var path = SaveSettingsBackupDialogRequested?.Invoke($"dare-world-radio-settings-backup-{DateTime.Now:yyyyMMdd}.json");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(_settingsService.Current, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(path, json, System.Text.Encoding.UTF8);
+            _a11y.Announce(_loc["ImportExport_BackupExported"]);
+        }
+        catch (Exception ex)
+        {
+            _a11y.AnnounceError(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    public void ImportSettingsBackup()
+    {
+        var path = OpenSettingsBackupDialogRequested?.Invoke();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+        try
+        {
+            var json = File.ReadAllText(path, System.Text.Encoding.UTF8);
+            var restored = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json);
+            if (restored is null) throw new InvalidOperationException("Invalid backup file.");
+            restored.EnsureValidDefaults();
+            LoadFromSettings(restored);
+            _a11y.Announce(_loc["ImportExport_BackupImported"]);
+        }
+        catch (Exception ex)
+        {
+            _a11y.AnnounceError(_loc.Format("ImportExport_BackupError", ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    public void StartSleepTimerNow()
+    {
+        _main.StartSleepTimer(DefaultSleepTimerMinutes);
+        OnPropertyChanged(nameof(SleepTimerStatusDisplay));
+        OnPropertyChanged(nameof(IsSleepTimerActive));
+    }
+
+    [RelayCommand]
+    public void CancelSleepTimer()
+    {
+        _main.CancelSleepTimer();
+        OnPropertyChanged(nameof(SleepTimerStatusDisplay));
+        OnPropertyChanged(nameof(IsSleepTimerActive));
+    }
+
+    [RelayCommand]
+    public void OpenScheduledRecordings()
+    {
+        _main.OpenScheduledRecordingCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    public void TestNotification()
+    {
+        _main.TriggerTestNotification();
+    }
+
+    // ==================== TAB 20: COMMUNITY, ABOUT APP & AUTHOR ====================
+
+    [RelayCommand]
+    public void OpenAboutWindow() => _main.OpenAboutDialog();
+
+    [RelayCommand]
+    public void OpenLicenseWindow() => _main.OpenLicenseDialog();
+
+    [RelayCommand]
+    public void OpenDonationWindow() => _main.OpenDonationDialog();
+
+    [RelayCommand]
+    public void OpenCommunityWindow() => _main.OpenCommunityDialog();
+
+    [RelayCommand]
+    public void OpenTelegramGroup()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri("https://t.me/+ytDHHPW48pRjMThk", _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["Community_OpenedTelegram"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void OpenWhatsAppGroup()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri("https://chat.whatsapp.com/FrdnigqhG9f3KFZfP42CTi", _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["Community_OpenedWhatsApp"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void OpenAuthorEmail()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri($"mailto:{LicenseContentProvider.AuthorEmail}", _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["CommunityAbout_OpenedEmail"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void OpenAuthorTelegram()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri(LicenseContentProvider.AuthorTelegramUrl, _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["CommunityAbout_OpenedAuthorTelegram"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void OpenWindowsGitHub()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri(AppRepositoryUrl, _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["CommunityAbout_OpenedGitHub"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void OpenAndroidGitHub()
+    {
+        var ok = LicenseContentProvider.TryOpenExternalUri(AndroidRepositoryUrl, _main.LogService);
+        CommunityActionStatusMessage = ok ? _loc["CommunityAbout_OpenedGitHub"] : _loc["Community_OpenFailed"];
+        _a11y.Announce(CommunityActionStatusMessage);
+    }
+
+    [RelayCommand]
+    public void CopyAuthorContact()
+    {
+        var text = $"{AppAuthorDisplay}{Environment.NewLine}Email: {LicenseContentProvider.AuthorEmail}{Environment.NewLine}Telegram: {LicenseContentProvider.AuthorTelegramUrl}{Environment.NewLine}GitHub: {AppRepositoryUrl}";
+        CopyVersionTextToClipboard(text);
+        CommunityActionStatusMessage = _loc["CommunityAbout_CopiedContact"];
+    }
+
+    [RelayCommand]
+    public void ResetAudioSettingsToDefault()
+    {
+        SelectedAudioOutputDevice = AudioOutputDeviceOptions.FirstOrDefault();
+        SelectedVolumeBoost = VolumeBoostOptions.FirstOrDefault(o => o.Value == VolumeBoostLevel.Off) ?? VolumeBoostOptions.FirstOrDefault();
+        MonoOutputEnabled = false;
+        VolumeNormalizationEnabled = false;
+        FadeOnPlayStopEnabled = false;
+        PerStationVolumeEnabled = false;
+        StereoBalance = 0;
+        _a11y.Announce(_loc["Audio_ResetDone"]);
+    }
+
+    [RelayCommand]
+    public void ResetPersonalizationToDefault()
+    {
+        SelectedStartupScreen = StartupScreenOptions.FirstOrDefault(o => o.Value.Equals("Home", StringComparison.OrdinalIgnoreCase)) ?? StartupScreenOptions.FirstOrDefault();
+        RememberNavigationPosition = true;
+        CompactMode = false;
+        EnableVisualAnimations = true;
+        ShowSplashOnStartup = true;
+        RememberLastSettingsTab = false;
+        _a11y.Announce(_loc["Pers_ResetDone"]);
     }
 
     public void Cleanup()

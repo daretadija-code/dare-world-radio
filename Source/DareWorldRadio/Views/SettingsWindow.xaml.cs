@@ -145,19 +145,76 @@ public partial class SettingsWindow : Window
             }
             return (null, preferredFormat);
         };
+
+        _vm.NavigateToTabRequested += (_, tabIndex) => SelectAndFocusTab(tabIndex);
+
+        _vm.SaveSettingsBackupDialogRequested += suggestedFileName =>
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = _vm.Loc["ImportExport_BackupExportTitle"],
+                FileName = suggestedFileName,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AddExtension = true,
+                OverwritePrompt = true,
+                Filter = "JSON (*.json)|*.json",
+                DefaultExt = ".json"
+            };
+            return dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName) ? dlg.FileName : null;
+        };
+
+        _vm.OpenSettingsBackupDialogRequested += () =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = _vm.Loc["ImportExport_BackupImportTitle"],
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Filter = "JSON (*.json)|*.json"
+            };
+            return dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName) ? dlg.FileName : null;
+        };
+
+        _vm.SaveHistoryExportDialogRequested += suggestedFileName =>
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = _vm.Loc["Privacy_ExportHistoryTitle"],
+                FileName = suggestedFileName,
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                AddExtension = true,
+                OverwritePrompt = true,
+                Filter = "CSV (*.csv)|*.csv",
+                DefaultExt = ".csv"
+            };
+            return dlg.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dlg.FileName) ? dlg.FileName : null;
+        };
+
+        _vm.Loc.LanguageChanged += OnLocLanguageChanged;
+    }
+
+    private void OnLocLanguageChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            Language = _vm.Loc.CurrentXmlLanguage;
+            FlowDirection = _vm.Loc.CurrentFlowDirection;
+        });
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _vm.AccessibilityService.PushModalLiveRegions(SettingsLivePoliteText, SettingsLiveAssertiveText);
 
-        // Always open on the 1st tab with deterministic keyboard focus on its TabItem header
-        SelectAndFocusTab(0);
+        // Open on the remembered tab if enabled, otherwise always the 1st tab with deterministic keyboard focus
+        var initialTab = _main.SettingsService.Current.RememberLastSettingsTab
+            ? Math.Clamp(_main.SettingsService.Current.LastSettingsTabIndex, 0, Math.Max(0, SettingsTabControl.Items.Count - 1))
+            : 0;
+        SelectAndFocusTab(initialTab);
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
-            if (IsLoaded && SettingsTabControl.SelectedIndex == 0 && !IsFocusOnTabItemHeader(Keyboard.FocusedElement))
+            if (IsLoaded && SettingsTabControl.SelectedIndex == initialTab && !IsFocusOnTabItemHeader(Keyboard.FocusedElement))
             {
-                SelectAndFocusTab(0);
+                SelectAndFocusTab(initialTab);
             }
         });
     }
@@ -195,6 +252,12 @@ public partial class SettingsWindow : Window
 
     private void Window_Closed(object? sender, EventArgs e)
     {
+        _vm.Loc.LanguageChanged -= OnLocLanguageChanged;
+        if (_main.SettingsService.Current.RememberLastSettingsTab && SettingsTabControl.SelectedIndex >= 0)
+        {
+            _main.SettingsService.Current.LastSettingsTabIndex = SettingsTabControl.SelectedIndex;
+            try { _main.SettingsService.Save(_main.SettingsService.Current); } catch { }
+        }
         _vm.AccessibilityService.PopModalLiveRegions(SettingsLivePoliteText, SettingsLiveAssertiveText);
         _vm.Cleanup();
     }
