@@ -26,7 +26,7 @@ public sealed class Version401Tests
     public void Version401_DefaultMenuIsOriginalSidebar_And_MetadataMatches()
     {
         var settings = new AppSettings();
-        Assert.Equal(MenuLayoutMode.ClassicMenu, settings.MenuLayoutMode);
+        Assert.Equal(MenuLayoutMode.LegacySidebar, settings.MenuLayoutMode);
 
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
