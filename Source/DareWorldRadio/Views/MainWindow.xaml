@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.0.4"
+        Title="Dare World Radio 4.0.5"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -110,8 +110,8 @@
                 <Separator/>
                 <MenuItem Header="{Binding Loc[Menu_OpenDataFolder]}" Command="{Binding OpenDataFolderCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_OpenRecordingsFolder]}" Command="{Binding OpenRecordingsFolderCommand}"/>
-                <MenuItem Header="Otvori dnevnik stanica (log)" Command="{Binding OpenStationLogCommand}"/>
-                <MenuItem Header="Izvezi istoriju pesama (CSV)" Command="{Binding ExportTrackHistoryCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_OpenStationLog]}" Command="{Binding OpenStationLogCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_ExportTrackHistory]}" Command="{Binding ExportTrackHistoryCommand}"/>
                 <MenuItem Header="{Binding Loc[Nav_Recordings]}" InputGestureText="Ctrl+E" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Recordings}"/>
                 <Separator/>
                 <MenuItem Header="{Binding Loc[Menu_ImportStations]}" Command="{Binding RequestImportStationsCommand}"/>
@@ -137,6 +137,7 @@
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Stations]}">
                 <MenuItem Header="{Binding Loc[Nav_Home]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Home}"/>
+                <MenuItem Header="{Binding Loc[Card_XyBalkan_Title]}" InputGestureText="Alt+X" Command="{Binding OpenXyBalkanCommand}"/>
                 <MenuItem Header="{Binding Loc[Nav_AllStations]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.AllStations}"/>
                 <MenuItem Header="{Binding Loc[Nav_Countries]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Countries}"/>
                 <MenuItem Header="{Binding Loc[Nav_Continents]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Continents}"/>
@@ -146,9 +147,11 @@
                 <MenuItem Header="{Binding Loc[Nav_RadioNetworks]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.RadioNetworks}"/>
                 <MenuItem Header="{Binding Loc[Nav_Categories]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Categories}"/>
                 <MenuItem Header="{Binding Loc[Nav_Popular]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.Popular}"/>
+                <MenuItem Header="{Binding Loc[Nav_RecentlyPlayed]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.RecentlyPlayed}"/>
                 <MenuItem Header="{Binding Loc[Nav_History]}" InputGestureText="Ctrl+H" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.History}"/>
                 <Separator/>
-                <MenuItem Header="Pregled 9 izvora i uvoza..." Command="{Binding OpenSourcesOverviewCommand}"/>
+                <MenuItem Header="{Binding Loc[Sub_Btn_AddRadioStation]}" Command="{Binding OpenSubmitStationCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_SourcesOverview]}" Command="{Binding OpenSourcesOverviewCommand}"/>
                 <MenuItem Header="{Binding Loc[Shortcut_RefreshDatabase]}" InputGestureText="Ctrl+R" Command="{Binding RefreshDatabaseCommand}"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Favorites]}">
@@ -177,10 +180,11 @@
                 <MenuItem Header="{Binding Loc[Voice_Btn_Main]}" InputGestureText="Ctrl+Shift+V" Command="{Binding ToggleVoicePanelCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_AnnounceNowPlaying]}" InputGestureText="F11" Command="{Binding AnnounceNowPlayingDetailsCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_AnnounceStreamInfo]}" InputGestureText="Shift+F11" Command="{Binding AnnounceStreamAndRecordingDetailsCommand}"/>
-                <MenuItem Header="Izvezi istoriju pesama (CSV)" Command="{Binding ExportTrackHistoryCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_ExportTrackHistory]}" Command="{Binding ExportTrackHistoryCommand}"/>
                 <Separator/>
-                <MenuItem Header="Pregled 9 izvora i uvoza..." Command="{Binding OpenSourcesOverviewCommand}"/>
+                <MenuItem Header="{Binding Loc[Menu_SourcesOverview]}" Command="{Binding OpenSourcesOverviewCommand}"/>
                 <MenuItem Header="{Binding Loc[Settings_Cat_ImportExport]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabImportExport"/>
+                <MenuItem Header="{Binding Loc[Settings_Cat_AdminSubmissions]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabAdminSubmissions"/>
                 <MenuItem Header="{Binding Loc[Settings_Cat_Shortcuts]}" Command="{Binding OpenSettingsToTabCommand}" CommandParameter="TabShortcuts"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[Menu_Settings]}">
@@ -409,6 +413,12 @@
                                     Command="{Binding ToggleRecordingCommand}"
                                     Margin="0,0,6,2"
                                     AutomationProperties.Name="{Binding Loc[Rec_Menu_StartStop]}"/>
+                            <Button x:Name="HeaderEqualizerButton"
+                                    Content="{Binding Loc[Settings_Cat_Equalizer]}"
+                                    Command="{Binding OpenSettingsToTabCommand}"
+                                    CommandParameter="TabEqualizer"
+                                    Margin="0,0,6,2"
+                                    AutomationProperties.Name="{Binding Loc[Settings_Cat_Equalizer]}"/>
                             <Button x:Name="VoiceCommandsHeaderButton"
                                     Content="{Binding Loc[Voice_Btn_Main]}"
                                     Command="{Binding ToggleVoicePanelCommand}"
@@ -917,12 +927,69 @@
                             </Button>
                         </UniformGrid>
 
-                        <!-- Expandable Quick Action Panels for File / Playback / Tools / Help cards -->
+                        <!-- 4.0.5: Restored Dedicated XY / Balkan Card (Alt+X) with all Balkan countries -->
+                        <Button x:Name="HomeCardXyBalkan"
+                                Command="{Binding ActivateHomeCardCommand}"
+                                CommandParameter="XYBalkan"
+                                Margin="0,0,0,10"
+                                Padding="14,10"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.Name="{Binding Loc[Card_XyBalkan_A11y]}"
+                                AutomationProperties.HelpText="{Binding Loc[Card_XyBalkan_Desc]}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="{DynamicResource BadgeBackgroundBrush}" CornerRadius="6" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock Text="Alt+X" FontSize="{DynamicResource AppSmallFontSize}" FontWeight="Bold" Foreground="{DynamicResource BadgeTextBrush}"/>
+                                    </Border>
+                                    <TextBlock Text="🌍" FontSize="{DynamicResource AppLargeFontSize}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Loc[Card_XyBalkan_Title]}" FontSize="{DynamicResource AppLargeFontSize}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Loc[Card_XyBalkan_Desc]}" FontSize="{DynamicResource AppSmallFontSize}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Expandable Quick Action Panels for XY/Balkan / File / Playback / Tools / Help cards -->
                         <Border Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
                                 Visibility="{Binding HasActiveHomeCardPanel, Converter={StaticResource BoolToVis}}">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" VerticalAlignment="Top" Command="{Binding CloseHomeCardPanelCommand}" AutomationProperties.Name="{Binding Loc[Btn_Close]}"/>
                                 <StackPanel>
+                                    <!-- XY / Balkan Panel (4.0.5: All Balkan countries) -->
+                                    <StackPanel Visibility="{Binding IsHomeXyBalkanPanelVisible, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel Margin="0,0,0,6">
+                                            <Button DockPanel.Dock="Right"
+                                                    Content="{Binding Loc[Card_XyBalkan_OpenAll]}"
+                                                    Command="{Binding OpenAllXyuCountriesCommand}"
+                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                    Margin="8,0,0,0"
+                                                    AutomationProperties.Name="{Binding Loc[Card_XyBalkan_OpenAll]}"/>
+                                            <TextBlock Text="{Binding Loc[Card_XyBalkan_Desc]}"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding BalkanCountries}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Margin="0,0,8,6"
+                                                            Padding="10,5"
+                                                            Command="{Binding DataContext.OpenBalkanCountryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding DisplayName}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding Count, StringFormat=' ({0:N0})'}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                     <!-- File Panel -->
                                     <WrapPanel Visibility="{Binding IsHomeFilePanelVisible, Converter={StaticResource BoolToVis}}">
                                         <Button Content="{Binding Loc[Menu_OpenUrl]}" Command="{Binding RequestOpenUrlDirectCommand}" Margin="0,0,8,6"/>
@@ -2504,6 +2571,15 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <TextBlock x:Name="MetadataUnavailableBarText"
+                               Text="{Binding MetadataUnavailableText}"
+                               FontSize="{DynamicResource AppSmallFontSize}"
+                               FontStyle="Italic"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,3,0,0"
+                               Visibility="{Binding ShowMetadataUnavailableMessage, Converter={StaticResource BoolToVis}}"
+                               AutomationProperties.Name="{Binding MetadataUnavailableText}"/>
 
                     <!-- Live Recording Indicator in Player Bar -->
                     <WrapPanel Margin="0,3,0,0" Visibility="{Binding IsRecordingSessionActive, Converter={StaticResource BoolToVis}}">

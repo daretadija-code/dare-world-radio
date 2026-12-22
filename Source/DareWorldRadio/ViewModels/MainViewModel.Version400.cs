@@ -20,15 +20,27 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool _isMonoOutputEnabled;
     [ObservableProperty] private VolumeBoostLevel _activeVolumeBoost = VolumeBoostLevel.Off;
     [ObservableProperty] private string _activeHomeCardPanel = string.Empty;
+    [ObservableProperty] private bool _isMetadataUnavailable;
 
     public bool IsClassicMenuMode => _settings.Current.MenuLayoutMode == MenuLayoutMode.ClassicMenu;
     public bool IsLegacySidebarVisible => !IsCompactMode && !IsClassicMenuMode;
     public bool HasSeparateArtistAndSong => !string.IsNullOrWhiteSpace(NowPlayingArtist) && !string.IsNullOrWhiteSpace(NowPlayingSongTitle);
+    public bool ShowMetadataUnavailableMessage =>
+        IsPlaying &&
+        IsMetadataUnavailable &&
+        string.IsNullOrWhiteSpace(NowPlayingText) &&
+        _settings.Current.ShowSongMetadata;
+    public bool HasNowPlayingOrUnavailableNotice =>
+        !string.IsNullOrWhiteSpace(NowPlayingText) || ShowMetadataUnavailableMessage;
+    public string MetadataUnavailableText => _loc["Player_MetadataUnavailable"];
     public bool IsHomeFilePanelVisible => ActiveHomeCardPanel == "File";
     public bool IsHomePlaybackPanelVisible => ActiveHomeCardPanel == "Playback";
     public bool IsHomeToolsPanelVisible => ActiveHomeCardPanel == "Tools";
     public bool IsHomeHelpPanelVisible => ActiveHomeCardPanel == "Help";
+    public bool IsHomeXyBalkanPanelVisible => ActiveHomeCardPanel == "XYBalkan";
     public bool HasActiveHomeCardPanel => !string.IsNullOrEmpty(ActiveHomeCardPanel);
+
+    public System.Collections.ObjectModel.ObservableCollection<FacetCount> BalkanCountries { get; } = new();
 
     public sealed record TrackHistoryEntry(DateTime PlayedAtUtc, string StationName, string Artist, string SongTitle)
     {
@@ -60,7 +72,21 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsHomePlaybackPanelVisible));
         OnPropertyChanged(nameof(IsHomeToolsPanelVisible));
         OnPropertyChanged(nameof(IsHomeHelpPanelVisible));
+        OnPropertyChanged(nameof(IsHomeXyBalkanPanelVisible));
         OnPropertyChanged(nameof(HasActiveHomeCardPanel));
+    }
+
+    partial void OnIsMetadataUnavailableChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowMetadataUnavailableMessage));
+        OnPropertyChanged(nameof(HasNowPlayingOrUnavailableNotice));
+    }
+
+    private void RefreshMetadataUnavailableBindings()
+    {
+        OnPropertyChanged(nameof(ShowMetadataUnavailableMessage));
+        OnPropertyChanged(nameof(HasNowPlayingOrUnavailableNotice));
+        OnPropertyChanged(nameof(MetadataUnavailableText));
     }
 
     private void InitializeVersion400State()
@@ -139,7 +165,67 @@ public sealed partial class MainViewModel
                 ActiveHomeCardPanel = ActiveHomeCardPanel == "Help" ? string.Empty : "Help";
                 _a11y.Announce(_loc["Card_Help_Title"]);
                 break;
+            case "XYBalkan":
+                NavigateToSection(NavigationSection.Home);
+                ActiveHomeCardPanel = ActiveHomeCardPanel == "XYBalkan" ? string.Empty : "XYBalkan";
+                if (IsHomeXyBalkanPanelVisible)
+                {
+                    _ = LoadBalkanCountriesAsync();
+                }
+                _a11y.Announce(_loc["Card_XyBalkan_Title"]);
+                break;
         }
+    }
+
+    [RelayCommand]
+    public void OpenXyBalkan()
+    {
+        NavigateToSection(NavigationSection.Home);
+        ActiveHomeCardPanel = "XYBalkan";
+        _ = LoadBalkanCountriesAsync();
+        _a11y.Announce(_loc["Card_XyBalkan_Title"]);
+    }
+
+    public async Task LoadBalkanCountriesAsync()
+    {
+        try
+        {
+            var allCountries = await _db.GetCountriesAsync();
+            var balkan = CountryMenuOrganizer.BuildBalkanCountries(allCountries);
+            RunOnUi(() =>
+            {
+                BalkanCountries.Clear();
+                foreach (var c in balkan)
+                {
+                    BalkanCountries.Add(c);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Failed to load Balkan countries for XY card.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public async Task OpenBalkanCountryAsync(FacetCount? countryFacet)
+    {
+        if (countryFacet is null) return;
+        ActiveHomeCardPanel = string.Empty;
+        ActiveSection = NavigationSection.Countries;
+        SelectedNavItem = NavigationItems.FirstOrDefault(x => x.Section == NavigationSection.Countries);
+        await LoadCountriesFacetAsync(restoreKey: countryFacet.CountryCode);
+        FocusStationListRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    public async Task OpenAllXyuCountriesAsync()
+    {
+        ActiveHomeCardPanel = string.Empty;
+        ActiveSection = NavigationSection.Countries;
+        SelectedNavItem = NavigationItems.FirstOrDefault(x => x.Section == NavigationSection.Countries);
+        await LoadCountriesFacetAsync(restoreKey: CountryMenuOrganizer.XyuGroupKey);
+        FocusStationListRequested?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -676,7 +762,7 @@ public sealed partial class MainViewModel
                 lines.Add($"{Esc(item.PlayedAtUtc.ToString("O"))},{Esc(item.StationName)},{Esc(item.Artist)},{Esc(item.SongTitle)}");
             }
             File.WriteAllLines(outPath, lines, System.Text.Encoding.UTF8);
-            var msg = $"Istorija pesama izvezena: {Path.GetFileName(outPath)} ({TrackHistory.Count})";
+            var msg = string.Format(_loc["Msg_TrackHistoryExported"], Path.GetFileName(outPath), TrackHistory.Count);
             ShowNotification(msg, isError: false);
             _a11y.Announce(msg);
         }

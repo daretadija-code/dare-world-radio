@@ -96,8 +96,11 @@ public sealed class RadioPlayerService : IDisposable
     private Media? _currentMedia;
     private CancellationTokenSource? _reconnectCts;
     private CancellationTokenSource? _connectWatchdogCts;
+    private CancellationTokenSource? _icyPollerCts;
     private CancellationTokenSource? _activeOpCts;
     private readonly object _activeOpCtsLock = new();
+    private int _elapsedMetadataTickCounter;
+    private bool _icyPollerDeliveredMetadata;
     private System.Threading.Timer? _elapsedTimer;
     private DateTime _playbackStartedUtc;
     private DateTime _sessionRequestedUtc;
@@ -137,6 +140,7 @@ public sealed class RadioPlayerService : IDisposable
     public string NowPlayingArtist { get; private set; } = string.Empty;
     public string NowPlayingTitle { get; private set; } = string.Empty;
     public ParsedNowPlaying CurrentTrackInfo { get; private set; } = ParsedNowPlaying.Empty;
+    public bool IsMetadataUnavailable { get; private set; }
     public int Volume { get; private set; } = 75;
     public bool IsMuted { get; private set; }
     internal LocalStreamProxyService StreamProxy => _streamProxy;
@@ -149,6 +153,7 @@ public sealed class RadioPlayerService : IDisposable
     public event EventHandler<LiveAudioQualityInfo>? AudioQualityChanged;
     public event EventHandler<string>? NowPlayingChanged;
     public event EventHandler<ParsedNowPlaying>? NowPlayingInfoChanged;
+    public event EventHandler<bool>? MetadataAvailabilityChanged;
     public event EventHandler<TimeSpan>? ElapsedChanged;
     public event EventHandler<int>? VolumeChanged;
     public event EventHandler<bool>? MuteChanged;
@@ -351,6 +356,8 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelIcyMetadataPoller();
+        SetMetadataUnavailable(false);
         var opCts = ReplaceActiveOperationCts(ct);
         var opCt = opCts.Token;
 
@@ -442,6 +449,8 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelIcyMetadataPoller();
+        SetMetadataUnavailable(false);
         CancelActiveOperationCts();
 
         await _opLock.WaitAsync(ct);
@@ -543,6 +552,7 @@ public sealed class RadioPlayerService : IDisposable
                         _userPausedLiveStream = true;
                         Interlocked.Increment(ref _playbackSessionId);
                         CancelConnectWatchdog();
+                        CancelIcyMetadataPoller();
                         _streamProxy.CancelAllSessions();
                         await Task.Run(StopMediaPlayerSafe, ct);
                         DisposeCurrentMedia();
@@ -625,6 +635,8 @@ public sealed class RadioPlayerService : IDisposable
         if (_disposed) return;
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelIcyMetadataPoller();
+        SetMetadataUnavailable(false);
         CancelActiveOperationCts();
 
         await _opLock.WaitAsync(ct);
@@ -1226,6 +1238,18 @@ public sealed class RadioPlayerService : IDisposable
         ReadCurrentMetadata();
         RefreshLiveAudioQualityFromMedia(sessionId);
 
+        // 4.0.5: Start lightweight live ICY metadata poller during normal playback (without requiring recording)
+        // when playing an HTTP/HTTPS direct stream with ShowSongMetadata enabled.
+        if (!wasAlreadyPlaying &&
+            !_isLocalFile &&
+            _settings.Current.ShowSongMetadata &&
+            !string.IsNullOrWhiteSpace(ActiveResolvedStreamUrl) &&
+            !_streamProxy.IsBridgeUrl(ActiveResolvedStreamUrl) &&
+            !IsHlsStreamUrl(ActiveResolvedStreamUrl))
+        {
+            StartLiveIcyMetadataPoller(sessionId, ActiveResolvedStreamUrl);
+        }
+
         // Re-inspect LibVLC decoded audio tracks after 1.5s once demuxer & decoder finalize format headers
         _ = Task.Run(async () =>
         {
@@ -1589,11 +1613,13 @@ public sealed class RadioPlayerService : IDisposable
             var parsed = NowPlayingMetadataParser.Parse(nowPlaying, artist, title, CurrentStation?.Name);
             if (parsed.HasTrackInfo)
             {
+                SetMetadataUnavailable(false);
                 SetParsedNowPlaying(parsed);
             }
-            else if (!_streamProxy.IsBridgeUrl(media.Mrl))
+            else if (!_streamProxy.IsBridgeUrl(media.Mrl) && !_icyPollerDeliveredMetadata)
             {
                 // Clear stale track info when the station stops broadcasting track metadata
+                // (do not overwrite valid live ICY poller metadata when LibVLC itself reports empty)
                 SetParsedNowPlaying(ParsedNowPlaying.Empty);
             }
         }
@@ -1841,10 +1867,184 @@ public sealed class RadioPlayerService : IDisposable
         var current = _accumulatedElapsed + (DateTime.UtcNow - _playbackStartedUtc);
         Elapsed = current;
         ElapsedChanged?.Invoke(this, current);
+
+        // 4.0.5: Periodically re-check LibVLC media metadata every 3 seconds during normal playback
+        // so streams that update Meta(NowPlaying) lazily without firing MetaChanged are always displayed.
+        if (_settings.Current.ShowSongMetadata && Interlocked.Increment(ref _elapsedMetadataTickCounter) % 3 == 0)
+        {
+            ReadCurrentMetadata();
+        }
     }
+
+    private void SetMetadataUnavailable(bool unavailable)
+    {
+        if (IsMetadataUnavailable == unavailable) return;
+        IsMetadataUnavailable = unavailable;
+        MetadataAvailabilityChanged?.Invoke(this, unavailable);
+    }
+
+    private void CancelIcyMetadataPoller()
+    {
+        _icyPollerDeliveredMetadata = false;
+        try
+        {
+            _icyPollerCts?.Cancel();
+            _icyPollerCts?.Dispose();
+        }
+        catch { }
+        _icyPollerCts = null;
+    }
+
+    /// <summary>
+    /// Lightweight background ICY metadata poller for normal HTTP/HTTPS playback (without requiring recording).
+    /// Sends "Icy-MetaData: 1", reads a single ICY metadata frame (~16 KB), closes the socket immediately,
+    /// and re-polls every 12 seconds while the same playback session remains active.
+    /// If the server does not return an icy-metaint header, marks metadata as unavailable and stops polling.
+    /// </summary>
+    private void StartLiveIcyMetadataPoller(long sessionId, string streamUrl)
+    {
+        CancelIcyMetadataPoller();
+        if (!Uri.TryCreate(streamUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _icyPollerCts = cts;
+        var ct = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // Short delay so direct LibVLC connection establishes first
+                await Task.Delay(1200, ct);
+
+                while (!ct.IsCancellationRequested &&
+                       !_disposed &&
+                       !_userStopped &&
+                       !_userPausedLiveStream &&
+                       Volatile.Read(ref _playbackSessionId) == sessionId &&
+                       _settings.Current.ShowSongMetadata)
+                {
+                    var probe = await ProbeSingleIcyMetadataAsync(streamUrl, ct);
+                    if (ct.IsCancellationRequested || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+
+                    if (!probe.HasIcyMetaInt)
+                    {
+                        // Server does not advertise icy-metaint; if LibVLC also has no track metadata, inform UI
+                        if (!CurrentTrackInfo.HasTrackInfo)
+                        {
+                            SetMetadataUnavailable(true);
+                        }
+                        return;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(probe.StreamTitle))
+                    {
+                        var parsed = NowPlayingMetadataParser.Parse(probe.StreamTitle, stationName: CurrentStation?.Name);
+                        if (parsed.HasTrackInfo)
+                        {
+                            _icyPollerDeliveredMetadata = true;
+                            SetMetadataUnavailable(false);
+                            SetParsedNowPlaying(parsed);
+                        }
+                        else if (!CurrentTrackInfo.HasTrackInfo)
+                        {
+                            SetMetadataUnavailable(true);
+                        }
+                    }
+                    else if (!CurrentTrackInfo.HasTrackInfo)
+                    {
+                        SetMetadataUnavailable(true);
+                    }
+
+                    await Task.Delay(12000, ct);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                _log.Warn($"Live ICY metadata poller stopped for '{CurrentStation?.Name}': {ex.Message}");
+            }
+        }, ct);
+    }
+
+    public static async Task<(bool HasIcyMetaInt, string StreamTitle)> ProbeSingleIcyMetadataAsync(
+        HttpClient httpClient,
+        string streamUrl,
+        CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, streamUrl);
+        req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
+        req.Headers.TryAddWithoutValidation("User-Agent", $"DareWorldRadio/{LicenseContentProvider.AppVersion}");
+
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        linkedCts.CancelAfter(TimeSpan.FromSeconds(8));
+
+        using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, linkedCts.Token);
+        if (!resp.IsSuccessStatusCode) return (false, string.Empty);
+
+        int metaInt = 0;
+        if (resp.Headers.TryGetValues("icy-metaint", out var values))
+        {
+            foreach (var v in values)
+            {
+                if (int.TryParse(v.Trim(), out var parsed) && parsed > 0)
+                {
+                    metaInt = parsed;
+                    break;
+                }
+            }
+        }
+
+        if (metaInt <= 0 || metaInt > 1024 * 1024)
+        {
+            return (false, string.Empty);
+        }
+
+        await using var stream = await resp.Content.ReadAsStreamAsync(linkedCts.Token);
+        var skipBuf = new byte[Math.Min(16384, metaInt)];
+        var remaining = metaInt;
+        while (remaining > 0)
+        {
+            var n = await stream.ReadAsync(skipBuf.AsMemory(0, Math.Min(skipBuf.Length, remaining)), linkedCts.Token);
+            if (n <= 0) return (true, string.Empty);
+            remaining -= n;
+        }
+
+        var lenBuf = new byte[1];
+        var lenRead = await stream.ReadAsync(lenBuf.AsMemory(0, 1), linkedCts.Token);
+        if (lenRead <= 0) return (true, string.Empty);
+
+        var metaLen = lenBuf[0] * 16;
+        if (metaLen <= 0) return (true, string.Empty);
+
+        var metaBuf = new byte[metaLen];
+        var offset = 0;
+        while (offset < metaLen)
+        {
+            var n = await stream.ReadAsync(metaBuf.AsMemory(offset, metaLen - offset), linkedCts.Token);
+            if (n <= 0) break;
+            offset += n;
+        }
+
+        if (offset <= 0) return (true, string.Empty);
+        var payload = NowPlayingMetadataParser.DecodeIcyBytes(metaBuf, 0, offset);
+        var streamTitle = NowPlayingMetadataParser.ExtractStreamTitleFromIcyPayload(payload);
+        return (true, streamTitle);
+    }
+
+    private Task<(bool HasIcyMetaInt, string StreamTitle)> ProbeSingleIcyMetadataAsync(string streamUrl, CancellationToken ct) =>
+        ProbeSingleIcyMetadataAsync(_resolveHttp, streamUrl, ct);
 
     private void SetParsedNowPlaying(ParsedNowPlaying parsed)
     {
+        if (parsed.HasTrackInfo)
+        {
+            SetMetadataUnavailable(false);
+        }
         var changed = !string.Equals(NowPlaying, parsed.DisplayText, StringComparison.Ordinal) ||
                       !string.Equals(NowPlayingArtist, parsed.Artist, StringComparison.Ordinal) ||
                       !string.Equals(NowPlayingTitle, parsed.Title, StringComparison.Ordinal);
@@ -2033,6 +2233,8 @@ public sealed class RadioPlayerService : IDisposable
 
         CancelPendingReconnect();
         CancelConnectWatchdog();
+        CancelIcyMetadataPoller();
+        SetMetadataUnavailable(false);
         CancelActiveOperationCts();
         try { _elapsedTimer?.Dispose(); } catch { }
 

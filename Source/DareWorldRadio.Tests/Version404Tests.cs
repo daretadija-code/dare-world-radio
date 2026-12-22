@@ -28,20 +28,20 @@ public sealed class Version404Tests
     {
         var root = GetRepoRoot();
         using var wDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.4", wDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.4.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40004, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.0.4", wDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.0.5", wDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.5.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40005, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.0.5", wDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("both", wDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.4", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.0.5", LicenseContentProvider.AppVersion);
 
         var parent = Directory.GetParent(root)?.FullName;
         var andRoot = parent is null ? null : Path.Combine(parent, "Dare World Radio Android");
         if (andRoot is not null && Directory.Exists(andRoot))
         {
             using var aDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(andRoot, "version.json")));
-            Assert.Equal("4.0.4", aDoc.RootElement.GetProperty("version").GetString());
-            Assert.Equal(40004, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+            Assert.Equal("4.0.5", aDoc.RootElement.GetProperty("version").GetString());
+            Assert.Equal(40005, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
             var winGz = Path.Combine(root, "Catalog", "catalog.db.gz");
             var andBin = Path.Combine(andRoot, "app", "src", "main", "assets", "catalog", "catalog.db.bin");
@@ -51,28 +51,30 @@ public sealed class Version404Tests
         }
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "catalog-manifest.json")));
-        Assert.Equal("4.0.4", mDoc.RootElement.GetProperty("catalog_version").GetString());
-        Assert.Equal(68555, mDoc.RootElement.GetProperty("station_count").GetInt32());
+        Assert.Equal("4.0.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal(81095, mDoc.RootElement.GetProperty("station_count").GetInt32());
     }
 
     [Fact]
     public void DualMenu_ClassicIsDefault_And_UserSwitchPersistsAcrossEnsureValidDefaults()
     {
+        // 4.0.5: Restored LegacySidebar (Up/Down arrow-navigable sidebar) as default;
+        // user switch to ClassicMenu ("Alternativni meni – klasična gornja traka") persists across restarts.
         var fresh = new AppSettings();
-        Assert.Equal(MenuLayoutMode.ClassicMenu, fresh.MenuLayoutMode);
-        fresh.EnsureValidDefaults();
-        Assert.Equal(MenuLayoutMode.ClassicMenu, fresh.MenuLayoutMode);
-        Assert.True(fresh.MenuLayout404Initialized);
-
-        // Once initialized in 4.0.4, switching to the new sidebar persists
-        fresh.MenuLayoutMode = MenuLayoutMode.LegacySidebar;
+        Assert.Equal(MenuLayoutMode.LegacySidebar, fresh.MenuLayoutMode);
         fresh.EnsureValidDefaults();
         Assert.Equal(MenuLayoutMode.LegacySidebar, fresh.MenuLayoutMode);
+        Assert.True(fresh.MenuLayout405SidebarDefaultInitialized);
 
-        // Switching back to Classic also persists
+        // Switching to Classic top bar persists
         fresh.MenuLayoutMode = MenuLayoutMode.ClassicMenu;
         fresh.EnsureValidDefaults();
         Assert.Equal(MenuLayoutMode.ClassicMenu, fresh.MenuLayoutMode);
+
+        // Switching back to LegacySidebar also persists
+        fresh.MenuLayoutMode = MenuLayoutMode.LegacySidebar;
+        fresh.EnsureValidDefaults();
+        Assert.Equal(MenuLayoutMode.LegacySidebar, fresh.MenuLayoutMode);
     }
 
     [Fact]

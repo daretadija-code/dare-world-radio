@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio stations from Serbia and around the world",
-  "App_Version": "4.0.4",
+  "App_Version": "4.0.5",
   "App_ReleaseDate": "Release Date: 2026-12-06",
   "App_Author": "Author: Darko Tadić",
   "App_Copyright": "Copyright: © 2026 Darko Tadić. All rights reserved.",
@@ -939,8 +939,8 @@
   "Settings_Cat_MenuLayout": "Menu Layout & Style",
   "MenuLayout_Title": "Interface and Menu Organization",
   "MenuLayout_Description": "Choose between the new Classic top menu bar (File, Playback, Stations, Favorites, Recording, Tools, View, Settings, Help) and the original Dare World Radio left sidebar menu. Both modes share the same player, recording, favorites, and catalog.",
-  "MenuLayout_Classic": "Alternative TapinRadio-Inspired Menu (Top Menu Bar)",
-  "MenuLayout_Legacy": "Original Dare World Radio Menu (Left Sidebar — Default)",
+  "MenuLayout_Classic": "Alternatív menü – Klasszikus felső sáv",
+  "MenuLayout_Legacy": "Eredeti Dare World Radio menü (Bal oldalsáv)",
   "MenuLayout_RestoreLegacy": "Restore Original Sidebar Menu",
   "MenuLayout_SwitchClassic": "Switch to Classic Menu",
   "Menu_File": "_File",
@@ -1071,5 +1071,15 @@
   "Card_Settings_A11y": "Settings, shortcut Alt+D",
   "Card_Help_Title": "Help",
   "Card_Help_Desc": "What's New, manual, updates, community, support and About",
-  "Card_Help_A11y": "Help, shortcut Alt+M"
+  "Card_Help_A11y": "Help, shortcut Alt+M",
+  "Card_XyBalkan_Title": "XY / Balkan",
+  "Card_XyBalkan_A11y": "XY / Balkan – All Balkan countries (Alt+X)",
+  "Card_XyBalkan_Desc": "All Balkan countries: Serbia, Montenegro, Bosnia and Herzegovina, Slovenia, North Macedonia, Croatia, Albania, Bulgaria, Greece, and Romania.",
+  "Card_XyBalkan_OpenAll": "Open all XYU countries",
+  "Player_MetadataUnavailable": "Station does not send song metadata",
+  "Player_StationLabel": "Radio station",
+  "Menu_OpenStationLog": "Open station log",
+  "Menu_ExportTrackHistory": "Export track history (CSV)",
+  "Menu_SourcesOverview": "9 sources & import overview...",
+  "Msg_TrackHistoryExported": "Track history exported: {0} ({1})"
 }

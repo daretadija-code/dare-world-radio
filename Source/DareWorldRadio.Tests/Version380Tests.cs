@@ -367,7 +367,7 @@ public sealed class Version380Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.0.4", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.0.5", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in required380Keys)
             {
                 Assert.True(

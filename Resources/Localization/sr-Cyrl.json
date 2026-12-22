@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Интернет радио-станице из Србије и целог света",
-  "App_Version": "4.0.4",
+  "App_Version": "4.0.5",
   "App_ReleaseDate": "Датум издања: 03.12.2026.",
   "App_Author": "Аутор: Дарко Тадић",
   "App_Copyright": "Ауторска права: © 2026 Дарко Тадић. Сва права задржана.",
@@ -939,8 +939,8 @@
   "Settings_Cat_MenuLayout": "Menu Layout & Style",
   "MenuLayout_Title": "Interface and Menu Organization",
   "MenuLayout_Description": "Choose between the new Classic top menu bar (File, Playback, Stations, Favorites, Recording, Tools, View, Settings, Help) and the original Dare World Radio left sidebar menu. Both modes share the same player, recording, favorites, and catalog.",
-  "MenuLayout_Classic": "Алтернативни мени инспирисан Тапин Радиом (горња трака менија)",
-  "MenuLayout_Legacy": "Оригинални Dare World Radio мени (бочни мени — подразумевано)",
+  "MenuLayout_Classic": "Алтернативни мени – класична горња трака",
+  "MenuLayout_Legacy": "Оригинални Dare World Radio мени (бочни мени)",
   "MenuLayout_RestoreLegacy": "Restore Original Sidebar Menu",
   "MenuLayout_SwitchClassic": "Switch to Classic Menu",
   "Menu_File": "_File",
@@ -1071,5 +1071,15 @@
   "Card_Settings_A11y": "Подешавања, пречица Alt+D",
   "Card_Help_Title": "Помоћ",
   "Card_Help_Desc": "Шта је ново, упутство, ажурирања, подршка и о програму",
-  "Card_Help_A11y": "Помоћ, пречица Alt+M"
+  "Card_Help_A11y": "Помоћ, пречица Alt+M",
+  "Card_XyBalkan_Title": "XY / Балкан",
+  "Card_XyBalkan_A11y": "XY / Балкан – Све балканске земље (Alt+X)",
+  "Card_XyBalkan_Desc": "Све балканске земље: Србија, Црна Гора, БиХ, Словенија, Северна Македонија, Хрватска, Албанија, Бугарска, Грчка и Румунија.",
+  "Card_XyBalkan_OpenAll": "Отвори све XYU земље",
+  "Player_MetadataUnavailable": "Станица не шаље податке о песми",
+  "Player_StationLabel": "Радио-станица",
+  "Menu_OpenStationLog": "Отвори дневник станица (log)",
+  "Menu_ExportTrackHistory": "Извези историју песама (CSV)",
+  "Menu_SourcesOverview": "Преглед 9 извора и увоза...",
+  "Msg_TrackHistoryExported": "Историја песама извезена: {0} ({1})"
 }

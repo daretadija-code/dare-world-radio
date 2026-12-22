@@ -104,8 +104,9 @@ public sealed class AppSettings
     public bool EnableVisualAnimations { get; set; } = true;
     public bool ShowSplashOnStartup { get; set; } = true;
     public bool CompactMode { get; set; } = false;
-    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.ClassicMenu;
+    public MenuLayoutMode MenuLayoutMode { get; set; } = MenuLayoutMode.LegacySidebar;
     public bool MenuLayout404Initialized { get; set; } = false;
+    public bool MenuLayout405SidebarDefaultInitialized { get; set; } = false;
 
     // Accessibility
     public bool AnnouncePlaybackChanges { get; set; } = true;
@@ -232,6 +233,7 @@ public sealed class AppSettings
             CompactMode = CompactMode,
             MenuLayoutMode = MenuLayoutMode,
             MenuLayout404Initialized = MenuLayout404Initialized,
+            MenuLayout405SidebarDefaultInitialized = MenuLayout405SidebarDefaultInitialized,
             AnnouncePlaybackChanges = AnnouncePlaybackChanges,
             AnnounceSongChanges = AnnounceSongChanges,
             AccessibleNotificationsEnabled = AccessibleNotificationsEnabled,
@@ -269,16 +271,18 @@ public sealed class AppSettings
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (RecordingBufferSeconds < 0 || RecordingBufferSeconds > 180) RecordingBufferSeconds = 30;
         if (string.IsNullOrWhiteSpace(ThemeId)) ThemeId = "midnight-broadcast";
-        // 4.0.4: Classic menu from v4.0.1 is default on fresh install and first upgrade to 4.0.4;
-        // subsequent user switches between ClassicMenu and LegacySidebar stay persisted across restarts.
-        if (!MenuLayout404Initialized)
+        // 4.0.5: Restore LegacySidebar (left navigation ListBox with Up/Down arrow navigation for NVDA/JAWS)
+        // as default on fresh install and upgrade from 4.0.4; subsequent user switches to
+        // "Alternativni meni – klasična gornja traka" (ClassicMenu) stay persisted across restarts.
+        if (!MenuLayout405SidebarDefaultInitialized)
         {
-            MenuLayoutMode = MenuLayoutMode.ClassicMenu;
+            MenuLayoutMode = MenuLayoutMode.LegacySidebar;
             MenuLayout404Initialized = true;
+            MenuLayout405SidebarDefaultInitialized = true;
         }
         else if (MenuLayoutMode is not (MenuLayoutMode.ClassicMenu or MenuLayoutMode.LegacySidebar))
         {
-            MenuLayoutMode = MenuLayoutMode.ClassicMenu;
+            MenuLayoutMode = MenuLayoutMode.LegacySidebar;
         }
         SelectedAudioDeviceId ??= string.Empty;
         StationVolumes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

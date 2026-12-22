@@ -27,18 +27,18 @@ public sealed class Version402Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.4", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal("v4.0.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.0.5", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.5.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("v4.0.5", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("both", vDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.4", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.0.5", LicenseContentProvider.AppVersion);
 
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"));
         // 4.0.4: Both ClassicMenuBar (default, from v4.0.1) AND SidebarBorder (new menu) exist side by side
         Assert.Contains("x:Name=\"ClassicMenuBar\"", mainXaml);
         Assert.Contains("x:Name=\"SidebarBorder\"", mainXaml);
-        // Header Equalizer button remains in dedicated Settings -> Equalizer tab
-        Assert.DoesNotContain("x:Name=\"HeaderEqualizerButton\"", mainXaml);
+        // 4.0.5: Header Equalizer quick button restored alongside dedicated Settings -> Equalizer tab
+        Assert.Contains("x:Name=\"HeaderEqualizerButton\"", mainXaml);
         // Dedicated Minimize to System Tray + emphasized Exit buttons exist
         Assert.Contains("x:Name=\"SidebarMinimizeToTrayButton\"", mainXaml);
         Assert.Contains("x:Name=\"SidebarExitButton\"", mainXaml);

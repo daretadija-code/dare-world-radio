@@ -119,16 +119,24 @@
                         CornerRadius="12"
                         Padding="16,12"
                         Margin="0,0,0,14"
-                        Visibility="{Binding NowPlayingText, Converter={StaticResource StrToVis}}">
+                        Visibility="{Binding HasNowPlayingOrUnavailableNotice, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <TextBlock Text="{Binding Loc[NowPlaying_Title]}"
                                    FontSize="{DynamicResource AppSmallFontSize}"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    FontWeight="SemiBold"/>
                         <WrapPanel Margin="0,4,0,0">
-                            <TextBlock Text="Radio-stanica: " Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Loc[Player_StationLabel], StringFormat={}{0}: }" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding CurrentStationName}" FontWeight="Bold" TextWrapping="Wrap"/>
                         </WrapPanel>
+                        <TextBlock Text="{Binding MetadataUnavailableText}"
+                                   FontSize="{DynamicResource AppSmallFontSize}"
+                                   FontStyle="Italic"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"
+                                   Visibility="{Binding ShowMetadataUnavailableMessage, Converter={StaticResource BoolToVis}}"
+                                   AutomationProperties.Name="{Binding MetadataUnavailableText}"/>
                         <WrapPanel Margin="0,4,0,0" Visibility="{Binding NowPlayingArtist, Converter={StaticResource StrToVis}}">
                             <TextBlock Text="{Binding Loc[Player_Artist], StringFormat={}{0}: }" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding NowPlayingArtist}"

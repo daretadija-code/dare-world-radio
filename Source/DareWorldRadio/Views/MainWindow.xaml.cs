@@ -632,6 +632,7 @@ public partial class MainWindow : Window
                 Key.A => "Tools",
                 Key.D => "Settings",
                 Key.M => "Help",
+                Key.X => "XYBalkan",
                 _ => null
             };
             if (cardTarget is not null)
@@ -639,6 +640,39 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 _vm.ActivateHomeCard(cardTarget);
                 return;
+            }
+        }
+
+        // 4.0.5: Full arrow-key (Up/Down/Left/Right) navigation across the Home cards (including XY/Balkan)
+        // so NVDA/JAWS and keyboard users never have to Tab repeatedly between Home cards.
+        if (!inTextInput && Keyboard.Modifiers == ModifierKeys.None &&
+            pressedKey is Key.Up or Key.Down or Key.Left or Key.Right &&
+            Keyboard.FocusedElement is System.Windows.Controls.Button focusedHomeBtn)
+        {
+            System.Windows.Controls.Button[] homeCards =
+            [
+                HomeCardFile, HomeCardPlayback, HomeCardStations,
+                HomeCardFavorites, HomeCardRecording, HomeCardView,
+                HomeCardTools, HomeCardSettings, HomeCardHelp,
+                HomeCardXyBalkan
+            ];
+            var idx = Array.IndexOf(homeCards, focusedHomeBtn);
+            if (idx >= 0)
+            {
+                var nextIdx = pressedKey switch
+                {
+                    Key.Right => (idx + 1) % homeCards.Length,
+                    Key.Left => (idx - 1 + homeCards.Length) % homeCards.Length,
+                    Key.Down => idx < 6 ? idx + 3 : (idx < 9 ? 9 : 0),
+                    Key.Up => idx == 9 ? 6 : (idx >= 3 ? idx - 3 : 9),
+                    _ => idx
+                };
+                if (nextIdx != idx && homeCards[nextIdx].IsVisible)
+                {
+                    homeCards[nextIdx].Focus();
+                    e.Handled = true;
+                    return;
+                }
             }
         }
 

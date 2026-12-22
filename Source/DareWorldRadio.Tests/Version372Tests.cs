@@ -69,7 +69,7 @@ public sealed class Version372Tests
 
         // 1. Verify manifest version & SHA-256
         using var mDoc = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        Assert.Equal("4.0.4", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.0.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
         Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 63146);
         var expectedSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString();
         var actualSha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(catalogGzPath))).ToLowerInvariant();
@@ -100,15 +100,16 @@ public sealed class Version372Tests
                 rows.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt32(6), r.GetString(7)));
             }
 
-            Assert.Single(rows);
-            var klik = rows[0];
-            Assert.Contains("Klik FM Kula", klik.Name);
+            // 4.0.5: Both Radio Klik FM Kula AND Radio Q (Kula) must be properly assigned to city 'Kula'
+            Assert.True(rows.Count >= 2, $"Expected at least 2 stations in Kula (Klik FM Kula + Radio Q), found {rows.Count}.");
+            var klik = Assert.Single(rows, x => x.Name.Contains("Klik FM Kula", StringComparison.OrdinalIgnoreCase));
             Assert.Equal("Serbia", klik.Country);
             Assert.Equal("Kula", klik.City);
             Assert.Equal("pop, hits", klik.Tags);
             Assert.Equal("MP3", klik.Codec);
             Assert.Equal(128, klik.Bitrate);
             Assert.Equal("https://radio.dukahosting.com:7046/stream", klik.Url);
+            Assert.Contains(rows, x => x.Name.Contains("Radio Q", StringComparison.OrdinalIgnoreCase) && x.City == "Kula");
 
             using var oldCmd = conn.CreateCommand();
             oldCmd.CommandText = "SELECT COUNT(*) FROM stations WHERE name LIKE '%Kulska Komuna%' OR name LIKE '%Kula Medija%' OR name LIKE '%Q Radio%' AND lower(city)='kula'";
@@ -136,7 +137,7 @@ public sealed class Version372Tests
         var curated = JsonSerializer.Deserialize<CuratedCatalogDocument>(
             File.ReadAllText(curatedPath),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-        Assert.Equal("4.0.4", curated.CatalogVersion);
+        Assert.Equal("4.0.5", curated.CatalogVersion);
         Assert.Contains(curated.RemoveUuids, u => u == "dwr-rs-kula-medija");
         Assert.Contains(curated.RemoveUuids, u => u == "b70051c1-ed3b-4cdb-820a-226cb9ea965f");
         Assert.Contains(curated.ArchivedStations, a => a.StationUuid == "dwr-rs-kula-medija");
@@ -477,7 +478,7 @@ public sealed class Version372Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.0.4", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.0.5", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

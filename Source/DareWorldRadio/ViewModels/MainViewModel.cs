@@ -529,6 +529,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.AudioQualityChanged += OnPlayerAudioQualityChanged;
         _player.NowPlayingChanged += OnPlayerNowPlayingChanged;
         _player.NowPlayingInfoChanged += OnPlayerNowPlayingInfoChanged;
+        _player.MetadataAvailabilityChanged += OnPlayerMetadataAvailabilityChanged;
         _player.ElapsedChanged += OnPlayerElapsedChanged;
         _player.VolumeChanged += OnPlayerVolumeChanged;
         _player.MuteChanged += OnPlayerMuteChanged;
@@ -5906,6 +5907,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _a11y.AnnounceSong(NowPlayingAccessibleLabel);
             }
             NotifySystemMediaDisplay(_player.Status);
+            RefreshMetadataUnavailableBindings();
+        });
+    }
+
+    private void OnPlayerMetadataAvailabilityChanged(object? sender, bool unavailable)
+    {
+        RunOnUi(() =>
+        {
+            IsMetadataUnavailable = unavailable;
+            RefreshMetadataUnavailableBindings();
         });
     }
 
@@ -5926,6 +5937,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     : $"{_loc["Player_NowPlaying"]}: {parsed.Title}")
                 : string.Empty;
             NotifySystemMediaDisplay(_player.Status);
+            RefreshMetadataUnavailableBindings();
         });
     }
 
@@ -5974,7 +5986,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         NowPlayingText = string.Empty;
         NowPlayingArtist = string.Empty;
         NowPlayingSongTitle = string.Empty;
+        IsMetadataUnavailable = false;
         OnPropertyChanged(nameof(HasSeparateArtistAndSong));
+        RefreshMetadataUnavailableBindings();
         CurrentTrackDurationText = string.Empty;
         NowPlayingAccessibleLabel = string.Empty;
         RefreshPlayingIndicatorsInLists();
@@ -6106,6 +6120,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _player.AudioQualityChanged -= OnPlayerAudioQualityChanged;
         _player.NowPlayingChanged -= OnPlayerNowPlayingChanged;
         _player.NowPlayingInfoChanged -= OnPlayerNowPlayingInfoChanged;
+        _player.MetadataAvailabilityChanged -= OnPlayerMetadataAvailabilityChanged;
         _player.ElapsedChanged -= OnPlayerElapsedChanged;
         _player.VolumeChanged -= OnPlayerVolumeChanged;
         _player.MuteChanged -= OnPlayerMuteChanged;

@@ -28,11 +28,11 @@ public sealed class Version403Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.0.4", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.0.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal("v4.0.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.0.5", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.0.5.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("v4.0.5", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("both", vDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.0.4", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.0.5", LicenseContentProvider.AppVersion);
 
         var tempDir = Path.Combine(Path.GetTempPath(), "DWR_403_Connectors_" + Guid.NewGuid().ToString("N"));
         try

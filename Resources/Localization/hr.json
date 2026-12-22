@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internetske radijske postaje iz Srbije i cijelog svijeta",
-  "App_Version": "4.0.4",
+  "App_Version": "4.0.5",
   "App_ReleaseDate": "Datum izdanja: 03.12.2026.",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Autorska prava: © 2026 Darko Tadić. Sva prava pridržana.",
@@ -939,8 +939,8 @@
   "Settings_Cat_MenuLayout": "Izgled i organizacija menija",
   "MenuLayout_Title": "Izgled i organizacija menija",
   "MenuLayout_Description": "Izaberite između novog klasičnog menija na vrhu (File, Playback, Stations, Favorites, Recording, Tools, View, Settings, Help) i originalnog Dare World Radio bočnog menija. Oba menija koriste isti plejer, snimanje, omiljene i bazu stanica.",
-  "MenuLayout_Classic": "Alternativni meni inspirisan Tapin Radiom (gornja traka menija)",
-  "MenuLayout_Legacy": "Originalni Dare World Radio meni (bočni meni — podrazumevano)",
+  "MenuLayout_Classic": "Alternativni meni – klasična gornja traka",
+  "MenuLayout_Legacy": "Originalni Dare World Radio izbornik (bočni izbornik)",
   "MenuLayout_RestoreLegacy": "Vrati stari meni",
   "MenuLayout_SwitchClassic": "Prebaci na novi klasični meni",
   "Menu_File": "_Fajl",
@@ -1071,5 +1071,15 @@
   "Card_Settings_A11y": "Podešavanja, prečica Alt+D",
   "Card_Help_Title": "Pomoć",
   "Card_Help_Desc": "Šta je novo, uputstvo, ažuriranja, podrška i o programu",
-  "Card_Help_A11y": "Pomoć, prečica Alt+M"
+  "Card_Help_A11y": "Pomoć, prečica Alt+M",
+  "Card_XyBalkan_Title": "XY / Balkan",
+  "Card_XyBalkan_A11y": "XY / Balkan – Sve balkanske zemlje (Alt+X)",
+  "Card_XyBalkan_Desc": "Sve balkanske zemlje: Srbija, Crna Gora, BiH, Slovenija, Severna Makedonija, Hrvatska, Albanija, Bugarska, Grčka i Rumunija.",
+  "Card_XyBalkan_OpenAll": "Otvori sve XYU zemlje",
+  "Player_MetadataUnavailable": "Stanica ne šalje podatke o pesmi",
+  "Player_StationLabel": "Radio-stanica",
+  "Menu_OpenStationLog": "Otvori dnevnik stanica (log)",
+  "Menu_ExportTrackHistory": "Izvezi istoriju pesama (CSV)",
+  "Menu_SourcesOverview": "Pregled 9 izvora i uvoza...",
+  "Msg_TrackHistoryExported": "Istorija pesama izvezena: {0} ({1})"
 }
