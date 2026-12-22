@@ -90,7 +90,7 @@
                      Header="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_General]}"
                      AutomationProperties.PositionInSet="1"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_StartWithWindows]}" IsChecked="{Binding StartWithWindows}" Margin="0,6"/>
@@ -115,7 +115,7 @@
                      Header="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Playback]}"
                      AutomationProperties.PositionInSet="2"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Set_DefaultVolume]}" Target="{Binding ElementName=DefaultVolumeSlider}"/>
@@ -179,6 +179,23 @@
                         <CheckBox Content="{Binding Loc[Set_PerStationVolume]}" IsChecked="{Binding PerStationVolumeEnabled}" Margin="0,4"/>
                         <CheckBox Content="{Binding Loc[Set_AlwaysOnTop]}" IsChecked="{Binding AlwaysOnTop}" Margin="0,4"/>
                         <CheckBox Content="{Binding Loc[Set_MuteOnLeftTrayClick]}" IsChecked="{Binding MuteOnLeftTrayClick}" Margin="0,4"/>
+                        <CheckBox x:Name="AutoSkipBrokenStationCheckBox"
+                                  Content="Automatski preskoči neispravnu stanicu pri pokretanju"
+                                  IsChecked="{Binding AutoSkipBrokenStation}"
+                                  AutomationProperties.Name="Automatski preskoči neispravnu stanicu pri pokretanju"
+                                  Margin="0,4"/>
+
+                        <Label Content="Bafer reprodukcije (ms):" Target="{Binding ElementName=PlaybackBufferSlider}" Margin="0,10,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Slider x:Name="PlaybackBufferSlider"
+                                    Width="260"
+                                    Minimum="500" Maximum="5000"
+                                    SmallChange="250" LargeChange="500"
+                                    TickFrequency="500" IsSnapToTickEnabled="False"
+                                    Value="{Binding PlaybackBufferMs, Mode=TwoWay}"
+                                    AutomationProperties.Name="Bafer reprodukcije u milisekundama"/>
+                            <TextBlock Text="{Binding PlaybackBufferMs, StringFormat={}{0} ms}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
 
                         <Label Content="{Binding Loc[Set_SleepEndAction]}" Target="{Binding ElementName=SleepEndActionCombo}" Margin="0,10,0,4"/>
                         <ComboBox x:Name="SleepEndActionCombo"
@@ -211,7 +228,7 @@
                      Header="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Database]}"
                      AutomationProperties.PositionInSet="3"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AutoRefresh]}" IsChecked="{Binding AutoRefreshDatabase}" Margin="0,6"/>
@@ -312,7 +329,7 @@
                      Header="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Appearance]}"
                      AutomationProperties.PositionInSet="4"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <DockPanel Margin="0,0,0,8">
@@ -416,7 +433,7 @@
                      Header="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Accessibility]}"
                      AutomationProperties.PositionInSet="5"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_AnnouncePlayback]}" IsChecked="{Binding AnnouncePlaybackChanges}" Margin="0,5"/>
@@ -463,7 +480,7 @@
                      Header="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Privacy]}"
                      AutomationProperties.PositionInSet="6"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,16"/>
@@ -488,7 +505,7 @@
                      Header="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Recording]}"
                      AutomationProperties.PositionInSet="7"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <Label Content="{Binding Loc[Rec_FolderLabel]}" Target="{Binding ElementName=SetRecordingDirBox}"/>
@@ -587,7 +604,7 @@
                      Header="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Updates]}"
                      AutomationProperties.PositionInSet="8"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <CheckBox Content="{Binding Loc[Set_CheckUpdatesOnStartup]}" IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,6,0,8"/>
@@ -692,7 +709,7 @@
                      Header="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Help]}"
                      AutomationProperties.PositionInSet="9"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -809,7 +826,7 @@
                      Header="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Shortcuts]}"
                      AutomationProperties.PositionInSet="10"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <Grid Margin="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -972,7 +989,7 @@
                      Header="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_SubmitStations]}"
                      AutomationProperties.PositionInSet="11"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <TextBlock Text="{Binding Loc[Settings_Cat_SubmitStations]}"
@@ -1042,7 +1059,7 @@
                      Header="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_AdminSubmissions]}"
                      AutomationProperties.PositionInSet="12"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1204,7 +1221,7 @@
                      Header="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.Name="{Binding Loc[Nav_WhatsNew]}"
                      AutomationProperties.PositionInSet="13"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <Grid Margin="10,8,10,6">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1409,7 +1426,7 @@
                      Header="{Binding Loc[Settings_Cat_DownloadStats]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_DownloadStats]}"
                      AutomationProperties.PositionInSet="14"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="6">
                         <!-- Heading + Refresh bar -->
@@ -1620,7 +1637,7 @@
                      Header="{Binding Loc[Settings_Cat_Equalizer]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_Equalizer]}"
                      AutomationProperties.PositionInSet="15"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <TextBlock Text="{Binding Loc[Set_EqualizerSection]}"
@@ -1687,7 +1704,7 @@
                      Header="{Binding Loc[Settings_Cat_ImportExport]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_ImportExport]}"
                      AutomationProperties.PositionInSet="16"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <TextBlock Text="{Binding Loc[ImportExport_Title]}"
@@ -1779,7 +1796,7 @@
                      Header="{Binding Loc[Settings_Cat_MenuLayout]}"
                      AutomationProperties.Name="{Binding Loc[Settings_Cat_MenuLayout]}"
                      AutomationProperties.PositionInSet="17"
-                     AutomationProperties.SizeOfSet="17">
+                     AutomationProperties.SizeOfSet="23">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="4">
                         <TextBlock Text="{Binding Loc[MenuLayout_Title]}"
@@ -1820,6 +1837,270 @@
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    Margin="0,12,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 18. ALARM I TAJMER ZA SPAVANJE -->
+            <TabItem x:Name="TabAlarmTimer"
+                     Header="Alarm i tajmer"
+                     AutomationProperties.Name="Alarm i tajmer za spavanje"
+                     AutomationProperties.PositionInSet="18"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Alarm i tajmer za spavanje" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <Label Content="Podrazumevano trajanje tajmera za spavanje (minuti):" Target="{Binding ElementName=DefaultSleepTimerSlider}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                            <Slider x:Name="DefaultSleepTimerSlider"
+                                    Width="280"
+                                    Minimum="5" Maximum="240"
+                                    SmallChange="5" LargeChange="15"
+                                    Value="{Binding DefaultSleepTimerMinutes, Mode=TwoWay}"
+                                    AutomationProperties.Name="Podrazumevano trajanje tajmera za spavanje u minutima"/>
+                            <TextBlock Text="{Binding DefaultSleepTimerMinutes, StringFormat={}{0} min}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+
+                        <Label Content="{Binding Loc[Set_SleepEndAction]}" Target="{Binding ElementName=AlarmTabSleepEndActionCombo}" Margin="0,8,0,4"/>
+                        <ComboBox x:Name="AlarmTabSleepEndActionCombo"
+                                  Width="340"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding EndActionOptions}"
+                                  SelectedItem="{Binding SelectedSleepEndAction}"
+                                  AutomationProperties.Name="{Binding Loc[Set_SleepEndAction]}"/>
+
+                        <Label Content="Radnja po završetku zakazanog snimanja:" Target="{Binding ElementName=AlarmTabScheduledEndActionCombo}" Margin="0,12,0,4"/>
+                        <ComboBox x:Name="AlarmTabScheduledEndActionCombo"
+                                  Width="340"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding EndActionOptions}"
+                                  SelectedItem="{Binding SelectedScheduledEndAction}"
+                                  AutomationProperties.Name="Radnja po završetku zakazanog snimanja"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 19. OBAVEŠTENJA -->
+            <TabItem x:Name="TabNotifications"
+                     Header="Obaveštenja"
+                     AutomationProperties.Name="Obaveštenja"
+                     AutomationProperties.PositionInSet="19"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Obaveštenja i najave za čitače ekrana" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <CheckBox x:Name="NotifTrayEnabledCheckBox"
+                                  Content="Prikaži obaveštenja u sistemskoj traci (System Tray)"
+                                  IsChecked="{Binding TrayNotificationsEnabled}"
+                                  AutomationProperties.Name="Prikaži obaveštenja u sistemskoj traci"
+                                  Margin="0,6"/>
+                        <CheckBox x:Name="NotifTraySongTooltipCheckBox"
+                                  Content="Prikaži naziv pesme i stanice u opisu ikonice u sistemskoj traci"
+                                  IsChecked="{Binding ShowSongInTrayTooltip}"
+                                  AutomationProperties.Name="Prikaži naziv pesme u opisu ikonice"
+                                  Margin="0,6"/>
+                        <CheckBox x:Name="NotifAccessibleCheckBox"
+                                  Content="{Binding Loc[Set_AccessibleNotifications]}"
+                                  IsChecked="{Binding AccessibleNotificationsEnabled}"
+                                  AutomationProperties.Name="{Binding Loc[Set_AccessibleNotifications]}"
+                                  Margin="0,6"/>
+                        <CheckBox x:Name="NotifPlaybackCheckBox"
+                                  Content="{Binding Loc[Set_AnnouncePlayback]}"
+                                  IsChecked="{Binding AnnouncePlaybackChanges}"
+                                  AutomationProperties.Name="{Binding Loc[Set_AnnouncePlayback]}"
+                                  Margin="0,6"/>
+                        <CheckBox x:Name="NotifSongCheckBox"
+                                  Content="{Binding Loc[Set_AnnounceSong]}"
+                                  IsChecked="{Binding AnnounceSongChanges}"
+                                  AutomationProperties.Name="{Binding Loc[Set_AnnounceSong]}"
+                                  Margin="0,6"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 20. ZAJEDNICA, O APLIKACIJI I AUTORU -->
+            <TabItem x:Name="TabCommunityAbout"
+                     Header="Zajednica i o programu"
+                     AutomationProperties.Name="Zajednica, o aplikaciji i autoru"
+                     AutomationProperties.PositionInSet="20"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Dare World Radio" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <TextBlock Text="Autor i vlasnik projekta: Darko Tadić – Dare" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <TextBlock Text="Besplatan i potpuno pristupačan internet radio plejer sa podrškom za NVDA, JAWS i Windows Narrator, centralnim katalogom stanica iz Srbije, Balkana i celog sveta, ekvilajzerom i snimanjem."
+                                   TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <TextBlock Text="GitHub repozitorijum: https://github.com/daretadija-code/dare-world-radio"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 21. OMILJENE STANICE I KOLEKCIJE (NOVA KATEGORIJA) -->
+            <TabItem x:Name="TabFavoritesCollections"
+                     Header="Omiljene i kolekcije"
+                     AutomationProperties.Name="Omiljene stanice i kolekcije"
+                     AutomationProperties.PositionInSet="21"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Omiljene stanice i korisničke kolekcije" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <TextBlock Text="Organizujte omiljene stanice u sopstvene kolekcije. Svi postojeći favoriti ostaju u potpunosti sačuvani."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+
+                        <Label Content="Podrazumevano sortiranje omiljenih stanica:" Target="{Binding ElementName=FavoriteSortModeCombo}"/>
+                        <ComboBox x:Name="FavoriteSortModeCombo"
+                                  Width="320"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding FavoriteSortOptions}"
+                                  SelectedItem="{Binding SelectedFavoriteSortMode}"
+                                  AutomationProperties.Name="Podrazumevano sortiranje omiljenih stanica"
+                                  Margin="0,4,0,14"/>
+
+                        <Label Content="Kreiraj novu korisničku kolekciju:" Target="{Binding ElementName=NewCollectionNameTextBox}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                            <TextBox x:Name="NewCollectionNameTextBox"
+                                     Width="280"
+                                     Text="{Binding NewCollectionName, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Naziv nove korisničke kolekcije"
+                                     Margin="0,0,10,0"/>
+                            <Button x:Name="CreateCollectionButton"
+                                    Content="Kreiraj kolekciju"
+                                    Command="{Binding CreateCollectionCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="14,6"
+                                    AutomationProperties.Name="Kreiraj novu kolekciju"/>
+                            <Button x:Name="RefreshCollectionsButton"
+                                    Content="Osveži"
+                                    Command="{Binding RefreshFavoriteCollectionsCommand}"
+                                    Margin="8,0,0,0"
+                                    Padding="12,6"
+                                    AutomationProperties.Name="Osveži listu kolekcija"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding CollectionsStatusMessage}"
+                                   Visibility="{Binding HasCollectionsStatus, Converter={StaticResource BoolToVis}}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,10"
+                                   AutomationProperties.LiveSetting="Polite"/>
+
+                        <Label Content="Postojeće kolekcije:" Target="{Binding ElementName=FavoriteCollectionsListBox}"/>
+                        <ListBox x:Name="FavoriteCollectionsListBox"
+                                 Height="180"
+                                 ItemsSource="{Binding FavoriteCollections}"
+                                 AutomationProperties.Name="Lista korisničkih kolekcija omiljenih stanica">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding StationCount, StringFormat=' ({0} stanica)'}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 22. AUDIO UREĐAJI I ZVUK (NOVA KATEGORIJA) -->
+            <TabItem x:Name="TabAudioDevicesSound"
+                     Header="Audio uređaji i zvuk"
+                     AutomationProperties.Name="Audio uređaji i zvuk"
+                     AutomationProperties.PositionInSet="22"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Audio uređaji i izlazni zvuk" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                        <Label Content="{Binding Loc[Set_AudioOutputDevice]}" Target="{Binding ElementName=AudioTabDeviceCombo}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                            <ComboBox x:Name="AudioTabDeviceCombo"
+                                      Width="380"
+                                      ItemsSource="{Binding AudioOutputDeviceOptions}"
+                                      SelectedItem="{Binding SelectedAudioOutputDevice}"
+                                      DisplayMemberPath="DisplayName"
+                                      AutomationProperties.Name="Izbor dostupnog audio izlaza"/>
+                            <Button x:Name="RefreshAudioDevicesButton"
+                                    Content="Osveži uređaje"
+                                    Command="{Binding RefreshAudioDevicesCommand}"
+                                    Margin="10,0,0,0"
+                                    Padding="12,6"
+                                    AutomationProperties.Name="Osveži listu dostupnih audio uređaja"/>
+                        </StackPanel>
+
+                        <Label Content="{Binding Loc[Set_VolumeBoost]}" Target="{Binding ElementName=AudioTabVolumeBoostCombo}" Margin="0,6,0,4"/>
+                        <ComboBox x:Name="AudioTabVolumeBoostCombo"
+                                  Width="260"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding VolumeBoostOptions}"
+                                  SelectedItem="{Binding SelectedVolumeBoost}"
+                                  AutomationProperties.Name="{Binding Loc[Set_VolumeBoost]}"/>
+
+                        <CheckBox x:Name="AudioTabMonoCheckBox"
+                                  Content="{Binding Loc[Set_MonoOutput]}"
+                                  IsChecked="{Binding MonoOutputEnabled}"
+                                  AutomationProperties.Name="{Binding Loc[Set_MonoOutput]}"
+                                  Margin="0,12,0,4"/>
+                        <CheckBox x:Name="AudioTabNormCheckBox"
+                                  Content="{Binding Loc[Set_VolumeNormalization]}"
+                                  IsChecked="{Binding VolumeNormalizationEnabled}"
+                                  AutomationProperties.Name="{Binding Loc[Set_VolumeNormalization]}"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="AudioTabFadeCheckBox"
+                                  Content="{Binding Loc[Set_FadeOnPlayStop]}"
+                                  IsChecked="{Binding FadeOnPlayStopEnabled}"
+                                  AutomationProperties.Name="{Binding Loc[Set_FadeOnPlayStop]}"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="AudioTabPerStationVolCheckBox"
+                                  Content="{Binding Loc[Set_PerStationVolume]}"
+                                  IsChecked="{Binding PerStationVolumeEnabled}"
+                                  AutomationProperties.Name="{Binding Loc[Set_PerStationVolume]}"
+                                  Margin="0,4"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 23. PERSONALIZACIJA (NOVA KATEGORIJA) -->
+            <TabItem x:Name="TabPersonalization"
+                     Header="Personalizacija"
+                     AutomationProperties.Name="Personalizacija"
+                     AutomationProperties.PositionInSet="23"
+                     AutomationProperties.SizeOfSet="23">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="4">
+                        <TextBlock Text="Personalizacija aplikacije" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <TextBlock Text="Izaberite početni ekran i ponašanje prikaza. Sve promene ostaju trajno sačuvane nakon ponovnog pokretanja aplikacije."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+
+                        <Label Content="Izbor početnog ekrana pri pokretanju aplikacije:" Target="{Binding ElementName=StartupScreenCombo}"/>
+                        <ComboBox x:Name="StartupScreenCombo"
+                                  Width="320"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding StartupScreenOptions}"
+                                  SelectedItem="{Binding SelectedStartupScreen}"
+                                  AutomationProperties.Name="Izbor početnog ekrana pri pokretanju aplikacije"
+                                  Margin="0,4,0,14"/>
+
+                        <CheckBox x:Name="PersRememberNavCheckBox"
+                                  Content="{Binding Loc[Set_RememberNavPosition]}"
+                                  IsChecked="{Binding RememberNavigationPosition}"
+                                  AutomationProperties.Name="{Binding Loc[Set_RememberNavPosition]}"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="PersCompactModeCheckBox"
+                                  Content="Kompaktni režim prozora"
+                                  IsChecked="{Binding CompactMode}"
+                                  AutomationProperties.Name="Kompaktni režim prozora"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="PersAnimationsCheckBox"
+                                  Content="Vizuelne animacije interfejsa"
+                                  IsChecked="{Binding EnableVisualAnimations}"
+                                  AutomationProperties.Name="Vizuelne animacije interfejsa"
+                                  Margin="0,4"/>
+                        <CheckBox x:Name="PersSplashCheckBox"
+                                  Content="Prikaži uvodni (Splash) ekran pri pokretanju"
+                                  IsChecked="{Binding ShowSplashOnStartup}"
+                                  AutomationProperties.Name="Prikaži uvodni ekran pri pokretanju"
+                                  Margin="0,4"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

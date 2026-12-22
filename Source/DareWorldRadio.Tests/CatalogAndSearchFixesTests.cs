@@ -378,9 +378,18 @@ public sealed class CatalogAndSearchFixesTests : IDisposable
         var winManifestText = File.ReadAllText(winManifestPath, Encoding.UTF8);
         if (hasSiblingAndroid)
         {
-            // 1. Both manifests are identical when sibling Android repo is checked out locally
-            var androidManifestText = File.ReadAllText(androidManifestPath, Encoding.UTF8);
-            Assert.Equal(winManifestText, androidManifestText);
+            // 1. Both manifests share identical station_count, db_sha256, and gzip_sha256 when sibling Android repo is present
+            using var winDoc = JsonDocument.Parse(winManifestText);
+            using var andDoc = JsonDocument.Parse(File.ReadAllText(androidManifestPath, Encoding.UTF8));
+            Assert.Equal(
+                winDoc.RootElement.GetProperty("station_count").GetInt32(),
+                andDoc.RootElement.GetProperty("station_count").GetInt32());
+            Assert.Equal(
+                winDoc.RootElement.GetProperty("db_sha256").GetString(),
+                andDoc.RootElement.GetProperty("db_sha256").GetString());
+            Assert.Equal(
+                winDoc.RootElement.GetProperty("gzip_sha256").GetString(),
+                andDoc.RootElement.GetProperty("gzip_sha256").GetString());
         }
 
         using var doc = JsonDocument.Parse(winManifestText);

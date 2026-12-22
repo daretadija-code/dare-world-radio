@@ -111,6 +111,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<ShortcutBindingRow> ShortcutRows { get; } = new();
     public ObservableCollection<HelpTopicItem> HelpTopics { get; } = new();
 
+    // 23-Category Enhancements (Categories 18-23 + Playback tuning)
+    public ObservableCollection<OptionItem<string>> StartupScreenOptions { get; } = new();
+    public ObservableCollection<OptionItem<FavoriteSortMode>> FavoriteSortOptions { get; } = new();
+    public ObservableCollection<FavoriteCategory> FavoriteCollections { get; } = new();
+    [ObservableProperty] private int _playbackBufferMs = 1500;
+    [ObservableProperty] private bool _autoSkipBrokenStation;
+    [ObservableProperty] private int _defaultSleepTimerMinutes = 30;
+    [ObservableProperty] private bool _trayNotificationsEnabled = true;
+    [ObservableProperty] private bool _showSongInTrayTooltip = true;
+    [ObservableProperty] private OptionItem<string>? _selectedStartupScreen;
+    [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortMode;
+    [ObservableProperty] private string _newCollectionName = string.Empty;
+    [ObservableProperty] private string _collectionsStatusMessage = string.Empty;
+    public bool HasCollectionsStatus => !string.IsNullOrWhiteSpace(CollectionsStatusMessage);
+    public string AppAuthorDisplay => "Darko Tadić – Dare";
+    public string AppRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio";
+
     // Station Submissions & Admin Review (Tabs 11 & 12 — public GitHub Issues intake, zero embedded secrets)
     private List<StationSubmissionItem> _allSubmissions = [];
     public ObservableCollection<StationSubmissionItem> FilteredSubmissions { get; } = new();
@@ -472,6 +489,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         ManualFormatOptions.Add(new OptionItem<ManualExportFormat>(ManualExportFormat.Pdf, _loc["Help_Format_Pdf"]));
         ManualFormatOptions.Add(new OptionItem<ManualExportFormat>(ManualExportFormat.Txt, _loc["Help_Format_Txt"]));
         SelectedManualFormat = ManualFormatOptions[0];
+
+        StartupScreenOptions.Clear();
+        StartupScreenOptions.Add(new OptionItem<string>("Home", _loc["Nav_Home"]));
+        StartupScreenOptions.Add(new OptionItem<string>("Favorites", _loc["Nav_Favorites"]));
+        StartupScreenOptions.Add(new OptionItem<string>("History", _loc["Nav_History"]));
+        StartupScreenOptions.Add(new OptionItem<string>("Search", _loc["Nav_Search"]));
+        StartupScreenOptions.Add(new OptionItem<string>("Serbia", _loc["Nav_Serbia"]));
+        StartupScreenOptions.Add(new OptionItem<string>("ExYu", _loc["Nav_ExYu"]));
+        StartupScreenOptions.Add(new OptionItem<string>("RadioNetworks", _loc["Nav_RadioNetworks"]));
+
+        FavoriteSortOptions.Clear();
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedNewestFirst, "Najnovije dodate"));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.AddedOldestFirst, "Najstarije dodate"));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameAsc, "Po nazivu (A–Ž)"));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.NameDesc, "Po nazivu (Ž–A)"));
+        FavoriteSortOptions.Add(new OptionItem<FavoriteSortMode>(FavoriteSortMode.Manual, "Ručni redosled"));
     }
 
     private void LoadFromSettings(AppSettings s)
@@ -547,6 +580,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedRecordingBitrate = RecordingBitrateOptions.FirstOrDefault(o => o.Value == s.RecordingBitrateKbps) ?? RecordingBitrateOptions[1];
         SelectedRecordingSegment = RecordingSegmentOptions.FirstOrDefault(o => o.Value == s.RecordingSegmentMinutes) ?? RecordingSegmentOptions[0];
         CheckUpdatesOnStartup = s.CheckUpdatesOnStartup;
+
+        PlaybackBufferMs = s.PlaybackBufferMs;
+        AutoSkipBrokenStation = s.AutoSkipBrokenStation;
+        DefaultSleepTimerMinutes = s.DefaultSleepTimerMinutes;
+        TrayNotificationsEnabled = s.TrayNotificationsEnabled;
+        ShowSongInTrayTooltip = s.ShowSongInTrayTooltip;
+        SelectedStartupScreen = StartupScreenOptions.FirstOrDefault(o => o.Value.Equals(s.StartupScreen, StringComparison.OrdinalIgnoreCase)) ?? StartupScreenOptions.FirstOrDefault();
+        SelectedFavoriteSortMode = FavoriteSortOptions.FirstOrDefault(o => o.Value == s.FavoriteSortMode) ?? FavoriteSortOptions.FirstOrDefault();
+        _ = RefreshFavoriteCollectionsAsync();
 
         LoadShortcutRows(s.Shortcuts);
     }
@@ -1042,6 +1084,14 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.RecordingBitrateKbps = SelectedRecordingBitrate?.Value ?? 192;
             updated.RecordingSegmentMinutes = SelectedRecordingSegment?.Value ?? 0;
             updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
+
+            updated.PlaybackBufferMs = Math.Clamp(PlaybackBufferMs, 500, 5000);
+            updated.AutoSkipBrokenStation = AutoSkipBrokenStation;
+            updated.DefaultSleepTimerMinutes = Math.Clamp(DefaultSleepTimerMinutes, 5, 240);
+            updated.TrayNotificationsEnabled = TrayNotificationsEnabled;
+            updated.ShowSongInTrayTooltip = ShowSongInTrayTooltip;
+            updated.StartupScreen = SelectedStartupScreen?.Value ?? "Home";
+            updated.FavoriteSortMode = SelectedFavoriteSortMode?.Value ?? FavoriteSortMode.AddedNewestFirst;
 
             updated.Shortcuts.Clear();
             foreach (var row in ShortcutRows)
@@ -1727,6 +1777,72 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         SelectedMenuLayout = MenuLayoutOptions.FirstOrDefault(o => o.Value == MenuLayoutMode.LegacySidebar) ?? SelectedMenuLayout;
         _main.SwitchMenuLayoutMode(MenuLayoutMode.LegacySidebar);
+    }
+
+    partial void OnCollectionsStatusMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasCollectionsStatus));
+    }
+
+    [RelayCommand]
+    public async Task RefreshFavoriteCollectionsAsync()
+    {
+        try
+        {
+            var list = await _db.GetFavoriteCategoriesAsync();
+            void Apply()
+            {
+                FavoriteCollections.Clear();
+                foreach (var c in list) FavoriteCollections.Add(c);
+            }
+            if (System.Windows.Application.Current?.Dispatcher is { } d && !d.CheckAccess())
+                d.Invoke(Apply);
+            else
+                Apply();
+        }
+        catch
+        {
+            // Keep existing collections untouched on transient read error
+        }
+    }
+
+    [RelayCommand]
+    public async Task CreateCollectionAsync()
+    {
+        var name = (NewCollectionName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            CollectionsStatusMessage = "Unesite naziv nove kolekcije.";
+            _a11y.Announce(CollectionsStatusMessage);
+            return;
+        }
+        try
+        {
+            var created = await _db.AddFavoriteCategoryAsync(name);
+            NewCollectionName = string.Empty;
+            await RefreshFavoriteCollectionsAsync();
+            CollectionsStatusMessage = $"Kolekcija \"{created.Name}\" je kreirana. Postojeći favoriti su sačuvani.";
+            _a11y.Announce(CollectionsStatusMessage);
+        }
+        catch (Exception ex)
+        {
+            CollectionsStatusMessage = $"Nije moguće kreirati kolekciju: {ex.Message}";
+            _a11y.Announce(CollectionsStatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    public void RefreshAudioDevices()
+    {
+        var currentId = SelectedAudioOutputDevice?.DeviceId ?? _settingsService.Current.SelectedAudioDeviceId;
+        AudioOutputDeviceOptions.Clear();
+        foreach (var dev in _main.PlayerService.GetAvailableAudioOutputDevices())
+        {
+            AudioOutputDeviceOptions.Add(dev);
+        }
+        SelectedAudioOutputDevice = AudioOutputDeviceOptions.FirstOrDefault(d => d.DeviceId.Equals(currentId, StringComparison.OrdinalIgnoreCase))
+                                    ?? AudioOutputDeviceOptions.FirstOrDefault();
+        _a11y.Announce($"Osvežena lista audio uređaja ({AudioOutputDeviceOptions.Count}).");
     }
 
     public void Cleanup()

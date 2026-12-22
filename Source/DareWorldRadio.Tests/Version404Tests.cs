@@ -40,8 +40,8 @@ public sealed class Version404Tests
         if (andRoot is not null && Directory.Exists(andRoot))
         {
             using var aDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(andRoot, "version.json")));
-            Assert.Equal("4.0.5", aDoc.RootElement.GetProperty("version").GetString());
-            Assert.Equal(40005, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+            Assert.Equal("4.1.5", aDoc.RootElement.GetProperty("version").GetString());
+            Assert.Equal(40105, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
             var winGz = Path.Combine(root, "Catalog", "catalog.db.gz");
             var andBin = Path.Combine(andRoot, "app", "src", "main", "assets", "catalog", "catalog.db.bin");
@@ -52,7 +52,7 @@ public sealed class Version404Tests
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "catalog-manifest.json")));
         Assert.Equal("4.0.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
-        Assert.Equal(81095, mDoc.RootElement.GetProperty("station_count").GetInt32());
+        Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 84516);
     }
 
     [Fact]

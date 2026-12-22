@@ -140,6 +140,14 @@ public sealed class AppSettings
     public string ReportRelayUrl { get; set; } = string.Empty;
     public string SyncServerUrl { get; set; } = string.Empty;
 
+    // 23-Category Enhancements (Categories 18-23 + Playback Engine tuning)
+    public int PlaybackBufferMs { get; set; } = 1500;
+    public bool AutoSkipBrokenStation { get; set; } = false;
+    public int DefaultSleepTimerMinutes { get; set; } = 30;
+    public bool TrayNotificationsEnabled { get; set; } = true;
+    public bool ShowSongInTrayTooltip { get; set; } = true;
+    public string StartupScreen { get; set; } = "Home";
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -254,7 +262,13 @@ public sealed class AppSettings
             ScheduledRecordingEndAction = ScheduledRecordingEndAction,
             CheckUpdatesOnStartup = CheckUpdatesOnStartup,
             ReportRelayUrl = ReportRelayUrl,
-            SyncServerUrl = SyncServerUrl
+            SyncServerUrl = SyncServerUrl,
+            PlaybackBufferMs = PlaybackBufferMs,
+            AutoSkipBrokenStation = AutoSkipBrokenStation,
+            DefaultSleepTimerMinutes = DefaultSleepTimerMinutes,
+            TrayNotificationsEnabled = TrayNotificationsEnabled,
+            ShowSongInTrayTooltip = ShowSongInTrayTooltip,
+            StartupScreen = StartupScreen
         };
     }
 
@@ -264,6 +278,9 @@ public sealed class AppSettings
         if (LastVolume < 0 || LastVolume > 100) LastVolume = DefaultVolume;
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
+        if (PlaybackBufferMs < 500 || PlaybackBufferMs > 5000) PlaybackBufferMs = 1500;
+        if (DefaultSleepTimerMinutes < 5 || DefaultSleepTimerMinutes > 240) DefaultSleepTimerMinutes = 30;
+        if (string.IsNullOrWhiteSpace(StartupScreen)) StartupScreen = "Home";
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "en";
         if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
         if (RecordingBitrateKbps is not (64 or 128 or 192 or 320)) RecordingBitrateKbps = 128;
