@@ -19,13 +19,25 @@ Puteți utiliza, studia, distribui și modifica acest program conform GNU GPL-3.
 4. PĂSTRAREA NOTIFICĂRILOR DE COPYRIGHT
 Eliminarea sau modificarea notificărilor existente privind drepturile de autor, a atribuirii autorului („Darko Tadić – Dare”) sau a fișierelor LICENSE, COPYRIGHT ori NOTICE este strict interzisă.
 
-5. DEPOZITE ȘI LANSĂRI OFICIALE
+5. MARCAREA OBLIGATORIE A MODIFICĂRILOR
+Conform GNU GPL-3.0 Secțiunea 5(a), orice versiune modificată distribuită trebuie să includă o notificare clară a modificărilor și data acestora.
+
+6. IDENTITATEA OFICIALĂ A PROIECTULUI
+Conform GNU GPL-3.0 Secțiunea 7, numele „Dare World Radio” identifică software-ul oficial publicat de Darko Tadić – Dare.
+
+7. DEPOZITE ȘI LANSĂRI OFICIALE
 Doar autorul original, Darko Tadić – Dare (@daretadija-code), aprobă modificările și publică versiunile oficiale:
 - Windows & Catalog Comun: https://github.com/daretadija-code/dare-world-radio
 - Android: https://github.com/daretadija-code/dare-world-radio-android
 
-6. POSTURI RADIO TERȚE ȘI LIMITAREA GARANȚIEI
-Toate posturile de radio, denumirile, siglele și fluxurile audio aparțin respectivilor radiodifuzori. Conform GNU GPL-3.0, acest program este oferit FĂRĂ NICIO GARANȚIE.
+8. POSTURI RADIO TERȚE ȘI RESPONSABILITATEA UTILIZATORULUI
+Toate posturile de radio, denumirile, siglele și fluxurile audio aparțin respectivilor radiodifuzori.
+
+9. LIMITAREA GARANȚIEI
+Conform GNU GPL-3.0 Secțiunile 15 și 16, acest program este oferit FĂRĂ NICIO GARANȚIE.
+
+10. PRIORITATE LEGALĂ ȘI TEXTUL COMPLET AL LICENȚEI
+Acest rezumat este oferit pentru comoditate. Termenii juridici compleți se regăsesc în GNU General Public License v3.0 (LICENSE), împreună cu documentele COPYRIGHT și NOTICE.
 
 CONTACT AUTOR:
 Autor: Darko Tadić – Dare

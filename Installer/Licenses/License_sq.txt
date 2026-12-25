@@ -19,13 +19,25 @@ Ju jeni të lirë ta përdorni, studioni, shpërndani dhe modifikoni këtë prog
 4. RUAJTJA E NJOFTIMEVE TË AUTORËSISË
 Heqja ose ndryshimi i njoftimeve ekzistuese të së drejtës së autorit, atribuimit të autorit ("Darko Tadić – Dare") ose skedarëve LICENSE, COPYRIGHT apo NOTICE është rreptësisht e ndaluar.
 
-5. DEPOZITAT DHE PUBLIKIMET ZYRTARE
+5. SHËNIMI I DETYRUESHËM I MODIFIKIMEVE
+Sipas GNU GPL-3.0 Seksioni 5(a), çdo version i modifikuar i shpërndarë duhet të përmbajë njoftim të qartë për modifikimet dhe datën.
+
+6. IDENTITETI ZYRTAR I PROJEKTIT
+Sipas GNU GPL-3.0 Seksioni 7, emri "Dare World Radio" identifikon softuerin zyrtar të publikuar nga Darko Tadić – Dare.
+
+7. DEPOZITAT DHE PUBLIKIMET ZYRTARE
 Vetëm autori origjinal, Darko Tadić – Dare (@daretadija-code), miraton ndryshimet dhe publikon versionet zyrtare:
 - Windows dhe Katalogu i Përbashkët: https://github.com/daretadija-code/dare-world-radio
 - Android: https://github.com/daretadija-code/dare-world-radio-android
 
-6. STACIONET E PALËVE TË TRETA DHE MOHIMI I GARANCISË
-Të gjitha stacionet radiofonike, emrat, logot dhe transmetimet u përkasin transmetuesve përkatës. Sipas GNU GPL-3.0, ky program ofrohet PA ASNJË GARANCI.
+8. STACIONET E PALËVE TË TRETA DHE PËRGJEGJËSIA E PËRDORUESIT
+Të gjitha stacionet radiofonike, emrat, logot dhe transmetimet u përkasin transmetuesve përkatës.
+
+9. MOHIMI I GARANCISË
+Sipas GNU GPL-3.0 Seksionet 15 dhe 16, ky program ofrohet PA ASNJË GARANCI.
+
+10. PËRPARËSIA LIGJORE DHE TEKSTI I PLOTË I LICENCËS
+Ky përmbledhje ofrohet për lehtësi. Kushtet e plota ligjore gjenden në GNU General Public License v3.0 (LICENSE), së bashku me dokumentet COPYRIGHT dhe NOTICE.
 
 KONTAKTI I AUTORIT:
 Autori: Darko Tadić – Dare
