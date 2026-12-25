@@ -363,11 +363,11 @@ public sealed class Version380Tests
         };
 
         var locFiles = Directory.GetFiles(Path.Combine(root, "Resources", "Localization"), "*.json");
-        Assert.Equal(23, locFiles.Length);
+        Assert.Equal(27, locFiles.Length);
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.2.5", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.3.5", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in required380Keys)
             {
                 Assert.True(

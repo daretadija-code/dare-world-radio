@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Estações de rádio online da Sérvia e de todo o mundo",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Data de lançamento: 2026-12-22",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Data de lançamento: 2026-12-23",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Direitos autorais: © 2026 Darko Tadić. Todos os direitos reservados.",
   "App_Description": "O Dare World Radio é um aplicativo gratuito para ouvir estações de rádio pela internet da Sérvia, de todas as ex-repúblicas iugoslavas e de todo o mundo. Navegue e pesquise estações por país, continente, cidade, idioma e gênero musical com controle simples por teclado e suporte completo a leitores de tela.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Pesquisar:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) não é programador profissional de formação — é, acima de tudo, um grande entusiasta de computadores, telemóveis, tecnologia moderna e das possibilidades que os dispositivos atuais oferecem no dia a dia. Foi desse amor genuíno pela tecnologia, da curiosidade, da vontade de aprender e da persistência que nasceu a ideia do Dare World Radio.\n\nDesde o início, o objetivo deste projeto foi claro: criar uma aplicação de qualidade, simples, totalmente gratuita e acessível para ouvir estações de rádio de todo o mundo. O Dare World Radio não se destina apenas a pessoas cegas ou com baixa visão, mas a todos os amantes de rádio, tenham ou não alguma deficiência — porque uma boa acessibilidade torna a aplicação mais rápida, clara e agradável para todos.\n\nCada versão é fruto de entusiasmo, pesquisa, aprendizagem contínua, dedicação e do desejo sincero de tornar a tecnologia acessível a todos. Obrigado por ouvir o Dare World Radio e fazer parte desta comunidade!"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) não é programador profissional de formação — é, acima de tudo, um grande entusiasta de computadores, telemóveis, tecnologia moderna e das possibilidades que os dispositivos atuais oferecem no dia a dia. Foi desse amor genuíno pela tecnologia, da curiosidade, da vontade de aprender e da persistência que nasceu a ideia do Dare World Radio.\n\nDesde o início, o objetivo deste projeto foi claro: criar uma aplicação de qualidade, simples, totalmente gratuita e acessível para ouvir estações de rádio de todo o mundo. O Dare World Radio não se destina apenas a pessoas cegas ou com baixa visão, mas a todos os amantes de rádio, tenham ou não alguma deficiência — porque uma boa acessibilidade torna a aplicação mais rápida, clara e agradável para todos.\n\nCada versão é fruto de entusiasmo, pesquisa, aprendizagem contínua, dedicação e do desejo sincero de tornar a tecnologia acessível a todos. Obrigado por ouvir o Dare World Radio e fazer parte desta comunidade!",
+  "Set_StreamConnectTimeout": "Tempo limite de conexão do stream (segundos):",
+  "Timer_FadeOutBeforeStop": "Diminuir o volume suavemente antes do temporizador terminar",
+  "Fav_ConfirmBeforeRemove": "Pedir confirmação antes de remover uma estação favorita"
 }

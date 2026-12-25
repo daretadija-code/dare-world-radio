@@ -161,6 +161,12 @@ public sealed class AppSettings
     public bool RememberLastSettingsTab { get; set; } = false;
     public int LastSettingsTabIndex { get; set; } = 0;
 
+    // 4.3.5 Playback, Timer & Favorites Enhancements
+    public int StreamConnectTimeoutSeconds { get; set; } = 15;
+    public bool FadeOutBeforeSleepTimer { get; set; } = true;
+    // Default true preserves the 4.2.x behavior where removing a favorite always asked for confirmation.
+    public bool ConfirmBeforeRemoveFavorite { get; set; } = true;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -292,7 +298,10 @@ public sealed class AppSettings
             NotifyOnStreamError = NotifyOnStreamError,
             StereoBalance = StereoBalance,
             RememberLastSettingsTab = RememberLastSettingsTab,
-            LastSettingsTabIndex = LastSettingsTabIndex
+            LastSettingsTabIndex = LastSettingsTabIndex,
+            StreamConnectTimeoutSeconds = StreamConnectTimeoutSeconds,
+            FadeOutBeforeSleepTimer = FadeOutBeforeSleepTimer,
+            ConfirmBeforeRemoveFavorite = ConfirmBeforeRemoveFavorite
         };
     }
 
@@ -303,6 +312,7 @@ public sealed class AppSettings
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
         if (PlaybackBufferMs < 500 || PlaybackBufferMs > 5000) PlaybackBufferMs = 1500;
+        if (StreamConnectTimeoutSeconds < 5 || StreamConnectTimeoutSeconds > 30) StreamConnectTimeoutSeconds = 15;
         if (DefaultSleepTimerMinutes < 5 || DefaultSleepTimerMinutes > 240) DefaultSleepTimerMinutes = 30;
         if (string.IsNullOrWhiteSpace(StartupScreen)) StartupScreen = "Home";
         if (MaxHistoryItems is not (0 or 50 or 100 or 250 or 500)) MaxHistoryItems = 250;

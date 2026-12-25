@@ -220,6 +220,15 @@
                             <TextBlock Text="{Binding PlaybackBufferMs, StringFormat={}{0} ms}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         </StackPanel>
 
+                        <Label Content="{Binding Loc[Set_StreamConnectTimeout]}" Target="{Binding ElementName=StreamConnectTimeoutSlider}" Margin="0,6,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Slider x:Name="StreamConnectTimeoutSlider"
+                                    Width="220" Minimum="5" Maximum="30" SmallChange="1" LargeChange="5"
+                                    Value="{Binding StreamConnectTimeoutSeconds, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding Loc[Set_StreamConnectTimeout]}"/>
+                            <TextBlock Text="{Binding StreamConnectTimeoutSeconds, StringFormat={}{0} s}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+
                         <Label Content="{Binding Loc[Set_MaxReconnectAttempts]}" Target="{Binding ElementName=MaxReconnectSlider}" Margin="0,6,0,4"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <Slider x:Name="MaxReconnectSlider"
@@ -2074,6 +2083,12 @@
                                   ItemsSource="{Binding EndActionOptions}"
                                   SelectedItem="{Binding SelectedScheduledEndAction}"
                                   AutomationProperties.Name="{Binding Loc[Rec_ScheduledEndAction]}"/>
+
+                        <CheckBox x:Name="FadeOutBeforeSleepTimerCheckBox"
+                                  Content="{Binding Loc[Timer_FadeOutBeforeStop]}"
+                                  IsChecked="{Binding FadeOutBeforeSleepTimer}"
+                                  AutomationProperties.Name="{Binding Loc[Timer_FadeOutBeforeStop]}"
+                                  Margin="0,12,0,4"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2345,6 +2360,12 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+
+                        <CheckBox x:Name="ConfirmBeforeRemoveFavoriteCheckBox"
+                                  Content="{Binding Loc[Fav_ConfirmBeforeRemove]}"
+                                  IsChecked="{Binding ConfirmBeforeRemoveFavorite}"
+                                  AutomationProperties.Name="{Binding Loc[Fav_ConfirmBeforeRemove]}"
+                                  Margin="0,12,0,4"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

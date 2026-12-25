@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio stations from Serbia and around the world",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Release Date: 2026-12-22",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Release Date: 2026-12-23",
   "App_Author": "Author: Darko Tadić",
   "App_Copyright": "Copyright: © 2026 Darko Tadić. All rights reserved.",
   "App_Description": "Dare World Radio is a free application for listening to internet radio stations from Serbia, all former Yugoslav republics, and around the world. Browse and search stations by country, continent, city, language, and music genre with simple keyboard control and full screen reader support.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Search:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) är inte utbildad yrkesprogrammerare — framför allt är han en hängiven entusiast av datorer, mobiltelefoner, modern teknik och de möjligheter dagens enheter ger i vardagen. Ur denna genuina kärlek till teknik, nyfikenhet, vilja att lära och uthållighet föddes idén till Dare World Radio.\n\nMålet med projektet har från början varit tydligt: att skapa en högkvalitativ, enkel, helt kostnadsfri och tillgänglig app för att lyssna på radiostationer från hela världen. Dare World Radio är inte bara till för blinda och synskadade, utan för alla radioälskare oavsett funktionsnedsättning — eftersom genomtänkt tillgänglighet gör appen snabbare, tydligare och trevligare för alla.\n\nVarje version är resultatet av entusiasm, utforskande, ständigt lärande, engagemang och en uppriktig vilja att göra teknik tillgänglig för alla. Tack för att du lyssnar på Dare World Radio och är en del av gemenskapen!"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) är inte utbildad yrkesprogrammerare — framför allt är han en hängiven entusiast av datorer, mobiltelefoner, modern teknik och de möjligheter dagens enheter ger i vardagen. Ur denna genuina kärlek till teknik, nyfikenhet, vilja att lära och uthållighet föddes idén till Dare World Radio.\n\nMålet med projektet har från början varit tydligt: att skapa en högkvalitativ, enkel, helt kostnadsfri och tillgänglig app för att lyssna på radiostationer från hela världen. Dare World Radio är inte bara till för blinda och synskadade, utan för alla radioälskare oavsett funktionsnedsättning — eftersom genomtänkt tillgänglighet gör appen snabbare, tydligare och trevligare för alla.\n\nVarje version är resultatet av entusiasm, utforskande, ständigt lärande, engagemang och en uppriktig vilja att göra teknik tillgänglig för alla. Tack för att du lyssnar på Dare World Radio och är en del av gemenskapen!",
+  "Set_StreamConnectTimeout": "Tidsgräns för strömanslutning (sekunder):",
+  "Timer_FadeOutBeforeStop": "Tona ut ljudet mjukt innan insomningstimern stoppar",
+  "Fav_ConfirmBeforeRemove": "Be om bekräftelse innan en favoritstation tas bort"
 }

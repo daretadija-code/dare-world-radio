@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Sırbistan'dan ve dünyanın dört bir yanından internet radyo istasyonları",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Yayın Tarihi: 2026-12-22",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Yayın Tarihi: 2026-12-23",
   "App_Author": "Geliştirici: Darko Tadić",
   "App_Copyright": "Telif Hakkı: © 2026 Darko Tadić. Tüm hakları saklıdır.",
   "App_Description": "Dare World Radio; Sırbistan, tüm eski Yugoslavya cumhuriyetleri ve dünyanın dört bir yanından internet radyo istasyonlarını dinlemek için ücretsiz bir uygulamadır. Basit klavye kontrolü ve tam ekran okuyucu desteğiyle istasyonları ülke, kıta, şehir, dil ve müzik türüne göre göz atın ve arayın.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Ara:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) eğitim olarak profesyonel bir programcı değildir — her şeyden önce bilgisayarlara, cep telefonlarına, modern teknolojiye ve günümüz cihazlarının sunduğu olanaklara tutkuyla bağlı bir teknoloji meraklısıdır. Dare World Radio fikri de tam olarak teknolojiye duyulan bu içten sevgi, merak, öğrenme isteği ve azimden doğmuştur.\n\nProjenin amacı en başından beri açıktır: dünyanın dört bir yanındaki radyo istasyonlarını dinlemek için kaliteli, sade, tamamen ücretsiz ve erişilebilir bir uygulama sunmak. Dare World Radio yalnızca görme engelli ve az gören kullanıcılar için değil, engeli olsun ya da olmasın tüm radyo severler için tasarlanmıştır — çünkü iyi erişilebilirlik uygulamayı herkes için daha hızlı, net ve keyifli kılar.\n\nHer sürüm; coşku, araştırma, sürekli öğrenme, özveri ve teknolojiyi herkes için ulaşılabilir kılma arzusunun bir ürünüdür. Dare World Radio'yu dinlediğiniz ve bu topluluğun bir parçası olduğunuz için teşekkür ederiz!"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) eğitim olarak profesyonel bir programcı değildir — her şeyden önce bilgisayarlara, cep telefonlarına, modern teknolojiye ve günümüz cihazlarının sunduğu olanaklara tutkuyla bağlı bir teknoloji meraklısıdır. Dare World Radio fikri de tam olarak teknolojiye duyulan bu içten sevgi, merak, öğrenme isteği ve azimden doğmuştur.\n\nProjenin amacı en başından beri açıktır: dünyanın dört bir yanındaki radyo istasyonlarını dinlemek için kaliteli, sade, tamamen ücretsiz ve erişilebilir bir uygulama sunmak. Dare World Radio yalnızca görme engelli ve az gören kullanıcılar için değil, engeli olsun ya da olmasın tüm radyo severler için tasarlanmıştır — çünkü iyi erişilebilirlik uygulamayı herkes için daha hızlı, net ve keyifli kılar.\n\nHer sürüm; coşku, araştırma, sürekli öğrenme, özveri ve teknolojiyi herkes için ulaşılabilir kılma arzusunun bir ürünüdür. Dare World Radio'yu dinlediğiniz ve bu topluluğun bir parçası olduğunuz için teşekkür ederiz!",
+  "Set_StreamConnectTimeout": "Yayın bağlantı zaman aşımı (saniye):",
+  "Timer_FadeOutBeforeStop": "Uyku zamanlayıcısı bitmeden sesi yumuşakça kıs",
+  "Fav_ConfirmBeforeRemove": "Favori istasyonu kaldırmadan önce onay iste"
 }

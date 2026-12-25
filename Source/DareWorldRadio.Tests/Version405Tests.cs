@@ -61,7 +61,7 @@ public class Version405Tests
     {
         var locDir = Path.Combine(FindRepoRoot(), "Resources", "Localization");
         var files = Directory.GetFiles(locDir, "*.json");
-        Assert.Equal(23, files.Length);
+        Assert.Equal(27, files.Length);
 
         foreach (var file in files)
         {

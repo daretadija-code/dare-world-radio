@@ -1,0 +1,34 @@
+LICENȚĂ SOFTWARE ȘI NOTIFICARE PRIVIND DREPTURILE DE AUTOR — DARE WORLD RADIO
+
+Numele aplicației: Dare World Radio
+Versiune: 4.3.5
+Data lansării: 2026-12-23
+Autor original și titular al drepturilor de autor: Darko Tadić – Dare
+Drepturi de autor: Copyright © 2026 Darko Tadić – Dare
+Licență: GNU General Public License v3.0 only (GPL-3.0-only)
+
+1. DREPTURI DE AUTOR ORIGINALE
+Dare World Radio (Windows și Android), incluzând codul sursă original, designul, arhitectura de accesibilitate, documentația și scripturile de curatare a catalogului, este opera originală a lui Darko Tadić – Dare.
+
+2. LICENȚĂ OPEN-SOURCE (GNU GPL-3.0-ONLY)
+Acest program este software liber open-source, licențiat sub GNU General Public License, versiunea 3 (GPL-3.0-only), publicată de Free Software Foundation. Textul oficial complet este inclus în fișierul LICENSE (https://www.gnu.org/licenses/gpl-3.0.html).
+
+3. OBLIGAȚIA COPYLEFT PENTRU VERSIUNI DERIVATE
+Puteți utiliza, studia, distribui și modifica acest program conform GNU GPL-3.0-only. Orice versiune modificată sau derivată distribuită TREBUIE să rămână licențiată sub GNU GPL-3.0-only și să pună la dispoziție codul sursă complet.
+
+4. PĂSTRAREA NOTIFICĂRILOR DE COPYRIGHT
+Eliminarea sau modificarea notificărilor existente privind drepturile de autor, a atribuirii autorului („Darko Tadić – Dare”) sau a fișierelor LICENSE, COPYRIGHT ori NOTICE este strict interzisă.
+
+5. DEPOZITE ȘI LANSĂRI OFICIALE
+Doar autorul original, Darko Tadić – Dare (@daretadija-code), aprobă modificările și publică versiunile oficiale:
+- Windows & Catalog Comun: https://github.com/daretadija-code/dare-world-radio
+- Android: https://github.com/daretadija-code/dare-world-radio-android
+
+6. POSTURI RADIO TERȚE ȘI LIMITAREA GARANȚIEI
+Toate posturile de radio, denumirile, siglele și fluxurile audio aparțin respectivilor radiodifuzori. Conform GNU GPL-3.0, acest program este oferit FĂRĂ NICIO GARANȚIE.
+
+CONTACT AUTOR:
+Autor: Darko Tadić – Dare
+E-mail: dare.tadija@gmail.com
+Telegram: https://t.me/Dare988
+GitHub: https://github.com/daretadija-code/dare-world-radio

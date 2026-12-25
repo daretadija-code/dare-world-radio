@@ -46,7 +46,11 @@ public sealed class LocalizationService : INotifyPropertyChanged
         new("ja", "日本語"),
         new("pt", "Português"),
         new("pl", "Polski"),
-        new("tr", "Türkçe")
+        new("tr", "Türkçe"),
+        new("bg", "Български"),
+        new("ro", "Română"),
+        new("el", "Ελληνικά"),
+        new("sq", "Shqip")
     ];
 
     private readonly string _localizationDir;
@@ -155,6 +159,10 @@ public sealed class LocalizationService : INotifyPropertyChanged
             "pt" => "pt",
             "pl" => "pl",
             "tr" => "tr",
+            "bg" => "bg",
+            "ro" => "ro",
+            "el" => "el",
+            "sq" => "sq",
             _ => "en"
         };
     }

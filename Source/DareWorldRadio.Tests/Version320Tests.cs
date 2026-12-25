@@ -224,7 +224,7 @@ public sealed class Version320Tests : IDisposable
         var repoRoot = FindRepoRoot();
         var locDir = Path.Combine(repoRoot, "Resources", "Localization");
         var files = Directory.GetFiles(locDir, "*.json");
-        Assert.Equal(23, files.Length);
+        Assert.Equal(27, files.Length);
 
         string[] requiredKeys =
         [

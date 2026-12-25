@@ -120,6 +120,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<ShortcutBindingRow> FilteredShortcutRows { get; } = new();
     private List<HelpTopicItem> _allHelpTopics = [];
     [ObservableProperty] private int _playbackBufferMs = 1500;
+    [ObservableProperty] private int _streamConnectTimeoutSeconds = 15;
+    [ObservableProperty] private bool _fadeOutBeforeSleepTimer = true;
+    [ObservableProperty] private bool _confirmBeforeRemoveFavorite = true;
     [ObservableProperty] private bool _autoSkipBrokenStation;
     [ObservableProperty] private int _maxReconnectAttempts = 4;
     [ObservableProperty] private bool _restoreLastVolumeOnStartup = true;
@@ -647,6 +650,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckUpdatesOnStartup = s.CheckUpdatesOnStartup;
 
         PlaybackBufferMs = s.PlaybackBufferMs;
+        StreamConnectTimeoutSeconds = s.StreamConnectTimeoutSeconds;
+        FadeOutBeforeSleepTimer = s.FadeOutBeforeSleepTimer;
+        ConfirmBeforeRemoveFavorite = s.ConfirmBeforeRemoveFavorite;
         AutoSkipBrokenStation = s.AutoSkipBrokenStation;
         MaxReconnectAttempts = s.MaxReconnectAttempts;
         RestoreLastVolumeOnStartup = s.RestoreLastVolumeOnStartup;
@@ -1213,6 +1219,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.CheckUpdatesOnStartup = CheckUpdatesOnStartup;
 
             updated.PlaybackBufferMs = Math.Clamp(PlaybackBufferMs, 500, 5000);
+            updated.StreamConnectTimeoutSeconds = Math.Clamp(StreamConnectTimeoutSeconds, 5, 30);
+            updated.FadeOutBeforeSleepTimer = FadeOutBeforeSleepTimer;
+            updated.ConfirmBeforeRemoveFavorite = ConfirmBeforeRemoveFavorite;
             updated.AutoSkipBrokenStation = AutoSkipBrokenStation;
             updated.MaxReconnectAttempts = Math.Clamp(MaxReconnectAttempts, 1, 10);
             updated.RestoreLastVolumeOnStartup = RestoreLastVolumeOnStartup;

@@ -218,11 +218,11 @@ public class Version382Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.2.5", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40205, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("4.3.5", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40305, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "catalog-manifest.json")));
-        Assert.Equal("4.2.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.3.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
         Assert.True(mDoc.RootElement.GetProperty("station_count").GetInt32() >= 63_090);
     }
 }

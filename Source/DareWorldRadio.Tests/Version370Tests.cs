@@ -46,7 +46,7 @@ public sealed class Version370Tests
         Assert.True(File.Exists(winManifest));
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(winManifest));
-        Assert.Equal("4.2.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
+        Assert.Equal("4.3.5", mDoc.RootElement.GetProperty("catalog_version").GetString());
         var expectedGzSha = mDoc.RootElement.GetProperty("gzip_sha256").GetString()!;
         var expectedCount = mDoc.RootElement.GetProperty("station_count").GetInt32();
 
@@ -380,7 +380,7 @@ public sealed class Version370Tests
             "WhatsNew_Sec4_New", "WhatsNew_Sec4_Fixed", "WhatsNew_Sec4_Changed", "WhatsNew_Sec4_Removed"
         };
         var locFiles = Directory.GetFiles(Path.Combine(root, "Resources", "Localization"), "*.json");
-        Assert.Equal(23, locFiles.Length);
+        Assert.Equal(27, locFiles.Length);
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));

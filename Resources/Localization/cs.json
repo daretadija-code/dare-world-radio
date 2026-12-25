@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio stations from Serbia and around the world",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Release Date: 2026-12-22",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Release Date: 2026-12-23",
   "App_Author": "Author: Darko Tadić",
   "App_Copyright": "Copyright: © 2026 Darko Tadić. All rights reserved.",
   "App_Description": "Dare World Radio is a free application for listening to internet radio stations from Serbia, all former Yugoslav republics, and around the world. Browse and search stations by country, continent, city, language, and music genre with simple keyboard control and full screen reader support.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Search:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) není vzděláním profesionální programátor — je především velkým nadšencem do počítačů, mobilních telefonů, moderních technologií a možností, které dnešní zařízení nabízejí. Právě z této upřímné lásky k technologiím, zvídavosti, chuti se učit a vytrvalosti se zrodila myšlenka na Dare World Radio.\n\nCíl projektu byl od samého začátku jasný: vytvořit kvalitní, jednoduchou, zcela bezplatnou a přístupnou aplikaci pro poslech rozhlasových stanic z celého světa. Dare World Radio není určeno jen nevidomým a slabozrakým uživatelům, ale všem milovníkům rádia bez ohledu na to, zda mají nějaké postižení — dobrá přístupnost totiž činí aplikaci rychlejší, přehlednější a příjemnější pro každého.\n\nKaždá verze vznikla díky nadšení, zkoumání, neustálému učení, odhodlání a upřímné snaze zpřístupnit technologie všem. Děkujeme, že posloucháte Dare World Radio a jste součástí naší komunity!"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) není vzděláním profesionální programátor — je především velkým nadšencem do počítačů, mobilních telefonů, moderních technologií a možností, které dnešní zařízení nabízejí. Právě z této upřímné lásky k technologiím, zvídavosti, chuti se učit a vytrvalosti se zrodila myšlenka na Dare World Radio.\n\nCíl projektu byl od samého začátku jasný: vytvořit kvalitní, jednoduchou, zcela bezplatnou a přístupnou aplikaci pro poslech rozhlasových stanic z celého světa. Dare World Radio není určeno jen nevidomým a slabozrakým uživatelům, ale všem milovníkům rádia bez ohledu na to, zda mají nějaké postižení — dobrá přístupnost totiž činí aplikaci rychlejší, přehlednější a příjemnější pro každého.\n\nKaždá verze vznikla díky nadšení, zkoumání, neustálému učení, odhodlání a upřímné snaze zpřístupnit technologie všem. Děkujeme, že posloucháte Dare World Radio a jste součástí naší komunity!",
+  "Set_StreamConnectTimeout": "Časový limit připojení streamu (sekundy):",
+  "Timer_FadeOutBeforeStop": "Plynule ztlumit zvuk před vypršením časovače vypnutí",
+  "Fav_ConfirmBeforeRemove": "Požádat o potvrzení před odebráním oblíbené stanice"
 }

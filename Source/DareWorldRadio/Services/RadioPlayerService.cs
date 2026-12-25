@@ -79,7 +79,6 @@ public sealed record PlaybackDiagnosticsSnapshot(
 
 public sealed class RadioPlayerService : IDisposable
 {
-    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
     private const int MaxLibVlcWarningsLoggedPerSession = 20;
 
     private readonly LogService _log;
@@ -630,7 +629,7 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
-    public async Task StopAsync(CancellationToken ct = default)
+    public async Task StopAsync(CancellationToken ct = default, bool forceFade = false)
     {
         if (_disposed) return;
         CancelPendingReconnect();
@@ -661,9 +660,9 @@ public sealed class RadioPlayerService : IDisposable
 
             if (_mediaPlayer is not null)
             {
-                if (_settings.Current.FadeOnPlayStopEnabled && !IsMuted)
+                if ((_settings.Current.FadeOnPlayStopEnabled || forceFade) && !IsMuted)
                 {
-                    await FadeVolumeAsync(_mediaPlayer, _mediaPlayer.Volume, 0, steps: 6, stepDelayMs: 35, ct);
+                    await FadeVolumeAsync(_mediaPlayer, _mediaPlayer.Volume, 0, steps: forceFade ? 10 : 6, stepDelayMs: 35, ct);
                 }
                 await Task.Run(StopMediaPlayerSafe, ct);
                 try { _mediaPlayer.Volume = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost); } catch { }
@@ -1102,16 +1101,19 @@ public sealed class RadioPlayerService : IDisposable
         _connectWatchdogCts = cts;
         var token = cts.Token;
 
+        var timeoutSeconds = Math.Clamp(_settings.Current.StreamConnectTimeoutSeconds, 5, 30);
+        var connectTimeout = TimeSpan.FromSeconds(timeoutSeconds);
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(ConnectTimeout, token);
+                await Task.Delay(connectTimeout, token);
                 if (token.IsCancellationRequested || _disposed || _userStopped) return;
                 if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
                 if (Status is PlaybackStatus.Connecting or PlaybackStatus.Buffering)
                 {
-                    _log.Warn($"Connection timeout ({ConnectTimeout.TotalSeconds:0}s) while opening '{station.Name}'.");
+                    _log.Warn($"Connection timeout ({connectTimeout.TotalSeconds:0}s) while opening '{station.Name}'.");
                     await HandleStreamDropAsync(sessionId, timedOut: true);
                 }
             }

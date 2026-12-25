@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio-stanice iz Srbije i celog sveta",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Datum izdanja: 03.12.2026.",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Datum izdanja: 2026-12-23",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
   "App_Description": "Dare World Radio je besplatan program za slušanje internet radio-stanica iz Srbije, svih država bivše Jugoslavije i celog sveta. Omogućava pretragu radio-stanica prema državama, kontinentima, gradovima, jezicima i muzičkim žanrovima, uz jednostavno upravljanje tastaturom i potpunu podršku za čitače ekrana.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Tajmer za spavanje trenutno nije aktivan.",
   "Timer_StatusLabel": "Status tajmera za spavanje",
   "WhatsNew_SearchLabel": "Pretraga:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) nije profesionalni programer po obrazovanju — on je pre svega veliki zaljubljenik u računare, mobilne telefone, savremenu tehnologiju i mogućnosti koje ona pruža u svakodnevnom životu. Upravo iz te iskrene ljubavi prema tehnologiji, stalne radoznalosti, želje za učenjem i velike upornosti rodila se ideja za Dare World Radio.\n\nCilj ovog projekta od samog početka bio je jasan: stvoriti kvalitetnu, jednostavnu, potpuno besplatnu i svima pristupačnu aplikaciju za slušanje radio-stanica iz Srbije, regiona i celog sveta. Dare World Radio nije namenjen samo slepim i slabovidim osobama, već svim ljubiteljima dobrog radija, bez obzira na to da li imaju invaliditet ili ne — jer dobra pristupačnost čini aplikaciju lakšom, bržom i prijatnijom za svakog korisnika.\n\nSvaka verzija aplikacije nastala je kao rezultat entuzijazma, pažljivog istraživanja, učenja, posvećenosti i iskrene želje da savremena tehnologija bude otvorena i dostupna svima. Hvala vam što slušate Dare World Radio i što ste deo ove zajednice!"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) nije profesionalni programer po obrazovanju — on je pre svega veliki zaljubljenik u računare, mobilne telefone, savremenu tehnologiju i mogućnosti koje ona pruža u svakodnevnom životu. Upravo iz te iskrene ljubavi prema tehnologiji, stalne radoznalosti, želje za učenjem i velike upornosti rodila se ideja za Dare World Radio.\n\nCilj ovog projekta od samog početka bio je jasan: stvoriti kvalitetnu, jednostavnu, potpuno besplatnu i svima pristupačnu aplikaciju za slušanje radio-stanica iz Srbije, regiona i celog sveta. Dare World Radio nije namenjen samo slepim i slabovidim osobama, već svim ljubiteljima dobrog radija, bez obzira na to da li imaju invaliditet ili ne — jer dobra pristupačnost čini aplikaciju lakšom, bržom i prijatnijom za svakog korisnika.\n\nSvaka verzija aplikacije nastala je kao rezultat entuzijazma, pažljivog istraživanja, učenja, posvećenosti i iskrene želje da savremena tehnologija bude otvorena i dostupna svima. Hvala vam što slušate Dare World Radio i što ste deo ove zajednice!",
+  "Set_StreamConnectTimeout": "Vreme čekanja na povezivanje strima (sekunde):",
+  "Timer_FadeOutBeforeStop": "Postepeno utišaj zvuk pre isteka tajmera za spavanje",
+  "Fav_ConfirmBeforeRemove": "Traži potvrdu pre uklanjanja omiljene stanice"
 }

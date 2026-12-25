@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Stations de radio Internet de Serbie et du monde entier",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "Date de publication : 01/12/2026",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "Date de publication : 2026-12-23",
   "App_Author": "Auteur : Darko Tadić",
   "App_Copyright": "Droits d'auteur : © 2026 Darko Tadić. Tous droits réservés.",
   "App_Description": "Dare World Radio est un programme gratuit pour écouter les stations de radio Internet de Serbie, des pays d'ex-Yougoslavie et du monde entier. Il permet de rechercher par pays, ville, langue et genre musical avec une navigation simple au clavier et une prise en charge complète des lecteurs d'écran.",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Rechercher :",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) n'est pas programmeur professionnel de formation — il est avant tout un grand passionné d'informatique, de téléphones mobiles, de technologie moderne et des possibilités qu'offrent les appareils d'aujourd'hui. C'est de cet amour sincère pour la technologie, de la curiosité, de l'envie d'apprendre et de la persévérance qu'est née l'idée de Dare World Radio.\n\nDès le début, l'objectif de ce projet a été clair : créer une application de qualité, simple, entièrement gratuite et accessible pour écouter des stations de radio du monde entier. Dare World Radio ne s'adresse pas uniquement aux personnes aveugles ou malvoyantes, mais à tous les amoureux de la radio, qu'ils soient en situation de handicap ou non — car une accessibilité soignée rend l'application plus rapide, plus claire et plus agréable pour chacun.\n\nChaque version est le fruit de l'enthousiasme, de la recherche, de l'apprentissage continu, du dévouement et du désir sincère de rendre la technologie accessible à tous. Merci d'écouter Dare World Radio et de faire partie de cette communauté !"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) n'est pas programmeur professionnel de formation — il est avant tout un grand passionné d'informatique, de téléphones mobiles, de technologie moderne et des possibilités qu'offrent les appareils d'aujourd'hui. C'est de cet amour sincère pour la technologie, de la curiosité, de l'envie d'apprendre et de la persévérance qu'est née l'idée de Dare World Radio.\n\nDès le début, l'objectif de ce projet a été clair : créer une application de qualité, simple, entièrement gratuite et accessible pour écouter des stations de radio du monde entier. Dare World Radio ne s'adresse pas uniquement aux personnes aveugles ou malvoyantes, mais à tous les amoureux de la radio, qu'ils soient en situation de handicap ou non — car une accessibilité soignée rend l'application plus rapide, plus claire et plus agréable pour chacun.\n\nChaque version est le fruit de l'enthousiasme, de la recherche, de l'apprentissage continu, du dévouement et du désir sincère de rendre la technologie accessible à tous. Merci d'écouter Dare World Radio et de faire partie de cette communauté !",
+  "Set_StreamConnectTimeout": "Délai de connexion au flux (secondes) :",
+  "Timer_FadeOutBeforeStop": "Baisser progressivement le volume avant la fin de la minuterie",
+  "Fav_ConfirmBeforeRemove": "Demander confirmation avant de supprimer une station favorite"
 }

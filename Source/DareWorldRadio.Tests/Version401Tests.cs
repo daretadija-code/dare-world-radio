@@ -30,10 +30,10 @@ public sealed class Version401Tests
 
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.2.5", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.2.5.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40205, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.2.5", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.3.5", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.3.5.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40305, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.3.5", vDoc.RootElement.GetProperty("releaseTag").GetString());
     }
 
     [Fact]

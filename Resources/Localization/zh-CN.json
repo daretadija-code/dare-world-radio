@@ -1,8 +1,8 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "来自塞尔维亚和世界各地的网络广播电台",
-  "App_Version": "4.2.5",
-  "App_ReleaseDate": "发布日期：2026-12-22",
+  "App_Version": "4.3.5",
+  "App_ReleaseDate": "发布日期：2026-12-23",
   "App_Author": "作者：Darko Tadić",
   "App_Copyright": "版权所有：© 2026 Darko Tadić。保留所有权利。",
   "App_Description": "Dare World Radio 是一款免费应用程序，用于收听来自塞尔维亚、前南斯拉夫各共和国及世界各地的网络广播电台。您可以按国家/地区、大洲、城市、语言和音乐流派浏览和搜索电台，支持简洁的键盘操作和完整的屏幕阅读器支持。",
@@ -1214,5 +1214,8 @@
   "Timer_SleepInactive": "Sleep timer is currently inactive.",
   "Timer_StatusLabel": "Sleep timer status",
   "WhatsNew_SearchLabel": "Search:",
-  "About_Author_Bio_Full": "Darko Tadić (Dare) 并非科班出身的职业程序员——他首先是一位热爱电脑、手机、现代科技以及当代设备所带来各种可能性的技术爱好者。正是出于对科技的真诚热爱、好奇心、求知欲和不懈坚持，Dare World Radio 的构想才得以诞生。\n\n从一开始，这个项目的目标就非常明确：打造一款高品质、简洁易用、完全免费且无障碍的全球网络广播收听应用。Dare World Radio 不仅面向盲人和视障人士，也面向所有热爱广播的听众，无论是否残障——因为出色的无障碍设计能让每位用户都获得更快、更清晰、更愉悦的使用体验。\n\n每一个版本的推出，都是热情、探索、持续学习、专注投入以及让科技惠及所有人的真诚愿望的结晶。感谢您收听 Dare World Radio 并成为我们社区的一员！"
+  "About_Author_Bio_Full": "Darko Tadić (Dare) 并非科班出身的职业程序员——他首先是一位热爱电脑、手机、现代科技以及当代设备所带来各种可能性的技术爱好者。正是出于对科技的真诚热爱、好奇心、求知欲和不懈坚持，Dare World Radio 的构想才得以诞生。\n\n从一开始，这个项目的目标就非常明确：打造一款高品质、简洁易用、完全免费且无障碍的全球网络广播收听应用。Dare World Radio 不仅面向盲人和视障人士，也面向所有热爱广播的听众，无论是否残障——因为出色的无障碍设计能让每位用户都获得更快、更清晰、更愉悦的使用体验。\n\n每一个版本的推出，都是热情、探索、持续学习、专注投入以及让科技惠及所有人的真诚愿望的结晶。感谢您收听 Dare World Radio 并成为我们社区的一员！",
+  "Set_StreamConnectTimeout": "音频流连接超时（秒）：",
+  "Timer_FadeOutBeforeStop": "睡眠定时器结束前平滑淡出音量",
+  "Fav_ConfirmBeforeRemove": "移除收藏电台前请求确认"
 }

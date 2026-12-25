@@ -3255,7 +3255,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (currentlyFavorite)
         {
-            if (ConfirmRequested is not null)
+            if (ConfirmRequested is not null && _settings.Current.ConfirmBeforeRemoveFavorite)
             {
                 var confirmPrompt = _loc["Favorites_RemoveConfirm"];
                 if (string.IsNullOrWhiteSpace(confirmPrompt) || confirmPrompt == "Favorites_RemoveConfirm")
@@ -4791,6 +4791,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await _player.StopAsync();
     }
 
+    /// <summary>4.3.5: stops playback with a guaranteed smooth volume fade-out (used by the sleep timer).</summary>
+    public async Task StopPlaybackWithFadeAsync()
+    {
+        await _player.StopAsync(forceFade: true);
+    }
+
     partial void OnVolumeChanged(int value)
     {
         _player.SetVolume(value);
@@ -5798,7 +5804,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 {
                     var action = _settings.Current.SleepTimerEndAction;
                     CancelSleepTimer(announce: false);
-                    _ = StopPlaybackAsync();
+                    // 4.3.5: optionally fade out audio smoothly before the sleep timer stops playback.
+                    _ = _settings.Current.FadeOutBeforeSleepTimer
+                        ? StopPlaybackWithFadeAsync()
+                        : StopPlaybackAsync();
                     var msg = _loc["Timer_SleepExpired"];
                     ShowNotification(msg, isError: false);
                     _a11y.Announce(msg);
