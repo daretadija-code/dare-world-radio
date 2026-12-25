@@ -50,7 +50,7 @@ public sealed class Version250Tests : IDisposable
     public void Version250_MetadataIsConsistentAcrossCodeInstallerAndLocalizations()
     {
         var ver = LicenseContentProvider.AppVersion;
-        Assert.Equal("4.3.5", ver);
+        Assert.Equal("4.6.0", ver);
         var repoRoot = GetRepoRoot();
 
         var csproj = File.ReadAllText(Path.Combine(repoRoot, "Source", "DareWorldRadio", "DareWorldRadio.csproj"), Encoding.UTF8);

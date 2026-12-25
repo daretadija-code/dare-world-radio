@@ -11,7 +11,7 @@
 ; - Subsequent automatic updates (small and major) execute 100% silently via /VERYSILENT /AUTOUPDATE=1 (zero wizard)
 
 #define MyAppName "Dare World Radio"
-#define MyAppVersion "4.3.5"
+#define MyAppVersion "4.6.0"
 #define MyAppPublisher "Darko Tadić – Dare"
 #define MyAppURL "https://t.me/Dare988"
 #define MyAppContact "dare.tadija@gmail.com"

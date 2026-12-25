@@ -57,9 +57,9 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
     public string LanguageCode { get; set; } = "en";
 
-    // Playback
-    public int DefaultVolume { get; set; } = 75;
-    public int LastVolume { get; set; } = 75;
+    // Playback (4.6.0: safe default volume 50% for new installations; saved user volume is always preserved)
+    public int DefaultVolume { get; set; } = 50;
+    public int LastVolume { get; set; } = 50;
     public bool AutoConnectLastStation { get; set; }
     public string LastPlayedStationUuid { get; set; } = string.Empty;
     public string LastPlayedStationName { get; set; } = string.Empty;
@@ -307,7 +307,7 @@ public sealed class AppSettings
 
     public void EnsureValidDefaults()
     {
-        if (DefaultVolume < 0 || DefaultVolume > 100) DefaultVolume = 75;
+        if (DefaultVolume < 0 || DefaultVolume > 100) DefaultVolume = 50;
         if (LastVolume < 0 || LastVolume > 100) LastVolume = DefaultVolume;
         if (FontSize < 11 || FontSize > 26) FontSize = 14;
         if (MaxReconnectAttempts < 1 || MaxReconnectAttempts > 10) MaxReconnectAttempts = 4;
@@ -319,7 +319,7 @@ public sealed class AppSettings
         if (RecordingFilenameTemplate is not ("Station_Date_Time" or "Station_Track" or "Date_Station_Track"))
             RecordingFilenameTemplate = "Station_Date_Time";
         if (StereoBalance < -100 || StereoBalance > 100) StereoBalance = 0;
-        if (LastSettingsTabIndex < 0 || LastSettingsTabIndex > 22) LastSettingsTabIndex = 0;
+        if (LastSettingsTabIndex < 0 || LastSettingsTabIndex > 29) LastSettingsTabIndex = 0;
         if (string.IsNullOrWhiteSpace(LanguageCode)) LanguageCode = "en";
         if (string.IsNullOrWhiteSpace(VoiceRecognitionLanguage)) VoiceRecognitionLanguage = "sr-RS";
         if (RecordingBitrateKbps is not (64 or 128 or 192 or 320)) RecordingBitrateKbps = 128;

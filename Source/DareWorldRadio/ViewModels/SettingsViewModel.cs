@@ -2403,6 +2403,171 @@ public sealed partial class SettingsViewModel : ObservableObject
         _a11y.Announce(_loc["Pers_ResetDone"]);
     }
 
+    // 4.6.0: Tabs 24–30 functional properties & commands (Network, Audio Routing, Background/Power, Storage/Cache, Data Transfer, Privacy/Permissions, Diagnostics)
+    [ObservableProperty] private string _networkTestResultText = string.Empty;
+    [ObservableProperty] private string _storageSummaryText = string.Empty;
+    [ObservableProperty] private string _diagnosticLogPreviewText = string.Empty;
+    [ObservableProperty] private string _transferStatusMessage = string.Empty;
+
+    [RelayCommand]
+    public void ResetDefaultVolumeTo50()
+    {
+        DefaultVolume = 50;
+        _a11y.Announce(_loc["Set460_VolumeReset50Done"]);
+    }
+
+    [RelayCommand]
+    public async Task RunNetworkConnectionTestAsync()
+    {
+        NetworkTestResultText = _loc["Set460_NetworkTesting"];
+        _a11y.Announce(NetworkTestResultText);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(Math.Clamp(StreamConnectTimeoutSeconds, 5, 30)) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd($"DareWorldRadio/{LicenseContentProvider.AppVersion}");
+            using var resp = await http.GetAsync("https://raw.githubusercontent.com/daretadija-code/dare-world-radio/main/version.json");
+            sw.Stop();
+            NetworkTestResultText = resp.IsSuccessStatusCode
+                ? _loc.Format("Set460_NetworkTestOk", sw.ElapsedMilliseconds)
+                : _loc.Format("Set460_NetworkTestFail", $"HTTP {(int)resp.StatusCode}");
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            NetworkTestResultText = _loc.Format("Set460_NetworkTestFail", ex.Message);
+        }
+        _a11y.Announce(NetworkTestResultText);
+    }
+
+    [RelayCommand]
+    public void RefreshStorageSummary()
+    {
+        try
+        {
+            static long DirBytes(string path)
+            {
+                if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return 0;
+                long total = 0;
+                foreach (var f in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    try { total += new FileInfo(f).Length; } catch { }
+                }
+                return total;
+            }
+            var paths = new AppPaths();
+            var dbSize = File.Exists(paths.DatabaseFilePath) ? new FileInfo(paths.DatabaseFilePath).Length : 0;
+            var recDir = string.IsNullOrWhiteSpace(RecordingDirectory) ? paths.DefaultRecordingsDirectory : RecordingDirectory;
+            var recBytes = DirBytes(recDir);
+            var logBytes = DirBytes(paths.LogsDirectory);
+            var totalBytes = dbSize + recBytes + logBytes;
+            StorageSummaryText = _loc.Format(
+                "Set460_StorageSummaryFmt",
+                (dbSize / 1048576.0).ToString("F1"),
+                (recBytes / 1048576.0).ToString("F1"),
+                (logBytes / 1048576.0).ToString("F2"),
+                (totalBytes / 1048576.0).ToString("F1"));
+            _a11y.Announce(StorageSummaryText);
+        }
+        catch (Exception ex)
+        {
+            StorageSummaryText = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public void ClearCacheAndTemp()
+    {
+        int removed = 0;
+        var paths = new AppPaths();
+        try
+        {
+            if (Directory.Exists(paths.LogsDirectory))
+            {
+                foreach (var f in Directory.EnumerateFiles(paths.LogsDirectory, "*.log").OrderByDescending(File.GetLastWriteTimeUtc).Skip(1))
+                {
+                    try { File.Delete(f); removed++; } catch { }
+                }
+            }
+        }
+        catch { }
+        RefreshStorageSummary();
+        var msg = _loc.Format("Set460_CacheClearedFmt", removed);
+        StorageSummaryText = msg + Environment.NewLine + StorageSummaryText;
+        _a11y.Announce(msg);
+    }
+
+    [RelayCommand]
+    public void OpenLogsFolder()
+    {
+        try
+        {
+            var paths = new AppPaths();
+            Directory.CreateDirectory(paths.LogsDirectory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(paths.LogsDirectory) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Failed to open logs folder.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void OpenDataFolder()
+    {
+        try
+        {
+            var paths = new AppPaths();
+            Directory.CreateDirectory(paths.DataDirectory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(paths.DataDirectory) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _main.LogService.Error("Failed to open data folder.", ex);
+        }
+    }
+
+    [RelayCommand]
+    public void RefreshDiagnosticLog()
+    {
+        try
+        {
+            var paths = new AppPaths();
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"Dare World Radio {LicenseContentProvider.AppVersion} (Windows {Environment.OSVersion.Version})");
+            sb.AppendLine($"Language: {_loc.CurrentLanguageCode} | Default Volume: {DefaultVolume}% | Timeout: {StreamConnectTimeoutSeconds}s");
+            if (Directory.Exists(paths.LogsDirectory))
+            {
+                var latest = Directory.EnumerateFiles(paths.LogsDirectory, "*.log").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+                if (latest is not null)
+                {
+                    sb.AppendLine($"Log: {Path.GetFileName(latest)}");
+                    foreach (var line in File.ReadLines(latest).TakeLast(25))
+                    {
+                        sb.AppendLine(line);
+                    }
+                }
+            }
+            DiagnosticLogPreviewText = sb.ToString().Trim();
+            _a11y.Announce(_loc["Set460_DiagRefreshed"]);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogPreviewText = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public void CopyFullDiagnosticReport()
+    {
+        if (string.IsNullOrWhiteSpace(DiagnosticLogPreviewText))
+        {
+            RefreshDiagnosticLog();
+        }
+        CopyVersionTextToClipboard(DiagnosticLogPreviewText);
+        _a11y.Announce(_loc["Set460_DiagCopied"]);
+    }
+
     public void Cleanup()
     {
         try { _streamAuditCts?.Cancel(); } catch { }

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": "4.3.5",
-  "updated_at_utc": "2026-12-25T07:56:42Z",
+  "catalog_version": "4.6.0",
+  "updated_at_utc": "2026-12-25T09:41:22Z",
   "description": "Central curated station additions, verified stream URL fixes, and duplicate removals shared by Dare World Radio for Windows and Android.",
   "upsert_stations": [
     {
@@ -2755,25 +2755,20 @@
       "name": "Radio Klik FM Kula",
       "url": "https://radio.dukahosting.com:7046/stream",
       "url_resolved": "https://radio.dukahosting.com:7046/stream",
-      "homepage": "https://radioklikfm.rs/",
+      "homepage": "https://www.klikfm.rs/",
       "country": "Serbia",
       "country_code": "RS",
       "continent": "Europe",
-      "state": "",
+      "state": "Zapadnobački okrug",
       "city": "Kula",
       "tags": "pop, hits",
       "language": "serbian",
       "codec": "MP3",
       "bitrate": 128,
-      "votes": 3,
+      "votes": 800,
       "is_hls": false,
-      "categories": "exyu,local,music,entertainment",
-      "source": "dare-curated",
-      "backup_url_1": "https://radio.dukahosting.com:7046/;",
-      "backup_url_2": "",
-      "sample_rate": 0,
-      "channels": 0,
-      "stream_health_category": "Ispravan strim"
+      "categories": "local,music",
+      "source": "dare-curated"
     },
     {
       "station_uuid": "dwr-v27-cee91d7ba428e59c",
@@ -6244,6 +6239,26 @@
       "votes": 380,
       "is_hls": false,
       "categories": "music",
+      "source": "dare-curated"
+    },
+    {
+      "station_uuid": "a19d25ec-ce3c-578e-b0a4-9c77637395c4",
+      "name": "Soko Radio Ljubovija",
+      "url": "https://srv.mediastriming.com/8002/stream",
+      "url_resolved": "https://srv.mediastriming.com/8002/stream",
+      "homepage": "https://www.uzivoradio.net/soko-ljubovija/",
+      "country": "Serbia",
+      "country_code": "RS",
+      "continent": "Europe",
+      "state": "Mačvanski okrug",
+      "city": "Ljubovija",
+      "tags": "soko radio, soko radio ljubovija, radio ljubovija, ljubovija, podrinje, serbia, folk, narodna, local, ex-yu",
+      "language": "serbian",
+      "codec": "MP3",
+      "bitrate": 128,
+      "votes": 500,
+      "is_hls": false,
+      "categories": "local,music",
       "source": "dare-curated"
     }
   ],

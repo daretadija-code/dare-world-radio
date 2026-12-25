@@ -87,7 +87,7 @@ public sealed class Version280Tests : IDisposable
 
         Assert.False(svc.SettingsFileExistedOnLoad);
         Assert.NotNull(svc.Current);
-        Assert.Equal(75, svc.Current.DefaultVolume);
+        Assert.Equal(50, svc.Current.DefaultVolume);
         var backups = Directory.GetFiles(_paths.DataDirectory, "settings.json.corrupt.*");
         Assert.NotEmpty(backups);
     }

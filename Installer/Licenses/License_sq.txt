@@ -1,7 +1,7 @@
 LICENCA E SOFTUERIT DHE NJOFTIMI I TË DREJTAVE TË AUTORIT — DARE WORLD RADIO
 
 Emri i aplikacionit: Dare World Radio
-Versioni: 4.3.5
+Versioni: 4.6.0
 Data e publikimit: 2026-12-23
 Autori origjinal dhe zotëruesi i të drejtave: Darko Tadić – Dare
 E drejta e autorit: Copyright © 2026 Darko Tadić – Dare

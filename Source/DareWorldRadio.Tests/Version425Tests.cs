@@ -30,17 +30,17 @@ public sealed class Version425Tests
     [Fact]
     public void Version425_IsSynchronizedAcrossCoreFiles()
     {
-        Assert.Equal("4.3.5", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.0", LicenseContentProvider.AppVersion);
 
         var root = FindRepoRoot();
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.3.5", doc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40305, doc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.3.5", doc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.6.0", doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40600, doc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.6.0", doc.RootElement.GetProperty("releaseTag").GetString());
 
         using var vh = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("4.3.5", vh.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("4.3.5", vh.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("4.6.0", vh.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("4.6.0", vh.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class Version425Tests
         var root = FindRepoRoot();
         var locDir = Path.Combine(root, "Resources", "Localization");
         var enDict = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(locDir, "en.json")))!;
-        Assert.Equal("4.3.5", enDict["App_Version"]);
+        Assert.Equal("4.6.0", enDict["App_Version"]);
         Assert.Contains("Darko Tadić", enDict["About_Author_Bio_Full"]);
 
         var files = Directory.GetFiles(locDir, "*.json");
@@ -58,7 +58,7 @@ public sealed class Version425Tests
         foreach (var file in files)
         {
             var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
-            Assert.Equal("4.3.5", dict["App_Version"]);
+            Assert.Equal("4.6.0", dict["App_Version"]);
             Assert.True(dict.TryGetValue("About_Author_Bio_Full", out var bio) && bio.Length > 200,
                 $"Author bio missing or too short in {Path.GetFileName(file)}");
             Assert.True(dict.ContainsKey("Settings_Cat_CommunityAbout_Full"),
