@@ -31,16 +31,16 @@ public sealed class Version435Tests
     public void VersionMetadata_Is435AcrossAllSources()
     {
         var root = FindRepoRoot();
-        Assert.Equal("4.6.0", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.1", LicenseContentProvider.AppVersion);
 
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.0", doc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40600, doc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.0", doc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.6.1", doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40601, doc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.6.1", doc.RootElement.GetProperty("releaseTag").GetString());
 
         using var vh = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("4.6.0", vh.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("4.6.0", vh.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("4.6.1", vh.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("4.6.1", vh.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]

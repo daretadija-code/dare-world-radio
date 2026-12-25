@@ -148,14 +148,14 @@ public sealed class Version371Tests
 
         // Central version.json == 3.8.0 (unified Windows & Android 3.8.0 / 30801)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.0", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40600, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("4.6.1", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40601, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
         // VersionHistoryService has 3.8.0 as latest and preserves 3.7.3, 3.7.2, 3.7.1 & 3.7.0 separately
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var histSvc = new VersionHistoryService(log);
-        Assert.Equal("4.6.0", histSvc.Releases[0].Version);
+        Assert.Equal("4.6.1", histSvc.Releases[0].Version);
         Assert.Equal("4.3.5", histSvc.Releases[1].Version);
         Assert.Equal("4.2.5", histSvc.Releases[2].Version);
         Assert.Equal("4.1.5", histSvc.Releases[3].Version);
@@ -190,7 +190,7 @@ public sealed class Version371Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Contains("4.6.0", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
+            Assert.Contains("4.6.1", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
             foreach (var key in requiredKeys)
             {
                 Assert.True(
