@@ -108,7 +108,7 @@ public class Version383Tests
     {
         var root = FindRepoRoot();
         var issContent = File.ReadAllText(Path.Combine(root, "Installer", "DareWorldRadio.iss"));
-        Assert.Contains("#define MyAppVersion \"4.6.0\"", issContent);
+        Assert.Contains("#define MyAppVersion \"4.6.1\"", issContent);
         Assert.Contains("SHChangeNotify", issContent);
         Assert.Contains("ExistingDesktopShortcutNeedsRefresh", issContent);
         Assert.Contains("UsePreviousAppDir=yes", issContent);

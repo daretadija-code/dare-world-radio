@@ -156,19 +156,19 @@ public sealed class Version371Tests
         var log = new LogService(paths);
         var histSvc = new VersionHistoryService(log);
         Assert.Equal("4.6.1", histSvc.Releases[0].Version);
-        Assert.Equal("4.3.5", histSvc.Releases[1].Version);
-        Assert.Equal("4.2.5", histSvc.Releases[2].Version);
-        Assert.Equal("4.1.5", histSvc.Releases[3].Version);
-        Assert.Equal("4.0.5", histSvc.Releases[4].Version);
-        Assert.Equal("4.0.4", histSvc.Releases[5].Version);
-        Assert.Equal("4.0.3", histSvc.Releases[6].Version);
-        Assert.Equal("4.0.2", histSvc.Releases[7].Version);
-        Assert.Equal("4.0.1", histSvc.Releases[8].Version);
-        Assert.Equal("4.0.0", histSvc.Releases[9].Version);
-        Assert.Equal("3.8.8", histSvc.Releases[10].Version);
-        Assert.Equal("3.8.7", histSvc.Releases[11].Version);
-        Assert.Equal("3.8.6", histSvc.Releases[12].Version);
-        Assert.Equal("3.8.5", histSvc.Releases[13].Version);
+        Assert.Equal("4.6.0", histSvc.Releases[1].Version);
+        Assert.Equal("4.3.5", histSvc.Releases[2].Version);
+        Assert.Equal("4.2.5", histSvc.Releases[3].Version);
+        Assert.Equal("4.1.5", histSvc.Releases[4].Version);
+        Assert.Equal("4.0.5", histSvc.Releases[5].Version);
+        Assert.Equal("4.0.4", histSvc.Releases[6].Version);
+        Assert.Equal("4.0.3", histSvc.Releases[7].Version);
+        Assert.Equal("4.0.2", histSvc.Releases[8].Version);
+        Assert.Equal("4.0.1", histSvc.Releases[9].Version);
+        Assert.Equal("4.0.0", histSvc.Releases[10].Version);
+        Assert.Equal("3.8.8", histSvc.Releases[11].Version);
+        Assert.Equal("3.8.7", histSvc.Releases[12].Version);
+        Assert.Equal("3.8.6", histSvc.Releases[13].Version);
 
         // NavigationStateService treats Community as a modal dialog section (never persisted as workspace tab)
         Assert.True(ViewModels.MainViewModel.IsDialogSection(NavigationSection.Community));
