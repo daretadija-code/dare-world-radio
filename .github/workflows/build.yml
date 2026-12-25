@@ -8,6 +8,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-and-test:
     runs-on: windows-latest
@@ -46,3 +49,96 @@ jobs:
 
       - name: Run unit and accessibility tests
         run: dotnet test Source/DareWorldRadio.Tests/DareWorldRadio.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~LiveIntegrationTests" --verbosity normal
+
+      - name: Package & Publish Windows GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          $v = (Get-Content version.json -Raw | ConvertFrom-Json)
+          $ver = [string]$v.version
+
+          # Ensure Inno Setup 6 is available on windows-latest runner
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -and -not (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+          # Run Build-Release.ps1 (publishes win-x64, Portable ZIP, Update ZIP, Inno Setup EXE, SHA256SUMS, update-manifest)
+          & ./Build-Release.ps1 -Version $ver -Restore -SkipAndroidParity
+
+          $setupExe = "Installer/Dare World Radio $ver Setup.exe"
+          $portableZip = "Dare World Radio $ver Portable.zip"
+          $updateZip = "Dare World Radio $ver Update.zip"
+
+          $history = Get-Content Catalog/version-history.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $rel = $history.releases | Where-Object { $_.version -eq $ver } | Select-Object -First 1
+          $srLines = @()
+          $enLines = @()
+          if ($rel) {
+            if ($rel.summary.sr) { $srLines += $rel.summary.sr; $srLines += "" }
+            if ($rel.summary.en) { $enLines += $rel.summary.en; $enLines += "" }
+            foreach ($e in $rel.entries) {
+              if ($e.platform -in @('windows', 'both')) {
+                if ($e.sr) { $srLines += "- $($e.sr)" }
+                if ($e.en) { $enLines += "- $($e.en)" }
+              }
+            }
+          }
+          $shaText = (Get-Content SHA256SUMS.txt -Raw).Trim()
+          $notes = @(
+            "# Dare World Radio $ver (Windows)",
+            "",
+            "**Autor / Author:** Darko Tadić – Dare (`Copyright © 2026 Darko Tadić – Dare`)",
+            "**Licenca / License:** GNU General Public License v3.0 only (`GPL-3.0-only`)",
+            "",
+            "---",
+            "",
+            "## Direktni linkovi za preuzimanje / Direct Download Links",
+            "",
+            "- **Windows instalacija (Setup EXE):** [Dare.World.Radio.$ver.Setup.exe](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Setup.exe)",
+            "- **Windows prenosiva verzija (Portable ZIP):** [Dare.World.Radio.$ver.Portable.zip](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Portable.zip)",
+            "- **Windows malo ažuriranje (Update ZIP):** [Dare.World.Radio.$ver.Update.zip](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Update.zip)",
+            "- **Android APK:** [Dare-World-Radio-$ver-Android.apk](https://github.com/daretadija-code/dare-world-radio-android/releases/download/$tag/Dare-World-Radio-$ver-Android.apk)",
+            "",
+            "---",
+            "",
+            "## Šta je novo u verziji $ver (Srpski)",
+            ""
+          ) + $srLines + @(
+            "",
+            "---",
+            "",
+            "## What's New in $ver (English)",
+            ""
+          ) + $enLines + @(
+            "",
+            "---",
+            "",
+            "## SHA-256 kontrolni zbir / Checksums",
+            "",
+            '```text',
+            $shaText,
+            '```'
+          )
+          Set-Content -Path "release-notes.md" -Value ($notes -join "`n") -Encoding UTF8
+
+          $assets = @(
+            $setupExe,
+            $portableZip,
+            $updateZip,
+            "SHA256SUMS.txt",
+            "update-manifest.json",
+            "Catalog/catalog.db.gz",
+            "Catalog/catalog-manifest.json"
+          )
+
+          $exists = $true
+          try { gh release view $tag | Out-Null } catch { $exists = $false }
+          if ($exists) {
+            gh release upload $tag @assets --clobber
+            gh release edit $tag --title "Dare World Radio $ver (Windows)" --notes-file release-notes.md --draft=false --prerelease=false
+          } else {
+            gh release create $tag @assets --title "Dare World Radio $ver (Windows)" --notes-file release-notes.md
+          }
