@@ -134,11 +134,16 @@ jobs:
             "Catalog/catalog-manifest.json"
           )
 
-          $exists = $true
-          try { gh release view $tag | Out-Null } catch { $exists = $false }
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag 2>$null | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
           if ($exists) {
             gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
             gh release edit $tag --title "Dare World Radio $ver (Windows)" --notes-file release-notes.md --draft=false --prerelease=false
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
           } else {
             gh release create $tag @assets --title "Dare World Radio $ver (Windows)" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
           }
