@@ -1479,15 +1479,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var progress = new Progress<SyncProgress>(p =>
             {
-                RunOnUi(() => SyncProgressText = p.StatusMessage);
+                var status = p.DownloadedCount > 0
+                    ? _loc.Format("Status_SyncDownloaded", $"{p.DownloadedCount:N0}")
+                    : p.StatusMessage;
+                RunOnUi(() => SyncProgressText = status);
             });
 
-            var downloaded = await _api.FetchAllStationsAsync(
-                progress,
-                ct,
-                count => _loc.Format("Status_SyncDownloaded", $"{count:N0}"));
-            var (upserted, _) = await _db.SyncRadioBrowserStationsAsync(downloaded, ct);
-            await _centralCatalogSync.CheckAndApplyUpdateAsync(forceApply: true, ct: ct);
+            var syncResult = await _centralCatalogSync.SyncUnifiedCatalogAsync(
+                forceApply: true,
+                progress: progress,
+                ct: ct);
+
+            if (!syncResult.Checked)
+            {
+                throw new HttpRequestException(syncResult.ErrorDetail ?? "Unified catalog sync failed.");
+            }
+
+            var upserted = syncResult.TotalStationsSynced;
 
             _settings.Current.LastDatabaseRefreshUtc = DateTime.UtcNow;
             _settings.Save(_settings.Current);
@@ -1581,16 +1589,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var progress = new Progress<SyncProgress>(p =>
             {
-                RunOnUi(() => SyncProgressText = p.StatusMessage);
+                var status = p.DownloadedCount > 0
+                    ? _loc.Format("Status_SyncDownloaded", $"{p.DownloadedCount:N0}")
+                    : p.StatusMessage;
+                RunOnUi(() => SyncProgressText = status);
             });
 
-            var stations = await _api.FetchStationsByCountryAsync(
-                countryCode,
-                progress,
-                count => _loc.Format("Status_SyncDownloaded", $"{count:N0}"),
-                ct);
+            var syncResult = await _centralCatalogSync.SyncUnifiedCatalogAsync(
+                forceApply: true,
+                progress: progress,
+                ct: ct);
+            if (!syncResult.Checked)
+            {
+                throw new HttpRequestException(syncResult.ErrorDetail ?? "Unified catalog sync failed.");
+            }
 
-            var upserted = await _db.UpsertStationsForCountryAsync(countryCode, stations, ct);
+            var upserted = syncResult.TotalStationsSynced;
             await LoadFilterDropdownsAsync();
             await RefreshStatsAndHomeAsync();
             await QueryStationsCurrentViewAsync();
@@ -1634,16 +1648,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var progress = new Progress<SyncProgress>(p =>
             {
-                RunOnUi(() => SyncProgressText = p.StatusMessage);
+                var status = p.DownloadedCount > 0
+                    ? _loc.Format("Status_SyncDownloaded", $"{p.DownloadedCount:N0}")
+                    : p.StatusMessage;
+                RunOnUi(() => SyncProgressText = status);
             });
 
-            var downloaded = await _api.FetchNewStationsAsync(
-                limit: 2500,
+            var syncResult = await _centralCatalogSync.SyncUnifiedCatalogAsync(
+                forceApply: true,
                 progress: progress,
-                statusFormatter: count => _loc.Format("Status_SyncDownloaded", $"{count:N0}"),
                 ct: ct);
+            if (!syncResult.Checked)
+            {
+                throw new HttpRequestException(syncResult.ErrorDetail ?? "Unified catalog sync failed.");
+            }
 
-            var upserted = await _db.UpsertNewStationsAsync(downloaded, ct);
+            var upserted = syncResult.TotalStationsSynced;
             await LoadFilterDropdownsAsync();
             await RefreshStatsAndHomeAsync();
             if (ActiveSection != NavigationSection.Home)
@@ -6175,8 +6195,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var result = await _centralCatalogSync.CheckAndApplyUpdateAsync(forceApply: false);
-            if (result.AppliedUpdate && (result.UpsertedCount > 0 || result.RemovedCount > 0))
+            var result = await _centralCatalogSync.SyncUnifiedCatalogAsync(forceApply: false);
+            if (result.AppliedUpdate && (result.TotalStationsSynced > 0 || result.RemovedCount > 0))
             {
                 await LoadFilterDropdownsAsync();
                 await RefreshStatsAndHomeAsync();

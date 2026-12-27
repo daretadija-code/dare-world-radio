@@ -20,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 $curatedPath = Join-Path $WindowsRepoRoot "Catalog\curated_stations.json"
 $winManifestPath = Join-Path $WindowsRepoRoot "Catalog\catalog-manifest.json"
 $winGzPath = Join-Path $WindowsRepoRoot "Catalog\catalog.db.gz"
+$winJsonGzPath = Join-Path $WindowsRepoRoot "Catalog\stations_catalog.json.gz"
 $androidManifestPath = Join-Path $AndroidRepoRoot "app\src\main\assets\catalog\catalog-manifest.json"
 $androidBinPath = Join-Path $AndroidRepoRoot "app\src\main\assets\catalog\catalog.db.bin"
 
@@ -37,6 +38,7 @@ if ($winManifestRaw -ne $androidManifestRaw) {
 $manifest = $winManifestRaw | ConvertFrom-Json
 $actualWinGzSha = (Get-FileHash -Path $winGzPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $actualAndroidBinSha = (Get-FileHash -Path $androidBinPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$actualJsonGzSha = (Get-FileHash -Path $winJsonGzPath -Algorithm SHA256).Hash.ToLowerInvariant()
 
 if ($actualWinGzSha -ne $manifest.gzip_sha256) {
     throw "Windows Catalog/catalog.db.gz SHA-256 mismatch!"
@@ -44,6 +46,10 @@ if ($actualWinGzSha -ne $manifest.gzip_sha256) {
 if ($actualAndroidBinSha -ne $manifest.gzip_sha256) {
     throw "Android catalog.db.bin SHA-256 mismatch!"
 }
+if ($actualJsonGzSha -ne $manifest.json_gz_sha256) {
+    throw "Unified Catalog/stations_catalog.json.gz SHA-256 mismatch!"
+}
 
 Write-Host ("Manifest v{0}: {1} stations, {2} countries, {3} cities" -f $manifest.catalog_version, $manifest.station_count, $manifest.country_count, $manifest.city_count)
-Write-Host ("SHA-256 (gzip): {0} — VERIFIED IDENTICAL ON WINDOWS & ANDROID" -f $manifest.gzip_sha256)
+Write-Host ("SHA-256 (json.gz): {0} — UNIFIED JSON CATALOG VERIFIED" -f $manifest.json_gz_sha256)
+Write-Host ("SHA-256 (db.gz):   {0} — VERIFIED IDENTICAL ON WINDOWS & ANDROID" -f $manifest.gzip_sha256)

@@ -4,13 +4,18 @@ Ovaj folder predstavlja **jedinstveni izvor istine (Single Source of Truth)** za
 
 ## Fajlovi
 
-1. **`curated_stations.json`** — Centralni JSON fajl za ručno dodavanje novih stanica, ispravku URL adresa strimova i uklanjanje duplikata/neispravnih UUID-ova.
+1. **`stations_catalog.json.gz`** — Jedinstveni centralni katalog svih radio-stanica u JSON formatu (kompresovan GZip-om, sa dvostrukom SHA-256 verifikacijom — i kompresovanog i sirovog JSON-a) koji koriste obe aplikacije (Windows i Android) za preuzimanje i potpunu sinhronizaciju bez korišćenja Radio Browser API-ja.
+   - Glavni URL (GitHub Release):
+     `https://github.com/daretadija-code/dare-world-radio/releases/latest/download/stations_catalog.json.gz`
+   - Rezervni URL (GitHub raw):
+     `https://raw.githubusercontent.com/daretadija-code/dare-world-radio/main/Catalog/stations_catalog.json.gz`
+2. **`curated_stations.json`** — Centralni JSON fajl za brze inkrementalne dopune, ispravku URL adresa strimova i uklanjanje duplikata/neispravnih UUID-ova između punih izdanja.
    - URL za automatsku proveru obe aplikacije:
      `https://raw.githubusercontent.com/daretadija-code/dare-world-radio/main/Catalog/curated_stations.json`
-2. **`catalog-manifest.json`** — Centralni manifest sa verzijom kataloga, brojem stanica, država i gradova i SHA-256 kontrolnim zbirovima za punu kompresovanu SQLite bazu (`catalog.db.gz`).
-   - URL za proveru punog kataloga:
+3. **`catalog-manifest.json`** — Centralni manifest sa verzijom kataloga, brojem stanica, država i gradova i SHA-256 kontrolnim zbirovima za jedinstveni JSON katalog (`stations_catalog.json.gz`) i punu kompresovanu SQLite bazu (`catalog.db.gz`).
+   - URL za proveru centralnog kataloga:
      `https://raw.githubusercontent.com/daretadija-code/dare-world-radio/main/Catalog/catalog-manifest.json`
-3. **`catalog.db.gz`** — Kompresovana centralna SQLite baza (identična `app/src/main/assets/catalog/catalog.db.bin` u Android projektu) spremna za objavu uz GitHub Release.
+4. **`catalog.db.gz`** — Deterministički generisana kompresovana SQLite baza iz `stations_catalog.json.gz` (identična `app/src/main/assets/catalog/catalog.db.bin` u Android projektu) za trenutno pokretanje bez čekanja.
 
 ## Kako dodati, ispraviti ili ukloniti stanicu samo jednom
 

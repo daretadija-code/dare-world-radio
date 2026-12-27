@@ -4182,6 +4182,237 @@ public sealed class DatabaseService
     }
 
     /// <summary>
+    /// Synchronizes the local SQLite database with the full unified JSON radio catalog
+    /// shared identically between Windows and Android.
+    /// Upserts all stations from the unified catalog, removes stale non-custom, non-favorite
+    /// stations that are no longer in the unified catalog, preserves all user favorites,
+    /// custom stations, and listening history, and records catalog integrity metadata.
+    /// </summary>
+    public async Task<(int UpsertedCount, int RemovedCount)> SyncUnifiedCatalogStationsAsync(
+        IReadOnlyList<RadioStation> unifiedStations,
+        string catalogVersion,
+        string jsonSha256,
+        string jsonGzSha256,
+        string updatedAtUtc,
+        CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var tx = conn.BeginTransaction();
+
+                var syncToken = $"unified-{catalogVersion}-{Guid.NewGuid():N}";
+                var upserted = 0;
+
+                using (var upsert = conn.CreateCommand())
+                {
+                    upsert.Transaction = tx;
+                    upsert.CommandText = """
+                        INSERT INTO stations (
+                            station_uuid, name, name_lower, url, url_resolved, homepage, favicon,
+                            tags, country, country_code, continent, state, city, language,
+                            codec, bitrate, votes, click_count, click_trend, last_check_ok,
+                            last_change_time, is_hls, is_custom, sync_token, search_blob, categories,
+                            source, added_at_utc, name_norm, country_norm, city_norm, tags_norm, language_norm,
+                            frequency, health_status, backup_url_1, backup_url_2,
+                            sample_rate, channels, stream_health_category
+                        ) VALUES (
+                            $uuid, $name, $nameLower, $url, $urlResolved, $homepage, $favicon,
+                            $tags, $country, $countryCode, $continent, $state, $city, $language,
+                            $codec, $bitrate, $votes, $clickCount, $clickTrend, 1,
+                            $lastChangeTime, $isHls, 0, $syncToken, $searchBlob, $categories,
+                            $source, $addedAt, $nameNorm, $countryNorm, $cityNorm, $tagsNorm, $langNorm,
+                            $frequency, $healthStatus, $backup1, $backup2,
+                            $sampleRate, $channels, $healthCategory
+                        )
+                        ON CONFLICT(station_uuid) DO UPDATE SET
+                            name = excluded.name,
+                            name_lower = excluded.name_lower,
+                            url = excluded.url,
+                            url_resolved = excluded.url_resolved,
+                            homepage = excluded.homepage,
+                            favicon = CASE WHEN excluded.favicon <> '' THEN excluded.favicon ELSE stations.favicon END,
+                            tags = excluded.tags,
+                            country = excluded.country,
+                            country_code = excluded.country_code,
+                            continent = excluded.continent,
+                            state = excluded.state,
+                            city = excluded.city,
+                            language = excluded.language,
+                            codec = excluded.codec,
+                            bitrate = excluded.bitrate,
+                            votes = excluded.votes,
+                            click_count = excluded.click_count,
+                            last_check_ok = 1,
+                            last_change_time = excluded.last_change_time,
+                            is_hls = excluded.is_hls,
+                            sync_token = excluded.sync_token,
+                            search_blob = excluded.search_blob,
+                            categories = excluded.categories,
+                            source = excluded.source,
+                            name_norm = excluded.name_norm,
+                            country_norm = excluded.country_norm,
+                            city_norm = excluded.city_norm,
+                            tags_norm = excluded.tags_norm,
+                            language_norm = excluded.language_norm,
+                            frequency = CASE WHEN excluded.frequency <> '' THEN excluded.frequency ELSE stations.frequency END,
+                            health_status = excluded.health_status,
+                            backup_url_1 = excluded.backup_url_1,
+                            backup_url_2 = excluded.backup_url_2,
+                            sample_rate = excluded.sample_rate,
+                            channels = excluded.channels,
+                            stream_health_category = excluded.stream_health_category
+                        WHERE stations.is_custom = 0;
+                        """;
+
+                    var pUuid = upsert.Parameters.Add("$uuid", SqliteType.Text);
+                    var pName = upsert.Parameters.Add("$name", SqliteType.Text);
+                    var pNameLower = upsert.Parameters.Add("$nameLower", SqliteType.Text);
+                    var pUrl = upsert.Parameters.Add("$url", SqliteType.Text);
+                    var pUrlResolved = upsert.Parameters.Add("$urlResolved", SqliteType.Text);
+                    var pHomepage = upsert.Parameters.Add("$homepage", SqliteType.Text);
+                    var pFavicon = upsert.Parameters.Add("$favicon", SqliteType.Text);
+                    var pTags = upsert.Parameters.Add("$tags", SqliteType.Text);
+                    var pCountry = upsert.Parameters.Add("$country", SqliteType.Text);
+                    var pCountryCode = upsert.Parameters.Add("$countryCode", SqliteType.Text);
+                    var pContinent = upsert.Parameters.Add("$continent", SqliteType.Text);
+                    var pState = upsert.Parameters.Add("$state", SqliteType.Text);
+                    var pCity = upsert.Parameters.Add("$city", SqliteType.Text);
+                    var pLanguage = upsert.Parameters.Add("$language", SqliteType.Text);
+                    var pCodec = upsert.Parameters.Add("$codec", SqliteType.Text);
+                    var pBitrate = upsert.Parameters.Add("$bitrate", SqliteType.Integer);
+                    var pVotes = upsert.Parameters.Add("$votes", SqliteType.Integer);
+                    var pClickCount = upsert.Parameters.Add("$clickCount", SqliteType.Integer);
+                    var pClickTrend = upsert.Parameters.Add("$clickTrend", SqliteType.Integer);
+                    var pLastChangeTime = upsert.Parameters.Add("$lastChangeTime", SqliteType.Text);
+                    var pIsHls = upsert.Parameters.Add("$isHls", SqliteType.Integer);
+                    var pSyncToken = upsert.Parameters.Add("$syncToken", SqliteType.Text);
+                    var pSearchBlob = upsert.Parameters.Add("$searchBlob", SqliteType.Text);
+                    var pCategories = upsert.Parameters.Add("$categories", SqliteType.Text);
+                    var pSource = upsert.Parameters.Add("$source", SqliteType.Text);
+                    var pAddedAt = upsert.Parameters.Add("$addedAt", SqliteType.Text);
+                    var pNameNorm = upsert.Parameters.Add("$nameNorm", SqliteType.Text);
+                    var pCountryNorm = upsert.Parameters.Add("$countryNorm", SqliteType.Text);
+                    var pCityNorm = upsert.Parameters.Add("$cityNorm", SqliteType.Text);
+                    var pTagsNorm = upsert.Parameters.Add("$tagsNorm", SqliteType.Text);
+                    var pLangNorm = upsert.Parameters.Add("$langNorm", SqliteType.Text);
+                    var pFrequency = upsert.Parameters.Add("$frequency", SqliteType.Text);
+                    var pHealthStatus = upsert.Parameters.Add("$healthStatus", SqliteType.Text);
+                    var pBackup1 = upsert.Parameters.Add("$backup1", SqliteType.Text);
+                    var pBackup2 = upsert.Parameters.Add("$backup2", SqliteType.Text);
+                    var pSampleRate = upsert.Parameters.Add("$sampleRate", SqliteType.Integer);
+                    var pChannels = upsert.Parameters.Add("$channels", SqliteType.Integer);
+                    var pHealthCategory = upsert.Parameters.Add("$healthCategory", SqliteType.Text);
+
+                    var nowUtc = string.IsNullOrWhiteSpace(updatedAtUtc) ? DateTime.UtcNow.ToString("O") : updatedAtUtc;
+                    foreach (var s in unifiedStations)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var cc = CountryLocalizationService.NormalizeCountryCode(s.CountryCode, s.Country);
+                        pUuid.Value = s.StationUuid;
+                        pName.Value = s.Name;
+                        pNameLower.Value = s.Name.ToLowerInvariant();
+                        pUrl.Value = s.Url;
+                        pUrlResolved.Value = s.UrlResolved;
+                        pHomepage.Value = s.Homepage ?? string.Empty;
+                        pFavicon.Value = s.Favicon ?? string.Empty;
+                        pTags.Value = s.Tags ?? string.Empty;
+                        pCountry.Value = s.Country ?? string.Empty;
+                        pCountryCode.Value = cc;
+                        pContinent.Value = string.IsNullOrWhiteSpace(s.Continent) ? "Other" : s.Continent;
+                        pState.Value = s.State ?? string.Empty;
+                        pCity.Value = s.City ?? string.Empty;
+                        pLanguage.Value = s.Language ?? string.Empty;
+                        pCodec.Value = s.Codec ?? string.Empty;
+                        pBitrate.Value = s.Bitrate;
+                        pVotes.Value = s.Votes;
+                        pClickCount.Value = s.ClickCount;
+                        pClickTrend.Value = s.ClickTrend;
+                        pLastChangeTime.Value = string.IsNullOrWhiteSpace(s.LastChangeTime) ? nowUtc : s.LastChangeTime;
+                        pIsHls.Value = s.IsHls ? 1 : 0;
+                        pSyncToken.Value = syncToken;
+                        pSearchBlob.Value = CountryLocalizationService.BuildSearchBlob(
+                            s.Name, cc, s.Country ?? string.Empty, s.City ?? string.Empty, s.State ?? string.Empty,
+                            s.Continent ?? string.Empty, s.Tags ?? string.Empty, s.Language ?? string.Empty, s.Codec ?? string.Empty);
+                        pCategories.Value = string.IsNullOrWhiteSpace(s.Categories)
+                            ? StationCategoryClassifier.Classify(s.Name, s.Tags ?? string.Empty, s.City ?? string.Empty, cc)
+                            : s.Categories;
+                        pSource.Value = string.IsNullOrWhiteSpace(s.Source) ? "dare-unified" : s.Source;
+                        pAddedAt.Value = string.IsNullOrWhiteSpace(s.AddedAtUtc) ? nowUtc : s.AddedAtUtc;
+                        pNameNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Name);
+                        pCountryNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.Country} {cc}");
+                        pCityNorm.Value = CountryLocalizationService.NormalizeSearchFieldText($"{s.City} {s.State}");
+                        pTagsNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Tags ?? string.Empty);
+                        pLangNorm.Value = CountryLocalizationService.NormalizeSearchFieldText(s.Language ?? string.Empty);
+                        pFrequency.Value = s.Frequency ?? string.Empty;
+                        pHealthStatus.Value = string.IsNullOrWhiteSpace(s.HealthStatus) ? "working" : s.HealthStatus;
+                        pBackup1.Value = s.BackupUrl1 ?? string.Empty;
+                        pBackup2.Value = s.BackupUrl2 ?? string.Empty;
+                        pSampleRate.Value = s.SampleRate;
+                        pChannels.Value = s.Channels;
+                        pHealthCategory.Value = s.StreamHealthCategory ?? string.Empty;
+                        upsert.ExecuteNonQuery();
+                        upserted++;
+                    }
+                }
+
+                // Prune stale non-custom, non-favorite stations so Windows matches Android's unified catalog identically
+                var removed = 0;
+                if (upserted > 0)
+                {
+                    using var prune = conn.CreateCommand();
+                    prune.Transaction = tx;
+                    prune.CommandText = """
+                        DELETE FROM stations
+                        WHERE is_custom = 0
+                          AND sync_token <> $tok
+                          AND station_uuid NOT IN (SELECT station_uuid FROM favorites);
+                        """;
+                    prune.Parameters.AddWithValue("$tok", syncToken);
+                    removed = prune.ExecuteNonQuery();
+                }
+
+                using (var meta = conn.CreateCommand())
+                {
+                    meta.Transaction = tx;
+                    meta.CommandText = """
+                        INSERT INTO app_metadata (key, value) VALUES ('catalog_version', $ver)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('central_catalog_version', $ver)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('bundled_db_version', $ver)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('catalog_updated_at_utc', $utc)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('last_sync_utc', $utc)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('unified_catalog_json_sha256', $jsha)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        INSERT INTO app_metadata (key, value) VALUES ('unified_catalog_json_gz_sha256', $gzsha)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                        """;
+                    meta.Parameters.AddWithValue("$ver", catalogVersion ?? string.Empty);
+                    meta.Parameters.AddWithValue("$utc", updatedAtUtc ?? string.Empty);
+                    meta.Parameters.AddWithValue("$jsha", jsonSha256 ?? string.Empty);
+                    meta.Parameters.AddWithValue("$gzsha", jsonGzSha256 ?? string.Empty);
+                    meta.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                InvalidateReadCaches();
+                return (upserted, removed);
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>
     /// Returns stations for stream health auditing (optionally filtered to EX-YU countries).
     /// </summary>
     public async Task<List<RadioStation>> GetStationsForAuditAsync(bool exYuOnly = false, int maxCount = 0, CancellationToken ct = default)
