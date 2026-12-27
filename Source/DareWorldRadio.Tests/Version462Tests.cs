@@ -53,7 +53,7 @@ public sealed class Version462Tests
         var manifest = CentralCatalogSyncService.ParseCatalogManifestJson(File.ReadAllText(manifestPath));
         Assert.NotNull(manifest);
         Assert.Equal("4.6.2", manifest!.CatalogVersion);
-        Assert.Equal(84843, manifest.StationCount);
+        Assert.Equal(85001, manifest.StationCount);
         Assert.False(string.IsNullOrWhiteSpace(manifest.JsonUrl));
         Assert.False(string.IsNullOrWhiteSpace(manifest.JsonFallbackUrl));
         Assert.False(string.IsNullOrWhiteSpace(manifest.JsonSha256));
