@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Διαδικτυακοί ραδιοφωνικοί σταθμοί από τη Σερβία και όλο τον κόσμο",
-  "App_Version": "4.6.2",
+  "App_Version": "4.6.3",
   "App_ReleaseDate": "Ημερομηνία κυκλοφορίας: 2026-12-23",
   "App_Author": "Δημιουργός: Darko Tadić",
   "App_Copyright": "Πνευματικά δικαιώματα: © 2026 Darko Tadić. Με επιφύλαξη παντός δικαιώματος.",
@@ -1254,5 +1254,12 @@
   "Set460_Diag_BtnCopy": "Copy Diagnostic Report",
   "Set460_Diag_BtnOpenLogs": "Open Logs Folder",
   "Set460_DiagRefreshed": "Diagnostic log refreshed.",
-  "Set460_DiagCopied": "Diagnostic report copied to clipboard."
+  "Set460_DiagCopied": "Diagnostic report copied to clipboard.",
+  "Sub_Field_EmailClient": "Εφαρμογή email:",
+  "Sub_Help_EmailClient": "Επιλέξτε την εφαρμογή email για την αποστολή πρότασης νέου ραδιοφωνικού σταθμού (προεπιλεγμένη εφαρμογή αλληλογραφίας Windows, Microsoft Outlook ή Mozilla Thunderbird).",
+  "Sub_EmailClient_DefaultWindows": "Προεπιλεγμένη εφαρμογή αλληλογραφίας Windows",
+  "Sub_EmailClient_Outlook": "Microsoft Outlook",
+  "Sub_EmailClient_Thunderbird": "Mozilla Thunderbird",
+  "Sub_Confirm_EmailClientNotFoundFallback": "Το {0} δεν βρέθηκε σε αυτόν τον υπολογιστή. Θέλετε να ανοίξετε την πρόταση στην προεπιλεγμένη εφαρμογή αλληλογραφίας των Windows;",
+  "Sub_Msg_SentEmailSuccessClient": "Η πρότασή σας είναι έτοιμη για αποστολή στον διαχειριστή (dare.tadija@gmail.com) μέσω {0}. Επιβεβαιώστε την αποστολή — δεν απαιτείται λογαριασμός GitHub."
 }

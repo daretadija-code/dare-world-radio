@@ -429,13 +429,11 @@ public sealed class GitHubSubmissionService : IDisposable
         });
     }
 
-    /// <summary>
-    /// Builds a simple zero-GitHub email proposal link to dare.tadija@gmail.com for users without a relay endpoint.
-    /// </summary>
-    public static string BuildZeroGitHubMailtoUrl(StationSubmissionDraft draft)
-    {
-        var subject = $"[Dare World Radio] Predlog nove radio-stanice: {(draft.Name ?? string.Empty).Trim()}";
-        var body = string.Join("\r\n", new[]
+    public static string BuildProposalEmailSubject(StationSubmissionDraft draft) =>
+        $"[Dare World Radio] Predlog nove radio-stanice: {(draft.Name ?? string.Empty).Trim()}";
+
+    public static string BuildProposalEmailBody(StationSubmissionDraft draft) =>
+        string.Join("\r\n", new[]
         {
             "Predlog nove radio-stanice za zajednički katalog Dare World Radio:",
             "",
@@ -447,6 +445,14 @@ public sealed class GitHubSubmissionService : IDisposable
             $"Kvalitet strima: {(string.IsNullOrWhiteSpace(draft.StreamQuality) ? "Nepoznato" : draft.StreamQuality.Trim())}",
             $"Platforma: {(string.IsNullOrWhiteSpace(draft.Platform) ? "Windows" : draft.Platform.Trim())}"
         });
+
+    /// <summary>
+    /// Builds a simple zero-GitHub email proposal link to dare.tadija@gmail.com for users without a relay endpoint.
+    /// </summary>
+    public static string BuildZeroGitHubMailtoUrl(StationSubmissionDraft draft)
+    {
+        var subject = BuildProposalEmailSubject(draft);
+        var body = BuildProposalEmailBody(draft);
         return $"mailto:{StationProblemReportService.AdminContactEmail}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}";
     }
 

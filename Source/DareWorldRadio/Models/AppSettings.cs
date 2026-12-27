@@ -167,6 +167,9 @@ public sealed class AppSettings
     // Default true preserves the 4.2.x behavior where removing a favorite always asked for confirmation.
     public bool ConfirmBeforeRemoveFavorite { get; set; } = true;
 
+    // 4.6.3 Station Proposal Email Client Selection
+    public ProposalEmailClient PreferredProposalEmailClient { get; set; } = ProposalEmailClient.DefaultWindows;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -301,7 +304,8 @@ public sealed class AppSettings
             LastSettingsTabIndex = LastSettingsTabIndex,
             StreamConnectTimeoutSeconds = StreamConnectTimeoutSeconds,
             FadeOutBeforeSleepTimer = FadeOutBeforeSleepTimer,
-            ConfirmBeforeRemoveFavorite = ConfirmBeforeRemoveFavorite
+            ConfirmBeforeRemoveFavorite = ConfirmBeforeRemoveFavorite,
+            PreferredProposalEmailClient = PreferredProposalEmailClient
         };
     }
 
@@ -327,6 +331,8 @@ public sealed class AppSettings
         if (RecordingDirectory is null) RecordingDirectory = string.Empty;
         if (RecordingBufferSeconds < 0 || RecordingBufferSeconds > 180) RecordingBufferSeconds = 30;
         if (string.IsNullOrWhiteSpace(ThemeId)) ThemeId = "midnight-broadcast";
+        if (!Enum.IsDefined(typeof(ProposalEmailClient), PreferredProposalEmailClient))
+            PreferredProposalEmailClient = ProposalEmailClient.DefaultWindows;
         // 4.0.5: Restore LegacySidebar (left navigation ListBox with Up/Down arrow navigation for NVDA/JAWS)
         // as default on fresh install and upgrade from 4.0.4; subsequent user switches to
         // "Alternativni meni – klasična gornja traka" (ClassicMenu) stay persisted across restarts.

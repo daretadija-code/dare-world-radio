@@ -61,6 +61,13 @@ public enum MinimizeBehavior
     MinimizeToTray
 }
 
+public enum ProposalEmailClient
+{
+    DefaultWindows = 0,
+    MicrosoftOutlook = 1,
+    MozillaThunderbird = 2
+}
+
 public enum VolumeBoostLevel
 {
     Off = 0,

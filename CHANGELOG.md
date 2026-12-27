@@ -1,3 +1,11 @@
+## [4.6.3] — 2026-12-27 (Novogodišnje izdanje / New Year's 2026 Edition)
+
+### Izbor e-mail klijenta pri predlaganju nove radio-stanice + Radio Trista (Windows + Android)
+- **Izbor e-mail klijenta na Windowsu (`SubmitStationWindow`):** Rešen problem otvaranja e-pošte prilikom predlaganja nove radio-stanice. Korisnik sada direktno u dijalogu *Predloži novu radio-stanicu* može izabrati između **podrazumevane Windows aplikacije za e-poštu**, **Microsoft Outlooka** (podržava i klasični `OUTLOOK.EXE` i novi Outlook za Windows `olk.exe`) i **Mozilla Thunderbirda** (`thunderbird.exe` sa punom UTF-8 podrškom za srpska slova i ćirilicu). Izbor se automatski pamti u podešavanjima, potpuno je pristupačan za NVDA, JAWS i Narrator, a ukoliko izabrani klijent nije instaliran nudi bezbedan prelazak na podrazumevanu Windows aplikaciju bez gubitka unetih podataka.
+- **Pouzdan izbor e-mail klijenta na Androidu (`SubmitStationDialog`):** Dodat pristupačan (TalkBack) izbor e-mail klijenta pri predlaganju nove radio-stanice (*Podrazumevana / sistemski izbor aplikacije za e-poštu*, *Microsoft Outlook*, *Mozilla Thunderbird*), dodate `<queries>` deklaracije u `AndroidManifest.xml` za Android 11+, korišćenje `ACTION_SENDTO` (`mailto:`) sa sistemskim biračem (`Intent.createChooser`) i automatsko kopiranje predloga u privremenu memoriju ako nijedna aplikacija za e-poštu nije instalirana.
+- **Nova radio-stanica u zajedničkom katalogu (85.002 stanice):** Dodata uživo proverena stanica **Radio Trista** (Nemačka, Hamburg, jezik: nemački, 320 kbps MP3, `https://radiotrista.sp.radio.fm/stream` sa rezervnim linkovima, na predlog korisnika Zlatka Salihovića) — identično sinhronizovana na Windowsu i Androidu.
+- **Novogodišnje izdanje 2026:** Poslednje stabilno ažuriranje Dare World Radio za 2026. godinu za Windows i Android — sa svim postojećim funkcionalnostima, 27 jezika, 30 kartica podešavanja i jedinstvenim zajedničkim katalogom od 85.002 proverene radio-stanice u potpunosti očuvanim.
+
 ## [4.6.2] — 2026-12-27
 
 ### Jedinstveni zajednički JSON katalog (Windows + Android)

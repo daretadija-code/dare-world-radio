@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "محطات راديو عبر الإنترنت من صربيا ومن جميع أنحاء العالم",
-  "App_Version": "4.6.2",
+  "App_Version": "4.6.3",
   "App_ReleaseDate": "تاريخ الإصدار: 2026-12-23",
   "App_Author": "المؤلف: Darko Tadić",
   "App_Copyright": "حقوق النشر: © 2026 Darko Tadić. جميع الحقوق محفوظة.",
@@ -1254,5 +1254,12 @@
   "Set460_Diag_BtnCopy": "Copy Diagnostic Report",
   "Set460_Diag_BtnOpenLogs": "Open Logs Folder",
   "Set460_DiagRefreshed": "Diagnostic log refreshed.",
-  "Set460_DiagCopied": "Diagnostic report copied to clipboard."
+  "Set460_DiagCopied": "Diagnostic report copied to clipboard.",
+  "Sub_Field_EmailClient": "تطبيق البريد الإلكتروني:",
+  "Sub_Help_EmailClient": "اختر عميل البريد الإلكتروني لإرسال اقتراح محطة الراديو الجديدة (تطبيق البريد الافتراضي في Windows أو Microsoft Outlook أو Mozilla Thunderbird).",
+  "Sub_EmailClient_DefaultWindows": "تطبيق البريد الافتراضي في Windows",
+  "Sub_EmailClient_Outlook": "Microsoft Outlook",
+  "Sub_EmailClient_Thunderbird": "Mozilla Thunderbird",
+  "Sub_Confirm_EmailClientNotFoundFallback": "لم يتم العثور على {0} على هذا الكمبيوتر. هل تريد فتح الاقتراح في تطبيق البريد الافتراضي في Windows بدلاً من ذلك؟",
+  "Sub_Msg_SentEmailSuccessClient": "اقتراحك جاهز للإرسال إلى المسؤول (dare.tadija@gmail.com) عبر {0}. أكّد الإرسال في تطبيق البريد — لا حاجة لحساب GitHub."
 }

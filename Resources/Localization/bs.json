@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "Internet radio-stanice iz Srbije i cijelog svijeta",
-  "App_Version": "4.6.2",
+  "App_Version": "4.6.3",
   "App_ReleaseDate": "Datum izdanja: 2026-12-23",
   "App_Author": "Autor: Darko Tadić",
   "App_Copyright": "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -1254,5 +1254,12 @@
   "Set460_Diag_BtnCopy": "Kopiraj dijagnostički izveštaj",
   "Set460_Diag_BtnOpenLogs": "Otvori fasciklu logova",
   "Set460_DiagRefreshed": "Dijagnostički zapis je osvežen.",
-  "Set460_DiagCopied": "Dijagnostički izveštaj je kopiran u privremenu memoriju."
+  "Set460_DiagCopied": "Dijagnostički izveštaj je kopiran u privremenu memoriju.",
+  "Sub_Field_EmailClient": "Aplikacija za e-poštu:",
+  "Sub_Help_EmailClient": "Izaberite e-mail klijent kojim želite poslati prijedlog nove radio-stanice (podrazumijevana Windows aplikacija za e-poštu, Microsoft Outlook ili Mozilla Thunderbird).",
+  "Sub_EmailClient_DefaultWindows": "Podrazumijevana Windows aplikacija za e-poštu",
+  "Sub_EmailClient_Outlook": "Microsoft Outlook",
+  "Sub_EmailClient_Thunderbird": "Mozilla Thunderbird",
+  "Sub_Confirm_EmailClientNotFoundFallback": "{0} nije pronađen na ovom računaru. Želite li otvoriti prijedlog u podrazumijevanoj Windows aplikaciji za e-poštu?",
+  "Sub_Msg_SentEmailSuccessClient": "Prijedlog je spreman za slanje administratoru (dare.tadija@gmail.com) u aplikaciji {0}. Potvrdite slanje u otvorenom e-mail klijentu — GitHub nalog nije potreban."
 }

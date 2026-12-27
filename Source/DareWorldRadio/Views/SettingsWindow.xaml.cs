@@ -84,7 +84,8 @@ public partial class SettingsWindow : Window
                 mainViewModel.DatabaseService,
                 mainViewModel.PlayerService,
                 mainViewModel.SettingsService.Current.ReportRelayUrl,
-                mainViewModel.GetOrCreateAdminService().VerifiedAdminToken)
+                mainViewModel.GetOrCreateAdminService().VerifiedAdminToken,
+                settings: mainViewModel.SettingsService)
             {
                 Owner = this
             };

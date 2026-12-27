@@ -89,7 +89,8 @@ public partial class MainWindow : Window
                 _vm.DatabaseService,
                 _vm.PlayerService,
                 _vm.SettingsService.Current.ReportRelayUrl,
-                _vm.GetOrCreateAdminService().VerifiedAdminToken)
+                _vm.GetOrCreateAdminService().VerifiedAdminToken,
+                settings: _vm.SettingsService)
             {
                 Owner = this
             };

@@ -5,6 +5,7 @@
 
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Input;
 using DareWorldRadio.Models;
 using DareWorldRadio.Services;
@@ -21,12 +22,51 @@ public partial class SubmitStationWindow : Window
     private readonly string? _relayUrl;
     private readonly string? _adminToken;
     private readonly GitHubSubmissionService _submissionService;
+    private readonly SettingsService? _settings;
+    private readonly EmailClientLauncherService _emailLauncher;
+    private bool _isInitializingEmailClient;
     private bool _isPreviewPlaying;
     private SubmissionDuplicateCheckResult? _lastDuplicateResult;
     private StreamProbeAnalysis? _lastProbeResult;
 
     public LocalizationService Loc => _loc;
     public bool SubmittedSuccessfully { get; private set; }
+
+    public ProposalEmailClient SelectedEmailClient
+    {
+        get
+        {
+            if (EmailClientComboBox.SelectedItem is ComboBoxItem item &&
+                item.Tag is string tag &&
+                Enum.TryParse<ProposalEmailClient>(tag, out var parsed))
+            {
+                return parsed;
+            }
+            return ProposalEmailClient.DefaultWindows;
+        }
+        set
+        {
+            _isInitializingEmailClient = true;
+            try
+            {
+                var targetTag = value.ToString();
+                for (var i = 0; i < EmailClientComboBox.Items.Count; i++)
+                {
+                    if (EmailClientComboBox.Items[i] is ComboBoxItem item &&
+                        string.Equals(item.Tag as string, targetTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        EmailClientComboBox.SelectedIndex = i;
+                        return;
+                    }
+                }
+                EmailClientComboBox.SelectedIndex = 0;
+            }
+            finally
+            {
+                _isInitializingEmailClient = false;
+            }
+        }
+    }
 
     public SubmitStationWindow(
         LocalizationService loc,
@@ -36,7 +76,9 @@ public partial class SubmitStationWindow : Window
         RadioPlayerService? player = null,
         string? relayUrl = null,
         string? adminToken = null,
-        GitHubSubmissionService? submissionService = null)
+        GitHubSubmissionService? submissionService = null,
+        SettingsService? settings = null,
+        EmailClientLauncherService? emailLauncher = null)
     {
         InitializeComponent();
         _loc = loc;
@@ -47,8 +89,12 @@ public partial class SubmitStationWindow : Window
         _relayUrl = relayUrl;
         _adminToken = adminToken;
         _submissionService = submissionService ?? new GitHubSubmissionService(log);
+        _settings = settings;
+        _emailLauncher = emailLauncher ?? new EmailClientLauncherService(log);
         DataContext = this;
         FlowDirection = loc.IsRightToLeft ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+
+        SelectedEmailClient = _settings?.Current.PreferredProposalEmailClient ?? ProposalEmailClient.DefaultWindows;
 
         if (_player is null)
         {
@@ -95,7 +141,27 @@ public partial class SubmitStationWindow : Window
         CheckStreamButton.IsEnabled = !busy;
         SendProposalButton.IsEnabled = !busy;
         PreviewAudioButton.IsEnabled = !busy;
+        EmailClientComboBox.IsEnabled = !busy;
     }
+
+    private void EmailClientComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializingEmailClient || _settings is null) return;
+        var chosen = SelectedEmailClient;
+        if (_settings.Current.PreferredProposalEmailClient != chosen)
+        {
+            var next = _settings.Current.Clone();
+            next.PreferredProposalEmailClient = chosen;
+            _settings.Save(next);
+        }
+    }
+
+    private string GetEmailClientDisplayName(ProposalEmailClient client) => client switch
+    {
+        ProposalEmailClient.MicrosoftOutlook => _loc["Sub_EmailClient_Outlook"],
+        ProposalEmailClient.MozillaThunderbird => _loc["Sub_EmailClient_Thunderbird"],
+        _ => _loc["Sub_EmailClient_DefaultWindows"]
+    };
 
     private async Task RunAutomaticChecksAsync(StationSubmissionDraft draft)
     {
@@ -283,12 +349,35 @@ public partial class SubmitStationWindow : Window
                 return;
             }
 
+            var usedEmailClient = SelectedEmailClient;
+            var copiedFallback = false;
             if (res.OpenedEmailClient && !string.IsNullOrWhiteSpace(res.MailtoOrTrackingUrl))
             {
-                var opened = LicenseContentProvider.TryOpenExternalUri(res.MailtoOrTrackingUrl, _log);
-                if (!opened)
+                var payload = EmailClientLauncherService.BuildProposalPayload(draft);
+                var launch = _emailLauncher.Launch(usedEmailClient, payload);
+
+                if (!launch.Success && launch.ClientNotFound && usedEmailClient != ProposalEmailClient.DefaultWindows)
                 {
-                    try { System.Windows.Clipboard.SetText(GitHubSubmissionService.BuildIssueMarkdownBody(draft)); } catch { }
+                    var clientName = GetEmailClientDisplayName(usedEmailClient);
+                    var notFoundMsg = _loc.Format("Sub_Confirm_EmailClientNotFoundFallback", clientName);
+                    ShowStatus(notFoundMsg, isError: true);
+                    var fallbackAnswer = System.Windows.MessageBox.Show(
+                        this, notFoundMsg, _loc["Sub_WindowTitle"],
+                        MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                    if (fallbackAnswer != MessageBoxResult.Yes)
+                    {
+                        EmailClientComboBox.Focus();
+                        return;
+                    }
+
+                    usedEmailClient = ProposalEmailClient.DefaultWindows;
+                    launch = _emailLauncher.Launch(usedEmailClient, payload);
+                }
+
+                if (!launch.Success)
+                {
+                    try { System.Windows.Clipboard.SetText(GitHubSubmissionService.BuildProposalEmailBody(draft)); } catch { }
+                    copiedFallback = true;
                     ShowStatus(_loc["Sub_Msg_EmailCopiedFallback"], isError: false);
                 }
             }
@@ -297,7 +386,9 @@ public partial class SubmitStationWindow : Window
             StopPreviewSafe();
             var successMsg = res.SentDirectly
                 ? _loc.Format("Sub_Msg_SentDirectSuccess", res.TrackingId)
-                : _loc["Sub_Msg_SentEmailSuccess"];
+                : (copiedFallback
+                    ? _loc["Sub_Msg_EmailCopiedFallback"]
+                    : _loc.Format("Sub_Msg_SentEmailSuccessClient", GetEmailClientDisplayName(usedEmailClient)));
             ShowStatus(successMsg, isError: false);
             System.Windows.MessageBox.Show(this, successMsg, _loc["Sub_WindowTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;

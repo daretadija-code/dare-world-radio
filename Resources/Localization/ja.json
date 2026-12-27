@@ -1,7 +1,7 @@
 {
   "App_Title": "Dare World Radio",
   "App_Subtitle": "セルビアおよび世界中のインターネットラジオ局",
-  "App_Version": "4.6.2",
+  "App_Version": "4.6.3",
   "App_ReleaseDate": "リリース日: 2026-12-23",
   "App_Author": "作者: Darko Tadić",
   "App_Copyright": "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -1254,5 +1254,12 @@
   "Set460_Diag_BtnCopy": "Copy Diagnostic Report",
   "Set460_Diag_BtnOpenLogs": "Open Logs Folder",
   "Set460_DiagRefreshed": "Diagnostic log refreshed.",
-  "Set460_DiagCopied": "Diagnostic report copied to clipboard."
+  "Set460_DiagCopied": "Diagnostic report copied to clipboard.",
+  "Sub_Field_EmailClient": "メールクライアント:",
+  "Sub_Help_EmailClient": "新しいラジオ局の提案を送信するメールクライアントを選択してください（Windowsの既定のメールアプリ、Microsoft Outlook、またはMozilla Thunderbird）。",
+  "Sub_EmailClient_DefaultWindows": "Windowsの既定のメールアプリ",
+  "Sub_EmailClient_Outlook": "Microsoft Outlook",
+  "Sub_EmailClient_Thunderbird": "Mozilla Thunderbird",
+  "Sub_Confirm_EmailClientNotFoundFallback": "このコンピューターに {0} が見つかりませんでした。代わりにWindowsの既定のメールアプリで提案を開きますか？",
+  "Sub_Msg_SentEmailSuccessClient": "{0} で管理者（dare.tadija@gmail.com）へ送信する準備ができました。メールクライアントで送信を確定してください（GitHubアカウント不要）。"
 }
