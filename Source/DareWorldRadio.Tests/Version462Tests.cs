@@ -147,7 +147,7 @@ public sealed class Version462Tests
                 IsCustom = false
             };
             await db.ApplyCuratedCatalogPatchAsync([staleNonFav, favLegacy], [], "4.6.1", "4.6.1|old");
-            await db.ToggleFavoriteAsync(favLegacy);
+            await db.AddFavoriteAsync(favLegacy);
 
             // Build gzipped unified JSON catalog payload
             var unifiedJson = """
