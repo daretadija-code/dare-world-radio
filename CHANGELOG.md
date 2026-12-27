@@ -1,10 +1,10 @@
 ## [4.6.2] — 2026-12-27
 
 ### Jedinstveni zajednički JSON katalog (Windows + Android)
-- **Jedinstveni centralni JSON katalog (Catalog/stations_catalog.json.gz):** Windows i Android verzija sada koriste potpuno isti, SHA-256 verifikovani centralni katalog u JSON formatu sa **85.001 radio-stanice**, **244 države** i **3.968 gradova** (i deterministički izgrađene identične SQLite baze za brzo pokretanje).
+- **Jedinstveni centralni JSON katalog (Catalog/stations_catalog.json.gz):** Windows i Android verzija sada koriste potpuno isti, SHA-256 verifikovani centralni katalog u JSON formatu sa **85.001 radio-stanicom**, **244 države** i **3.968 gradova** (i deterministički izgrađene identične SQLite baze za brzo pokretanje).
 - **Rešena sinhronizacija bez Radio Browser API-ja:** Ručno osvežavanje i automatsko ažuriranje kataloga na Windowsu i Androidu sada sinhronizuju isti centralni JSON katalog i kuratorske izmene (sa strimovanim parsiranjem i malom potrošnjom RAM-a na Androidu 11+), čuvajući sve omiljene stanice, prilagođene stanice i istoriju slušanja.
-- **Ujedinjavanje i proširenje kataloga:** Primenjene sve kuratorske dopune, uklonjeno 48 zastarelih duplikata, ažuriran **Sputnjik radio** (Srbija, Beograd, 
-ews, talk, 128 kbps MP3 sa rezervnim strimom) i dodato **373 novih uživo proverenih stanica** prikupljenih bez Radio Browser API-ja (adiosrbije.com, adiostanice.org, adiostanica.com, lemon-radio.com, uzivoradio.net, adiofm.rs).
+- **Ujedinjavanje i proširenje kataloga:** Primenjene sve kuratorske dopune, usklađene 23 kuratorske stanice, uklonjeno 67 zastarelih/dupliranih unosa, ažuriran **Sputnjik radio** (Srbija, Beograd, 
+ews, talk, 128 kbps MP3 sa rezervnim strimom) i dodate tačno **373 nove uživo proverene radio-stanice** prikupljenih bez Radio Browser API-ja (adiosrbije.com, adiostanice.org, adiostanica.com, lemon-radio.com, uzivoradio.net, adiofm.rs).
 ## [4.6.0] - 2026-12-25
 ### Final Major Feature Release for 2026 & January 2027 (Windows & Android)
 - **30 Functional, Accessible Settings Tabs on Both Platforms**: Expanded Settings from 23 to 30 complete tabs across Windows and Android, adding **24. Network & Connection Quality**, **25. Audio Output & Volume Control**, **26. Background Operation & Power**, **27. Storage, Cache & Space**, **28. Cross-Device Data Transfer**, **29. Privacy & Permissions**, and **30. Diagnostics & Reporting** — all localized across 27 languages and accessible via NVDA, JAWS, Narrator, and TalkBack.
