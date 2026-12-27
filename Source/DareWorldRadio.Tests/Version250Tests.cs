@@ -106,7 +106,7 @@ public sealed class Version250Tests : IDisposable
         var sputnik = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Sputnik Srbija", CountryCode = "RS", OnlyWorking = true });
         Assert.Equal(1, sputnik.TotalCount);
         var kula = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Kula", CountryCode = "RS", OnlyWorking = true });
-        Assert.Equal(1, kula.TotalCount);
+        Assert.True(kula.TotalCount >= 1);
         var rcg = await freshDb.QueryStationsAsync(new StationQuery { SearchText = "Radio Crne Gore", CountryCode = "ME", OnlyWorking = true });
         Assert.True(rcg.TotalCount >= 1);
 

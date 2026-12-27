@@ -1,7 +1,7 @@
 ## [4.6.2] — 2026-12-27
 
 ### Jedinstveni zajednički JSON katalog (Windows + Android)
-- **Jedinstveni centralni JSON katalog (Catalog/stations_catalog.json.gz):** Windows i Android verzija sada koriste potpuno isti, SHA-256 verifikovani centralni katalog u JSON formatu sa **84.863 radio-stanice**, **244 države** i **3.938 gradova** (i deterministički izgrađene identične SQLite baze za brzo pokretanje).
+- **Jedinstveni centralni JSON katalog (Catalog/stations_catalog.json.gz):** Windows i Android verzija sada koriste potpuno isti, SHA-256 verifikovani centralni katalog u JSON formatu sa **84.843 radio-stanice**, **244 države** i **3.938 gradova** (i deterministički izgrađene identične SQLite baze za brzo pokretanje).
 - **Rešena sinhronizacija bez Radio Browser API-ja:** Ručno osvežavanje i automatsko ažuriranje kataloga na Windowsu i Androidu sada sinhronizuju isti centralni JSON katalog i kuratorske izmene (sa strimovanim parsiranjem i malom potrošnjom RAM-a na Androidu 11+), čuvajući sve omiljene stanice, prilagođene stanice i istoriju slušanja.
 - **Ujedinjavanje i proširenje kataloga:** Primenjene sve kuratorske dopune, uklonjeno 48 zastarelih duplikata, ažuriran **Sputnjik radio** (Srbija, Beograd, 
 ews, talk, 128 kbps MP3 sa rezervnim strimom) i dodato **215 novih uživo proverenih stanica** prikupljenih bez Radio Browser API-ja (adiosrbije.com, adiostanice.org, adiostanica.com, lemon-radio.com, uzivoradio.net, adiofm.rs).
