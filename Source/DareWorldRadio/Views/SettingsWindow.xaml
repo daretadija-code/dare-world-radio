@@ -124,6 +124,17 @@
                                     Padding="12,5" Margin="0,0,0,4"
                                     AutomationProperties.Name="{Binding Loc[General_Btn_DetectSystemLang]}"/>
                         </WrapPanel>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T01_Opt1" Content="{Binding Loc[Set464_Gen_SingleClickPlay]}" IsChecked="{Binding SingleClickPlayStation}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Gen_SingleClickPlay]}"/>
+                                <CheckBox x:Name="V464_T01_Opt2" Content="{Binding Loc[Set464_Gen_PauseOnLock]}" IsChecked="{Binding PauseOnSystemLock}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Gen_PauseOnLock]}"/>
+                                <CheckBox x:Name="V464_T01_Opt3" Content="{Binding Loc[Set464_Gen_ShowCountryCode]}" IsChecked="{Binding ShowStationCountryCode}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Gen_ShowCountryCode]}"/>
+                                <CheckBox x:Name="V464_T01_Opt4" Content="{Binding Loc[Set464_Gen_AutoFocusSearch]}" IsChecked="{Binding AutoFocusSearchOnStartup}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Gen_AutoFocusSearch]}"/>
+                                <CheckBox x:Name="V464_T01_Opt5" Content="{Binding Loc[Set464_Gen_ConfirmReset]}" IsChecked="{Binding ConfirmBeforeResetSettings}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Gen_ConfirmReset]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -260,6 +271,22 @@
                                         AutomationProperties.Name="{Binding Loc[Set_OpenEqualizer]}"/>
                             </StackPanel>
                         </Border>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <Label Content="{Binding Loc[Set464_Play_Crossfade]}" Target="{Binding ElementName=V464_T02_Opt1}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                                    <Slider x:Name="V464_T02_Opt1" Minimum="0" Maximum="5" Value="{Binding CrossfadeDurationSeconds}" Width="240" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="{Binding Loc[Set464_Play_Crossfade]}"/>
+                                    <TextBlock Text="{Binding CrossfadeDurationSeconds, StringFormat='{}{0} s'}" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                                <CheckBox x:Name="V464_T02_Opt2" Content="{Binding Loc[Set464_Play_PreferHttps]}" IsChecked="{Binding PreferHttpsStreams}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Play_PreferHttps]}"/>
+                                <CheckBox x:Name="V464_T02_Opt3" Content="{Binding Loc[Set464_Play_SkipOnSilence]}" IsChecked="{Binding AutoSkipOnSilence}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Play_SkipOnSilence]}"/>
+                                <CheckBox x:Name="V464_T02_Opt4" Content="{Binding Loc[Set464_Play_RememberQueue]}" IsChecked="{Binding RememberFavoritesQueueIndex}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Play_RememberQueue]}"/>
+                                <Button x:Name="V464_T02_Opt5" Content="{Binding Loc[Set464_Play_BtnQuickDiag]}" Command="{Binding ShowActivePlaybackDiagnosticsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Play_BtnQuickDiag]}"/>
+                                <TextBlock Text="{Binding PlaybackQuickDiagText}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -366,6 +393,20 @@
                                    TextWrapping="Wrap"
                                    FontWeight="SemiBold"
                                    AutomationProperties.LiveSetting="Polite"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T03_Opt1" Content="{Binding Loc[Set464_Db_PreferHighBitrate]}" IsChecked="{Binding PreferHighBitrateInSearch}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Db_PreferHighBitrate]}"/>
+                                <CheckBox x:Name="V464_T03_Opt2" Content="{Binding Loc[Set464_Db_HideDuplicates]}" IsChecked="{Binding HideDuplicateStationNames}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Db_HideDuplicates]}"/>
+                                <CheckBox x:Name="V464_T03_Opt3" Content="{Binding Loc[Set464_Db_RememberFilter]}" IsChecked="{Binding RememberLastBrowseFilter}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Db_RememberFilter]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T03_Opt4" Content="{Binding Loc[Set464_Db_BtnVerifyIntegrity]}" Command="{Binding VerifyCatalogIntegrityNowCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Db_BtnVerifyIntegrity]}"/>
+                                    <Button x:Name="V464_T03_Opt5" Content="{Binding Loc[Set464_Db_BtnResetFilters]}" Command="{Binding ResetCatalogFiltersCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Db_BtnResetFilters]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding DatabaseIntegrityResultText}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -472,6 +513,18 @@
                         <CheckBox x:Name="CompactModeCheckBox" Content="{Binding Loc[Set_CompactMode]}" IsChecked="{Binding CompactMode}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_CompactMode]}"/>
                         <CheckBox x:Name="ShowTechnicalBadgesCheckBox" Content="{Binding Loc[Set_ShowTechnicalBadges]}" IsChecked="{Binding ShowTechnicalBadgesInList}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_ShowTechnicalBadges]}"/>
                         <CheckBox x:Name="EnhancedFocusCheckBox" Content="{Binding Loc[Set_EnhancedFocusIndicator]}" IsChecked="{Binding EnhancedFocusIndicator}" Margin="0,6" AutomationProperties.Name="{Binding Loc[Set_EnhancedFocusIndicator]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <Label Content="{Binding Loc[Set464_App_RowDensity]}" Target="{Binding ElementName=V464_T04_Opt1}"/>
+                                <ComboBox x:Name="V464_T04_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding RowDensityOptions}" SelectedItem="{Binding SelectedStationListRowDensity}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_App_RowDensity]}"/>
+                                <CheckBox x:Name="V464_T04_Opt2" Content="{Binding Loc[Set464_App_ShowBitrateBadge]}" IsChecked="{Binding ShowBitrateBadgeInPlayer}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_ShowBitrateBadge]}"/>
+                                <CheckBox x:Name="V464_T04_Opt3" Content="{Binding Loc[Set464_App_HighlightPlaying]}" IsChecked="{Binding HighlightPlayingStationRow}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_HighlightPlaying]}"/>
+                                <CheckBox x:Name="V464_T04_Opt4" Content="{Binding Loc[Set464_App_ShowLocationSub]}" IsChecked="{Binding ShowStationLocationSubtitle}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_ShowLocationSub]}"/>
+                                <CheckBox x:Name="V464_T04_Opt5" Content="{Binding Loc[Set464_App_RoundedCorners]}" IsChecked="{Binding UseRoundedCardCorners}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_RoundedCorners]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -525,6 +578,17 @@
                         <TextBlock Text="{Binding Loc[Voice_SupportedCommandsList]}"
                                    TextWrapping="Wrap"
                                    Margin="0,2,0,0"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T05_Opt1" Content="{Binding Loc[Set464_A11y_AnnounceVolume]}" IsChecked="{Binding AnnounceVolumeChanges}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_A11y_AnnounceVolume]}"/>
+                                <CheckBox x:Name="V464_T05_Opt2" Content="{Binding Loc[Set464_A11y_AnnounceFavorites]}" IsChecked="{Binding AnnounceFavoriteChanges}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_A11y_AnnounceFavorites]}"/>
+                                <CheckBox x:Name="V464_T05_Opt3" Content="{Binding Loc[Set464_A11y_AnnounceBuffering]}" IsChecked="{Binding AnnounceBufferingStatus}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_A11y_AnnounceBuffering]}"/>
+                                <CheckBox x:Name="V464_T05_Opt4" Content="{Binding Loc[Set464_A11y_KeepFocusPlay]}" IsChecked="{Binding KeepFocusOnPlaybackToggle}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_A11y_KeepFocusPlay]}"/>
+                                <CheckBox x:Name="V464_T05_Opt5" Content="{Binding Loc[Set464_A11y_AudioCueRec]}" IsChecked="{Binding PlayAudioCueOnRecording}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_A11y_AudioCueRec]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -563,6 +627,18 @@
                                     Style="{StaticResource DangerButtonStyle}"
                                     AutomationProperties.Name="{Binding Loc[Set_ClearLocalData]}"/>
                         </StackPanel>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T06_Opt1" Content="{Binding Loc[Set464_Priv_AutoClearExit]}" IsChecked="{Binding AutoClearHistoryOnExit}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_AutoClearExit]}"/>
+                                <CheckBox x:Name="V464_T06_Opt2" Content="{Binding Loc[Set464_Priv_AnonymizeLogs]}" IsChecked="{Binding AnonymizeDiagnosticLogs}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_AnonymizeLogs]}"/>
+                                <CheckBox x:Name="V464_T06_Opt3" Content="{Binding Loc[Set464_Priv_DisableSearchMem]}" IsChecked="{Binding DisableSearchHistoryMemory}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_DisableSearchMem]}"/>
+                                <CheckBox x:Name="V464_T06_Opt4" Content="{Binding Loc[Set464_Priv_MaskSyncAccount]}" IsChecked="{Binding MaskSyncAccountInUi}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_MaskSyncAccount]}"/>
+                                <Button x:Name="V464_T06_Opt5" Content="{Binding Loc[Set464_Priv_BtnClearSearch]}" Command="{Binding ClearRecentSearchTermsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_BtnClearSearch]}"/>
+                                <TextBlock Text="{Binding PrivacyQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -678,6 +754,22 @@
                                   ItemsSource="{Binding EndActionOptions}"
                                   SelectedItem="{Binding SelectedScheduledEndAction}"
                                   AutomationProperties.Name="{Binding Loc[Rec_ScheduleEndAction]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T07_Opt1" Content="{Binding Loc[Set464_Rec_EmbedMeta]}" IsChecked="{Binding EmbedMetadataInRecordings}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Rec_EmbedMeta]}"/>
+                                <CheckBox x:Name="V464_T07_Opt2" Content="{Binding Loc[Set464_Rec_AutoStopDisconnect]}" IsChecked="{Binding AutoStopRecordingOnDisconnect}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Rec_AutoStopDisconnect]}"/>
+                                <Label Content="{Binding Loc[Set464_Rec_MinDiskSpace]}" Target="{Binding ElementName=V464_T07_Opt3}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                                    <Slider x:Name="V464_T07_Opt3" Minimum="100" Maximum="2000" Value="{Binding MinFreeDiskSpaceMb}" Width="240" IsSnapToTickEnabled="True" TickFrequency="100" AutomationProperties.Name="{Binding Loc[Set464_Rec_MinDiskSpace]}"/>
+                                    <TextBlock Text="{Binding MinFreeDiskSpaceMb, StringFormat='{}{0} MB'}" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                                <CheckBox x:Name="V464_T07_Opt4" Content="{Binding Loc[Set464_Rec_SkipShortTracks]}" IsChecked="{Binding SkipShortTrackRecordings}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Rec_SkipShortTracks]}"/>
+                                <Button x:Name="V464_T07_Opt5" Content="{Binding Loc[Set464_Rec_BtnCheckDiskSpace]}" Command="{Binding CheckRecordingFolderDiskSpaceCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Rec_BtnCheckDiskSpace]}"/>
+                                <TextBlock Text="{Binding RecordingDiskSpaceStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -793,6 +885,19 @@
                                          AutomationProperties.Name="{Binding Loc[Update_DirectAndroidUrlLabel]}"/>
                             </StackPanel>
                         </Border>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <Label Content="{Binding Loc[Set464_Upd_CheckInterval]}" Target="{Binding ElementName=V464_T08_Opt1}"/>
+                                <ComboBox x:Name="V464_T08_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding UpdateCheckIntervalOptions}" SelectedItem="{Binding SelectedUpdateCheckInterval}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Upd_CheckInterval]}"/>
+                                <CheckBox x:Name="V464_T08_Opt2" Content="{Binding Loc[Set464_Upd_ShowBanner]}" IsChecked="{Binding ShowUpdateNotificationBanner}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_ShowBanner]}"/>
+                                <CheckBox x:Name="V464_T08_Opt3" Content="{Binding Loc[Set464_Upd_VerifySha256]}" IsChecked="{Binding VerifyUpdateSha256Strict}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_VerifySha256]}"/>
+                                <CheckBox x:Name="V464_T08_Opt4" Content="{Binding Loc[Set464_Upd_KeepBackup]}" IsChecked="{Binding KeepPreUpdateBackup}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_KeepBackup]}"/>
+                                <Button x:Name="V464_T08_Opt5" Content="{Binding Loc[Set464_Upd_BtnVerifyIntegrity]}" Command="{Binding VerifyInstallAndCatalogIntegrityCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_BtnVerifyIntegrity]}"/>
+                                <TextBlock Text="{Binding UpdateIntegrityStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -808,6 +913,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0"
@@ -921,6 +1027,22 @@
                                      AutomationProperties.Name="{Binding CurrentHelpTitle}"/>
                         </DockPanel>
                     </Grid>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border Grid.Row="3" Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <CheckBox x:Name="V464_T09_Opt1" Content="{Binding Loc[Set464_Help_TooltipHints]}" IsChecked="{Binding ShowShortcutHintsInTooltips}" Margin="0,4,16,4" AutomationProperties.Name="{Binding Loc[Set464_Help_TooltipHints]}"/>
+                                    <CheckBox x:Name="V464_T09_Opt2" Content="{Binding Loc[Set464_Help_HomeQuickTips]}" IsChecked="{Binding ShowQuickTipsOnHome}" Margin="0,4,0,4" AutomationProperties.Name="{Binding Loc[Set464_Help_HomeQuickTips]}"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button x:Name="V464_T09_Opt3" Content="{Binding Loc[Set464_Help_BtnOnlineDocs]}" Command="{Binding OpenOnlineDocumentationCommand}" Padding="10,5" Margin="0,0,8,4" AutomationProperties.Name="{Binding Loc[Set464_Help_BtnOnlineDocs]}"/>
+                                    <Button x:Name="V464_T09_Opt4" Content="{Binding Loc[Set464_Help_BtnCopyA11yGuide]}" Command="{Binding CopyAccessibilityQuickGuideCommand}" Padding="10,5" Margin="0,0,8,4" AutomationProperties.Name="{Binding Loc[Set464_Help_BtnCopyA11yGuide]}"/>
+                                    <Button x:Name="V464_T09_Opt5" Content="{Binding Loc[Set464_Help_BtnResetStart]}" Command="{Binding ResetHelpSearchAndJumpStartCommand}" Padding="10,5" Margin="0,0,0,4" AutomationProperties.Name="{Binding Loc[Set464_Help_BtnResetStart]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding HelpQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                 </Grid>
             </TabItem>
 
@@ -936,6 +1058,7 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- Intro / accessibility instructions -->
@@ -1096,6 +1219,22 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Border>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border Grid.Row="4" Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <CheckBox x:Name="V464_T10_Opt1" Content="{Binding Loc[Set464_Shortcut_MediaKeys]}" IsChecked="{Binding EnableMediaKeys}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_Shortcut_MediaKeys]}"/>
+                                    <CheckBox x:Name="V464_T10_Opt2" Content="{Binding Loc[Set464_Shortcut_QuickKeys]}" IsChecked="{Binding EnableQuickFunctionKeys}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_Shortcut_QuickKeys]}"/>
+                                    <CheckBox x:Name="V464_T10_Opt3" Content="{Binding Loc[Set464_Shortcut_ConfirmReset]}" IsChecked="{Binding ConfirmShortcutReset}" Margin="0,4,0,4" AutomationProperties.Name="{Binding Loc[Set464_Shortcut_ConfirmReset]}"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button x:Name="V464_T10_Opt4" Content="{Binding Loc[Set464_Shortcut_BtnCheckConflicts]}" Command="{Binding CheckShortcutConflictsCommand}" Padding="10,5" Margin="0,0,8,4" AutomationProperties.Name="{Binding Loc[Set464_Shortcut_BtnCheckConflicts]}"/>
+                                    <Button x:Name="V464_T10_Opt5" Content="{Binding Loc[Set464_Shortcut_BtnExportSummary]}" Command="{Binding ExportShortcutsSummaryToClipboardCommand}" Padding="10,5" Margin="0,0,0,4" AutomationProperties.Name="{Binding Loc[Set464_Shortcut_BtnExportSummary]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ShortcutAuditStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                 </Grid>
             </TabItem>
 
@@ -1170,6 +1309,21 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <Label Content="{Binding Loc[Sub_Field_EmailClient]}" Target="{Binding ElementName=V464_T11_Opt1}"/>
+                                <ComboBox x:Name="V464_T11_Opt1" Width="320" HorizontalAlignment="Left" ItemsSource="{Binding ProposalEmailClientOptions}" SelectedItem="{Binding SelectedProposalEmailClient}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Sub_Field_EmailClient]}"/>
+                                <CheckBox x:Name="V464_T11_Opt2" Content="{Binding Loc[Set464_Submit_AutoFillCurrent]}" IsChecked="{Binding AutoFillCurrentStationInProposal}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Submit_AutoFillCurrent]}"/>
+                                <CheckBox x:Name="V464_T11_Opt3" Content="{Binding Loc[Set464_Submit_ValidateStream]}" IsChecked="{Binding ValidateStreamBeforeSubmit}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Submit_ValidateStream]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T11_Opt4" Content="{Binding Loc[Set464_Submit_BtnOpenGitHub]}" Command="{Binding OpenGitHubSubmissionsPageCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Submit_BtnOpenGitHub]}"/>
+                                    <Button x:Name="V464_T11_Opt5" Content="{Binding Loc[Set464_Submit_BtnCopyTemplate]}" Command="{Binding CopyEmptyProposalTemplateCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Submit_BtnCopyTemplate]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding SubmitQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1186,6 +1340,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- Header + Pending Badge + Refresh -->
@@ -1339,6 +1494,21 @@
                             </ScrollViewer>
                         </Border>
                     </Grid>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border Grid.Row="4" Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <CheckBox x:Name="V464_T12_Opt1" Content="{Binding Loc[Set464_Admin_AutoRefresh]}" IsChecked="{Binding AutoRefreshProposalsOnOpen}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_Admin_AutoRefresh]}"/>
+                                    <CheckBox x:Name="V464_T12_Opt2" Content="{Binding Loc[Set464_Admin_PendingOnly]}" IsChecked="{Binding FilterPendingProposalsByDefault}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_Admin_PendingOnly]}"/>
+                                    <CheckBox x:Name="V464_T12_Opt3" Content="{Binding Loc[Set464_Admin_AutoCheckDup]}" IsChecked="{Binding AutoCheckDuplicateProposals}" Margin="0,4,0,4" AutomationProperties.Name="{Binding Loc[Set464_Admin_AutoCheckDup]}"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button x:Name="V464_T12_Opt4" Content="{Binding Loc[Set464_Admin_BtnCopySummary]}" Command="{Binding CopyProposalsSummaryReportCommand}" Padding="10,5" Margin="0,0,8,4" AutomationProperties.Name="{Binding Loc[Set464_Admin_BtnCopySummary]}"/>
+                                    <Button x:Name="V464_T12_Opt5" Content="{Binding Loc[Set464_Admin_BtnResetFilters]}" Command="{Binding ResetProposalFiltersCommand}" Padding="10,5" Margin="0,0,0,4" AutomationProperties.Name="{Binding Loc[Set464_Admin_BtnResetFilters]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                 </Grid>
             </TabItem>
 
@@ -1354,6 +1524,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- Platform Filter Bar -->
@@ -1549,6 +1720,21 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border Grid.Row="4" Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <CheckBox x:Name="V464_T13_Opt1" Content="{Binding Loc[Set464_WhatsNew_ShowAfterUpdate]}" IsChecked="{Binding ShowWhatsNewAfterUpdate}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_WhatsNew_ShowAfterUpdate]}"/>
+                                    <CheckBox x:Name="V464_T13_Opt2" Content="{Binding Loc[Set464_WhatsNew_UnifiedDefault]}" IsChecked="{Binding ShowUnifiedChangelogByDefault}" Margin="0,4,14,4" AutomationProperties.Name="{Binding Loc[Set464_WhatsNew_UnifiedDefault]}"/>
+                                    <CheckBox x:Name="V464_T13_Opt3" Content="{Binding Loc[Set464_WhatsNew_AutoExpand]}" IsChecked="{Binding AutoExpandLatestRelease}" Margin="0,4,0,4" AutomationProperties.Name="{Binding Loc[Set464_WhatsNew_AutoExpand]}"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <Button x:Name="V464_T13_Opt4" Content="{Binding Loc[Set464_WhatsNew_BtnOpenReleases]}" Command="{Binding OpenGitHubReleasesPageCommand}" Padding="10,5" Margin="0,0,8,4" AutomationProperties.Name="{Binding Loc[Set464_WhatsNew_BtnOpenReleases]}"/>
+                                    <Button x:Name="V464_T13_Opt5" Content="{Binding Loc[Set464_WhatsNew_BtnResetLatest]}" Command="{Binding ResetWhatsNewToLatestCommand}" Padding="10,5" Margin="0,0,0,4" AutomationProperties.Name="{Binding Loc[Set464_WhatsNew_BtnResetLatest]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                 </Grid>
             </TabItem>
 
@@ -1764,6 +1950,20 @@
                                          AutomationProperties.Name="{Binding Loc[Stats_AccuracyHeading]}"/>
                             </StackPanel>
                         </Border>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T14_Opt1" Content="{Binding Loc[Set464_Stats_AutoLoad]}" IsChecked="{Binding AutoLoadDownloadStats}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Stats_AutoLoad]}"/>
+                                <CheckBox x:Name="V464_T14_Opt2" Content="{Binding Loc[Set464_Stats_IncludePrereleases]}" IsChecked="{Binding IncludePrereleasesInStats}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Stats_IncludePrereleases]}"/>
+                                <CheckBox x:Name="V464_T14_Opt3" Content="{Binding Loc[Set464_Stats_CombinedFirst]}" IsChecked="{Binding ShowCombinedPlatformStatsFirst}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Stats_CombinedFirst]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T14_Opt4" Content="{Binding Loc[Set464_Stats_BtnOpenReleases]}" Command="{Binding OpenGitHubReleasesPageCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Stats_BtnOpenReleases]}"/>
+                                    <Button x:Name="V464_T14_Opt5" Content="{Binding Loc[Set464_Stats_BtnCopyBreakdown]}" Command="{Binding CopyPlatformStatsBreakdownCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Stats_BtnCopyBreakdown]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding StatsQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1846,6 +2046,20 @@
                                  Foreground="{DynamicResource SecondaryTextBrush}"
                                  AutomationProperties.Name="{Binding Loc[Set_EqualizerSection]}"
                                  Margin="0,4,0,0"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T15_Opt1" Content="{Binding Loc[Set464_Eq_AutoEnable]}" IsChecked="{Binding AutoEnableEqOnPresetChange}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Eq_AutoEnable]}"/>
+                                <CheckBox x:Name="V464_T15_Opt2" Content="{Binding Loc[Set464_Eq_AutoLimiter]}" IsChecked="{Binding EqAutoLimiterEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Eq_AutoLimiter]}"/>
+                                <CheckBox x:Name="V464_T15_Opt3" Content="{Binding Loc[Set464_Eq_RememberGenre]}" IsChecked="{Binding EqRememberPerGenre}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Eq_RememberGenre]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T15_Opt4" Content="{Binding Loc[Set464_Eq_BtnSpeechPreset]}" Command="{Binding ApplySpeechRadioClarityPresetCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Eq_BtnSpeechPreset]}"/>
+                                    <Button x:Name="V464_T15_Opt5" Content="{Binding Loc[Set464_Eq_BtnCopySummary]}" Command="{Binding CopyEqualizerSettingsSummaryCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Eq_BtnCopySummary]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding EqQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1956,6 +2170,17 @@
                                     Padding="14,7" Margin="0,0,0,6"
                                     AutomationProperties.Name="{Binding Loc[ImportExport_Btn_ImportBackup]}"/>
                         </WrapPanel>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T16_Opt1" Content="{Binding Loc[Set464_ImpExp_SkipDuplicates]}" IsChecked="{Binding ImportSkipDuplicates}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_ImpExp_SkipDuplicates]}"/>
+                                <CheckBox x:Name="V464_T16_Opt2" Content="{Binding Loc[Set464_ImpExp_IncludeCategories]}" IsChecked="{Binding ExportIncludeCategories}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_ImpExp_IncludeCategories]}"/>
+                                <CheckBox x:Name="V464_T16_Opt3" Content="{Binding Loc[Set464_ImpExp_IncludeMeta]}" IsChecked="{Binding ExportIncludeExtendedMetadata}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_ImpExp_IncludeMeta]}"/>
+                                <CheckBox x:Name="V464_T16_Opt4" Content="{Binding Loc[Set464_ImpExp_BackupBeforeImport]}" IsChecked="{Binding BackupBeforeSettingsImport}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_ImpExp_BackupBeforeImport]}"/>
+                                <Button x:Name="V464_T16_Opt5" Content="{Binding Loc[Set464_OpenCloudSyncBtn]}" Command="{Binding OpenFavoritesCloudSyncFromSettingsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_OpenCloudSyncBtn]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2009,6 +2234,18 @@
                                  Foreground="{DynamicResource SecondaryTextBrush}"
                                  AutomationProperties.Name="{Binding Loc[MenuLayout_Title]}"
                                  Margin="0,12,0,0"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T17_Opt1" Content="{Binding Loc[Set464_Menu_ShowNavCounts]}" IsChecked="{Binding ShowNavItemCounts}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Menu_ShowNavCounts]}"/>
+                                <CheckBox x:Name="V464_T17_Opt2" Content="{Binding Loc[Set464_Menu_ShowStatusBar]}" IsChecked="{Binding ShowBottomStatusBar}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Menu_ShowStatusBar]}"/>
+                                <CheckBox x:Name="V464_T17_Opt3" Content="{Binding Loc[Set464_Menu_ShowHomeCards]}" IsChecked="{Binding ShowHomeQuickCards}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Menu_ShowHomeCards]}"/>
+                                <CheckBox x:Name="V464_T17_Opt4" Content="{Binding Loc[Set464_Menu_ShowSyncToolbar]}" IsChecked="{Binding ShowSyncButtonInToolbar}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Menu_ShowSyncToolbar]}"/>
+                                <Button x:Name="V464_T17_Opt5" Content="{Binding Loc[Set464_Menu_BtnResetLayout]}" Command="{Binding ResetMenuAndWindowLayoutCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Menu_BtnResetLayout]}"/>
+                                <TextBlock Text="{Binding MenuLayoutQuickStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2089,6 +2326,20 @@
                                   IsChecked="{Binding FadeOutBeforeSleepTimer}"
                                   AutomationProperties.Name="{Binding Loc[Timer_FadeOutBeforeStop]}"
                                   Margin="0,12,0,4"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button x:Name="V464_T18_Opt1" Content="{Binding Loc[Set464_Timer_Quick15]}" Command="{Binding StartQuickSleepTimer15Command}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Timer_Quick15]}"/>
+                                    <Button x:Name="V464_T18_Opt2" Content="{Binding Loc[Set464_Timer_Quick30]}" Command="{Binding StartQuickSleepTimer30Command}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Timer_Quick30]}"/>
+                                    <Button x:Name="V464_T18_Opt3" Content="{Binding Loc[Set464_Timer_Quick60]}" Command="{Binding StartQuickSleepTimer60Command}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Timer_Quick60]}"/>
+                                </WrapPanel>
+                                <CheckBox x:Name="V464_T18_Opt4" Content="{Binding Loc[Set464_Timer_AnnounceRemaining]}" IsChecked="{Binding AnnounceSleepTimerRemaining}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Timer_AnnounceRemaining]}"/>
+                                <CheckBox x:Name="V464_T18_Opt5" Content="{Binding Loc[Set464_Timer_StopRecOnSleep]}" IsChecked="{Binding StopRecordingOnSleepTimer}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Timer_StopRecOnSleep]}"/>
+                                <TextBlock Text="{Binding TimerQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2139,6 +2390,18 @@
                                 HorizontalAlignment="Left"
                                 Padding="14,6" Margin="0,12,0,0"
                                 AutomationProperties.Name="{Binding Loc[Notif_Btn_Test]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T19_Opt1" Content="{Binding Loc[Set464_Notif_CloudSync]}" IsChecked="{Binding NotifyOnCloudSyncComplete}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Notif_CloudSync]}"/>
+                                <CheckBox x:Name="V464_T19_Opt2" Content="{Binding Loc[Set464_Notif_ScheduledRec]}" IsChecked="{Binding NotifyOnScheduledRecording}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Notif_ScheduledRec]}"/>
+                                <CheckBox x:Name="V464_T19_Opt3" Content="{Binding Loc[Set464_Notif_CatalogUpdate]}" IsChecked="{Binding NotifyOnCatalogUpdate}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Notif_CatalogUpdate]}"/>
+                                <CheckBox x:Name="V464_T19_Opt4" Content="{Binding Loc[Set464_Notif_SilentMode]}" IsChecked="{Binding SilentNotificationsMode}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Notif_SilentMode]}"/>
+                                <Button x:Name="V464_T19_Opt5" Content="{Binding Loc[Set464_Notif_BtnReset]}" Command="{Binding ResetNotificationDefaultsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Notif_BtnReset]}"/>
+                                <TextBlock Text="{Binding NotifQuickActionStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2286,6 +2549,19 @@
                                    Visibility="{Binding HasCommunityActionStatus, Converter={StaticResource BoolToVis}}"
                                    FontWeight="SemiBold" Margin="0,4,0,4"
                                    AutomationProperties.LiveSetting="Polite"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,4,0,4">
+                                    <Button x:Name="V464_T20_Opt1" Content="{Binding Loc[Set464_Comm_BtnWebsite]}" Command="{Binding OpenOfficialDareWorldWebsiteCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnWebsite]}"/>
+                                    <Button x:Name="V464_T20_Opt2" Content="{Binding Loc[Set464_Comm_BtnPrivacy]}" Command="{Binding OpenPrivacyPolicyWebsiteCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnPrivacy]}"/>
+                                    <Button x:Name="V464_T20_Opt3" Content="{Binding Loc[Set464_Comm_BtnShare]}" Command="{Binding CopyShareAppInvitationCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnShare]}"/>
+                                    <Button x:Name="V464_T20_Opt4" Content="{Binding Loc[Set464_Comm_BtnIssues]}" Command="{Binding OpenGitHubIssuesTrackerCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnIssues]}"/>
+                                    <Button x:Name="V464_T20_Opt5" Content="{Binding Loc[Set464_Comm_BtnCopyLicense]}" Command="{Binding CopyGplLicenseNoticeCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnCopyLicense]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2366,6 +2642,19 @@
                                   IsChecked="{Binding ConfirmBeforeRemoveFavorite}"
                                   AutomationProperties.Name="{Binding Loc[Fav_ConfirmBeforeRemove]}"
                                   Margin="0,12,0,4"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T21_Opt1" Content="{Binding Loc[Set464_Fav_AutoSyncChange]}" IsChecked="{Binding AutoSyncFavoritesOnChange}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Fav_AutoSyncChange]}"/>
+                                <CheckBox x:Name="V464_T21_Opt2" Content="{Binding Loc[Set464_Fav_AutoSyncStartup]}" IsChecked="{Binding AutoSyncFavoritesOnStartup}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Fav_AutoSyncStartup]}"/>
+                                <CheckBox x:Name="V464_T21_Opt3" Content="{Binding Loc[Set464_Fav_KeepDeleted30Days]}" IsChecked="{Binding KeepDeletedFavorites30Days}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Fav_KeepDeleted30Days]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T21_Opt4" Content="{Binding Loc[Set464_OpenCloudSyncBtn]}" Command="{Binding OpenFavoritesCloudSyncFromSettingsCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_OpenCloudSyncBtn]}"/>
+                                    <Button x:Name="V464_T21_Opt5" Content="{Binding Loc[Set464_Fav_BtnCopyList]}" Command="{Binding CopyFavoriteStationsListCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Fav_BtnCopyList]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2441,6 +2730,20 @@
                                 HorizontalAlignment="Left"
                                 Padding="12,6" Margin="0,12,0,0"
                                 AutomationProperties.Name="{Binding Loc[Audio_Btn_ResetDefaults]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T22_Opt1" Content="{Binding Loc[Set464_Audio_FollowDefault]}" IsChecked="{Binding FollowSystemDefaultAudioDevice}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Audio_FollowDefault]}"/>
+                                <CheckBox x:Name="V464_T22_Opt2" Content="{Binding Loc[Set464_Audio_Ducking]}" IsChecked="{Binding AudioDuckingEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Audio_Ducking]}"/>
+                                <CheckBox x:Name="V464_T22_Opt3" Content="{Binding Loc[Set464_Audio_SoftLimiter]}" IsChecked="{Binding HighVolumeSoftLimiter}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Audio_SoftLimiter]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T22_Opt4" Content="{Binding Loc[Set464_Audio_BtnTestChannel]}" Command="{Binding TestAudioChannelStatusCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Audio_BtnTestChannel]}"/>
+                                    <Button x:Name="V464_T22_Opt5" Content="{Binding Loc[Set464_Audio_BtnCopyDiag]}" Command="{Binding CopyAudioConfigurationDiagnosticsCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Audio_BtnCopyDiag]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding AudioQuickDiagStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2499,6 +2802,17 @@
                                 HorizontalAlignment="Left"
                                 Padding="12,6" Margin="0,12,0,0"
                                 AutomationProperties.Name="{Binding Loc[Pers_Btn_ResetDefaults]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T23_Opt1" Content="{Binding Loc[Set464_Pers_ShowRecentHome]}" IsChecked="{Binding ShowRecentOnHome}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Pers_ShowRecentHome]}"/>
+                                <CheckBox x:Name="V464_T23_Opt2" Content="{Binding Loc[Set464_Pers_ShowFavHome]}" IsChecked="{Binding ShowFavoritesOnHome}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Pers_ShowFavHome]}"/>
+                                <CheckBox x:Name="V464_T23_Opt3" Content="{Binding Loc[Set464_Pers_ShowNetworksHome]}" IsChecked="{Binding ShowRadioNetworksOnHome}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Pers_ShowNetworksHome]}"/>
+                                <CheckBox x:Name="V464_T23_Opt4" Content="{Binding Loc[Set464_Pers_ShowStatsHome]}" IsChecked="{Binding ShowCatalogStatsOnHome}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Pers_ShowStatsHome]}"/>
+                                <CheckBox x:Name="V464_T23_Opt5" Content="{Binding Loc[Set464_Pers_ConfirmClearHist]}" IsChecked="{Binding ConfirmBeforeClearHistory}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Pers_ConfirmClearHist]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2544,6 +2858,21 @@
                         <TextBlock Text="{Binding NetworkTestResultText}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"
                                    AutomationProperties.LiveSetting="Polite"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T24_Opt1" Content="{Binding Loc[Set464_Net_LowBandwidth]}" IsChecked="{Binding LowBandwidthMode}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Net_LowBandwidth]}"/>
+                                <Label Content="{Binding Loc[Set464_Net_ReconnectDelay]}" Target="{Binding ElementName=V464_T24_Opt2}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                                    <Slider x:Name="V464_T24_Opt2" Minimum="1" Maximum="15" Value="{Binding ReconnectDelaySeconds}" Width="240" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="{Binding Loc[Set464_Net_ReconnectDelay]}"/>
+                                    <TextBlock Text="{Binding ReconnectDelaySeconds, StringFormat='{}{0} s'}" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                                <CheckBox x:Name="V464_T24_Opt3" Content="{Binding Loc[Set464_Net_ResolvePlaylists]}" IsChecked="{Binding AutoResolvePlaylistRedirects}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Net_ResolvePlaylists]}"/>
+                                <CheckBox x:Name="V464_T24_Opt4" Content="{Binding Loc[Set464_Net_TrackDataUsage]}" IsChecked="{Binding TrackSessionDataUsage}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Net_TrackDataUsage]}"/>
+                                <Button x:Name="V464_T24_Opt5" Content="{Binding Loc[Set464_Net_BtnReset]}" Command="{Binding ResetNetworkDefaultsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Net_BtnReset]}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2590,6 +2919,21 @@
                                 Command="{Binding ResetDefaultVolumeTo50Command}"
                                 HorizontalAlignment="Left" Padding="12,6" Margin="0,8,0,0"
                                 AutomationProperties.Name="{Binding Loc[Set460_Out_BtnReset50]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <Label Content="{Binding Loc[Set464_Out_VolumeStep]}" Target="{Binding ElementName=V464_T25_Opt1}"/>
+                                <ComboBox x:Name="V464_T25_Opt1" Width="180" HorizontalAlignment="Left" ItemsSource="{Binding VolumeStepOptions}" SelectedItem="{Binding SelectedVolumeStepPercent}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Out_VolumeStep]}"/>
+                                <CheckBox x:Name="V464_T25_Opt2" Content="{Binding Loc[Set464_Out_SafeStartupCap]}" IsChecked="{Binding SafeStartupVolumeCapEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Out_SafeStartupCap]}"/>
+                                <CheckBox x:Name="V464_T25_Opt3" Content="{Binding Loc[Set464_Out_SmoothMute]}" IsChecked="{Binding SmoothMuteFadeEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Out_SmoothMute]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T25_Opt4" Content="{Binding Loc[Set464_Out_BtnTestVolume]}" Command="{Binding TestCurrentVolumeStatusCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Out_BtnTestVolume]}"/>
+                                    <Button x:Name="V464_T25_Opt5" Content="{Binding Loc[Set464_Out_BtnResetAll]}" Command="{Binding ResetOutputAndVolumeDefaultsCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Out_BtnResetAll]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding OutputQuickStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2627,6 +2971,18 @@
                                   IsChecked="{Binding FadeOutBeforeSleepTimer}"
                                   AutomationProperties.Name="{Binding Loc[Set_FadeOutBeforeSleepTimer]}"
                                   Margin="0,4"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T26_Opt1" Content="{Binding Loc[Set464_Bg_PreventSleepRec]}" IsChecked="{Binding PreventSleepWhileRecording}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Bg_PreventSleepRec]}"/>
+                                <CheckBox x:Name="V464_T26_Opt2" Content="{Binding Loc[Set464_Bg_ResumeAfterWake]}" IsChecked="{Binding AutoResumeAfterWake}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Bg_ResumeAfterWake]}"/>
+                                <CheckBox x:Name="V464_T26_Opt3" Content="{Binding Loc[Set464_Bg_LowCpuIdle]}" IsChecked="{Binding LowCpuBackgroundMode}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Bg_LowCpuIdle]}"/>
+                                <CheckBox x:Name="V464_T26_Opt4" Content="{Binding Loc[Set464_Bg_PauseLowBattery]}" IsChecked="{Binding PauseOnLowBattery}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Bg_PauseLowBattery]}"/>
+                                <Button x:Name="V464_T26_Opt5" Content="{Binding Loc[Set464_Bg_BtnPowerStatus]}" Command="{Binding CheckBackgroundPowerStatusCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,4" AutomationProperties.Name="{Binding Loc[Set464_Bg_BtnPowerStatus]}"/>
+                                <TextBlock Text="{Binding PowerStatusSummary}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2668,6 +3024,20 @@
                                  TextWrapping="Wrap" AcceptsReturn="True" MinHeight="72"
                                  AutomationProperties.Name="{Binding Loc[Set460_Store_Title]}"
                                  AutomationProperties.LiveSetting="Polite"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T27_Opt1" Content="{Binding Loc[Set464_Store_AutoCleanTemp]}" IsChecked="{Binding AutoCleanTempFiles}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Store_AutoCleanTemp]}"/>
+                                <CheckBox x:Name="V464_T27_Opt2" Content="{Binding Loc[Set464_Store_CacheFavicons]}" IsChecked="{Binding CacheStationFavicons}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Store_CacheFavicons]}"/>
+                                <Label Content="{Binding Loc[Set464_Store_LogRetention]}" Target="{Binding ElementName=V464_T27_Opt3}"/>
+                                <ComboBox x:Name="V464_T27_Opt3" Width="220" HorizontalAlignment="Left" ItemsSource="{Binding LogRetentionOptions}" SelectedItem="{Binding SelectedLogRetentionDays}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Store_LogRetention]}"/>
+                                <WrapPanel Margin="0,4,0,4">
+                                    <Button x:Name="V464_T27_Opt4" Content="{Binding Loc[Set464_Store_BtnClearFavicons]}" Command="{Binding ClearFaviconCacheNowCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Store_BtnClearFavicons]}"/>
+                                    <Button x:Name="V464_T27_Opt5" Content="{Binding Loc[Set464_Store_BtnCopyBreakdown]}" Command="{Binding CopyStorageBreakdownToClipboardCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Store_BtnCopyBreakdown]}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2707,6 +3077,20 @@
                                     Padding="12,6" Margin="0,0,8,6"
                                     AutomationProperties.Name="{Binding Loc[ImpExp_Btn_ImportSettings]}"/>
                         </WrapPanel>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <WrapPanel Margin="0,4,0,8">
+                                    <Button x:Name="V464_T28_Opt1" Content="{Binding Loc[Set464_OpenCloudSyncBtn]}" Command="{Binding OpenFavoritesCloudSyncFromSettingsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_OpenCloudSyncBtn]}"/>
+                                    <Button x:Name="V464_T28_Opt2" Content="{Binding Loc[FavSync_Btn_SyncNow]}" Command="{Binding SyncFavoritesCloudNowFromSettingsCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[FavSync_Btn_SyncNow]}"/>
+                                </WrapPanel>
+                                <TextBox x:Name="V464_T28_Opt3" Text="{Binding CloudSyncAccountSummaryText, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.Name="{Binding Loc[FavSync_Header]}" AutomationProperties.LiveSetting="Polite"/>
+                                <CheckBox x:Name="V464_T28_Opt4" Content="{Binding Loc[Set464_Sync_IncludeCategories]}" IsChecked="{Binding SyncIncludeCategoriesAndCustom}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Sync_IncludeCategories]}"/>
+                                <CheckBox x:Name="V464_T28_Opt5" Content="{Binding Loc[Set464_Sync_SyncDeletions]}" IsChecked="{Binding SyncDeletionsAcrossDevices}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Sync_SyncDeletions]}"/>
+                                <TextBlock Text="{Binding CloudSyncTransferStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2740,6 +3124,20 @@
                                 Command="{Binding ClearHistoryCommand}"
                                 HorizontalAlignment="Left" Padding="12,6" Margin="0,12,0,0"
                                 AutomationProperties.Name="{Binding Loc[Btn_ClearHistory]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T29_Opt1" Content="{Binding Loc[Set464_Priv_ConfirmExtLinks]}" IsChecked="{Binding ConfirmBeforeExternalLinks}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_ConfirmExtLinks]}"/>
+                                <CheckBox x:Name="V464_T29_Opt2" Content="{Binding Loc[Set464_Priv_StrictTokenEnc]}" IsChecked="{Binding StrictEncryptedTokenStorage}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_StrictTokenEnc]}"/>
+                                <CheckBox x:Name="V464_T29_Opt3" Content="{Binding Loc[Set464_Priv_RestrictDiagMeta]}" IsChecked="{Binding RestrictDiagnosticMetadata}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Priv_RestrictDiagMeta]}"/>
+                                <WrapPanel Margin="0,8,0,4">
+                                    <Button x:Name="V464_T29_Opt4" Content="{Binding Loc[Set464_Comm_BtnPrivacy]}" Command="{Binding OpenPrivacyPolicyWebsiteCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Comm_BtnPrivacy]}"/>
+                                    <Button x:Name="V464_T29_Opt5" Content="{Binding Loc[Set464_Priv_BtnSignOutSync]}" Command="{Binding SignOutCloudSyncFromSettingsCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Priv_BtnSignOutSync]}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding PrivPermissionsStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2781,6 +3179,20 @@
                                  TextWrapping="Wrap" AcceptsReturn="True" MinHeight="140"
                                  VerticalScrollBarVisibility="Auto"
                                  AutomationProperties.Name="{Binding Loc[Set460_Diag_Title]}"/>
+                        <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
+                        <Border  Background="{DynamicResource CardAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
+                                <CheckBox x:Name="V464_T30_Opt1" Content="{Binding Loc[Set464_Diag_VerboseLogging]}" IsChecked="{Binding VerboseDiagnosticLogging}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Diag_VerboseLogging]}"/>
+                                <CheckBox x:Name="V464_T30_Opt2" Content="{Binding Loc[Set464_Diag_IncludeSyncStatus]}" IsChecked="{Binding IncludeSyncStatusInDiagnostics}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Diag_IncludeSyncStatus]}"/>
+                                <WrapPanel Margin="0,8,0,6">
+                                    <Button x:Name="V464_T30_Opt3" Content="{Binding Loc[Set464_Diag_BtnSelfCheck]}" Command="{Binding RunFullSelfCheckCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Diag_BtnSelfCheck]}"/>
+                                    <Button x:Name="V464_T30_Opt4" Content="{Binding Loc[Set464_Diag_BtnClearOldLogs]}" Command="{Binding ClearOldLogFilesNowCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Diag_BtnClearOldLogs]}"/>
+                                    <Button x:Name="V464_T30_Opt5" Content="{Binding Loc[Set464_Diag_BtnExportFile]}" Command="{Binding ExportFullDiagnosticReportToFileCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Diag_BtnExportFile]}"/>
+                                </WrapPanel>
+                                <TextBox Text="{Binding SelfCheckResultText, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" AutomationProperties.Name="{Binding Loc[Set464_Diag_BtnSelfCheck]}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

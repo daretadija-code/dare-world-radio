@@ -5,8 +5,17 @@
 // - Passwords are NEVER stored in plaintext; hashed with PBKDF2-SHA256 (100,000 iterations, random 16-byte salt).
 // - Bearer session tokens are HMAC-SHA256 signed with env.SYNC_TOKEN_SECRET.
 // - Favorites payloads use the shared Dare World Radio JSON schema v1 (Windows <-> Android).
+// - Includes accessible HTML /login and /register pages for browser-based authentication.
 
 const PBKDF2_ITERATIONS = 100000;
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  };
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -14,7 +23,61 @@ function json(data, status = 200) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...corsHeaders(),
     },
+  });
+}
+
+function htmlPage(title, mode) {
+  const isRegister = mode === "register";
+  const heading = isRegister ? "Dare World Radio — Kreiraj nalog / Create Account" : "Dare World Radio — Prijava / Sign In";
+  const endpoint = isRegister ? "/auth/register" : "/auth/login";
+  const btnText = isRegister ? "Kreiraj nalog / Create Account" : "Prijavi se / Sign In";
+  const html = `<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;background:#0a1628;color:#f8fafc;max-width:520px;margin:40px auto;padding:20px}
+label{display:block;margin-top:14px;font-weight:600}input{width:100%;padding:10px;margin-top:6px;font-size:16px;border-radius:6px;border:1px solid #38bdf8;background:#112240;color:#fff}
+button{margin-top:18px;padding:12px 20px;font-size:16px;background:#38bdf8;color:#0a1628;border:none;border-radius:6px;font-weight:700;cursor:pointer}
+#status{margin-top:16px;padding:12px;border-radius:6px;background:#112240;min-height:24px}</style>
+</head>
+<body>
+<h1>${heading}</h1>
+<p>Zajednički nalog za dvosmernu sinhronizaciju omiljenih radio-stanica između Windows i Android verzije Dare World Radio.</p>
+<form id="authForm">
+  <label for="email">E-mail adresa / Email</label>
+  <input id="email" type="email" required autocomplete="email">
+  <label for="password">Lozinka (min. 8 karaktera) / Password</label>
+  <input id="password" type="password" minlength="8" required autocomplete="${isRegister ? "new-password" : "current-password"}">
+  <button type="submit">${btnText}</button>
+</form>
+<div id="status" role="status" aria-live="polite"></div>
+<script>
+document.getElementById('authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const st = document.getElementById('status');
+  st.textContent = 'Povezivanje / Connecting...';
+  try {
+    const res = await fetch('${endpoint}', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) { st.textContent = 'Greška / Error: ' + (data.error || res.status); return; }
+    st.textContent = 'Uspešno! Sada možete uneti isti e-mail i lozinku u Dare World Radio na Windowsu i Androidu.';
+  } catch (err) { st.textContent = 'Greška / Error: ' + err.message; }
+});
+</script>
+</body></html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
 }
 
@@ -72,6 +135,19 @@ async function verifyToken(token, secret) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ ok: true, service: "dare-world-radio-sync-relay", version: "4.6.4" }, 200);
+    }
+    if (request.method === "GET" && (url.pathname === "/login" || url.pathname === "/")) {
+      return htmlPage("Dare World Radio — Prijava", "login");
+    }
+    if (request.method === "GET" && url.pathname === "/register") {
+      return htmlPage("Dare World Radio — Registracija", "register");
+    }
+
     if (!env.SYNC_KV || !env.SYNC_TOKEN_SECRET) {
       return json({ error: "Sync worker is not configured (missing SYNC_KV or SYNC_TOKEN_SECRET)." }, 500);
     }
@@ -115,7 +191,7 @@ export default {
         const stored = await env.SYNC_KV.get(favKey);
         return new Response(stored || JSON.stringify({ schema_version: 1, favorites: [] }), {
           status: 200,
-          headers: { "Content-Type": "application/json; charset=utf-8" },
+          headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders() },
         });
       }
       if (request.method === "PUT") {

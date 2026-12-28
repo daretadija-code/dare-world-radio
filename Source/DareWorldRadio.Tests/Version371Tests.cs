@@ -148,29 +148,30 @@ public sealed class Version371Tests
 
         // Central version.json == 3.8.0 (unified Windows & Android 3.8.0 / 30801)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.3", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40603, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("4.6.4", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40604, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
         // VersionHistoryService has 4.6.3 as latest and preserves earlier releases separately
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var histSvc = new VersionHistoryService(log);
-        Assert.Equal("4.6.3", histSvc.Releases[0].Version);
-        Assert.Equal("4.6.2", histSvc.Releases[1].Version);
-        Assert.Equal("4.6.1", histSvc.Releases[2].Version);
-        Assert.Equal("4.6.0", histSvc.Releases[3].Version);
-        Assert.Equal("4.3.5", histSvc.Releases[4].Version);
-        Assert.Equal("4.2.5", histSvc.Releases[5].Version);
-        Assert.Equal("4.1.5", histSvc.Releases[6].Version);
-        Assert.Equal("4.0.5", histSvc.Releases[7].Version);
-        Assert.Equal("4.0.4", histSvc.Releases[8].Version);
-        Assert.Equal("4.0.3", histSvc.Releases[9].Version);
-        Assert.Equal("4.0.2", histSvc.Releases[10].Version);
-        Assert.Equal("4.0.1", histSvc.Releases[11].Version);
-        Assert.Equal("4.0.0", histSvc.Releases[12].Version);
-        Assert.Equal("3.8.8", histSvc.Releases[13].Version);
-        Assert.Equal("3.8.7", histSvc.Releases[14].Version);
-        Assert.Equal("3.8.6", histSvc.Releases[15].Version);
+        Assert.Equal("4.6.4", histSvc.Releases[0].Version);
+        Assert.Equal("4.6.3", histSvc.Releases[1].Version);
+        Assert.Equal("4.6.2", histSvc.Releases[2].Version);
+        Assert.Equal("4.6.1", histSvc.Releases[3].Version);
+        Assert.Equal("4.6.0", histSvc.Releases[4].Version);
+        Assert.Equal("4.3.5", histSvc.Releases[5].Version);
+        Assert.Equal("4.2.5", histSvc.Releases[6].Version);
+        Assert.Equal("4.1.5", histSvc.Releases[7].Version);
+        Assert.Equal("4.0.5", histSvc.Releases[8].Version);
+        Assert.Equal("4.0.4", histSvc.Releases[9].Version);
+        Assert.Equal("4.0.3", histSvc.Releases[10].Version);
+        Assert.Equal("4.0.2", histSvc.Releases[11].Version);
+        Assert.Equal("4.0.1", histSvc.Releases[12].Version);
+        Assert.Equal("4.0.0", histSvc.Releases[13].Version);
+        Assert.Equal("3.8.8", histSvc.Releases[14].Version);
+        Assert.Equal("3.8.7", histSvc.Releases[15].Version);
+        Assert.Equal("3.8.6", histSvc.Releases[16].Version);
 
         // NavigationStateService treats Community as a modal dialog section (never persisted as workspace tab)
         Assert.True(ViewModels.MainViewModel.IsDialogSection(NavigationSection.Community));
@@ -192,7 +193,7 @@ public sealed class Version371Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Contains("4.6.3", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
+            Assert.Contains("4.6.4", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
             foreach (var key in requiredKeys)
             {
                 Assert.True(

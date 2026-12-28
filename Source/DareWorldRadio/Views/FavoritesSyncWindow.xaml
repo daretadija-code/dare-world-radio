@@ -1,54 +1,97 @@
 <Window x:Class="DareWorldRadio.Views.FavoritesSyncWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Favorites Cloud Sync – Dare World Radio"
-        Width="540" Height="420"
+        Title="Dare World Radio — Sinhronizacija"
+        Width="600" Height="560"
+        MinWidth="520" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
-    <Grid Margin="18">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <TextBlock x:Name="HeaderText" Grid.Row="0" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"
-                   Text="Cross-Device Favorites Sync (Windows &amp; Android)"/>
+            <TextBlock x:Name="HeaderText" Grid.Row="0" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"
+                       AutomationProperties.HeadingLevel="Level1"/>
 
-        <StackPanel Grid.Row="1" Margin="0,0,0,8">
-            <TextBlock Text="Sync Server URL (Cloudflare Sync Relay):" Margin="0,0,0,4"/>
-            <TextBox x:Name="ServerUrlBox" Height="30" VerticalContentAlignment="Center"
-                     AutomationProperties.Name="Sync server URL"/>
-        </StackPanel>
+            <TextBlock x:Name="SubtitleText" Grid.Row="1" TextWrapping="Wrap" Margin="0,0,0,12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
 
-        <StackPanel Grid.Row="2" Margin="0,0,0,8">
-            <TextBlock Text="Account Email:" Margin="0,0,0,4"/>
-            <TextBox x:Name="EmailBox" Height="30" VerticalContentAlignment="Center"
-                     AutomationProperties.Name="Account email"/>
-        </StackPanel>
+            <!-- Sync Provider Selector (Shared Windows & Android Cloud Sync) -->
+            <StackPanel Grid.Row="2" Margin="0,0,0,10">
+                <Label x:Name="ProviderLabel" Target="{Binding ElementName=SyncProviderCombo}" Padding="0,0,0,4"/>
+                <ComboBox x:Name="SyncProviderCombo" Height="32" SelectionChanged="SyncProviderCombo_SelectionChanged"/>
+            </StackPanel>
 
-        <StackPanel Grid.Row="3" Margin="0,0,0,12">
-            <TextBlock Text="Password (min. 8 characters; never stored locally in plaintext):" Margin="0,0,0,4"/>
-            <PasswordBox x:Name="PasswordBox" Height="30" VerticalContentAlignment="Center"
-                         AutomationProperties.Name="Account password"/>
-        </StackPanel>
+            <!-- Mode 1: Built-in GitHub Cloud Account Sync (Zero-config default for Windows & Android) -->
+            <StackPanel x:Name="GitHubPanel" Grid.Row="3" Margin="0,0,0,10">
+                <TextBlock x:Name="GitHubGuideText" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <Label x:Name="TokenLabel" Target="{Binding ElementName=TokenBox}" Padding="0,0,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="TokenBox" Grid.Column="0" Height="32" VerticalContentAlignment="Center"/>
+                    <Button x:Name="PasteTokenButton" Grid.Column="1" MinWidth="105" Height="32" Margin="8,0,0,0"
+                            Click="PasteTokenButton_Click"/>
+                </Grid>
+            </StackPanel>
 
-        <WrapPanel Grid.Row="4" Margin="0,0,0,12">
-            <Button x:Name="SignInButton" Content="Sign In" MinWidth="95" Height="32" Margin="0,0,8,6" Click="SignInButton_Click"/>
-            <Button x:Name="RegisterButton" Content="Create Account" MinWidth="120" Height="32" Margin="0,0,8,6" Click="RegisterButton_Click"/>
-            <Button x:Name="SyncNowButton" Content="Sync Favorites Now" MinWidth="140" Height="32" Margin="0,0,8,6" Click="SyncNowButton_Click"/>
-            <Button x:Name="SignOutButton" Content="Sign Out" MinWidth="90" Height="32" Margin="0,0,0,6" Click="SignOutButton_Click"/>
-        </WrapPanel>
+            <!-- Mode 2: Custom Self-Hosted Cloudflare Sync Relay -->
+            <StackPanel x:Name="CustomServerPanel" Grid.Row="4" Margin="0,0,0,10" Visibility="Collapsed">
+                <Label x:Name="ServerUrlLabel" Target="{Binding ElementName=ServerUrlBox}" Padding="0,0,0,4"/>
+                <TextBox x:Name="ServerUrlBox" Height="32" VerticalContentAlignment="Center" Margin="0,0,0,8"/>
 
-        <TextBlock x:Name="StatusText" Grid.Row="5" TextWrapping="Wrap" VerticalAlignment="Top"
-                   AutomationProperties.LiveSetting="Polite"/>
+                <Label x:Name="EmailLabel" Target="{Binding ElementName=EmailBox}" Padding="0,0,0,4"/>
+                <TextBox x:Name="EmailBox" Height="32" VerticalContentAlignment="Center" Margin="0,0,0,8"/>
 
-        <Button Grid.Row="6" Content="Close" MinWidth="90" Height="32" HorizontalAlignment="Right" IsCancel="True"
-                Click="CloseButton_Click"/>
-    </Grid>
+                <Label x:Name="PasswordLabel" Target="{Binding ElementName=PasswordBox}" Padding="0,0,0,4"/>
+                <PasswordBox x:Name="PasswordBox" Height="32" VerticalContentAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Auto-Sync Toggle -->
+            <CheckBox x:Name="AutoSyncCheckBox" Grid.Row="5" Margin="0,2,0,12"
+                      Checked="AutoSyncCheckBox_Changed" Unchecked="AutoSyncCheckBox_Changed"/>
+
+            <!-- Action Buttons (All localized, keyboard-accessible, real working actions) -->
+            <WrapPanel Grid.Row="6" Margin="0,0,0,12">
+                <Button x:Name="SignInButton" MinWidth="115" Height="34" Margin="0,0,8,8"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Click="SignInButton_Click"/>
+                <Button x:Name="OpenSignInBrowserButton" MinWidth="165" Height="34" Margin="0,0,8,8"
+                        Click="OpenSignInBrowserButton_Click"/>
+                <Button x:Name="RegisterButton" MinWidth="130" Height="34" Margin="0,0,8,8"
+                        Click="RegisterButton_Click"/>
+                <Button x:Name="SyncNowButton" MinWidth="165" Height="34" Margin="0,0,8,8"
+                        Click="SyncNowButton_Click"/>
+                <Button x:Name="SignOutButton" MinWidth="105" Height="34" Margin="0,0,0,8"
+                        Click="SignOutButton_Click"/>
+            </WrapPanel>
+
+            <!-- Accessible Live Status Box -->
+            <Border Grid.Row="7" Padding="10" CornerRadius="6"
+                    Background="{DynamicResource CardBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Margin="0,0,0,12">
+                <TextBlock x:Name="StatusText" TextWrapping="Wrap" VerticalAlignment="Top"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </Border>
+
+            <Button x:Name="CloseButton" Grid.Row="8" MinWidth="100" Height="34"
+                    HorizontalAlignment="Right" IsCancel="True"
+                    Click="CloseButton_Click"/>
+        </Grid>
+    </ScrollViewer>
 </Window>

@@ -1,3 +1,12 @@
+## [4.6.4] — 2026-12-28 (Završno izdanje za 2026. / Final 2026 Edition)
+
+### Dvosmerna sinhronizacija Windows ↔ Android, popravljena prijava i registracija, i 150 novih opcija kroz svih 30 kartica
+- **Potpuna dvosmerna sinhronizacija omiljenih radio-stanica (Windows ↔ Android):** Windows i Android sada koriste potpuno isti zajednički servis za naloge i sinhronizaciju (ugrađeni **Dare World Radio Cloud preko GitHub privatnog Gist-a** bez potrebe za dodatnim serverom + opcija prilagođenog **Cloudflare Sync Relay** servera). Stanice i kategorije dodate na Windowsu automatski postaju dostupne na Androidu i obrnuto, uključujući sinhronizaciju uklonjenih stanica putem 30-dnevne istorije brisanja i automatsku sinhronizaciju pri izmenama i pokretanju.
+- **Popravljeno prijavljivanje i kreiranje naloga (`FavoritesSyncWindow` + Android `FavoritesCloudSyncDialog`):** Potpuno lokalizovan prozor *Sinhronizacija* (uklonjeni engleski natpisi: *Sign in* → **Prijavi se**, *Create Account* → **Kreiraj nalog**, *Sync Favorites Now* → **Sinhronizuj omiljene sada**, *Sign Out* → **Odjavi se**). Dugme **Prijavi se** otvara stvarnu stranicu za prijavljivanje u podrazumevanom pregledaču i završava autentifikaciju sa DPAPI šifrovanjem tokena, a dugme **Kreiraj nalog** otvara stranicu za registraciju naloga.
+- **Proširenje svih 30 kartica podešavanja (+150 novih funkcionalnih opcija):** Svih 30 postojećih kartica podešavanja na Windowsu i Androidu analizirano je i prošireno sa po **5 novih, tematski usklađenih, funkcionalnih i pristupačnih opcija** (ukupno **150 novih opcija**), bez menjanja namene kartica i bez uklanjanja postojećih funkcija.
+- **Potpuna lokalizacija (27 jezika) i pristupačnost (NVDA/JAWS/Narrator + TalkBack):** Sve nove i postojeće kontrole prevedene su na svih 27 podržanih jezika (sa posebnom pažnjom na srpsku latinicu i srpsku ćirilicu) i usklađene sa čitačima ekrana, tastaturnom navigacijom i živim najavama statusa.
+- **Očuvane sve postojeće funkcije i katalog:** Reprodukcija radio-stanica, snimanje, ekvilajzer, zakazivanja i zajednički katalog od **85.002 proverene radio-stanice** ostaju netaknuti i stabilni za završetak 2026. godine.
+
 ## [4.6.3] — 2026-12-27 (Novogodišnje izdanje / New Year's 2026 Edition)
 
 ### Izbor e-mail klijenta pri predlaganju nove radio-stanice + Radio Trista (Windows + Android)

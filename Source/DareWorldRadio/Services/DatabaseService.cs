@@ -2147,6 +2147,93 @@ public sealed class DatabaseService
         }
     }
 
+    /// <summary>
+    /// Ensures a favorite category with a specific stable ID exists (used during Windows <-> Android Cloud Sync).
+    /// </summary>
+    public async Task UpsertFavoriteCategoryAsync(FavoriteCategory category, CancellationToken ct = default)
+    {
+        if (category is null || string.IsNullOrWhiteSpace(category.Id) || string.IsNullOrWhiteSpace(category.Name))
+            return;
+
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var conn = CreateConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO favorite_categories (id, name, sort_order)
+                    VALUES ($id, $name, $order)
+                    ON CONFLICT(id) DO UPDATE SET
+                        name = CASE WHEN excluded.id = 'default' THEN favorite_categories.name ELSE excluded.name END,
+                        sort_order = excluded.sort_order;
+                    """;
+                cmd.Parameters.AddWithValue("$id", category.Id.Trim());
+                cmd.Parameters.AddWithValue("$name", category.Name.Trim());
+                cmd.Parameters.AddWithValue("$order", Math.Max(0, category.SortOrder));
+                cmd.ExecuteNonQuery();
+            }, ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task<Dictionary<string, string>> GetFavoriteTimestampsAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            using var conn = CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT station_uuid, added_at_utc FROM favorites;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var uuid = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+                var ts = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                if (!string.IsNullOrWhiteSpace(uuid))
+                    map[uuid] = ts;
+            }
+            return map;
+        }, ct);
+    }
+
+    public async Task<(bool IsOk, string Detail, int Stations, int Countries, int Cities)> VerifyIntegrityAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(() =>
+        {
+            using var conn = CreateConnection();
+            string check = "unknown";
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA quick_check;";
+                check = Convert.ToString(cmd.ExecuteScalar()) ?? "unknown";
+            }
+            int stations = 0, countries = 0, cities = 0;
+            using (var c2 = conn.CreateCommand())
+            {
+                c2.CommandText = """
+                    SELECT
+                        (SELECT COUNT(*) FROM stations),
+                        (SELECT COUNT(DISTINCT country) FROM stations WHERE TRIM(country) <> ''),
+                        (SELECT COUNT(DISTINCT city) FROM stations WHERE TRIM(city) <> '');
+                    """;
+                using var r = c2.ExecuteReader();
+                if (r.Read())
+                {
+                    stations = r.IsDBNull(0) ? 0 : r.GetInt32(0);
+                    countries = r.IsDBNull(1) ? 0 : r.GetInt32(1);
+                    cities = r.IsDBNull(2) ? 0 : r.GetInt32(2);
+                }
+            }
+            var ok = string.Equals(check, "ok", StringComparison.OrdinalIgnoreCase);
+            return (ok, check, stations, countries, cities);
+        }, ct);
+    }
+
     public async Task RenameFavoriteCategoryAsync(string categoryId, string newName, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(newName)) return;

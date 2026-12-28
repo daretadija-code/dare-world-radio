@@ -573,6 +573,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Station_Date_Time", _loc["Rec_Template_StationDateTime"]));
         RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Station_Track", _loc["Rec_Template_StationTrack"]));
         RecordingFilenameTemplateOptions.Add(new OptionItem<string>("Date_Station_Track", _loc["Rec_Template_DateStationTrack"]));
+
+        InitializeV464OptionLists();
     }
 
     private void LoadFromSettings(AppSettings s)
@@ -670,6 +672,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShowSongInTrayTooltip = s.ShowSongInTrayTooltip;
         SelectedStartupScreen = StartupScreenOptions.FirstOrDefault(o => o.Value.Equals(s.StartupScreen, StringComparison.OrdinalIgnoreCase)) ?? StartupScreenOptions.FirstOrDefault();
         SelectedFavoriteSortMode = FavoriteSortOptions.FirstOrDefault(o => o.Value == s.FavoriteSortMode) ?? FavoriteSortOptions.FirstOrDefault();
+        LoadV464FromSettings(s);
         _ = RefreshFavoriteCollectionsAsync();
 
         LoadShortcutRows(s.Shortcuts);
@@ -1239,6 +1242,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             updated.ShowSongInTrayTooltip = ShowSongInTrayTooltip;
             updated.StartupScreen = SelectedStartupScreen?.Value ?? "Home";
             updated.FavoriteSortMode = SelectedFavoriteSortMode?.Value ?? FavoriteSortMode.AddedNewestFirst;
+            ApplyV464ToSettings(updated);
 
             updated.Shortcuts.Clear();
             foreach (var row in ShortcutRows)
@@ -1285,6 +1289,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreDefaults()
     {
+        if (ConfirmBeforeResetSettings && ConfirmRequested is not null && !ConfirmRequested.Invoke(_loc["Set464_Gen_ConfirmResetPrompt"]))
+            return;
         SaveErrorMessage = string.Empty;
         var defaults = new AppSettings();
         defaults.EnsureValidDefaults();

@@ -170,6 +170,164 @@ public sealed class AppSettings
     // 4.6.3 Station Proposal Email Client Selection
     public ProposalEmailClient PreferredProposalEmailClient { get; set; } = ProposalEmailClient.DefaultWindows;
 
+    // 4.6.4 Cross-Device Cloud Sync & All 30 Tabs Expansion (150 new options across 30 tabs)
+    public string SyncProvider { get; set; } = "github_gist";
+    public bool AutoSyncFavoritesOnChange { get; set; } = true;
+    public bool AutoSyncFavoritesOnStartup { get; set; } = true;
+    public bool SyncIncludeCategoriesAndCustom { get; set; } = true;
+    public bool SyncDeletionsAcrossDevices { get; set; } = true;
+
+    // Tab 01 General
+    public bool SingleClickPlayStation { get; set; } = false;
+    public bool PauseOnSystemLock { get; set; } = false;
+    public bool ShowStationCountryCode { get; set; } = true;
+    public bool AutoFocusSearchOnStartup { get; set; } = false;
+    public bool ConfirmBeforeResetSettings { get; set; } = true;
+
+    // Tab 02 Playback
+    public int CrossfadeDurationSeconds { get; set; } = 0;
+    public bool PreferHttpsStreams { get; set; } = true;
+    public bool AutoSkipOnSilence { get; set; } = false;
+    public bool RememberFavoritesQueueIndex { get; set; } = true;
+
+    // Tab 03 Radio Database
+    public bool PreferHighBitrateInSearch { get; set; } = false;
+    public bool HideDuplicateStationNames { get; set; } = false;
+    public bool RememberLastBrowseFilter { get; set; } = true;
+
+    // Tab 04 Appearance
+    public string StationListRowDensity { get; set; } = "Standard";
+    public bool ShowBitrateBadgeInPlayer { get; set; } = true;
+    public bool HighlightPlayingStationRow { get; set; } = true;
+    public bool ShowStationLocationSubtitle { get; set; } = true;
+    public bool UseRoundedCardCorners { get; set; } = true;
+
+    // Tab 05 Accessibility
+    public bool AnnounceVolumeChanges { get; set; } = true;
+    public bool AnnounceFavoriteChanges { get; set; } = true;
+    public bool AnnounceBufferingStatus { get; set; } = true;
+    public bool KeepFocusOnPlaybackToggle { get; set; } = true;
+    public bool PlayAudioCueOnRecording { get; set; } = true;
+
+    // Tab 06 Privacy
+    public bool AutoClearHistoryOnExit { get; set; } = false;
+    public bool AnonymizeDiagnosticLogs { get; set; } = true;
+    public bool DisableSearchHistoryMemory { get; set; } = false;
+    public bool MaskSyncAccountInUi { get; set; } = false;
+
+    // Tab 07 Recording
+    public bool EmbedMetadataInRecordings { get; set; } = true;
+    public bool AutoStopRecordingOnDisconnect { get; set; } = false;
+    public int MinFreeDiskSpaceMb { get; set; } = 500;
+    public bool SkipShortTrackRecordings { get; set; } = true;
+
+    // Tab 08 Updates
+    public string UpdateCheckInterval { get; set; } = "Startup";
+    public bool ShowUpdateNotificationBanner { get; set; } = true;
+    public bool VerifyUpdateSha256Strict { get; set; } = true;
+    public bool KeepPreUpdateBackup { get; set; } = true;
+
+    // Tab 09 Help
+    public bool ShowShortcutHintsInTooltips { get; set; } = true;
+    public bool ShowQuickTipsOnHome { get; set; } = true;
+
+    // Tab 10 Keyboard Shortcuts
+    public bool EnableMediaKeys { get; set; } = true;
+    public bool EnableQuickFunctionKeys { get; set; } = true;
+    public bool ConfirmShortcutReset { get; set; } = true;
+
+    // Tab 11 Submit Stations
+    public bool AutoFillCurrentStationInProposal { get; set; } = true;
+    public bool ValidateStreamBeforeSubmit { get; set; } = true;
+
+    // Tab 12 Admin Proposals
+    public bool AutoRefreshProposalsOnOpen { get; set; } = true;
+    public bool FilterPendingProposalsByDefault { get; set; } = false;
+    public bool AutoCheckDuplicateProposals { get; set; } = true;
+
+    // Tab 13 What's New
+    public bool ShowWhatsNewAfterUpdate { get; set; } = true;
+    public bool ShowUnifiedChangelogByDefault { get; set; } = true;
+    public bool AutoExpandLatestRelease { get; set; } = true;
+
+    // Tab 14 Download Stats
+    public bool AutoLoadDownloadStats { get; set; } = true;
+    public bool IncludePrereleasesInStats { get; set; } = false;
+    public bool ShowCombinedPlatformStatsFirst { get; set; } = true;
+
+    // Tab 15 Equalizer
+    public bool AutoEnableEqOnPresetChange { get; set; } = true;
+    public bool EqAutoLimiterEnabled { get; set; } = true;
+    public bool EqRememberPerGenre { get; set; } = false;
+
+    // Tab 16 Import & Export
+    public bool ImportSkipDuplicates { get; set; } = true;
+    public bool ExportIncludeCategories { get; set; } = true;
+    public bool ExportIncludeExtendedMetadata { get; set; } = true;
+    public bool BackupBeforeSettingsImport { get; set; } = true;
+
+    // Tab 17 Menu Layout
+    public bool ShowNavItemCounts { get; set; } = true;
+    public bool ShowBottomStatusBar { get; set; } = true;
+    public bool ShowHomeQuickCards { get; set; } = true;
+    public bool ShowSyncButtonInToolbar { get; set; } = true;
+
+    // Tab 18 Alarm & Timer
+    public bool AnnounceSleepTimerRemaining { get; set; } = true;
+    public bool StopRecordingOnSleepTimer { get; set; } = true;
+
+    // Tab 19 Notifications
+    public bool NotifyOnCloudSyncComplete { get; set; } = true;
+    public bool NotifyOnScheduledRecording { get; set; } = true;
+    public bool NotifyOnCatalogUpdate { get; set; } = true;
+    public bool SilentNotificationsMode { get; set; } = false;
+
+    // Tab 21 Favorites & Collections
+    public bool KeepDeletedFavorites30Days { get; set; } = true;
+
+    // Tab 22 Audio Devices & Sound
+    public bool FollowSystemDefaultAudioDevice { get; set; } = true;
+    public bool AudioDuckingEnabled { get; set; } = true;
+    public bool HighVolumeSoftLimiter { get; set; } = true;
+
+    // Tab 23 Personalization
+    public bool ShowRecentOnHome { get; set; } = true;
+    public bool ShowFavoritesOnHome { get; set; } = true;
+    public bool ShowRadioNetworksOnHome { get; set; } = true;
+    public bool ShowCatalogStatsOnHome { get; set; } = true;
+    public bool ConfirmBeforeClearHistory { get; set; } = true;
+
+    // Tab 24 Network & Connection Quality
+    public bool LowBandwidthMode { get; set; } = false;
+    public int ReconnectDelaySeconds { get; set; } = 3;
+    public bool AutoResolvePlaylistRedirects { get; set; } = true;
+    public bool TrackSessionDataUsage { get; set; } = true;
+
+    // Tab 25 Audio Output & Volume Control
+    public int VolumeStepPercent { get; set; } = 5;
+    public bool SafeStartupVolumeCapEnabled { get; set; } = false;
+    public bool SmoothMuteFadeEnabled { get; set; } = true;
+
+    // Tab 26 Background Operation & Power
+    public bool PreventSleepWhileRecording { get; set; } = true;
+    public bool AutoResumeAfterWake { get; set; } = false;
+    public bool LowCpuBackgroundMode { get; set; } = true;
+    public bool PauseOnLowBattery { get; set; } = false;
+
+    // Tab 27 Storage, Cache & Space
+    public bool AutoCleanTempFiles { get; set; } = true;
+    public bool CacheStationFavicons { get; set; } = true;
+    public int LogRetentionDays { get; set; } = 7;
+
+    // Tab 29 Privacy & Permissions
+    public bool ConfirmBeforeExternalLinks { get; set; } = false;
+    public bool StrictEncryptedTokenStorage { get; set; } = true;
+    public bool RestrictDiagnosticMetadata { get; set; } = false;
+
+    // Tab 30 Diagnostics & Reporting
+    public bool VerboseDiagnosticLogging { get; set; } = false;
+    public bool IncludeSyncStatusInDiagnostics { get; set; } = true;
+
     public static Dictionary<string, string> CreateDefaultShortcuts() => new(StringComparer.OrdinalIgnoreCase)
     {
         [ShortcutActionNames.FocusSearch] = "Ctrl+F",
@@ -305,7 +463,107 @@ public sealed class AppSettings
             StreamConnectTimeoutSeconds = StreamConnectTimeoutSeconds,
             FadeOutBeforeSleepTimer = FadeOutBeforeSleepTimer,
             ConfirmBeforeRemoveFavorite = ConfirmBeforeRemoveFavorite,
-            PreferredProposalEmailClient = PreferredProposalEmailClient
+            PreferredProposalEmailClient = PreferredProposalEmailClient,
+            SyncProvider = SyncProvider,
+            AutoSyncFavoritesOnChange = AutoSyncFavoritesOnChange,
+            AutoSyncFavoritesOnStartup = AutoSyncFavoritesOnStartup,
+            SyncIncludeCategoriesAndCustom = SyncIncludeCategoriesAndCustom,
+            SyncDeletionsAcrossDevices = SyncDeletionsAcrossDevices,
+            SingleClickPlayStation = SingleClickPlayStation,
+            PauseOnSystemLock = PauseOnSystemLock,
+            ShowStationCountryCode = ShowStationCountryCode,
+            AutoFocusSearchOnStartup = AutoFocusSearchOnStartup,
+            ConfirmBeforeResetSettings = ConfirmBeforeResetSettings,
+            CrossfadeDurationSeconds = CrossfadeDurationSeconds,
+            PreferHttpsStreams = PreferHttpsStreams,
+            AutoSkipOnSilence = AutoSkipOnSilence,
+            RememberFavoritesQueueIndex = RememberFavoritesQueueIndex,
+            PreferHighBitrateInSearch = PreferHighBitrateInSearch,
+            HideDuplicateStationNames = HideDuplicateStationNames,
+            RememberLastBrowseFilter = RememberLastBrowseFilter,
+            StationListRowDensity = StationListRowDensity,
+            ShowBitrateBadgeInPlayer = ShowBitrateBadgeInPlayer,
+            HighlightPlayingStationRow = HighlightPlayingStationRow,
+            ShowStationLocationSubtitle = ShowStationLocationSubtitle,
+            UseRoundedCardCorners = UseRoundedCardCorners,
+            AnnounceVolumeChanges = AnnounceVolumeChanges,
+            AnnounceFavoriteChanges = AnnounceFavoriteChanges,
+            AnnounceBufferingStatus = AnnounceBufferingStatus,
+            KeepFocusOnPlaybackToggle = KeepFocusOnPlaybackToggle,
+            PlayAudioCueOnRecording = PlayAudioCueOnRecording,
+            AutoClearHistoryOnExit = AutoClearHistoryOnExit,
+            AnonymizeDiagnosticLogs = AnonymizeDiagnosticLogs,
+            DisableSearchHistoryMemory = DisableSearchHistoryMemory,
+            MaskSyncAccountInUi = MaskSyncAccountInUi,
+            EmbedMetadataInRecordings = EmbedMetadataInRecordings,
+            AutoStopRecordingOnDisconnect = AutoStopRecordingOnDisconnect,
+            MinFreeDiskSpaceMb = MinFreeDiskSpaceMb,
+            SkipShortTrackRecordings = SkipShortTrackRecordings,
+            UpdateCheckInterval = UpdateCheckInterval,
+            ShowUpdateNotificationBanner = ShowUpdateNotificationBanner,
+            VerifyUpdateSha256Strict = VerifyUpdateSha256Strict,
+            KeepPreUpdateBackup = KeepPreUpdateBackup,
+            ShowShortcutHintsInTooltips = ShowShortcutHintsInTooltips,
+            ShowQuickTipsOnHome = ShowQuickTipsOnHome,
+            EnableMediaKeys = EnableMediaKeys,
+            EnableQuickFunctionKeys = EnableQuickFunctionKeys,
+            ConfirmShortcutReset = ConfirmShortcutReset,
+            AutoFillCurrentStationInProposal = AutoFillCurrentStationInProposal,
+            ValidateStreamBeforeSubmit = ValidateStreamBeforeSubmit,
+            AutoRefreshProposalsOnOpen = AutoRefreshProposalsOnOpen,
+            FilterPendingProposalsByDefault = FilterPendingProposalsByDefault,
+            AutoCheckDuplicateProposals = AutoCheckDuplicateProposals,
+            ShowWhatsNewAfterUpdate = ShowWhatsNewAfterUpdate,
+            ShowUnifiedChangelogByDefault = ShowUnifiedChangelogByDefault,
+            AutoExpandLatestRelease = AutoExpandLatestRelease,
+            AutoLoadDownloadStats = AutoLoadDownloadStats,
+            IncludePrereleasesInStats = IncludePrereleasesInStats,
+            ShowCombinedPlatformStatsFirst = ShowCombinedPlatformStatsFirst,
+            AutoEnableEqOnPresetChange = AutoEnableEqOnPresetChange,
+            EqAutoLimiterEnabled = EqAutoLimiterEnabled,
+            EqRememberPerGenre = EqRememberPerGenre,
+            ImportSkipDuplicates = ImportSkipDuplicates,
+            ExportIncludeCategories = ExportIncludeCategories,
+            ExportIncludeExtendedMetadata = ExportIncludeExtendedMetadata,
+            BackupBeforeSettingsImport = BackupBeforeSettingsImport,
+            ShowNavItemCounts = ShowNavItemCounts,
+            ShowBottomStatusBar = ShowBottomStatusBar,
+            ShowHomeQuickCards = ShowHomeQuickCards,
+            ShowSyncButtonInToolbar = ShowSyncButtonInToolbar,
+            AnnounceSleepTimerRemaining = AnnounceSleepTimerRemaining,
+            StopRecordingOnSleepTimer = StopRecordingOnSleepTimer,
+            NotifyOnCloudSyncComplete = NotifyOnCloudSyncComplete,
+            NotifyOnScheduledRecording = NotifyOnScheduledRecording,
+            NotifyOnCatalogUpdate = NotifyOnCatalogUpdate,
+            SilentNotificationsMode = SilentNotificationsMode,
+            KeepDeletedFavorites30Days = KeepDeletedFavorites30Days,
+            FollowSystemDefaultAudioDevice = FollowSystemDefaultAudioDevice,
+            AudioDuckingEnabled = AudioDuckingEnabled,
+            HighVolumeSoftLimiter = HighVolumeSoftLimiter,
+            ShowRecentOnHome = ShowRecentOnHome,
+            ShowFavoritesOnHome = ShowFavoritesOnHome,
+            ShowRadioNetworksOnHome = ShowRadioNetworksOnHome,
+            ShowCatalogStatsOnHome = ShowCatalogStatsOnHome,
+            ConfirmBeforeClearHistory = ConfirmBeforeClearHistory,
+            LowBandwidthMode = LowBandwidthMode,
+            ReconnectDelaySeconds = ReconnectDelaySeconds,
+            AutoResolvePlaylistRedirects = AutoResolvePlaylistRedirects,
+            TrackSessionDataUsage = TrackSessionDataUsage,
+            VolumeStepPercent = VolumeStepPercent,
+            SafeStartupVolumeCapEnabled = SafeStartupVolumeCapEnabled,
+            SmoothMuteFadeEnabled = SmoothMuteFadeEnabled,
+            PreventSleepWhileRecording = PreventSleepWhileRecording,
+            AutoResumeAfterWake = AutoResumeAfterWake,
+            LowCpuBackgroundMode = LowCpuBackgroundMode,
+            PauseOnLowBattery = PauseOnLowBattery,
+            AutoCleanTempFiles = AutoCleanTempFiles,
+            CacheStationFavicons = CacheStationFavicons,
+            LogRetentionDays = LogRetentionDays,
+            ConfirmBeforeExternalLinks = ConfirmBeforeExternalLinks,
+            StrictEncryptedTokenStorage = StrictEncryptedTokenStorage,
+            RestrictDiagnosticMetadata = RestrictDiagnosticMetadata,
+            VerboseDiagnosticLogging = VerboseDiagnosticLogging,
+            IncludeSyncStatusInDiagnostics = IncludeSyncStatusInDiagnostics
         };
     }
 
@@ -333,6 +591,14 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(ThemeId)) ThemeId = "midnight-broadcast";
         if (!Enum.IsDefined(typeof(ProposalEmailClient), PreferredProposalEmailClient))
             PreferredProposalEmailClient = ProposalEmailClient.DefaultWindows;
+        if (string.IsNullOrWhiteSpace(SyncProvider)) SyncProvider = "github_gist";
+        if (CrossfadeDurationSeconds < 0 || CrossfadeDurationSeconds > 5) CrossfadeDurationSeconds = 0;
+        if (StationListRowDensity is not ("Compact" or "Standard" or "Comfortable")) StationListRowDensity = "Standard";
+        if (MinFreeDiskSpaceMb < 100 || MinFreeDiskSpaceMb > 2000) MinFreeDiskSpaceMb = 500;
+        if (UpdateCheckInterval is not ("Startup" or "Daily" or "Weekly")) UpdateCheckInterval = "Startup";
+        if (ReconnectDelaySeconds < 1 || ReconnectDelaySeconds > 15) ReconnectDelaySeconds = 3;
+        if (VolumeStepPercent is not (1 or 5 or 10)) VolumeStepPercent = 5;
+        if (LogRetentionDays is not (3 or 7 or 14 or 30)) LogRetentionDays = 7;
         // 4.0.5: Restore LegacySidebar (left navigation ListBox with Up/Down arrow navigation for NVDA/JAWS)
         // as default on fresh install and upgrade from 4.0.4; subsequent user switches to
         // "Alternativni meni – klasična gornja traka" (ClassicMenu) stay persisted across restarts.

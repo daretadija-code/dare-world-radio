@@ -118,6 +118,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public AccessibilityService AccessibilityService => _a11y;
     public ThemeService ThemeService => _theme;
     public LogService LogService => _log;
+    public FavoritesCloudSyncService? CloudSyncService => _cloudSync;
 
     public event EventHandler? FocusSearchRequested;
     public event EventHandler? FocusStationListRequested;
@@ -621,6 +622,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (_settings.Current.CheckUpdatesOnStartup && !postUpdate.HasPostUpdateEvent)
             {
                 _ = CheckForUpdatesStartupAsync(prefetchedUpdateTask);
+            }
+
+            if (_cloudSync is not null && _cloudSync.IsSignedIn && _settings.Current.AutoSyncFavoritesOnStartup)
+            {
+                _ = RunStartupCloudSyncAsync();
+            }
+
+            if (_settings.Current.AutoFocusSearchOnStartup)
+            {
+                RunOnUi(() => FocusSearchRequested?.Invoke(this, EventArgs.Empty));
             }
 
             if (!string.IsNullOrWhiteSpace(PendingDeepLinkUri))
@@ -3319,6 +3330,42 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             await LoadFavoritesListAsync(currentlyFavorite ? null : target.StationUuid);
         }
+        TriggerAutoCloudSyncIfEnabled();
+    }
+
+    public void TriggerAutoCloudSyncIfEnabled()
+    {
+        if (_cloudSync is null || !_cloudSync.IsSignedIn || !_settings.Current.AutoSyncFavoritesOnChange)
+            return;
+        _cloudSync.ScheduleAutoSync(
+            includeCategoriesAndCustom: _settings.Current.SyncIncludeCategoriesAndCustom,
+            syncDeletions: _settings.Current.SyncDeletionsAcrossDevices);
+    }
+
+    private async Task RunStartupCloudSyncAsync()
+    {
+        if (_cloudSync is null || !_cloudSync.IsSignedIn) return;
+        try
+        {
+            var res = await _cloudSync.SyncNowAsync(
+                includeCategoriesAndCustom: _settings.Current.SyncIncludeCategoriesAndCustom,
+                syncDeletions: _settings.Current.SyncDeletionsAcrossDevices);
+            if (res.Success && (res.ImportedCount > 0 || res.RemovedCount > 0))
+            {
+                await LoadFavoriteCategoriesAsync();
+                await LoadFavoritesListAsync();
+                await RefreshStatsAndHomeAsync();
+                if (_settings.Current.NotifyOnCloudSyncComplete)
+                {
+                    var msg = _loc.Format("FavSync_Status_SyncResult", res.ImportedCount, res.UploadedCount);
+                    ShowNotification(msg, isError: false);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Startup cloud sync failed: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -5380,14 +5427,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenFavoritesSync()
+    public void OpenFavoritesSync()
     {
         if (_cloudSync is null) return;
         var win = new Views.FavoritesSyncWindow(_cloudSync, _settings, async () =>
         {
+            await LoadFavoriteCategoriesAsync();
             await LoadFavoritesListAsync();
             await RefreshStatsAndHomeAsync();
-        })
+        }, _loc, _a11y)
         {
             Owner = System.Windows.Application.Current?.MainWindow
         };

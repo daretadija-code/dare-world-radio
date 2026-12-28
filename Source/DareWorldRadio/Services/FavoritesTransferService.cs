@@ -14,12 +14,19 @@ using DareWorldRadio.Models;
 
 namespace DareWorldRadio.Services;
 
+public sealed class DeletedFavoriteTombstone
+{
+    public string StationUuid { get; init; } = string.Empty;
+    public string DeletedAtUtc { get; init; } = string.Empty;
+}
+
 public sealed class FavoritesImportPreview
 {
     public string SourceFormat { get; init; } = string.Empty;
     public List<FavoriteCategory> Categories { get; init; } = [];
     public List<RadioStation> StationsToImport { get; init; } = [];
     public List<RadioStation> DuplicateStations { get; init; } = [];
+    public List<DeletedFavoriteTombstone> DeletedFavorites { get; init; } = [];
     public List<string> ErrorMessages { get; init; } = [];
     public int DuplicateCount { get; init; }
     public int InvalidUrlCount { get; init; }
@@ -35,6 +42,14 @@ public sealed class FavoritesTransferService
     public static string ExportToJson(
         IReadOnlyList<FavoriteCategory> categories,
         IReadOnlyList<RadioStation> favorites)
+        => ExportToJson(categories, favorites, deletedFavorites: null, includeCategories: true, includeExtendedMetadata: true);
+
+    public static string ExportToJson(
+        IReadOnlyList<FavoriteCategory> categories,
+        IReadOnlyList<RadioStation> favorites,
+        IReadOnlyList<DeletedFavoriteTombstone>? deletedFavorites,
+        bool includeCategories = true,
+        bool includeExtendedMetadata = true)
     {
         var nowUtc = DateTime.UtcNow.ToString("O");
         var payload = new Dictionary<string, object?>
@@ -42,35 +57,49 @@ public sealed class FavoritesTransferService
             ["schema_version"] = 1,
             ["source_platform"] = "windows",
             ["exported_at_utc"] = nowUtc,
-            ["categories"] = categories
-                .Where(c => !string.IsNullOrWhiteSpace(c.Id))
-                .Select((c, idx) => new Dictionary<string, object?>
-                {
-                    ["id"] = c.Id,
-                    ["name"] = c.Name,
-                    ["sort_order"] = c.SortOrder >= 0 ? c.SortOrder : idx
-                })
-                .ToList(),
+            ["categories"] = includeCategories
+                ? categories
+                    .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+                    .Select((c, idx) => new Dictionary<string, object?>
+                    {
+                        ["id"] = c.Id,
+                        ["name"] = c.Name,
+                        ["sort_order"] = c.SortOrder >= 0 ? c.SortOrder : idx
+                    })
+                    .ToList()
+                : new List<Dictionary<string, object?>>(),
             ["favorites"] = favorites
                 .Select((f, idx) => new Dictionary<string, object?>
                 {
                     ["station_uuid"] = f.StationUuid,
-                    ["category_id"] = string.IsNullOrWhiteSpace(f.FavoriteCategoryId) ? "default" : f.FavoriteCategoryId,
+                    ["category_id"] = includeCategories && !string.IsNullOrWhiteSpace(f.FavoriteCategoryId) ? f.FavoriteCategoryId : "default",
                     ["sort_order"] = f.FavoriteSortOrder >= 0 ? f.FavoriteSortOrder : idx,
                     ["added_at_utc"] = string.IsNullOrWhiteSpace(f.AddedAtUtc) ? nowUtc : f.AddedAtUtc,
-                    ["updated_at_utc"] = nowUtc,
+                    ["updated_at_utc"] = string.IsNullOrWhiteSpace(f.AddedAtUtc) ? nowUtc : f.AddedAtUtc,
                     ["snapshot_name"] = f.Name,
                     ["snapshot_url"] = f.EffectiveStreamUrl,
-                    ["snapshot_country"] = f.Country,
-                    ["snapshot_city"] = f.City,
-                    ["snapshot_tags"] = f.Tags,
-                    ["snapshot_language"] = f.Language,
-                    ["snapshot_codec"] = f.Codec,
-                    ["snapshot_bitrate"] = f.Bitrate,
-                    ["snapshot_favicon"] = f.Favicon
+                    ["snapshot_country"] = includeExtendedMetadata ? f.Country : string.Empty,
+                    ["snapshot_city"] = includeExtendedMetadata ? f.City : string.Empty,
+                    ["snapshot_tags"] = includeExtendedMetadata ? f.Tags : string.Empty,
+                    ["snapshot_language"] = includeExtendedMetadata ? f.Language : string.Empty,
+                    ["snapshot_codec"] = includeExtendedMetadata ? f.Codec : string.Empty,
+                    ["snapshot_bitrate"] = includeExtendedMetadata ? f.Bitrate : 0,
+                    ["snapshot_favicon"] = includeExtendedMetadata ? f.Favicon : string.Empty
                 })
                 .ToList()
         };
+
+        if (deletedFavorites is not null && deletedFavorites.Count > 0)
+        {
+            payload["deleted_favorites"] = deletedFavorites
+                .Where(d => !string.IsNullOrWhiteSpace(d.StationUuid) && !string.IsNullOrWhiteSpace(d.DeletedAtUtc))
+                .Select(d => new Dictionary<string, object?>
+                {
+                    ["station_uuid"] = d.StationUuid,
+                    ["deleted_at_utc"] = d.DeletedAtUtc
+                })
+                .ToList();
+        }
 
         return JsonSerializer.Serialize(payload, WriteJsonOptions);
     }
