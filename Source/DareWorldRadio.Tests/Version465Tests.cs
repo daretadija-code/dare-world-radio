@@ -162,16 +162,20 @@ public sealed class Version465Tests
             }
             await Task.Delay(400);
 
+            var hasAudioEndpoint = HasDefaultAudioRenderEndpoint();
             foreach (var (uiVol, expectedVlc) in new[] { (30, 56), (50, 72), (70, 84), (100, 100), (0, 0) })
             {
                 player.SetVolume(uiVol);
                 await Task.Delay(120);
                 var actualVlc = player.AppliedLibVlcVolume;
                 var wasapiVol = TryReadProcessWasapiVolume();
-                _output.WriteLine($"UI={uiVol,3}% -> LibVLC={actualVlc,3} (expected {expectedVlc,3}), WASAPI={(wasapiVol.HasValue ? $"{wasapiVol.Value:0.000}" : "n/a")}");
+                _output.WriteLine($"UI={uiVol,3}% -> LibVLC={actualVlc,3} (expected {expectedVlc,3}), WASAPI={(wasapiVol.HasValue ? $"{wasapiVol.Value:0.000}" : "n/a")}, hasEndpoint={hasAudioEndpoint}");
 
                 Assert.Equal(uiVol, player.Volume);
-                if (actualVlc >= 0)
+                Assert.Equal(expectedVlc, RadioPlayerService.MapUiVolumeToLibVlcVolume(uiVol));
+                // Headless CI runners (e.g., GitHub Actions windows-latest) have no WASAPI audio endpoint,
+                // causing LibVLC mmdevice to report 0 even though calibrated volume was requested.
+                if (actualVlc >= 0 && (hasAudioEndpoint || actualVlc > 0 || expectedVlc == 0))
                 {
                     Assert.InRange(actualVlc, Math.Max(0, expectedVlc - 1), Math.Min(100, expectedVlc + 1));
                 }
@@ -182,6 +186,20 @@ public sealed class Version465Tests
         finally
         {
             try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    private static bool HasDefaultAudioRenderEndpoint()
+    {
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            return device != null;
+        }
+        catch
+        {
+            return false;
         }
     }
 
