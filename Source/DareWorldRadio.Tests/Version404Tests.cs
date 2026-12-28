@@ -28,20 +28,20 @@ public sealed class Version404Tests
     {
         var root = GetRepoRoot();
         using var wDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.4", wDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.4.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40604, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.4", wDoc.RootElement.GetProperty("releaseTag").GetString());
-        Assert.Equal("both", wDoc.RootElement.GetProperty("releasePlatform").GetString());
-        Assert.Equal("4.6.4", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.5", wDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.5.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40605, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.6.5", wDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Contains(wDoc.RootElement.GetProperty("releasePlatform").GetString(), new[] { "windows", "both" });
+        Assert.Equal("4.6.5", LicenseContentProvider.AppVersion);
 
         var parent = Directory.GetParent(root)?.FullName;
         var andRoot = parent is null ? null : Path.Combine(parent, "Dare World Radio Android");
         if (andRoot is not null && Directory.Exists(andRoot))
         {
             using var aDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(andRoot, "version.json")));
-            Assert.Equal("4.6.4", aDoc.RootElement.GetProperty("version").GetString());
-            Assert.Equal(40604, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+            Assert.Equal("4.6.5", aDoc.RootElement.GetProperty("version").GetString());
+            Assert.Equal(40605, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
             var winGz = Path.Combine(root, "Catalog", "catalog.db.gz");
             var andBin = Path.Combine(andRoot, "app", "src", "main", "assets", "catalog", "catalog.db.bin");

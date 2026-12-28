@@ -57,9 +57,9 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
     public string LanguageCode { get; set; } = "en";
 
-    // Playback (4.6.0: safe default volume 50% for new installations; saved user volume is always preserved)
-    public int DefaultVolume { get; set; } = 50;
-    public int LastVolume { get; set; } = 50;
+    // Playback (4.6.5: default volume 70% with calibrated perceptual LibVLC curve; saved user volume is always preserved)
+    public int DefaultVolume { get; set; } = 70;
+    public int LastVolume { get; set; } = 70;
     public bool AutoConnectLastStation { get; set; }
     public string LastPlayedStationUuid { get; set; } = string.Empty;
     public string LastPlayedStationName { get; set; } = string.Empty;

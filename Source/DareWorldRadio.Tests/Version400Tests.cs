@@ -27,14 +27,14 @@ public sealed class Version400Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.4", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.4.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40604, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.4", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.6.5", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.5.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40605, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.6.5", vDoc.RootElement.GetProperty("releaseTag").GetString());
 
         using var hDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "version-history.json")));
-        Assert.Equal("4.6.4", hDoc.RootElement.GetProperty("latestVersion").GetString());
-        Assert.Equal("4.6.4", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
+        Assert.Equal("4.6.5", hDoc.RootElement.GetProperty("latestVersion").GetString());
+        Assert.Equal("4.6.5", hDoc.RootElement.GetProperty("releases")[0].GetProperty("version").GetString());
     }
 
     [Fact]
@@ -98,12 +98,17 @@ public sealed class Version400Tests
     [Fact]
     public void AudioBoost_PowerConfirmation_And_AllTapinRadioShortcuts_AreConfigured()
     {
-        // Volume booster scaling
-        Assert.Equal(80, RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Off));
-        Assert.Equal(92, RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Low));
-        Assert.Equal(104, RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Medium));
-        Assert.Equal(120, RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.High));
-        Assert.Equal(150, RadioPlayerService.ComputeEffectiveBoostedVolume(100, VolumeBoostLevel.High));
+        // Volume booster scaling (4.6.5: perceptual LibVLC mmdevice curve with clip-safe boost ceiling <= 115)
+        var v80Off = RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Off);
+        var v80Low = RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Low);
+        var v80Med = RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.Medium);
+        var v80High = RadioPlayerService.ComputeEffectiveBoostedVolume(80, VolumeBoostLevel.High);
+        var v100High = RadioPlayerService.ComputeEffectiveBoostedVolume(100, VolumeBoostLevel.High);
+        Assert.InRange(v80Off, 85, 95);
+        Assert.True(v80Low > v80Off);
+        Assert.True(v80Med > v80Low);
+        Assert.True(v80High > v80Med);
+        Assert.InRange(v100High, 110, RadioPlayerService.MaxClipSafeBoostedLibVlcVolume);
 
         // Power actions always require confirmation
         Assert.True(PowerAndEndActionService.RequiresUserConfirmation(TimerEndAction.ShutdownComputer));

@@ -28,11 +28,11 @@ public sealed class Version460Tests
     }
 
     [Fact]
-    public void DefaultVolume_Is50PercentForNewInstallations_AndPreservesUserChoice()
+    public void DefaultVolume_Is70PercentForNewInstallations_AndPreservesUserChoice()
     {
         var fresh = new AppSettings();
-        Assert.Equal(50, fresh.DefaultVolume);
-        Assert.Equal(50, fresh.LastVolume);
+        Assert.Equal(70, fresh.DefaultVolume);
+        Assert.Equal(70, fresh.LastVolume);
 
         // Existing saved user volume must never be overwritten
         var existingUser = new AppSettings { DefaultVolume = 82, LastVolume = 82 };

@@ -308,7 +308,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _nowPlayingAccessibleLabel = string.Empty;
     [ObservableProperty] private string _playbackStatusText = string.Empty;
     [ObservableProperty] private string _elapsedTimeText = "00:00:00";
-    [ObservableProperty] private int _volume = 50;
+    [ObservableProperty] private int _volume = 70;
     [ObservableProperty] private bool _isMuted;
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private bool _isPaused;
@@ -498,7 +498,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         _versionHistory = new VersionHistoryService(_log);
 
-        _volume = Math.Clamp(_settings.Current.LastVolume, 0, 100);
+        var startupVol = _settings.Current.RestoreLastVolumeOnStartup
+            ? _settings.Current.LastVolume
+            : _settings.Current.DefaultVolume;
+        _volume = Math.Clamp(startupVol, 0, 100);
         _saveListeningHistory = _settings.Current.SaveListeningHistory;
         _onlyWorkingStations = _settings.Current.OnlyWorkingStations;
         _isCompactMode = _settings.Current.CompactMode;

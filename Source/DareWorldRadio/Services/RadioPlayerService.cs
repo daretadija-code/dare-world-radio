@@ -140,7 +140,8 @@ public sealed class RadioPlayerService : IDisposable
     public string NowPlayingTitle { get; private set; } = string.Empty;
     public ParsedNowPlaying CurrentTrackInfo { get; private set; } = ParsedNowPlaying.Empty;
     public bool IsMetadataUnavailable { get; private set; }
-    public int Volume { get; private set; } = 75;
+    public int Volume { get; private set; } = 70;
+    public int AppliedLibVlcVolume => _mediaPlayer?.Volume ?? MapUiVolumeToLibVlcVolume(Volume, _settings.Current.VolumeBoost);
     public bool IsMuted { get; private set; }
     internal LocalStreamProxyService StreamProxy => _streamProxy;
     public TimeSpan Elapsed { get; private set; } = TimeSpan.Zero;
@@ -243,6 +244,9 @@ public sealed class RadioPlayerService : IDisposable
             Elapsed: Elapsed);
     }
 
+    public const double PerceptualVolumeExponent = 1.45;
+    public const int MaxClipSafeBoostedLibVlcVolume = 115;
+
     public RadioPlayerService(LogService log, DatabaseService database, SettingsService settings, string? libVlcDirectory = null)
     {
         _log = log;
@@ -252,7 +256,10 @@ public sealed class RadioPlayerService : IDisposable
         _eqEngine = new AudioEqualizerEngine(log);
         _streamProxy = new LocalStreamProxyService(log);
         _streamProxy.IcyMetadataReceived += OnBridgeIcyMetadataReceived;
-        Volume = Math.Clamp(settings.Current.LastVolume, 0, 100);
+        var startupVol = settings.Current.RestoreLastVolumeOnStartup
+            ? settings.Current.LastVolume
+            : settings.Current.DefaultVolume;
+        Volume = Math.Clamp(startupVol, 0, 100);
 
         var handler = new SocketsHttpHandler
         {
@@ -292,7 +299,7 @@ public sealed class RadioPlayerService : IDisposable
                 _eqEngine.ResetAppliedState();
                 _mediaPlayer = new MediaPlayer(_libVlc)
                 {
-                    Volume = Volume,
+                    Volume = GetEffectiveLibVlcVolume(),
                     Mute = IsMuted
                 };
                 if (AudioEqualizerEngine.RequiresPostPlayApply(_settings.Current.Equalizer))
@@ -502,7 +509,7 @@ public sealed class RadioPlayerService : IDisposable
                 media.MetaChanged += OnMediaMetaChanged;
                 _currentMedia = media;
 
-                _mediaPlayer.Volume = Volume;
+                _mediaPlayer.Volume = GetEffectiveLibVlcVolume();
                 _mediaPlayer.Mute = IsMuted;
                 _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
@@ -665,7 +672,7 @@ public sealed class RadioPlayerService : IDisposable
                     await FadeVolumeAsync(_mediaPlayer, _mediaPlayer.Volume, 0, steps: forceFade ? 10 : 6, stepDelayMs: 35, ct);
                 }
                 await Task.Run(StopMediaPlayerSafe, ct);
-                try { _mediaPlayer.Volume = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost); } catch { }
+                try { _mediaPlayer.Volume = GetEffectiveLibVlcVolume(); } catch { }
             }
 
             DisposeCurrentMedia();
@@ -677,27 +684,71 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
-    public static int ComputeEffectiveBoostedVolume(int baseVolume, VolumeBoostLevel boost)
+    /// <summary>
+    /// Converts the UI volume slider (0..100) + optional VolumeBoostLevel into the exact LibVLC
+    /// MediaPlayer.Volume integer so real Windows WASAPI output follows a natural, clip-free
+    /// perceptual curve instead of LibVLC mmdevice's steep cubic (v/100)^3 attenuation.
+    ///
+    /// Why this is required in LibVLC 3.x (--aout=mmdevice):
+    /// LibVLC's mmdevice module cubes the normalized volume before calling WASAPI
+    /// ISimpleAudioVolume::SetMasterVolume (gain = (vlcVol / 100)^3). Passing raw UI 50% produces
+    /// only 0.125 amplitude (-18.1 dB) and raw UI 70% produces only 0.343 amplitude (-9.3 dB).
+    /// Compensating with target linear gain = (ui / 100)^1.45 produces:
+    ///   - UI 0   -> LibVLC 0   (0.000, silent)
+    ///   - UI 30  -> LibVLC 56  (0.176, -15.1 dB — cleanly quiet)
+    ///   - UI 50  -> LibVLC 72  (0.373, -8.6 dB  — comfortable medium)
+    ///   - UI 70  -> LibVLC 84  (0.593, -4.5 dB  — normal, full, clear volume)
+    ///   - UI 100 -> LibVLC 100 (1.000,  0.0 dB  — exact unity gain, zero digital clipping)
+    /// Optional VolumeBoost applies gentle dB gain capped at LibVLC 115 (+3.6 dB) to prevent clipping/crackling.
+    /// </summary>
+    public static int MapUiVolumeToLibVlcVolume(int uiVolume, VolumeBoostLevel boost = VolumeBoostLevel.Off)
     {
-        var clamped = Math.Clamp(baseVolume, 0, 100);
-        var multiplier = boost switch
+        var clamped = Math.Clamp(uiVolume, 0, 100);
+        if (clamped == 0) return 0;
+
+        // Desired perceptual WASAPI linear amplitude (0..1 at unity)
+        var targetLinearGain = Math.Pow(clamped / 100.0, PerceptualVolumeExponent);
+
+        // Gentle, clip-safe amplitude multiplier when user explicitly enables Volume Boost
+        var boostMultiplier = boost switch
         {
-            VolumeBoostLevel.Low => 1.15,
-            VolumeBoostLevel.Medium => 1.30,
-            VolumeBoostLevel.High => 1.50,
+            VolumeBoostLevel.Low => 1.15,    // ~+1.2 dB
+            VolumeBoostLevel.Medium => 1.32, // ~+2.4 dB
+            VolumeBoostLevel.High => 1.50,   // ~+3.5 dB (safe ceiling; avoids +10.6 dB crackling at VLC 150)
             _ => 1.0
         };
-        return Math.Clamp((int)Math.Round(clamped * multiplier), 0, 150);
+
+        var boostedGain = targetLinearGain * boostMultiplier;
+        // Invert LibVLC mmdevice's cubic curve: vlcNormalized = cbrt(boostedGain)
+        var vlcVol = (int)Math.Round(100.0 * Math.Cbrt(boostedGain), MidpointRounding.AwayFromZero);
+        var maxAllowed = boost == VolumeBoostLevel.Off ? 100 : MaxClipSafeBoostedLibVlcVolume;
+        return Math.Clamp(vlcVol, 1, maxAllowed);
     }
+
+    /// <summary>
+    /// Computes the actual linear WASAPI amplitude gain produced by LibVLC 3.x mmdevice for a given LibVLC volume value.
+    /// </summary>
+    public static double EstimateLibVlcLinearGain(int libVlcVolume)
+    {
+        if (libVlcVolume <= 0) return 0.0;
+        var norm = libVlcVolume / 100.0;
+        return norm * norm * norm;
+    }
+
+    public static int ComputeEffectiveBoostedVolume(int baseVolume, VolumeBoostLevel boost) =>
+        MapUiVolumeToLibVlcVolume(baseVolume, boost);
+
+    private int GetEffectiveLibVlcVolume() =>
+        MapUiVolumeToLibVlcVolume(Volume, _settings.Current.VolumeBoost);
 
     public static IReadOnlyList<int> ComputeFadeSteps(int fromVolume, int toVolume, int steps)
     {
-        if (steps <= 1) return [Math.Clamp(toVolume, 0, 150)];
+        if (steps <= 1) return [Math.Clamp(toVolume, 0, MaxClipSafeBoostedLibVlcVolume)];
         var result = new int[steps];
         for (var i = 1; i <= steps; i++)
         {
             var ratio = (double)i / steps;
-            result[i - 1] = Math.Clamp((int)Math.Round(fromVolume + (toVolume - fromVolume) * ratio), 0, 150);
+            result[i - 1] = Math.Clamp((int)Math.Round(fromVolume + (toVolume - fromVolume) * ratio), 0, MaxClipSafeBoostedLibVlcVolume);
         }
         return result;
     }
@@ -1080,12 +1131,12 @@ public sealed class RadioPlayerService : IDisposable
             media.MetaChanged += OnMediaMetaChanged;
             _currentMedia = media;
 
-            _mediaPlayer.Volume = Volume;
+            _mediaPlayer.Volume = GetEffectiveLibVlcVolume();
             _mediaPlayer.Mute = IsMuted;
             // ApplyLive is a no-op when EQ was already configured via ConfigureMediaOptions or disabled with Balance=0
             _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
 
-            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, slot={ActiveStreamSlot}, codec='{effectiveCodec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, normVol={_lastAppliedVolumeNormalization}, url='{streamUrl}'");
+            _log.Info($"Starting stream: station='{CurrentStation?.Name}', mode={_activeTransportMode}, slot={ActiveStreamSlot}, codec='{effectiveCodec}', caching={cachingMs}ms, eq={_settings.Current.Equalizer.Enabled}, normVol={_lastAppliedVolumeNormalization}, uiVol={Volume}%, vlcVol={GetEffectiveLibVlcVolume()}, url='{streamUrl}'");
 
             if (!_mediaPlayer.Play(media))
             {
@@ -1195,7 +1246,7 @@ public sealed class RadioPlayerService : IDisposable
         if (mp is null || _disposed) return;
         try
         {
-            mp.Volume = Volume;
+            mp.Volume = GetEffectiveLibVlcVolume();
             mp.Mute = IsMuted;
         }
         catch { }
