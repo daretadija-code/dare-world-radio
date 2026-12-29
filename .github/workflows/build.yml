@@ -80,7 +80,7 @@ jobs:
             if ($rel.summary.sr) { $srLines += $rel.summary.sr; $srLines += "" }
             if ($rel.summary.en) { $enLines += $rel.summary.en; $enLines += "" }
             foreach ($e in $rel.entries) {
-              if ($e.platform -in @('windows', 'both')) {
+              if ($e.platform -in @('windows', 'both', 'all')) {
                 if ($e.sr) { $srLines += "- $($e.sr)" }
                 if ($e.en) { $enLines += "- $($e.en)" }
               }
@@ -101,6 +101,9 @@ jobs:
             "- **Windows prenosiva verzija (Portable ZIP):** [Dare.World.Radio.$ver.Portable.zip](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Portable.zip)",
             "- **Windows malo ažuriranje (Update ZIP):** [Dare.World.Radio.$ver.Update.zip](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Update.zip)",
             "- **Android APK:** [Dare-World-Radio-$ver-Android.apk](https://github.com/daretadija-code/dare-world-radio-android/releases/download/$tag/Dare-World-Radio-$ver-Android.apk)",
+            "- **Linux DEB (amd64):** [Dare-World-Radio-Linux-$ver-amd64.deb](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-amd64.deb)",
+            "- **Linux AppImage (x86_64):** [Dare-World-Radio-Linux-$ver-x86_64.AppImage](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-x86_64.AppImage)",
+            "- **Linux Portable (.tar.gz):** [Dare-World-Radio-Linux-$ver-Portable-linux-x64.tar.gz](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-Portable-linux-x64.tar.gz)",
             "",
             "---",
             "",
