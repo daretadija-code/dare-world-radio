@@ -4601,6 +4601,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (RadioBrowserApiService.IsValidStreamUrl(station.Url))
             return station.Url;
 
+        if (RadioBrowserApiService.IsValidStreamUrl(station.BackupUrl1))
+            return station.BackupUrl1;
+
+        if (RadioBrowserApiService.IsValidStreamUrl(station.BackupUrl2))
+            return station.BackupUrl2;
+
         return null;
     }
 

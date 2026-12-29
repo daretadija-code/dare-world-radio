@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.6.6"
+        Title="Dare World Radio 4.6.7"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -62,7 +62,7 @@
             <MenuItem Header="{Binding Loc[Ctx_PlayExternally]}" Command="{Binding PlaySelectedExternallyCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_PlayExternally]}"/>
             <MenuItem Header="{Binding Loc[Ctx_OpenWebsite]}" Command="{Binding OpenSelectedStationWebsiteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_OpenWebsite]}"/>
             <MenuItem Header="{Binding Loc[Ctx_CopyStationName]}" Command="{Binding CopySelectedStationNameCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_CopyStationName]}"/>
-            <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+            <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
             <MenuItem Header="{Binding Loc[Ctx_StationProperties]}" Command="{Binding ShowSelectedStationPropertiesCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_StationProperties]}"/>
             <Separator/>
             <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
@@ -150,6 +150,7 @@
                 <MenuItem Header="{Binding Loc[Nav_RecentlyPlayed]}" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.RecentlyPlayed}"/>
                 <MenuItem Header="{Binding Loc[Nav_History]}" InputGestureText="Ctrl+H" Command="{Binding NavigateToSectionCommandCommand}" CommandParameter="{x:Static models:NavigationSection.History}"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                 <MenuItem Header="{Binding Loc[Sub_Btn_AddRadioStation]}" Command="{Binding OpenSubmitStationCommand}"/>
                 <MenuItem Header="{Binding Loc[Menu_SourcesOverview]}" Command="{Binding OpenSourcesOverviewCommand}"/>
                 <MenuItem Header="{Binding Loc[Shortcut_RefreshDatabase]}" InputGestureText="Ctrl+R" Command="{Binding RefreshDatabaseCommand}"/>
@@ -1368,7 +1369,7 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                            <Button x:Name="CopyUrlToolbarButton" Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" ToolTip="Ctrl+Shift+C" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                             <Button x:Name="ShareStationToolbarButton" Content="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" Margin="0,0,8,2" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                             <Button Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedStation}" Margin="0,0,8,2">
                                 <Button.Style>
@@ -1645,7 +1646,7 @@
                                             <MenuItem Header="{Binding Loc[Ctx_PlayExternally]}" Command="{Binding PlaySelectedExternallyCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_PlayExternally]}"/>
                                             <MenuItem Header="{Binding Loc[Ctx_OpenWebsite]}" Command="{Binding OpenSelectedStationWebsiteCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_OpenWebsite]}"/>
                                             <MenuItem Header="{Binding Loc[Ctx_CopyStationName]}" Command="{Binding CopySelectedStationNameCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_CopyStationName]}"/>
-                                            <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                            <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                             <MenuItem Header="{Binding Loc[Ctx_StationProperties]}" Command="{Binding ShowSelectedStationPropertiesCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Ctx_StationProperties]}"/>
                                             <Separator/>
                                             <MenuItem Header="{Binding Loc[Bulk_Menu_ToggleCheck]}" Command="{Binding ToggleStationCheckedCommand}" CommandParameter="{Binding SelectedStation}" AutomationProperties.Name="{Binding Loc[Bulk_Menu_ToggleCheck]}"/>
@@ -1823,7 +1824,7 @@
                                             </Style>
                                         </Button.Style>
                                     </Button>
-                                    <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                    <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedCustomStation}" ToolTip="Ctrl+Shift+C" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                     <Button Content="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
                                     <Button Content="{Binding Loc[Btn_AddStation]}" Command="{Binding NewCustomStationFormCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_AddStation]}"/>
                                     <Button Content="{Binding Loc[ImportStations_Btn]}" Command="{Binding ImportLocalStationsCommand}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[ImportStations_Btn]}"/>
@@ -1851,7 +1852,7 @@
                                         <MenuItem Header="{Binding Loc[Ctx_PlayExternally]}" Command="{Binding PlaySelectedExternallyCommand}" CommandParameter="{Binding SelectedCustomStation}" AutomationProperties.Name="{Binding Loc[Ctx_PlayExternally]}"/>
                                         <MenuItem Header="{Binding Loc[Ctx_OpenWebsite]}" Command="{Binding OpenSelectedStationWebsiteCommand}" CommandParameter="{Binding SelectedCustomStation}" AutomationProperties.Name="{Binding Loc[Ctx_OpenWebsite]}"/>
                                         <MenuItem Header="{Binding Loc[Ctx_CopyStationName]}" Command="{Binding CopySelectedStationNameCommand}" CommandParameter="{Binding SelectedCustomStation}" AutomationProperties.Name="{Binding Loc[Ctx_CopyStationName]}"/>
-                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedCustomStation}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                         <MenuItem Header="{Binding Loc[Ctx_StationProperties]}" Command="{Binding ShowSelectedStationPropertiesCommand}" CommandParameter="{Binding SelectedCustomStation}" AutomationProperties.Name="{Binding Loc[Ctx_StationProperties]}"/>
                                         <Separator/>
                                         <MenuItem Header="{Binding Loc[Btn_ShareStation]}" Command="{Binding ShareStationCommand}" AutomationProperties.Name="{Binding Loc[Btn_ShareStation]}"/>
@@ -2220,7 +2221,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                        <Button Content="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" ToolTip="Ctrl+Shift+C" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                         <Button Content="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Loc[Btn_DeleteEntry]}"/>
                         <Button Content="{Binding Loc[Btn_ClearHistory]}" Command="{Binding ClearAllHistoryCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="{Binding Loc[Btn_ClearHistory]}"/>
                     </WrapPanel>
@@ -2251,7 +2252,7 @@
                                 <ListBox.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="{Binding Loc[Btn_Play]}" Command="{Binding PlayHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_Play]}"/>
-                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
+                                        <MenuItem Header="{Binding Loc[Btn_CopyUrl]}" InputGestureText="Ctrl+Shift+C" Command="{Binding CopyStationUrlCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_CopyUrl]}"/>
                                         <MenuItem Header="{Binding Loc[Btn_DeleteEntry]}" Command="{Binding DeleteHistoryEntryCommand}" CommandParameter="{Binding SelectedHistoryEntry}" AutomationProperties.Name="{Binding Loc[Btn_DeleteEntry]}"/>
                                     </ContextMenu>
                                 </ListBox.ContextMenu>

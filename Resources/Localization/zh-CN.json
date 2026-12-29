@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "来自塞尔维亚和世界各地的网络广播电台",
-    "App_Version":  "4.6.6",
+    "App_Version":  "4.6.7",
     "App_ReleaseDate":  "发布日期：2026-12-23",
     "App_Author":  "作者：Darko Tadić",
     "App_Copyright":  "版权所有：© 2026 Darko Tadić。保留所有权利。",
@@ -358,7 +358,7 @@
     "Msg_RandomStationSelectedNoCountry":  "随机电台：{0}。",
     "Msg_StreamUrlCopied":  "“{0}”的音频流地址已复制到剪贴板。",
     "Msg_StreamUrlCopiedGeneric":  "音频流地址已复制到剪贴板。",
-    "Msg_StreamUrlUnavailable":  "所选电台没有可用的直接音频流地址。",
+    "Msg_StreamUrlUnavailable":  "所选电台没有可用的直接音频流 URL。",
     "Msg_CopyUrlFailed":  "无法将音频流地址复制到剪贴板。",
     "Msg_ReturnedToSection":  "已返回：{0}。",
     "A11y_ContinentSelected":  "已选大洲：{0}，国家/地区数：{1}。",

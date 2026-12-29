@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "セルビアおよび世界中のインターネットラジオ局",
-    "App_Version":  "4.6.6",
+    "App_Version":  "4.6.7",
     "App_ReleaseDate":  "リリース日: 2026-12-23",
     "App_Author":  "作者: Darko Tadić",
     "App_Copyright":  "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -358,7 +358,7 @@
     "Msg_RandomStationSelectedNoCountry":  "ランダムな放送局: {0}。",
     "Msg_StreamUrlCopied":  "「{0}」のストリーム URL をクリップボードにコピーしました。",
     "Msg_StreamUrlCopiedGeneric":  "ストリーム URL をクリップボードにコピーしました。",
-    "Msg_StreamUrlUnavailable":  "選択した放送局には直接再生可能な音声ストリーム URL がありません。",
+    "Msg_StreamUrlUnavailable":  "選択した局の直接ストリーム URL は利用できません。",
     "Msg_CopyUrlFailed":  "ストリーム URL をクリップボードにコピーできませんでした。",
     "Msg_ReturnedToSection":  "次へ戻りました: {0}。",
     "A11y_ContinentSelected":  "選択された大陸: {0}、国数: {1}。",

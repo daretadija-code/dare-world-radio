@@ -35,14 +35,14 @@ public sealed class Version466Tests
     public void Version466_MetadataAndAll27LocalesAreSynchronized()
     {
         var root = FindRepoRoot();
-        Assert.Equal("4.6.6", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.7", LicenseContentProvider.AppVersion);
         Assert.Equal("2026-12-29", LicenseContentProvider.ReleaseDateIso);
 
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json"), Encoding.UTF8));
-        Assert.Equal("4.6.6", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.6.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40606, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.6", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.6.7", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.7.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.6.7", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("daretadija-code/dare-world-radio-linux", vDoc.RootElement.GetProperty("linuxRepo").GetString());
 
         var requiredKeys = new[]
@@ -68,7 +68,7 @@ public sealed class Version466Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file, Encoding.UTF8));
-            Assert.Equal("4.6.6", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.6.7", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(
@@ -84,14 +84,14 @@ public sealed class Version466Tests
         const string winJson = """
             [
               {
-                "tag_name": "v4.6.6",
+                "tag_name": "v4.6.7",
                 "published_at": "2026-12-29T12:00:00Z",
                 "draft": false,
                 "prerelease": false,
                 "assets": [
-                  { "name": "Dare.World.Radio.4.6.6.Setup.exe", "download_count": 100, "size": 50000000 },
-                  { "name": "Dare.World.Radio.4.6.6.Portable.zip", "download_count": 40, "size": 52000000 },
-                  { "name": "Dare.World.Radio.4.6.6.Update.zip", "download_count": 25, "size": 27000000 },
+                  { "name": "Dare.World.Radio.4.6.7.Setup.exe", "download_count": 100, "size": 50000000 },
+                  { "name": "Dare.World.Radio.4.6.7.Portable.zip", "download_count": 40, "size": 52000000 },
+                  { "name": "Dare.World.Radio.4.6.7.Update.zip", "download_count": 25, "size": 27000000 },
                   { "name": "SHA256SUMS.txt", "download_count": 900, "size": 300 }
                 ]
               }
@@ -101,12 +101,12 @@ public sealed class Version466Tests
         const string andJson = """
             [
               {
-                "tag_name": "v4.6.6",
+                "tag_name": "v4.6.7",
                 "published_at": "2026-12-29T12:05:00Z",
                 "draft": false,
                 "prerelease": false,
                 "assets": [
-                  { "name": "Dare-World-Radio-4.6.6-Android.apk", "download_count": 220, "size": 26000000 },
+                  { "name": "Dare-World-Radio-4.6.7-Android.apk", "download_count": 220, "size": 26000000 },
                   { "name": "update-manifest.json", "download_count": 4000, "size": 900 }
                 ]
               }
@@ -116,14 +116,14 @@ public sealed class Version466Tests
         const string linJson = """
             [
               {
-                "tag_name": "v4.6.6",
+                "tag_name": "v4.6.7",
                 "published_at": "2026-12-29T12:10:00Z",
                 "draft": false,
                 "prerelease": false,
                 "assets": [
-                  { "name": "Dare-World-Radio-Linux-4.6.6-amd64.deb", "download_count": 30, "size": 55000000 },
-                  { "name": "Dare-World-Radio-Linux-4.6.6-x86_64.AppImage", "download_count": 18, "size": 60000000 },
-                  { "name": "Dare-World-Radio-Linux-4.6.6-Portable-linux-x64.tar.gz", "download_count": 12, "size": 63000000 },
+                  { "name": "Dare-World-Radio-Linux-4.6.7-amd64.deb", "download_count": 30, "size": 55000000 },
+                  { "name": "Dare-World-Radio-Linux-4.6.7-x86_64.AppImage", "download_count": 18, "size": 60000000 },
+                  { "name": "Dare-World-Radio-Linux-4.6.7-Portable-linux-x64.tar.gz", "download_count": 12, "size": 63000000 },
                   { "name": "SHA256SUMS.txt", "download_count": 500, "size": 340 }
                 ]
               },
@@ -169,12 +169,12 @@ public sealed class Version466Tests
             Assert.Equal(35, s.LinuxDebDownloads);
             Assert.Equal(18, s.LinuxAppImageDownloads);
             Assert.Equal(12, s.LinuxPortableDownloads);
-            Assert.Equal(60, s.LinuxUpdateReleasesDownloads); // 4.6.6 excluding initial 4.6.5
-            Assert.Equal("4.6.6", s.LatestLinuxVersion);
+            Assert.Equal(60, s.LinuxUpdateReleasesDownloads); // 4.6.7 excluding initial 4.6.5
+            Assert.Equal("4.6.7", s.LatestLinuxVersion);
             Assert.Equal(60, s.LatestLinuxDownloads);
             Assert.Equal(450, s.TotalCombinedDownloads); // 165 + 220 + 65
 
-            var row466 = Assert.Single(s.VersionComparisons, r => r.Version == "4.6.6");
+            var row466 = Assert.Single(s.VersionComparisons, r => r.Version == "4.6.7");
             Assert.Equal(165, row466.WindowsDownloads);
             Assert.Equal(220, row466.AndroidDownloads);
             Assert.Equal(60, row466.LinuxDownloads);
@@ -204,7 +204,7 @@ public sealed class Version466Tests
 
             var vh = new VersionHistoryService(log);
             Assert.NotNull(vh.LatestRelease);
-            Assert.Equal("4.6.6", vh.LatestRelease!.Version);
+            Assert.Equal("4.6.7", vh.LatestRelease!.Version);
             Assert.Contains("windows", vh.LatestRelease.Platforms);
             Assert.Contains("android", vh.LatestRelease.Platforms);
             Assert.Contains("linux", vh.LatestRelease.Platforms);
@@ -212,7 +212,7 @@ public sealed class Version466Tests
 
             var linuxItems = vh.BuildDisplayItems(VersionPlatformFilter.Linux, loc);
             Assert.True(linuxItems.Count >= 2);
-            Assert.Equal("4.6.6", linuxItems[0].Version);
+            Assert.Equal("4.6.7", linuxItems[0].Version);
             Assert.Contains("Linux", linuxItems[0].FormattedDetails);
 
             var allItems = vh.BuildDisplayItems(VersionPlatformFilter.All, loc);

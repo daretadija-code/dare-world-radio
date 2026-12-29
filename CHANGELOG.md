@@ -1,3 +1,13 @@
+## [4.6.7] - 2026-12-29
+
+### Added & Improved
+- **Restored & Unified Copy Stream URL (Windows, Linux & Android)**:
+  - Unified `Kopiraj URL adresu` / `Copy Stream URL` option across all 27 languages on Windows, Linux, and Android.
+  - Accessible in every station context menu (`Apps` / `Shift+F10` / right-click) across Home, All Stations, Favorites, My Stations, and Listening History with `Ctrl+Shift+C` gesture shown and explicit station binding.
+  - Added `Copy Stream URL` item to the Classic Top Menu Bar (`Stations`) and to the `Now Playing` window (plus `Ctrl+Shift+C` shortcut inside Now Playing).
+  - Enhanced direct stream URL resolution with automatic fallback (`ActiveResolvedStreamUrl` -> `UrlResolved` -> `Url` -> `BackupUrl1` -> `BackupUrl2`) and clear NVDA / JAWS / Narrator confirmation announcements.
+- **Version History**: Unified `version-history.json` updated to `4.6.7` across Windows, Android, and Linux.
+
 ## [4.6.6] — 2026-12-29 (Potpuna sinhronizacija tri platforme / Full Three-Platform Sync)
 
 ### Potpuno usklađivanje Windows, Android i Linux verzija (Statistika, Šta je novo i Ažuriranja)

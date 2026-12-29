@@ -1215,15 +1215,44 @@ public partial class MainWindow : Window
 
         if (sender is System.Windows.Controls.ListBox lb && lb.ContextMenu is { } cm)
         {
-            if (lb.SelectedItem is RadioStation st)
+            if (lb == CustomStationsListBox)
             {
-                _vm.SelectedStation = st;
+                if (lb.SelectedItem is RadioStation customSt)
+                {
+                    _vm.SelectedCustomStation = customSt;
+                }
+                else if (_vm.SelectedCustomStation is null && lb.Items.Count > 0)
+                {
+                    lb.SelectedIndex = 0;
+                    if (lb.SelectedItem is RadioStation firstCustom)
+                        _vm.SelectedCustomStation = firstCustom;
+                }
             }
-            if (_vm.SelectedStation is null && lb.Items.Count > 0)
+            else if (lb == HistoryListBox)
             {
-                lb.SelectedIndex = 0;
-                if (lb.SelectedItem is RadioStation firstSt)
-                    _vm.SelectedStation = firstSt;
+                if (lb.SelectedItem is ListeningHistoryEntry histEntry)
+                {
+                    _vm.SelectedHistoryEntry = histEntry;
+                }
+                else if (_vm.SelectedHistoryEntry is null && lb.Items.Count > 0)
+                {
+                    lb.SelectedIndex = 0;
+                    if (lb.SelectedItem is ListeningHistoryEntry firstHist)
+                        _vm.SelectedHistoryEntry = firstHist;
+                }
+            }
+            else
+            {
+                if (lb.SelectedItem is RadioStation st)
+                {
+                    _vm.SelectedStation = st;
+                }
+                if (_vm.SelectedStation is null && lb.Items.Count > 0)
+                {
+                    lb.SelectedIndex = 0;
+                    if (lb.SelectedItem is RadioStation firstSt)
+                        _vm.SelectedStation = firstSt;
+                }
             }
 
             cm.DataContext = _vm;

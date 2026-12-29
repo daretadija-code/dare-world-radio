@@ -7,6 +7,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using DareWorldRadio.Models;
+using DareWorldRadio.Services;
 using DareWorldRadio.ViewModels;
 
 namespace DareWorldRadio.Views;
@@ -88,6 +90,14 @@ public partial class NowPlayingWindow : Window
         if (e.Key == Key.Escape)
         {
             Close();
+            e.Handled = true;
+            return;
+        }
+
+        var copyGesture = _vm.SettingsService.Current.Shortcuts.GetValueOrDefault(ShortcutActionNames.CopyStreamUrl) ?? "Ctrl+Shift+C";
+        if (ShortcutParser.Matches(e, copyGesture))
+        {
+            _vm.CopyStationUrl(_vm.CurrentStation);
             e.Handled = true;
         }
     }

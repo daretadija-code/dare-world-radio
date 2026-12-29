@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Stazioni radio internet dalla Serbia e da tutto il mondo",
-    "App_Version":  "4.6.6",
+    "App_Version":  "4.6.7",
     "App_ReleaseDate":  "Data di rilascio: 2026-12-23",
     "App_Author":  "Autore: Darko Tadić",
     "App_Copyright":  "Copyright: © 2026 Darko Tadić. Tutti i diritti riservati.",
@@ -358,7 +358,7 @@
     "Msg_RandomStationSelectedNoCountry":  "Stazione casuale: {0}.",
     "Msg_StreamUrlCopied":  "URL del flusso per \"{0}\" copiato negli appunti.",
     "Msg_StreamUrlCopiedGeneric":  "URL del flusso copiato negli appunti.",
-    "Msg_StreamUrlUnavailable":  "Non è disponibile un URL diretto del flusso audio per la stazione selezionata.",
+    "Msg_StreamUrlUnavailable":  "Nessun URL diretto del flusso audio disponibile per la stazione selezionata.",
     "Msg_CopyUrlFailed":  "Impossibile copiare l\u0027URL del flusso negli appunti.",
     "Msg_ReturnedToSection":  "Ritornato a: {0}.",
     "A11y_ContinentSelected":  "Continente selezionato: {0}, paesi: {1}.",
