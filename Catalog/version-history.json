@@ -1,8 +1,43 @@
 {
     "schemaVersion":  1,
-    "updatedAtUtc":  "2026-12-29T16:30:00Z",
-    "latestVersion":  "4.6.8",
+    "updatedAtUtc":  "2026-12-29T17:00:00Z",
+    "latestVersion":  "4.6.9",
     "releases":  [
+                     {
+                         "version":  "4.6.9",
+                         "releaseDate":  "2026-12-29",
+                         "platforms":  [
+                                           "windows"
+                                       ],
+                         "title":  {
+                                       "sr":  "Ispravka zamrzavanja NVDA čitača ekrana pri pokretanju aplikacije Dare World Radio (isključivo Windows)",
+                                       "en":  "Fixed NVDA Screen Reader Freezing on Application Launch (Windows Only)"
+                                   },
+                         "summary":  {
+                                         "sr":  "Dare World Radio 4.6.9 (isključivo Windows izdanje) otklanja zamrzavanje NVDA čitača ekrana prilikom samog pokretanja programa, pored svih ispravki iz verzije 4.6.8 za pokretanje radio stanice. Isključen je vizuelni splash ekran kada je aktivan čitač ekrana i sakriven iz UIA stabla, odloženo je pokretanje WinForms sistemske ikonice (NotifyIcon) i WinRT SMTC-a dok se glavni prozor potpuno ne učita, uklonjeno je prevremeno otvaranje LibVLC/WASAPI audio sesije na samom startu, odloženo je učitavanje 530+ nevirtualizovanih kontrola istorije verzija i 2.000+ skrivenih filter stavki dok korisnik ne otvori te sekcije, i uključena je .NET 8 WPF UIA stabilnost za stavke listi. Android i Linux ostaju potpuno netaknuti na 4.6.7.",
+                                         "en":  "Dare World Radio 4.6.9 (Windows-only release) fixes NVDA screen reader freezing when launching the application, building on all 4.6.8 playback-start fixes. Automatically skips and hides the visual SplashWindow from UIA when a screen reader is active, defers WinForms NotifyIcon and WinRT SMTC attachment until MainWindow settles at ContextIdle, stops premature LibVLC/WASAPI audio session creation during app startup, lazy-loads 530+ non-virtualized What's New controls and 2,000+ off-screen filter items on demand, batches Home station list updates, and enables .NET 8 WPF ItemAutomationPeer stability. Android and Linux remain untouched at 4.6.7."
+                                     },
+                         "entries":  [
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Uklonjeno zamrzavanje NVDA pri pokretanju programa usled SplashWindow-a i WinForms/WinRT interopa (App.xaml.cs, SplashWindow.xaml.cs, MainWindow.xaml.cs): kada je aktivan čitač ekrana (SPI_GETSCREENREADER), vizuelni splash ekran se ne otvara i sakriven je iz UIA stabla, WinForms NotifyIcon i Windows SMTC/medijski tasteri inicijalizuju se tek nakon potpunog učitavanja glavnog prozora (ContextIdle), a upis dareworldradio:// protokola u Registry prebačen je u pozadinu.",
+                                             "en":  "Fixed NVDA freezes on app launch caused by SplashWindow and WinForms/WinRT interop (App.xaml.cs, SplashWindow.xaml.cs, MainWindow.xaml.cs): automatically skips and hides SplashWindow from UIA when a screen reader is active (SPI_GETSCREENREADER), defers WinForms NotifyIcon and Windows SMTC/media-hotkey attachment until ContextIdle after MainWindow loads, and moves dareworldradio:// Registry registration off the UI thread."
+                                         },
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Uklonjeno prevremeno otvaranje LibVLC/WASAPI audio sesije na pokretanju programa (MainViewModel.cs, RadioPlayerService.cs): LibVLC se sada inicijalizuje tek na zahtev prilikom stvarnog pokretanja reprodukcije, pa pokretanje aplikacije više ne aktivira WASAPI sesiju u trenutku dok NVDA najavljuje glavni prozor (sprečava sukob sa NVDA utišavanjem zvuka).",
+                                             "en":  "Removed eager LibVLC/WASAPI initialization during app startup (MainViewModel.cs, RadioPlayerService.cs): LibVLC now initializes lazily on first playback so launching the app never opens a WASAPI session while NVDA announces the main window (preventing WASAPI Audio Ducking stalls)."
+                                         },
+                                         {
+                                             "category":  "improved",
+                                             "platform":  "windows",
+                                             "sr":  "Drastično ubrzano i stabilizovano pokretanje WPF UIA stabla za NVDA/JAWS/Narrator (MainViewModel.cs, MainWindow.xaml.cs, App.xaml.cs): istorija verzija (530+ kontrola) i skriveni filteri (2.000+ gradova) učitavaju se tek kada korisnik otvori odgovarajuću sekciju, početne liste koriste grupno ažuriranje (BulkObservableCollection), uklonjeno je dvostruko pozivanje UpdateLayout() pri postavljanju fokusa i uključen je .NET 8 WPF prekidač ItemAutomationPeerKeepsItsItemAlive.",
+                                             "en":  "Significantly lightened and stabilized WPF UIA tree startup for NVDA/JAWS/Narrator (MainViewModel.cs, MainWindow.xaml.cs, App.xaml.cs): lazy-loads What's New history (530+ controls) and off-screen filter dropdowns (2,000+ cities) on demand, batches Home lists with BulkObservableCollection, removes redundant startup UpdateLayout() focus passes, and enables the .NET 8 WPF ItemAutomationPeerKeepsItsItemAlive switch."
+                                         }
+                                     ]
+                     },
                      {
                          "version":  "4.6.8",
                          "releaseDate":  "2026-12-29",

@@ -322,31 +322,35 @@ public sealed class Version468Tests
     {
         var root = FindRepoRoot();
 
-        // 1. Central version.json: Windows-only 4.6.8, Android untouched at 40607
+        // 1. Central version.json: Windows-only 4.6.9, Android untouched at 40607
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json"), Encoding.UTF8));
-        Assert.Equal("4.6.8", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.8.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("4.6.9", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.9.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
         Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.8", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("v4.6.9", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("windows", vDoc.RootElement.GetProperty("releasePlatform").GetString());
 
         // 2. AppVersion, csproj, Inno Setup, MainWindow title
-        Assert.Equal("4.6.8", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.9", LicenseContentProvider.AppVersion);
         var csproj = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "DareWorldRadio.csproj"), Encoding.UTF8);
-        Assert.Contains("<Version>4.6.8</Version>", csproj);
+        Assert.Contains("<Version>4.6.9</Version>", csproj);
         var iss = File.ReadAllText(Path.Combine(root, "Installer", "DareWorldRadio.iss"), Encoding.UTF8);
-        Assert.Contains("#define MyAppVersion \"4.6.8\"", iss);
+        Assert.Contains("#define MyAppVersion \"4.6.9\"", iss);
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"), Encoding.UTF8);
-        Assert.Contains("Title=\"Dare World Radio 4.6.8\"", mainXaml);
+        Assert.Contains("Title=\"Dare World Radio 4.6.9\"", mainXaml);
 
-        // 3. Version history: 4.6.8 is Windows-only; 4.6.7 retains all 3 platforms
+        // 3. Version history: 4.6.9 & 4.6.8 are Windows-only; 4.6.7 retains all 3 platforms
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var hist = new VersionHistoryService(log);
         Assert.NotNull(hist.LatestRelease);
-        Assert.Equal("4.6.8", hist.LatestRelease!.Version);
+        Assert.Equal("4.6.9", hist.LatestRelease!.Version);
         Assert.Single(hist.LatestRelease.Platforms);
         Assert.Contains("windows", hist.LatestRelease.Platforms, StringComparer.OrdinalIgnoreCase);
+
+        var rel468 = Assert.Single(hist.Releases, r => r.Version == "4.6.8");
+        Assert.Single(rel468.Platforms);
+        Assert.Contains("windows", rel468.Platforms, StringComparer.OrdinalIgnoreCase);
 
         var rel467 = hist.Releases.FirstOrDefault(r => r.Version == "4.6.7");
         Assert.NotNull(rel467);
@@ -354,13 +358,13 @@ public sealed class Version468Tests
         Assert.Contains("android", rel467.Platforms, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("linux", rel467.Platforms, StringComparer.OrdinalIgnoreCase);
 
-        // 4. All 27 locales updated to 4.6.8
+        // 4. All 27 locales updated to 4.6.9
         var locFiles = Directory.GetFiles(Path.Combine(root, "Resources", "Localization"), "*.json");
         Assert.Equal(27, locFiles.Length);
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file, Encoding.UTF8));
-            Assert.Equal("4.6.8", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.6.9", doc.RootElement.GetProperty("App_Version").GetString());
         }
     }
 

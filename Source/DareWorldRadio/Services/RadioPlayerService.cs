@@ -117,6 +117,8 @@ public sealed class RadioPlayerService : IDisposable
     private string _activeTransportMode = "Direct";
     private int _activeCachingMs = 2500;
     private int _activeStreamSlot;
+    private string _pendingAudioDeviceId = string.Empty;
+    private bool _pendingMonoOutput;
     private bool _lastAppliedVolumeNormalization;
     private bool _userStopped;
     private bool _userPausedLiveStream;
@@ -300,11 +302,17 @@ public sealed class RadioPlayerService : IDisposable
                 _libVlc = new LibVLC(BuildLibVlcInitOptions());
                 _libVlc.Log += OnLibVlcLog;
                 _eqEngine.ResetAppliedState();
-                _mediaPlayer = new MediaPlayer(_libVlc)
+                // Do not write Volume/Mute eagerly before Play() — StartMediaInternalAsync / PlayLocalFileAsync
+                // apply calibrated volume & mute right when playback begins without prematurely poking WASAPI.
+                _mediaPlayer = new MediaPlayer(_libVlc);
+                if (!string.IsNullOrEmpty(_pendingAudioDeviceId))
                 {
-                    Volume = GetEffectiveLibVlcVolume(),
-                    Mute = IsMuted
-                };
+                    try { _mediaPlayer.SetOutputDevice(_pendingAudioDeviceId); } catch { }
+                }
+                if (_pendingMonoOutput)
+                {
+                    try { _mediaPlayer.SetChannel(AudioOutputChannel.Left); } catch { }
+                }
                 if (AudioEqualizerEngine.RequiresPostPlayApply(_settings.Current.Equalizer))
                 {
                     _eqEngine.ApplyLive(_mediaPlayer, _settings.Current.Equalizer);
@@ -800,6 +808,7 @@ public sealed class RadioPlayerService : IDisposable
     public void SetAudioOutputDevice(string? deviceId)
     {
         var id = deviceId?.Trim() ?? string.Empty;
+        _pendingAudioDeviceId = id;
         if (_mediaPlayer is null) return;
         try
         {
@@ -821,6 +830,7 @@ public sealed class RadioPlayerService : IDisposable
 
     public void ApplyMonoOutput(bool enabled)
     {
+        _pendingMonoOutput = enabled;
         if (_mediaPlayer is null) return;
         try
         {

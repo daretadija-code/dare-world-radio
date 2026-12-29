@@ -28,20 +28,20 @@ public sealed class Version404Tests
     {
         var root = GetRepoRoot();
         using var wDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.8", wDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.8.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("4.6.9", wDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.9.0", wDoc.RootElement.GetProperty("assemblyVersion").GetString());
         Assert.Equal(40607, wDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.8", wDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("v4.6.9", wDoc.RootElement.GetProperty("releaseTag").GetString());
         var releasePlatform = wDoc.RootElement.GetProperty("releasePlatform").GetString();
         Assert.Contains(releasePlatform, new[] { "windows", "both", "all" });
-        Assert.Equal("4.6.8", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.6.9", LicenseContentProvider.AppVersion);
 
         var parent = Directory.GetParent(root)?.FullName;
         var andRoot = parent is null ? null : Path.Combine(parent, "Dare World Radio Android");
         if (andRoot is not null && Directory.Exists(andRoot) && releasePlatform != "windows")
         {
             using var aDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(andRoot, "version.json")));
-            Assert.Equal("4.6.8", aDoc.RootElement.GetProperty("version").GetString());
+            Assert.Equal("4.6.9", aDoc.RootElement.GetProperty("version").GetString());
             Assert.Equal(40607, aDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
             var winGz = Path.Combine(root, "Catalog", "catalog.db.gz");

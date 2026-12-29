@@ -1,3 +1,13 @@
+## [4.6.9] - 2026-12-29 (Windows)
+
+### Fixed (Windows — NVDA Screen Reader Startup Stability)
+- **Fixed NVDA screen reader freezing when launching Dare World Radio on Windows**:
+  - **Eliminated `SplashWindow` ↔ `MainWindow` UIA startup deadlock (`App.xaml.cs`, `SplashWindow.xaml.cs`)**: Automatically skips the visual splash overlay whenever a Windows screen reader (`SPI_GETSCREENREADER`) is active, hides `SplashWindow` completely from the WPF UIA tree (`SilentSplashAutomationPeer`), and closes it immediately without fade animations overlapping `MainWindow` activation.
+  - **Eliminated WPF + WinForms `NotifyIcon` & WinRT SMTC startup interop deadlock (`App.xaml.cs`, `MainWindow.xaml.cs`)**: Deferred WinForms `TrayIconService.Initialize` and WinRT `WindowsMediaControlsService.Attach` (SMTC + global media hotkeys) to `DispatcherPriority.ContextIdle` after `MainWindow` completes its first frame and UIA stabilization, and moved per-user `dareworldradio://` Registry registration off the UI thread.
+  - **Stopped premature LibVLC/WASAPI initialization at app launch (`MainViewModel.cs`, `RadioPlayerService.cs`)**: Removed eager `RadioPlayerService.InitializeAsync()` during app startup so launching Dare World Radio never opens a WASAPI `mmdevice` audio session or writes `ISimpleAudioVolume` while NVDA announces the newly opened window (avoiding WASAPI Audio Ducking races). LibVLC initializes seamlessly on-demand on first playback while preserving pre-configured audio device, mono, and volume settings.
+  - **Eliminated startup UI thread & UIA tree overload (`MainViewModel.cs`, `MainWindow.xaml.cs`, `App.xaml.cs`)**: Deferred parsing `Catalog/version-history.json` and instantiating 530+ non-virtualized What's New `Expander` controls until opening *What's New*, deferred loading 2,000+ off-screen FilterBar `ComboBox` items until entering filtered views, switched Home station lists to batched `BulkObservableCollection`, eliminated redundant `UpdateLayout()` startup focus passes, and enabled `Switch.System.Windows.Automation.Peers.ItemAutomationPeerKeepsItsItemAlive` for .NET 8 WPF UIA stability.
+- **Platform Scope**: Windows-only update (`releasePlatform: "windows"`). Android and Linux versions remain completely untouched at `4.6.7`. Includes all `4.6.8` playback-start NVDA fixes and preserves all existing Windows features, settings, shortcuts, calibrated volume, equalizer, recording, and accessibility.
+
 ## [4.6.8] - 2026-12-29 (Windows)
 
 ### Fixed (Windows — NVDA Screen Reader Stability)

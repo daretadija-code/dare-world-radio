@@ -5,6 +5,7 @@
 
 using System.Windows;
 using System.Windows.Threading;
+using DareWorldRadio.Controls;
 using DareWorldRadio.Services;
 using DareWorldRadio.ViewModels;
 using DareWorldRadio.Views;
@@ -13,6 +14,11 @@ namespace DareWorldRadio;
 
 public partial class App : System.Windows.Application
 {
+    static App()
+    {
+        // Stabilizes WPF .NET 8 ItemAutomationPeer lifecycle during NVDA / UIA tree traversal
+        AppContext.SetSwitch("Switch.System.Windows.Automation.Peers.ItemAutomationPeerKeepsItsItemAlive", true);
+    }
     public const string SingleInstanceMutexName = @"Local\DareWorldRadio_SingleInstance_Mutex";
     public const string ActivateInstanceEventName = @"Local\DareWorldRadio_ActivateInstance_Event";
 
@@ -97,15 +103,19 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            StationShareService.TryRegisterPerUserProtocolHandler(_log);
+            // Register per-user dareworldradio:// protocol handler in background so startup never blocks the UI thread on Registry I/O
+            var startupLog = _log;
+            _ = Task.Run(() => StationShareService.TryRegisterPerUserProtocolHandler(startupLog));
 
             _log.Info($"Starting Dare World Radio {LicenseContentProvider.AppVersion} (Portable={_paths.IsPortableMode}, DataDir={_paths.DataDirectory}, LibVlcDir={_paths.LibVlcDirectory ?? "auto"})");
 
             var startMinimized = _settings.Current.StartMinimized ||
                                  e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
+            // Skip visual SplashWindow when a screen reader (NVDA, JAWS, Narrator) is active:
+            // prevents a two-window SplashWindow <-> MainWindow UIA focus/destroy deadlock on app launch.
             SplashWindow? splash = null;
-            if (!startMinimized && _settings.Current.ShowSplashOnStartup)
+            if (!startMinimized && _settings.Current.ShowSplashOnStartup && !AudioEqualizerIndicator.IsScreenReaderActive())
             {
                 try
                 {
@@ -134,7 +144,11 @@ public partial class App : System.Windows.Application
             _voice.SetLanguage(_settings.Current.VoiceRecognitionLanguage);
             _navState = new NavigationStateService(_paths, _log);
             _tray = new TrayIconService(_log);
-            _tray.Initialize(_loc);
+            var needsEagerTray = startMinimized && _settings.Current.MinimizeBehavior == Models.MinimizeBehavior.MinimizeToTray;
+            if (needsEagerTray)
+            {
+                _tray.Initialize(_loc);
+            }
             _loc.LanguageChanged += (_, _) =>
             {
                 _tray.UpdateLanguage(_loc);
@@ -159,7 +173,7 @@ public partial class App : System.Windows.Application
                 if (splash is not null)
                 {
                     var capturedSplash = splash;
-                    Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => capturedSplash.CloseGracefully());
+                    Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => capturedSplash.CloseGracefully());
                 }
             }
             else
@@ -179,6 +193,21 @@ public partial class App : System.Windows.Application
                     mainWindow.WindowState = WindowState.Minimized;
                     mainWindow.Show();
                 }
+            }
+
+            // Defer WinForms NotifyIcon/ContextMenuStrip creation until after MainWindow finishes initial
+            // rendering and UIA stabilization (eliminates WPF + WinForms interop deadlock with NVDA on launch).
+            if (!needsEagerTray)
+            {
+                var deferredTray = _tray;
+                var deferredLoc = _loc;
+                Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
+                {
+                    if (!Dispatcher.HasShutdownStarted && !deferredTray.IsAvailable)
+                    {
+                        deferredTray.Initialize(deferredLoc);
+                    }
+                });
             }
         }
         catch (Exception ex)

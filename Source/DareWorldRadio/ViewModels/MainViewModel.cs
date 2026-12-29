@@ -54,7 +54,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly NavigationStateService? _navState;
     private readonly CentralCatalogSyncService _centralCatalogSync;
     private readonly bool _ownsCentralCatalogSync;
-    private readonly VersionHistoryService _versionHistory;
+    private VersionHistoryService? _versionHistory;
+    private bool _versionHistoryPopulated;
+    private bool _filterDropdownsLoaded;
     private StationProblemReportService? _adminService;
     private bool _ownsAdminService;
 
@@ -155,9 +157,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public BulkObservableCollection<FacetCount> SecondaryFacets { get; } = new();
 
     // Home dashboard quick collections
-    public ObservableCollection<RadioStation> HomePopularStations { get; } = new();
-    public ObservableCollection<RadioStation> HomeRecentStations { get; } = new();
-    public ObservableCollection<RadioStation> HomeFavoriteStations { get; } = new();
+    public BulkObservableCollection<RadioStation> HomePopularStations { get; } = new();
+    public BulkObservableCollection<RadioStation> HomeRecentStations { get; } = new();
+    public BulkObservableCollection<RadioStation> HomeFavoriteStations { get; } = new();
 
     // Filter dropdown sources
     public ObservableCollection<OptionItem<SearchField>> SearchFieldOptions { get; } = new();
@@ -210,7 +212,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsVersionFilterWindows => VersionPlatformFilter == VersionPlatformFilter.Windows;
     public bool IsVersionFilterAndroid => VersionPlatformFilter == VersionPlatformFilter.Android;
     public bool IsVersionFilterShared => VersionPlatformFilter == VersionPlatformFilter.Shared;
-    public VersionHistoryService VersionHistoryService => _versionHistory;
+    public VersionHistoryService VersionHistoryService => _versionHistory ??= new VersionHistoryService(_log);
 
     [ObservableProperty] private OptionItem<FavoriteSortMode>? _selectedFavoriteSortOption;
     [ObservableProperty] private DeletedFavoriteEntry? _selectedDeletedFavorite;
@@ -496,7 +498,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _centralCatalogSync = new CentralCatalogSyncService(_db, _log);
             _ownsCentralCatalogSync = true;
         }
-        _versionHistory = new VersionHistoryService(_log);
+        // Defer parsing 860 KB version-history.json and instantiating 530+ non-virtualized What's New
+        // controls until the user opens What's New (prevents WPF startup UI/UIA freeze with NVDA).
 
         var startupVol = _settings.Current.RestoreLastVolumeOnStartup
             ? _settings.Current.LastVolume
@@ -521,7 +524,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RebuildSortOptions();
         RebuildFavoriteSortOptions();
         RebuildRecordingOptions();
-        RebuildVersionHistory();
         Stations.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(ShowEmptyStationListNotice));
@@ -557,13 +559,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // 3.8.2: Self-heal favorite stream URLs via stable station_uuid while strictly preserving all favorites
             try { await _db.ReconcileFavoritesWithCatalogAsync(); }
             catch (Exception ex) { _log.Warn($"Favorite catalog reconciliation warning: {ex.Message}"); }
-            _ = Task.Run(async () =>
-            {
-                try { await _player.InitializeAsync(); }
-                catch (Exception ex) { _log.Error("Background LibVLC initialization failed.", ex); }
-            });
+            // Do NOT eagerly initialize LibVLC/WASAPI during app startup: opening a WASAPI mmdevice
+            // session while NVDA announces the newly opened window can trigger WASAPI Audio Ducking freezes.
+            // LibVLC initializes seamlessly on-demand when the user starts playback (or AutoConnectLastStation runs).
 
-            await LoadFilterDropdownsAsync();
             await LoadFavoriteCategoriesAsync();
             await RefreshStatsAndHomeAsync();
 
@@ -873,7 +872,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RebuildSortOptions();
             RebuildFavoriteSortOptions();
             RebuildRecordingOptions();
-            RebuildVersionHistory();
+            if (_versionHistoryPopulated || ActiveSection == NavigationSection.WhatsNew)
+            {
+                RebuildVersionHistory();
+            }
             OnPropertyChanged(nameof(EmptyStationListMessage));
             OnPropertyChanged(nameof(CheckedStationsSummaryText));
             OnPropertyChanged(nameof(PrimaryFacetHeader));
@@ -1126,6 +1128,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
 
                 case NavigationSection.AllStations:
+                    await EnsureFilterDropdownsLoadedAsync();
                     await QueryStationsCurrentViewAsync();
                     break;
 
@@ -1158,6 +1161,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
 
                 case NavigationSection.Popular:
+                    await EnsureFilterDropdownsLoadedAsync();
                     await QueryPopularStationsAsync();
                     break;
 
@@ -1197,10 +1201,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void RebuildVersionHistory()
     {
-        var allItems = _versionHistory.BuildDisplayItems(VersionPlatformFilter.All, _loc);
+        var vh = VersionHistoryService;
+        var allItems = vh.BuildDisplayItems(VersionPlatformFilter.All, _loc);
         LatestVersionDisplayItem = allItems.FirstOrDefault();
 
-        var filtered = _versionHistory.BuildDisplayItems(VersionPlatformFilter, _loc);
+        var filtered = vh.BuildDisplayItems(VersionPlatformFilter, _loc);
         var prevVersion = SelectedVersionHistoryItem?.Version;
 
         VersionHistoryItems.Clear();
@@ -1214,6 +1219,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             string.Equals(x.Version, prevVersion, StringComparison.OrdinalIgnoreCase))
             ?? VersionHistoryItems.FirstOrDefault();
 
+        _versionHistoryPopulated = true;
         NotifyVersionHistoryProperties();
     }
 
@@ -1305,9 +1311,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var text = target?.CopyableText;
         if (string.IsNullOrWhiteSpace(text))
         {
-            var latest = _versionHistory.LatestRelease;
+            var latest = VersionHistoryService.LatestRelease;
             if (latest is not null)
-                text = _versionHistory.FormatSingleVersionForCopy(latest, VersionPlatformFilter, _loc);
+                text = VersionHistoryService.FormatSingleVersionForCopy(latest, VersionPlatformFilter, _loc);
         }
         CopyTextWithAnnouncement(text);
     }
@@ -1315,7 +1321,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void CopyAllVersionHistory()
     {
-        var text = _versionHistory.FormatAllVersionsForCopy(VersionPlatformFilter, _loc);
+        var text = VersionHistoryService.FormatAllVersionsForCopy(VersionPlatformFilter, _loc);
         CopyTextWithAnnouncement(text);
     }
 
@@ -2105,6 +2111,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _a11y.Announce(_loc["Search_Clear"]);
     }
 
+    private async Task EnsureFilterDropdownsLoadedAsync()
+    {
+        if (_filterDropdownsLoaded) return;
+        await LoadFilterDropdownsAsync();
+    }
+
     private async Task LoadFilterDropdownsAsync()
     {
         var countriesTask = _db.GetCountriesAsync();
@@ -2192,6 +2204,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             CategoryFilterOptions.ReplaceRange(catItems);
             SelectedCategoryFilter = CategoryFilterOptions.FirstOrDefault(x => x.Value == prevCat) ?? CategoryFilterOptions[0];
 
+            _filterDropdownsLoaded = true;
             _suppressFilterReload = false;
         });
     }
@@ -2882,6 +2895,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 !string.IsNullOrWhiteSpace(state.FilterCountryCode) ||
                 !string.IsNullOrWhiteSpace(state.FilterCityKey))
             {
+                await EnsureFilterDropdownsLoadedAsync();
                 if (!string.IsNullOrWhiteSpace(state.FilterContinentId))
                 {
                     var countriesForCont = await _db.GetCountriesAsync(state.FilterContinentId);
@@ -3046,14 +3060,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ? stats.LastSyncUtc.Value.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")
                 : _loc["Home_Never"];
 
-            HomePopularStations.Clear();
-            foreach (var s in popular.Items) { SyncStationPlayingState(s); HomePopularStations.Add(s); }
+            foreach (var s in popular.Items) SyncStationPlayingState(s);
+            HomePopularStations.ReplaceRange(popular.Items);
 
-            HomeRecentStations.Clear();
-            foreach (var s in recent) { SyncStationPlayingState(s); HomeRecentStations.Add(s); }
+            foreach (var s in recent) SyncStationPlayingState(s);
+            HomeRecentStations.ReplaceRange(recent);
 
-            HomeFavoriteStations.Clear();
-            foreach (var s in favs.Take(30)) { SyncStationPlayingState(s); HomeFavoriteStations.Add(s); }
+            var topFavs = favs.Take(30).ToList();
+            foreach (var s in topFavs) SyncStationPlayingState(s);
+            HomeFavoriteStations.ReplaceRange(topFavs);
         });
     }
 

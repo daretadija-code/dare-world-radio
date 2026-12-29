@@ -218,7 +218,16 @@ public partial class MainWindow : Window
         if (System.Windows.Interop.HwndSource.FromVisual(this) is System.Windows.Interop.HwndSource source)
         {
             source.AddHook(WndProcHook);
-            _mediaControls.Attach(source.Handle);
+            var hwnd = source.Handle;
+            // Defer global media hotkey registration and WinRT SMTC COM activation until ContextIdle
+            // after MainWindow finishes initial layout & NVDA UIA stabilization.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+            {
+                if (!_forceClose && hwnd != IntPtr.Zero)
+                {
+                    _mediaControls.Attach(hwnd);
+                }
+            });
         }
     }
 
@@ -278,7 +287,8 @@ public partial class MainWindow : Window
         if (!_startMinimized && IsVisible && WindowState != WindowState.Minimized)
         {
             ScrollRestoredSelectionsIntoView();
-            if (!_vm.IsUpdateDialogOpen)
+            // Avoid redundant second focus/UpdateLayout pass if a control inside MainWindow is already focused
+            if (!_vm.IsUpdateDialogOpen && Keyboard.FocusedElement is null)
             {
                 FocusActiveNavigationTab();
             }
@@ -1172,9 +1182,13 @@ public partial class MainWindow : Window
                 listBox.SelectedIndex = 0;
             }
 
-            listBox.UpdateLayout();
             if (listBox.SelectedIndex >= 0)
             {
+                if (listBox.ItemContainerGenerator.ContainerFromIndex(listBox.SelectedIndex) is ListBoxItem existingItem)
+                {
+                    existingItem.Focus();
+                    return;
+                }
                 listBox.ScrollIntoView(listBox.SelectedItem);
                 listBox.UpdateLayout();
                 if (listBox.ItemContainerGenerator.ContainerFromIndex(listBox.SelectedIndex) is ListBoxItem item)
