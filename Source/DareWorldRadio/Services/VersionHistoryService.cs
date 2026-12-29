@@ -44,6 +44,20 @@ public sealed class VersionReleaseRecord
     public IReadOnlyList<VersionChangeItem> Entries { get; init; } = Array.Empty<VersionChangeItem>();
 }
 
+public sealed class VersionReleaseSectionItem
+{
+    public string Version { get; init; } = string.Empty;
+    public string ReleaseDate { get; init; } = string.Empty;
+    public string SectionKey { get; init; } = string.Empty;
+    public string Heading { get; init; } = string.Empty;
+    public string BodyText { get; init; } = string.Empty;
+    public string CopyText { get; init; } = string.Empty;
+    public string CopyButtonText { get; init; } = "Kopiraj";
+    public string CopyButtonAccessibleName { get; init; } = string.Empty;
+    public string SectionAccessibleName { get; init; } = string.Empty;
+    public string CopiedAnnouncement { get; init; } = string.Empty;
+}
+
 public sealed partial class VersionReleaseDisplayItem : ObservableObject
 {
     public string Version { get; init; } = string.Empty;
@@ -55,8 +69,10 @@ public sealed partial class VersionReleaseDisplayItem : ObservableObject
     public string StateCollapsedText { get; init; } = "Skupljeno";
     public string Title { get; init; } = string.Empty;
     public string Summary { get; init; } = string.Empty;
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
     public string FormattedDetails { get; init; } = string.Empty;
     public string CopyableText { get; init; } = string.Empty;
+    public string CopyVersionAccessibleName { get; init; } = string.Empty;
     public string CopyAddedSectionText { get; init; } = string.Empty;
     public string CopyFixedSectionText { get; init; } = string.Empty;
     public string CopyChangedSectionText { get; init; } = string.Empty;
@@ -65,6 +81,7 @@ public sealed partial class VersionReleaseDisplayItem : ObservableObject
     public bool HasFixedSection => !string.IsNullOrWhiteSpace(CopyFixedSectionText);
     public bool HasChangedSection => !string.IsNullOrWhiteSpace(CopyChangedSectionText);
     public bool HasRemovedSection => !string.IsNullOrWhiteSpace(CopyRemovedSectionText);
+    public IReadOnlyList<VersionReleaseSectionItem> Sections { get; init; } = Array.Empty<VersionReleaseSectionItem>();
 
     [ObservableProperty]
     private bool _isExpanded;
@@ -202,6 +219,7 @@ public sealed class VersionHistoryService
             var stateCollapsed = loc["WhatsNew_State_Collapsed"];
             var details = FormatReleaseDetails(rel, title, summary, platformBadge, latestBadge, filteredEntries, langCode, loc);
             var copyText = FormatSingleVersionForCopy(rel, filter, loc);
+            var sections = BuildReleaseSections(rel, filteredEntries, filter, langCode, loc);
 
             list.Add(new VersionReleaseDisplayItem
             {
@@ -217,10 +235,12 @@ public sealed class VersionHistoryService
                 Summary = summary,
                 FormattedDetails = details,
                 CopyableText = copyText,
+                CopyVersionAccessibleName = $"{loc["WhatsNew_Btn_CopyCurrent"]} — Dare World Radio {rel.Version}",
                 CopyAddedSectionText = FormatSectionForCopy(rel, "added", filter, loc),
                 CopyFixedSectionText = FormatSectionForCopy(rel, "fixed", filter, loc),
                 CopyChangedSectionText = FormatSectionForCopy(rel, "changed", filter, loc),
-                CopyRemovedSectionText = FormatSectionForCopy(rel, "removed", filter, loc)
+                CopyRemovedSectionText = FormatSectionForCopy(rel, "removed", filter, loc),
+                Sections = sections
             });
         }
 
@@ -431,6 +451,58 @@ public sealed class VersionHistoryService
             sb.AppendLine($"- [{badge}] {text}");
         }
         return sb.ToString().Trim();
+    }
+
+    private IReadOnlyList<VersionReleaseSectionItem> BuildReleaseSections(
+        VersionReleaseRecord rel,
+        IReadOnlyList<VersionChangeItem> filteredEntries,
+        VersionPlatformFilter filter,
+        string langCode,
+        LocalizationService loc)
+    {
+        var copyLabel = loc["WhatsNew_Btn_Copy"];
+        if (string.IsNullOrWhiteSpace(copyLabel) || copyLabel == "WhatsNew_Btn_Copy")
+            copyLabel = "Kopiraj";
+
+        var result = new List<VersionReleaseSectionItem>(4);
+        string[] buckets = ["added", "fixed", "changed", "removed"];
+        foreach (var bucket in buckets)
+        {
+            var items = filteredEntries
+                .Where(e => NormalizeToFourSectionBucket(e.Category) == bucket)
+                .ToList();
+            if (items.Count == 0) continue;
+
+            var heading = GetFourSectionHeading(bucket, loc);
+            var bodySb = new StringBuilder();
+            foreach (var item in items)
+            {
+                var text = ResolveLocalizedText(item.Translations, item.Sr, item.En, langCode);
+                var badge = FormatItemPlatformBadge(item.Platform, loc);
+                bodySb.AppendLine($"• [{badge}] {text}");
+            }
+
+            var copyText = FormatSectionForCopy(rel, bucket, filter, loc);
+            var copiedAnnouncement = loc.Format("WhatsNew_Msg_SectionCopied", heading, rel.Version);
+            if (string.IsNullOrWhiteSpace(copiedAnnouncement) || copiedAnnouncement == "WhatsNew_Msg_SectionCopied")
+                copiedAnnouncement = loc["WhatsNew_Msg_Copied"];
+
+            result.Add(new VersionReleaseSectionItem
+            {
+                Version = rel.Version,
+                ReleaseDate = rel.ReleaseDate,
+                SectionKey = bucket,
+                Heading = heading,
+                BodyText = bodySb.ToString().TrimEnd(),
+                CopyText = copyText,
+                CopyButtonText = copyLabel,
+                CopyButtonAccessibleName = $"{copyLabel}: {heading} — Dare World Radio {rel.Version}",
+                SectionAccessibleName = $"{heading} — Dare World Radio {rel.Version}",
+                CopiedAnnouncement = copiedAnnouncement
+            });
+        }
+
+        return result;
     }
 
     /// <summary>

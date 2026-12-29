@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "セルビアおよび世界中のインターネットラジオ局",
-    "App_Version":  "4.6.9",
+    "App_Version":  "4.7.0",
     "App_ReleaseDate":  "リリース日: 2026-12-23",
     "App_Author":  "作者: Darko Tadić",
     "App_Copyright":  "著作権: © 2026 Darko Tadić. All rights reserved.",
@@ -1511,5 +1511,8 @@
     "Update_Btn_DirectLinux":  "Download Latest for Linux (.deb / AppImage / tar.gz)",
     "Update_DirectLinuxUrlLabel":  "Direct Link (Linux — .deb, .AppImage \u0026 Portable .tar.gz):",
     "Update_InstallGuidesHeading":  "Installation Procedures (Windows, Android \u0026 Linux)",
-    "Update_InstallGuidesBody":  "Windows: Run Setup EXE (keeps your settings and favorites) or extract Portable ZIP and launch Dare World Radio Portable.exe.\nAndroid: Download the official APK and install it directly over the existing version without losing favorites or settings.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.6.6-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.6.6-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.6.6-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.6.6-Portable-linux-x64.tar.gz and run ./dare-world-radio-linux."
+    "Update_InstallGuidesBody":  "Windows: Run Setup EXE (keeps your settings and favorites) or extract Portable ZIP and launch Dare World Radio Portable.exe.\nAndroid: Download the official APK and install it directly over the existing version without losing favorites or settings.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.0-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.7.0-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.0-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.0-Portable-linux-x64.tar.gz and run ./dare-world-radio-linux.",
+    "WhatsNew_Btn_Copy":  "コピー",
+    "WhatsNew_Btn_CopySectionRemoved":  "コピー：削除された項目",
+    "WhatsNew_Msg_SectionCopied":  "コピーしました：{0} — Dare World Radio {1}。"
 }

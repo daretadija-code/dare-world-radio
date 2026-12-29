@@ -1823,14 +1823,34 @@ public sealed partial class SettingsViewModel : ObservableObject
         CopyVersionTextToClipboard(sectionText);
     }
 
-    private void CopyVersionTextToClipboard(string? text)
+    [RelayCommand]
+    public void CopyVersionSectionItem(VersionReleaseSectionItem? section)
+    {
+        if (section is null || string.IsNullOrWhiteSpace(section.CopyText)) return;
+        CopyVersionTextToClipboard(section.CopyText, section.CopiedAnnouncement);
+    }
+
+    private void CopyVersionTextToClipboard(string? text, string? customAnnouncement = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         try
         {
-            System.Windows.Clipboard.SetText(text);
-            var msg = _loc["WhatsNew_Msg_Copied"];
-            _a11y.Announce(msg);
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetDataObject(text, true);
+                    var msg = !string.IsNullOrWhiteSpace(customAnnouncement)
+                        ? customAnnouncement
+                        : _loc["WhatsNew_Msg_Copied"];
+                    _a11y.Announce(msg);
+                    return;
+                }
+                catch (System.Runtime.InteropServices.COMException)
+                {
+                    System.Threading.Thread.Sleep(25);
+                }
+            }
         }
         catch { }
     }

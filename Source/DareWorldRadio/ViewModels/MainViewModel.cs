@@ -211,6 +211,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsVersionFilterAll => VersionPlatformFilter == VersionPlatformFilter.All;
     public bool IsVersionFilterWindows => VersionPlatformFilter == VersionPlatformFilter.Windows;
     public bool IsVersionFilterAndroid => VersionPlatformFilter == VersionPlatformFilter.Android;
+    public bool IsVersionFilterLinux => VersionPlatformFilter == VersionPlatformFilter.Linux;
     public bool IsVersionFilterShared => VersionPlatformFilter == VersionPlatformFilter.Shared;
     public VersionHistoryService VersionHistoryService => _versionHistory ??= new VersionHistoryService(_log);
 
@@ -1249,6 +1250,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsVersionFilterAll));
         OnPropertyChanged(nameof(IsVersionFilterWindows));
         OnPropertyChanged(nameof(IsVersionFilterAndroid));
+        OnPropertyChanged(nameof(IsVersionFilterLinux));
         OnPropertyChanged(nameof(IsVersionFilterShared));
     }
 
@@ -1283,6 +1285,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             "windows" => VersionPlatformFilter.Windows,
             "android" => VersionPlatformFilter.Android,
+            "linux" => VersionPlatformFilter.Linux,
             "shared" => VersionPlatformFilter.Shared,
             _ => VersionPlatformFilter.All
         };
@@ -1331,13 +1334,41 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CopyTextWithAnnouncement(sectionText);
     }
 
-    private void CopyTextWithAnnouncement(string? text)
+    [RelayCommand]
+    public void CopyVersionSectionItem(VersionReleaseSectionItem? section)
+    {
+        if (section is null || string.IsNullOrWhiteSpace(section.CopyText)) return;
+        CopyTextWithAnnouncement(section.CopyText, section.CopiedAnnouncement);
+    }
+
+    private void CopyTextWithAnnouncement(string? text, string? customAnnouncement = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         try
         {
-            System.Windows.Clipboard.SetText(text);
-            var msg = _loc["WhatsNew_Msg_Copied"];
+            Exception? lastError = null;
+            var copied = false;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetDataObject(text, true);
+                    copied = true;
+                    break;
+                }
+                catch (System.Runtime.InteropServices.COMException ex)
+                {
+                    lastError = ex;
+                    System.Threading.Thread.Sleep(25);
+                }
+            }
+
+            if (!copied)
+                throw lastError ?? new InvalidOperationException("Clipboard unavailable.");
+
+            var msg = !string.IsNullOrWhiteSpace(customAnnouncement)
+                ? customAnnouncement
+                : _loc["WhatsNew_Msg_Copied"];
             ShowNotification(msg, isError: false);
             _a11y.Announce(msg);
         }

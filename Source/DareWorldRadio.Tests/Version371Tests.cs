@@ -146,37 +146,38 @@ public sealed class Version371Tests
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "LICENSE")));
         Assert.Contains("Darko Tadić – Dare", File.ReadAllText(Path.Combine(root, "COPYRIGHT")));
 
-        // Central version.json == 4.6.9 (Windows-only update; Android untouched at 40607)
+        // Central version.json == 4.7.0 (Windows-only update; Android untouched at 40700)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.9", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("4.7.0", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(40700, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
-        // VersionHistoryService has 4.6.9 as latest and preserves earlier releases separately
+        // VersionHistoryService has 4.7.0 as latest and preserves earlier releases separately
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var histSvc = new VersionHistoryService(log);
-        Assert.Equal("4.6.9", histSvc.Releases[0].Version);
-        Assert.Equal("4.6.8", histSvc.Releases[1].Version);
-        Assert.Equal("4.6.7", histSvc.Releases[2].Version);
-        Assert.Equal("4.6.6", histSvc.Releases[3].Version);
-        Assert.Equal("4.6.5", histSvc.Releases[4].Version);
-        Assert.Equal("4.6.4", histSvc.Releases[5].Version);
-        Assert.Equal("4.6.3", histSvc.Releases[6].Version);
-        Assert.Equal("4.6.2", histSvc.Releases[7].Version);
-        Assert.Equal("4.6.1", histSvc.Releases[8].Version);
-        Assert.Equal("4.6.0", histSvc.Releases[9].Version);
-        Assert.Equal("4.3.5", histSvc.Releases[10].Version);
-        Assert.Equal("4.2.5", histSvc.Releases[11].Version);
-        Assert.Equal("4.1.5", histSvc.Releases[12].Version);
-        Assert.Equal("4.0.5", histSvc.Releases[13].Version);
-        Assert.Equal("4.0.4", histSvc.Releases[14].Version);
-        Assert.Equal("4.0.3", histSvc.Releases[15].Version);
-        Assert.Equal("4.0.2", histSvc.Releases[16].Version);
-        Assert.Equal("4.0.1", histSvc.Releases[17].Version);
-        Assert.Equal("4.0.0", histSvc.Releases[18].Version);
-        Assert.Equal("3.8.8", histSvc.Releases[19].Version);
-        Assert.Equal("3.8.7", histSvc.Releases[20].Version);
-        Assert.Equal("3.8.6", histSvc.Releases[21].Version);
+        Assert.Equal("4.7.0", histSvc.Releases[0].Version);
+        Assert.Equal("4.6.9", histSvc.Releases[1].Version);
+        Assert.Equal("4.6.8", histSvc.Releases[2].Version);
+        Assert.Equal("4.6.7", histSvc.Releases[3].Version);
+        Assert.Equal("4.6.6", histSvc.Releases[4].Version);
+        Assert.Equal("4.6.5", histSvc.Releases[5].Version);
+        Assert.Equal("4.6.4", histSvc.Releases[6].Version);
+        Assert.Equal("4.6.3", histSvc.Releases[7].Version);
+        Assert.Equal("4.6.2", histSvc.Releases[8].Version);
+        Assert.Equal("4.6.1", histSvc.Releases[9].Version);
+        Assert.Equal("4.6.0", histSvc.Releases[10].Version);
+        Assert.Equal("4.3.5", histSvc.Releases[11].Version);
+        Assert.Equal("4.2.5", histSvc.Releases[12].Version);
+        Assert.Equal("4.1.5", histSvc.Releases[13].Version);
+        Assert.Equal("4.0.5", histSvc.Releases[14].Version);
+        Assert.Equal("4.0.4", histSvc.Releases[15].Version);
+        Assert.Equal("4.0.3", histSvc.Releases[16].Version);
+        Assert.Equal("4.0.2", histSvc.Releases[17].Version);
+        Assert.Equal("4.0.1", histSvc.Releases[18].Version);
+        Assert.Equal("4.0.0", histSvc.Releases[19].Version);
+        Assert.Equal("3.8.8", histSvc.Releases[20].Version);
+        Assert.Equal("3.8.7", histSvc.Releases[21].Version);
+        Assert.Equal("3.8.6", histSvc.Releases[22].Version);
 
         // NavigationStateService treats Community as a modal dialog section (never persisted as workspace tab)
         Assert.True(ViewModels.MainViewModel.IsDialogSection(NavigationSection.Community));
@@ -198,7 +199,7 @@ public sealed class Version371Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Contains("4.6.9", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
+            Assert.Contains("4.7.0", doc.RootElement.GetProperty("App_Version").GetString() ?? "");
             foreach (var key in requiredKeys)
             {
                 Assert.True(

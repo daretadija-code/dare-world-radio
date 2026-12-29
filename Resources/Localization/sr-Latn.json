@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Internet radio-stanice iz Srbije i celog sveta",
-    "App_Version":  "4.6.9",
+    "App_Version":  "4.7.0",
     "App_ReleaseDate":  "Datum izdanja: 2026-12-23",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Autorska prava: © 2026 Darko Tadić. Sva prava zadržana.",
@@ -1511,5 +1511,8 @@
     "Update_Btn_DirectLinux":  "Preuzmi za Linux (.deb / AppImage / tar.gz)",
     "Update_DirectLinuxUrlLabel":  "Direktan link (Linux — .deb, .AppImage i Portable .tar.gz):",
     "Update_InstallGuidesHeading":  "Instalacioni postupci (Windows, Android i Linux)",
-    "Update_InstallGuidesBody":  "Windows: Pokrenite Setup EXE (čuva podešavanja i omiljene) ili raspakujte Portable ZIP i pokrenite Dare World Radio Portable.exe.\nAndroid: Preuzmite zvanični APK i instalirajte ga direktno preko postojeće verzije bez gubitka podataka.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.6.6-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.6.6-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.6.6-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.6.6-Portable-linux-x64.tar.gz i pokrenite ./dare-world-radio-linux."
+    "Update_InstallGuidesBody":  "Windows: Pokrenite Setup EXE (čuva podešavanja i omiljene) ili raspakujte Portable ZIP i pokrenite Dare World Radio Portable.exe.\nAndroid: Preuzmite zvanični APK i instalirajte ga direktno preko postojeće verzije bez gubitka podataka.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.0-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.7.0-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.0-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.0-Portable-linux-x64.tar.gz i pokrenite ./dare-world-radio-linux.",
+    "WhatsNew_Btn_Copy":  "Kopiraj",
+    "WhatsNew_Btn_CopySectionRemoved":  "Kopiraj: Šta je uklonjeno",
+    "WhatsNew_Msg_SectionCopied":  "Kopirano: {0} — Dare World Radio {1}."
 }

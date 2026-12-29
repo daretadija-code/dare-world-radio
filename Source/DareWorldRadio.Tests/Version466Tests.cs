@@ -35,14 +35,14 @@ public sealed class Version466Tests
     public void Version466_MetadataAndAll27LocalesAreSynchronized()
     {
         var root = FindRepoRoot();
-        Assert.Equal("4.6.9", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.7.0", LicenseContentProvider.AppVersion);
         Assert.Equal("2026-12-29", LicenseContentProvider.ReleaseDateIso);
 
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json"), Encoding.UTF8));
-        Assert.Equal("4.6.9", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.9.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.9", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.7.0", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.7.0.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40700, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.7.0", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("daretadija-code/dare-world-radio-linux", vDoc.RootElement.GetProperty("linuxRepo").GetString());
 
         var requiredKeys = new[]
@@ -68,7 +68,7 @@ public sealed class Version466Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file, Encoding.UTF8));
-            Assert.Equal("4.6.9", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.7.0", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(
@@ -204,7 +204,7 @@ public sealed class Version466Tests
 
             var vh = new VersionHistoryService(log);
             Assert.NotNull(vh.LatestRelease);
-            Assert.Equal("4.6.9", vh.LatestRelease!.Version);
+            Assert.Equal("4.7.0", vh.LatestRelease!.Version);
             Assert.Contains("windows", vh.LatestRelease.Platforms);
             var rel467 = Assert.Single(vh.Releases, r => r.Version == "4.6.7");
             Assert.Contains("windows", rel467.Platforms);
@@ -213,8 +213,8 @@ public sealed class Version466Tests
             Assert.True(vh.Releases.Count >= 50, "Complete release history must be preserved");
 
             var linuxItems = vh.BuildDisplayItems(VersionPlatformFilter.Linux, loc);
-            Assert.True(linuxItems.Count >= 2);
-            Assert.Equal("4.6.7", linuxItems[0].Version);
+            Assert.True(linuxItems.Count >= 4);
+            Assert.Equal("4.7.0", linuxItems[0].Version);
             Assert.Contains("Linux", linuxItems[0].FormattedDetails);
 
             var allItems = vh.BuildDisplayItems(VersionPlatformFilter.All, loc);

@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.6.9"
+        Title="Dare World Radio 4.7.0"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -2328,6 +2328,15 @@
                                          Margin="0,2,12,2"
                                          VerticalAlignment="Center"
                                          AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Android]}"/>
+                            <RadioButton x:Name="MainWhatsNewFilterLinuxRadio"
+                                         GroupName="WhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Linux]}"
+                                         IsChecked="{Binding IsVersionFilterLinux, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="linux"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Linux]}"/>
                             <RadioButton GroupName="WhatsNewPlatformFilter"
                                          Content="{Binding Loc[WhatsNew_Filter_Shared]}"
                                          IsChecked="{Binding IsVersionFilterShared, Mode=OneWay}"
@@ -2438,40 +2447,69 @@
                                                     BorderThickness="1"
                                                     CornerRadius="6"
                                                     Padding="12,10"
-                                                    Margin="0,8,0,2">
+                                                    Margin="0,8,0,2"
+                                                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
                                                 <StackPanel>
-                                                    <WrapPanel Margin="0,0,0,8">
+                                                    <TextBlock Text="{Binding Summary}"
+                                                               Visibility="{Binding HasSummary, Converter={StaticResource BoolToVis}}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,0,0,10"
+                                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                    <WrapPanel Margin="0,0,0,10">
                                                         <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 Command="{Binding DataContext.CopyWhatsNewCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 Margin="0,0,6,4"
-                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopyCurrent], RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding CopyAddedSectionText}"
-                                                                Visibility="{Binding HasAddedSection, Converter={StaticResource BoolToVis}}"
-                                                                Margin="0,0,6,4"
-                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionNew], RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding CopyFixedSectionText}"
-                                                                Visibility="{Binding HasFixedSection, Converter={StaticResource BoolToVis}}"
-                                                                Margin="0,0,6,4"
-                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionFixed], RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                                        <Button Content="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                Command="{Binding DataContext.CopyVersionSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding CopyChangedSectionText}"
-                                                                Visibility="{Binding HasChangedSection, Converter={StaticResource BoolToVis}}"
-                                                                Margin="0,0,6,4"
-                                                                AutomationProperties.Name="{Binding DataContext.Loc[WhatsNew_Btn_CopySectionChanged], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                AutomationProperties.Name="{Binding CopyVersionAccessibleName}"
+                                                                ToolTip="{Binding CopyVersionAccessibleName}"/>
                                                     </WrapPanel>
-                                                    <TextBox Text="{Binding FormattedDetails, Mode=OneWay}"
-                                                             IsReadOnly="True"
-                                                             TextWrapping="Wrap"
-                                                             BorderThickness="0"
-                                                             Background="Transparent"
-                                                             Foreground="{DynamicResource PrimaryTextBrush}"
-                                                             AutomationProperties.Name="{Binding AccessibleLabel}"/>
+                                                    <ItemsControl ItemsSource="{Binding Sections}"
+                                                                  Focusable="False"
+                                                                  AutomationProperties.Name="{Binding AccessibleLabel}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Background="{DynamicResource CardBackgroundBrush}"
+                                                                        BorderBrush="{DynamicResource BorderBrushColor}"
+                                                                        BorderThickness="1"
+                                                                        CornerRadius="6"
+                                                                        Padding="10,8"
+                                                                        Margin="0,0,0,8">
+                                                                    <StackPanel>
+                                                                        <Grid Margin="0,0,0,6">
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBlock Grid.Column="0"
+                                                                                       Text="{Binding Heading}"
+                                                                                       FontWeight="Bold"
+                                                                                       VerticalAlignment="Center"
+                                                                                       TextWrapping="Wrap"
+                                                                                       Foreground="{DynamicResource AccentBrush}"
+                                                                                       AutomationProperties.HeadingLevel="Level3"/>
+                                                                            <Button Grid.Column="1"
+                                                                                    Content="{Binding CopyButtonText}"
+                                                                                    Command="{Binding DataContext.CopyVersionSectionItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Padding="12,4"
+                                                                                    Margin="10,0,0,0"
+                                                                                    VerticalAlignment="Center"
+                                                                                    AutomationProperties.Name="{Binding CopyButtonAccessibleName}"
+                                                                                    AutomationProperties.HelpText="{Binding CopyButtonAccessibleName}"
+                                                                                    ToolTip="{Binding CopyButtonAccessibleName}"/>
+                                                                        </Grid>
+                                                                        <TextBox Text="{Binding BodyText, Mode=OneWay}"
+                                                                                 IsReadOnly="True"
+                                                                                 TextWrapping="Wrap"
+                                                                                 BorderThickness="0"
+                                                                                 Background="Transparent"
+                                                                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                                 AutomationProperties.Name="{Binding SectionAccessibleName}"/>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
                                                 </StackPanel>
                                             </Border>
                                         </Expander>

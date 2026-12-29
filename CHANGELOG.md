@@ -1,3 +1,7 @@
+## [4.7.0] - 2026-12-29 (Final Planned 2026 Release - Windows, Android & Linux)
+- **What's New - Per-Section Copy Buttons**: Every published version in the What's New tab (both Main Window and Settings Tab 13) is now organized into clear sections (*What's New*, *What's Fixed*, *What's Changed*, *What's Removed*), each with its own dedicated **Copy** (*Kopiraj*) button that copies the complete section text to the clipboard.
+- **Full NVDA / JAWS / Narrator Accessibility**: Version-qualified UIA names on every section Copy button, spoken confirmation announcing the copied section and version, retry-safe Windows clipboard writes, Linux platform filter parity in the Main Window What's New view, and collapsed-Expander UIA guarding preserving 4.6.9 NVDA startup performance.
+- **Three-Platform Parity**: Synchronized ersion-history.json (all 55 releases including 4.6.8, 4.6.9, and 4.7.0), unified section layout, and 27-language localization across Windows, Android, and Linux.
 ## [4.6.9] - 2026-12-29 (Windows)
 
 ### Fixed (Windows — NVDA Screen Reader Startup Stability)
