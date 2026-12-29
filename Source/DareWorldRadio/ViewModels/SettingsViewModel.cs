@@ -153,6 +153,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string AppAuthorDisplay => "Darko Tadić – Dare";
     public string AppRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio";
     public string AndroidRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio-android";
+    public string LinuxRepositoryUrl => "https://github.com/daretadija-code/dare-world-radio-linux";
     public string SleepTimerStatusDisplay => _main.GetSleepTimerStatusDisplay();
     public bool IsSleepTimerActive => _main.IsSleepTimerActive;
     public string StereoBalanceDisplay => StereoBalance == 0
@@ -207,6 +208,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsVersionFilterAll => VersionPlatformFilter == VersionPlatformFilter.All;
     public bool IsVersionFilterWindows => VersionPlatformFilter == VersionPlatformFilter.Windows;
     public bool IsVersionFilterAndroid => VersionPlatformFilter == VersionPlatformFilter.Android;
+    public bool IsVersionFilterLinux => VersionPlatformFilter == VersionPlatformFilter.Linux;
     public bool IsVersionFilterShared => VersionPlatformFilter == VersionPlatformFilter.Shared;
 
     [ObservableProperty] private StationSubmissionItem? _selectedSubmission;
@@ -321,6 +323,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string InstallModeDisplay => _main.UpdateService.IsPortableMode ? _loc["Update_Mode_Portable"] : _loc["Update_Mode_Installer"];
     public string WindowsDirectDownloadUrl => UpdateService.OfficialLatestReleasePageUrl;
     public string AndroidDirectDownloadUrl => UpdateService.OfficialAndroidLatestReleasePageUrl;
+    public string LinuxDirectDownloadUrl => UpdateService.OfficialLinuxLatestReleasePageUrl;
+    public string PlatformInstallGuidesText => _loc["Update_InstallGuidesBody"];
 
     // Help (Tab 9)
     [ObservableProperty] private HelpTopicItem? _selectedHelpTopic;
@@ -343,9 +347,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         ? _loc["Shortcut_SelectPrompt"]
         : _loc.Format("Shortcut_SelectedSummary", SelectedShortcutRow.DisplayName, SelectedShortcutRow.Gesture, SelectedShortcutRow.DefaultGesture);
 
-    // Download & Update Statistics (Tab 14 — GitHub Releases across Windows + Android, cached locally)
+    // Download & Update Statistics (Tab 14 — GitHub Releases across Windows + Android + Linux, cached locally)
     public ObservableCollection<ReleaseDownloadInfo> StatsWindowsReleases { get; } = new();
     public ObservableCollection<ReleaseDownloadInfo> StatsAndroidReleases { get; } = new();
+    public ObservableCollection<ReleaseDownloadInfo> StatsLinuxReleases { get; } = new();
     public ObservableCollection<ReleaseDownloadInfo> StatsAllReleasesHistory { get; } = new();
     public ObservableCollection<VersionPlatformComparisonRow> StatsVersionComparisons { get; } = new();
     [ObservableProperty] private DownloadStatisticsSnapshot? _downloadStatsSnapshot;
@@ -356,23 +361,33 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string StatsTotalWindowsDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalWindowsDownloads:N0}";
     public string StatsTotalAndroidDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalAndroidDownloads:N0}";
+    public string StatsTotalLinuxDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalLinuxDownloads:N0}";
     public string StatsTotalCombinedDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.TotalCombinedDownloads:N0}";
     public string StatsWinSetupDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsSetupDownloads:N0}";
     public string StatsWinPortableDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsPortableDownloads:N0}";
     public string StatsWinUpdateZipDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.WindowsUpdateZipDownloads:N0}";
     public string StatsWinLatestDisplay => DownloadStatsSnapshot is null
         ? "—"
-        : $"{DownloadStatsSnapshot.LatestWindowsVersion}: {DownloadStatsSnapshot.LatestWindowsDownloads:N0}";
+        : $"{DownloadStatsSnapshot.LatestWindowsVersion} ({DownloadStatsSnapshot.LatestWindowsDate}): {DownloadStatsSnapshot.LatestWindowsDownloads:N0}";
     public string StatsAndroidApkDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.AndroidApkDownloads:N0}";
     public string StatsAndroidLatestDisplay => DownloadStatsSnapshot is null
         ? "—"
-        : $"{DownloadStatsSnapshot.LatestAndroidVersion}: {DownloadStatsSnapshot.LatestAndroidDownloads:N0}";
+        : $"{DownloadStatsSnapshot.LatestAndroidVersion} ({DownloadStatsSnapshot.LatestAndroidDate}): {DownloadStatsSnapshot.LatestAndroidDownloads:N0}";
+    public string StatsLinuxDebDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.LinuxDebDownloads:N0}";
+    public string StatsLinuxAppImageDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.LinuxAppImageDownloads:N0}";
+    public string StatsLinuxPortableDisplay => DownloadStatsSnapshot is null ? "—" : $"{DownloadStatsSnapshot.LinuxPortableDownloads:N0}";
+    public string StatsLinuxLatestDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : $"{DownloadStatsSnapshot.LatestLinuxVersion} ({DownloadStatsSnapshot.LatestLinuxDate}): {DownloadStatsSnapshot.LatestLinuxDownloads:N0}";
     public string StatsWinUpdatesDisplay => DownloadStatsSnapshot is null
         ? "—"
         : _loc.Format("Stats_UpdatesWindowsDetail", DownloadStatsSnapshot.WindowsUpdateZipDownloads, DownloadStatsSnapshot.WindowsUpdateReleasesDownloads);
     public string StatsAndroidUpdatesDisplay => DownloadStatsSnapshot is null
         ? "—"
         : _loc.Format("Stats_UpdatesAndroidDetail", DownloadStatsSnapshot.AndroidUpdateReleasesDownloads);
+    public string StatsLinuxUpdatesDisplay => DownloadStatsSnapshot is null
+        ? "—"
+        : _loc.Format("Stats_UpdatesLinuxDetail", DownloadStatsSnapshot.LinuxUpdateReleasesDownloads);
     public string StatsLastRefreshedDisplay => DownloadStatsSnapshot is null
         ? _loc["Stats_NeverRefreshed"]
         : DownloadStatsSnapshot.FetchedAtUtc.ToLocalTime().ToString("dd.MM.yyyy. HH:mm");
@@ -1509,6 +1524,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenLinuxDownloadPage()
+    {
+        if (LicenseContentProvider.TryOpenExternalUri(UpdateService.OfficialLinuxLatestReleasePageUrl, _main.LogService))
+        {
+            UpdateStatusMessage = _loc["Update_Msg_ManualPageOpened"];
+            _a11y.Announce(UpdateStatusMessage);
+        }
+    }
+
+    [RelayCommand]
     public void DownloadCompleteManual()
     {
         var preferredFormat = SelectedManualFormat?.Value ?? ManualExportFormat.Pdf;
@@ -1735,6 +1760,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsVersionFilterAll));
         OnPropertyChanged(nameof(IsVersionFilterWindows));
         OnPropertyChanged(nameof(IsVersionFilterAndroid));
+        OnPropertyChanged(nameof(IsVersionFilterLinux));
         OnPropertyChanged(nameof(IsVersionFilterShared));
     }
 
@@ -1752,6 +1778,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             "windows" => VersionPlatformFilter.Windows,
             "android" => VersionPlatformFilter.Android,
+            "linux" => VersionPlatformFilter.Linux,
             "shared" => VersionPlatformFilter.Shared,
             _ => VersionPlatformFilter.All
         };
@@ -1817,6 +1844,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasDownloadStatsData));
         OnPropertyChanged(nameof(StatsTotalWindowsDisplay));
         OnPropertyChanged(nameof(StatsTotalAndroidDisplay));
+        OnPropertyChanged(nameof(StatsTotalLinuxDisplay));
         OnPropertyChanged(nameof(StatsTotalCombinedDisplay));
         OnPropertyChanged(nameof(StatsWinSetupDisplay));
         OnPropertyChanged(nameof(StatsWinPortableDisplay));
@@ -1824,18 +1852,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(StatsWinLatestDisplay));
         OnPropertyChanged(nameof(StatsAndroidApkDisplay));
         OnPropertyChanged(nameof(StatsAndroidLatestDisplay));
+        OnPropertyChanged(nameof(StatsLinuxDebDisplay));
+        OnPropertyChanged(nameof(StatsLinuxAppImageDisplay));
+        OnPropertyChanged(nameof(StatsLinuxPortableDisplay));
+        OnPropertyChanged(nameof(StatsLinuxLatestDisplay));
         OnPropertyChanged(nameof(StatsWinUpdatesDisplay));
         OnPropertyChanged(nameof(StatsAndroidUpdatesDisplay));
+        OnPropertyChanged(nameof(StatsLinuxUpdatesDisplay));
         OnPropertyChanged(nameof(StatsLastRefreshedDisplay));
 
         StatsWindowsReleases.Clear();
         StatsAndroidReleases.Clear();
+        StatsLinuxReleases.Clear();
         StatsAllReleasesHistory.Clear();
         StatsVersionComparisons.Clear();
 
         if (value is null) return;
         foreach (var r in value.WindowsReleases) StatsWindowsReleases.Add(r);
         foreach (var r in value.AndroidReleases) StatsAndroidReleases.Add(r);
+        foreach (var r in value.LinuxReleases) StatsLinuxReleases.Add(r);
         foreach (var r in value.AllReleasesHistory) StatsAllReleasesHistory.Add(r);
         foreach (var c in value.VersionComparisons) StatsVersionComparisons.Add(c);
     }
@@ -1870,7 +1905,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         DownloadStatsStatusMessage = _loc["Stats_Loading"];
         try
         {
-            var result = await _downloadStatsService.LoadStatisticsAsync(forceRefresh);
+            var result = await _downloadStatsService.LoadStatisticsAsync(forceRefresh, IncludePrereleasesInStats);
             if (result.Snapshot is not null)
             {
                 DownloadStatsSnapshot = result.Snapshot;
@@ -1917,10 +1952,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         sb.AppendLine($"  - {_loc["Stats_WinSetupLabel"]}: {s.WindowsSetupDownloads:N0}");
         sb.AppendLine($"  - {_loc["Stats_WinPortableLabel"]}: {s.WindowsPortableDownloads:N0}");
         sb.AppendLine($"  - {_loc["Stats_WinUpdateZipLabel"]}: {s.WindowsUpdateZipDownloads:N0}");
-        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestWindowsVersion} ({s.LatestWindowsDownloads:N0})");
+        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestWindowsVersion} ({s.LatestWindowsDate}, {s.LatestWindowsDownloads:N0})");
         sb.AppendLine($"{_loc["Stats_TotalAndroidLabel"]}: {s.TotalAndroidDownloads:N0}");
         sb.AppendLine($"  - {_loc["Stats_AndroidApkLabel"]}: {s.AndroidApkDownloads:N0}");
-        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestAndroidVersion} ({s.LatestAndroidDownloads:N0})");
+        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestAndroidVersion} ({s.LatestAndroidDate}, {s.LatestAndroidDownloads:N0})");
+        sb.AppendLine($"{_loc["Stats_TotalLinuxLabel"]}: {s.TotalLinuxDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LinuxDebLabel"]}: {s.LinuxDebDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LinuxAppImageLabel"]}: {s.LinuxAppImageDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LinuxPortableLabel"]}: {s.LinuxPortableDownloads:N0}");
+        sb.AppendLine($"  - {_loc["Stats_LatestVersionLabel"]}: {s.LatestLinuxVersion} ({s.LatestLinuxDate}, {s.LatestLinuxDownloads:N0})");
         sb.AppendLine($"{_loc["Stats_TotalCombinedLabel"]}: {s.TotalCombinedDownloads:N0}");
         sb.AppendLine();
         sb.AppendLine(_loc["Stats_AccuracyDisclaimer"]);
@@ -2227,14 +2267,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (DownloadStatsSnapshot is null) return;
         var s = DownloadStatsSnapshot;
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Category,LatestVersion,Downloads");
-        sb.AppendLine($"\"Windows (Total)\",\"{s.LatestWindowsVersion}\",{s.TotalWindowsDownloads}");
-        sb.AppendLine($"\"Windows Setup\",\"{s.LatestWindowsVersion}\",{s.WindowsSetupDownloads}");
-        sb.AppendLine($"\"Windows Portable\",\"{s.LatestWindowsVersion}\",{s.WindowsPortableDownloads}");
-        sb.AppendLine($"\"Windows Update ZIP\",\"{s.LatestWindowsVersion}\",{s.WindowsUpdateZipDownloads}");
-        sb.AppendLine($"\"Android (Total)\",\"{s.LatestAndroidVersion}\",{s.TotalAndroidDownloads}");
-        sb.AppendLine($"\"Android APK\",\"{s.LatestAndroidVersion}\",{s.AndroidApkDownloads}");
-        sb.AppendLine($"\"Combined Total\",\"\",{s.TotalCombinedDownloads}");
+        sb.AppendLine("Category,LatestVersion,LatestDate,Downloads");
+        sb.AppendLine($"\"Windows (Total)\",\"{s.LatestWindowsVersion}\",\"{s.LatestWindowsDate}\",{s.TotalWindowsDownloads}");
+        sb.AppendLine($"\"Windows Setup EXE\",\"{s.LatestWindowsVersion}\",\"{s.LatestWindowsDate}\",{s.WindowsSetupDownloads}");
+        sb.AppendLine($"\"Windows Portable ZIP\",\"{s.LatestWindowsVersion}\",\"{s.LatestWindowsDate}\",{s.WindowsPortableDownloads}");
+        sb.AppendLine($"\"Windows Update ZIP\",\"{s.LatestWindowsVersion}\",\"{s.LatestWindowsDate}\",{s.WindowsUpdateZipDownloads}");
+        sb.AppendLine($"\"Android (Total)\",\"{s.LatestAndroidVersion}\",\"{s.LatestAndroidDate}\",{s.TotalAndroidDownloads}");
+        sb.AppendLine($"\"Android APK\",\"{s.LatestAndroidVersion}\",\"{s.LatestAndroidDate}\",{s.AndroidApkDownloads}");
+        sb.AppendLine($"\"Linux (Total)\",\"{s.LatestLinuxVersion}\",\"{s.LatestLinuxDate}\",{s.TotalLinuxDownloads}");
+        sb.AppendLine($"\"Linux DEB (amd64)\",\"{s.LatestLinuxVersion}\",\"{s.LatestLinuxDate}\",{s.LinuxDebDownloads}");
+        sb.AppendLine($"\"Linux AppImage (x86_64)\",\"{s.LatestLinuxVersion}\",\"{s.LatestLinuxDate}\",{s.LinuxAppImageDownloads}");
+        sb.AppendLine($"\"Linux Portable tar.gz\",\"{s.LatestLinuxVersion}\",\"{s.LatestLinuxDate}\",{s.LinuxPortableDownloads}");
+        sb.AppendLine($"\"Combined Total (All 3 Platforms)\",\"\",\"\",{s.TotalCombinedDownloads}");
         CopyVersionTextToClipboard(sb.ToString());
     }
 

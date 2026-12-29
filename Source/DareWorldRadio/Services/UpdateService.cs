@@ -137,6 +137,8 @@ public sealed class UpdateService : IDisposable
     public const string OfficialRepoUrl = "https://github.com/daretadija-code/dare-world-radio";
     public const string OfficialLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest";
     public const string OfficialAndroidLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio-android/releases/latest";
+    public const string OfficialLinuxRepoUrl = "https://github.com/daretadija-code/dare-world-radio-linux";
+    public const string OfficialLinuxLatestReleasePageUrl = "https://github.com/daretadija-code/dare-world-radio-linux/releases/latest";
     public const string OfficialLatestReleaseApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases/latest";
     public const string OfficialReleasesListApiUrl = "https://api.github.com/repos/daretadija-code/dare-world-radio/releases?per_page=15";
     public const string OfficialDirectManifestUrl = "https://github.com/daretadija-code/dare-world-radio/releases/latest/download/update-manifest.json";

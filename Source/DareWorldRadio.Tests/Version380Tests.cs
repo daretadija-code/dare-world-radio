@@ -284,7 +284,9 @@ public sealed class Version380Tests
             {
                 if (failNetwork) throw new HttpRequestException("Simulated offline");
                 var u = req.RequestUri!.AbsoluteUri;
-                var body = u.Contains("dare-world-radio-android") ? andJson : winJson;
+                var body = u.Contains("dare-world-radio-linux")
+                    ? "[]"
+                    : (u.Contains("dare-world-radio-android") ? andJson : winJson);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(body, Encoding.UTF8, "application/json")
@@ -367,7 +369,7 @@ public sealed class Version380Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.6.5", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.6.6", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in required380Keys)
             {
                 Assert.True(

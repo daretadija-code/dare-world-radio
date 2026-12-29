@@ -859,8 +859,13 @@
                                     <Button x:Name="SetDirectDownloadAndroidButton"
                                             Content="{Binding Loc[Update_Btn_DirectAndroid]}"
                                             Command="{Binding OpenAndroidDownloadPageCommand}"
-                                            Margin="0,0,0,6"
+                                            Margin="0,0,10,6"
                                             AutomationProperties.Name="{Binding Loc[Update_Btn_DirectAndroid]}"/>
+                                    <Button x:Name="SetDirectDownloadLinuxButton"
+                                            Content="{Binding Loc[Update_Btn_DirectLinux]}"
+                                            Command="{Binding OpenLinuxDownloadPageCommand}"
+                                            Margin="0,0,0,6"
+                                            AutomationProperties.Name="{Binding Loc[Update_Btn_DirectLinux]}"/>
                                 </WrapPanel>
                                 <TextBlock Text="{Binding Loc[Update_DirectWindowsUrlLabel]}"
                                            FontSize="{DynamicResource AppSmallFontSize}"
@@ -882,7 +887,32 @@
                                          Background="Transparent"
                                          FlowDirection="LeftToRight"
                                          Foreground="{DynamicResource AccentBrush}"
+                                         Margin="0,0,0,6"
                                          AutomationProperties.Name="{Binding Loc[Update_DirectAndroidUrlLabel]}"/>
+                                <TextBlock Text="{Binding Loc[Update_DirectLinuxUrlLabel]}"
+                                           FontSize="{DynamicResource AppSmallFontSize}"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                <TextBox Text="{Binding LinuxDirectDownloadUrl, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         FlowDirection="LeftToRight"
+                                         Foreground="{DynamicResource AccentBrush}"
+                                         Margin="0,0,0,8"
+                                         AutomationProperties.Name="{Binding Loc[Update_DirectLinuxUrlLabel]}"/>
+                                <TextBlock Text="{Binding Loc[Update_InstallGuidesHeading]}"
+                                           FontWeight="SemiBold"
+                                           Margin="0,4,0,4"
+                                           AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBox x:Name="SetPlatformInstallGuidesBox"
+                                         Text="{Binding PlatformInstallGuidesText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         IsReadOnlyCaretVisible="True"
+                                         TextWrapping="Wrap"
+                                         BorderThickness="0"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource SecondaryTextBrush}"
+                                         AutomationProperties.Name="{Binding Loc[Update_InstallGuidesHeading]}"/>
                             </StackPanel>
                         </Border>
                         <!-- v4.6.4 Tab Expansion (5 new accessible options) -->
@@ -1569,6 +1599,15 @@
                                          Margin="0,2,12,2"
                                          VerticalAlignment="Center"
                                          AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Android]}"/>
+                            <RadioButton x:Name="WhatsNewFilterLinuxRadio"
+                                         GroupName="SettingsWhatsNewPlatformFilter"
+                                         Content="{Binding Loc[WhatsNew_Filter_Linux]}"
+                                         IsChecked="{Binding IsVersionFilterLinux, Mode=OneWay}"
+                                         Command="{Binding SetVersionPlatformFilterCommand}"
+                                         CommandParameter="linux"
+                                         Margin="0,2,12,2"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{Binding Loc[WhatsNew_Filter_Linux]}"/>
                             <RadioButton GroupName="SettingsWhatsNewPlatformFilter"
                                          Content="{Binding Loc[WhatsNew_Filter_Shared]}"
                                          IsChecked="{Binding IsVersionFilterShared, Mode=OneWay}"
@@ -1804,13 +1843,16 @@
                                            AutomationProperties.HeadingLevel="Level3"/>
                                 <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalWindowsLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalWindowsDisplay, Mode=OneWay}"/></TextBlock>
                                 <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalAndroidLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalAndroidDisplay, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalLinuxLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalLinuxDisplay, Mode=OneWay}"/></TextBlock>
                                 <TextBlock Margin="0,4,0,0" FontWeight="Bold"><Run Text="{Binding Loc[Stats_TotalCombinedLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalCombinedDisplay, Mode=OneWay}"/></TextBlock>
                             </StackPanel>
                         </Border>
 
-                        <!-- 14.2 Windows & 14.3 Android side-by-side summary cards -->
+                        <!-- 14.2 Windows, 14.3 Android & 14.4 Linux summary cards -->
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="*"/>
@@ -1827,11 +1869,11 @@
                                                FontWeight="Bold"
                                                Margin="0,0,0,6"
                                                AutomationProperties.HeadingLevel="Level3"/>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalWindowsLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalWindowsDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinSetupLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinSetupDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinPortableLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinPortableDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinUpdateZipLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinUpdateZipDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinLatestDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalWindowsLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalWindowsDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinSetupLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinSetupDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinPortableLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinPortableDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_WinUpdateZipLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinUpdateZipDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsWinLatestDisplay, Mode=OneWay}"/></TextBlock>
                                 </StackPanel>
                             </Border>
 
@@ -1846,14 +1888,33 @@
                                                FontWeight="Bold"
                                                Margin="0,0,0,6"
                                                AutomationProperties.HeadingLevel="Level3"/>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalAndroidLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalAndroidDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_AndroidApkLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidApkDisplay, Mode=OneWay}"/></TextBlock>
-                                    <TextBlock Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidLatestDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalAndroidLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalAndroidDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_AndroidApkLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidApkDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsAndroidLatestDisplay, Mode=OneWay}"/></TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="4"
+                                    Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[Stats_Section_Linux]}"
+                                               FontWeight="Bold"
+                                               Margin="0,0,0,6"
+                                               AutomationProperties.HeadingLevel="Level3"/>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_TotalLinuxLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsTotalLinuxDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LinuxDebLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsLinuxDebDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LinuxAppImageLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsLinuxAppImageDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LinuxPortableLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsLinuxPortableDisplay, Mode=OneWay}"/></TextBlock>
+                                    <TextBlock Margin="0,2" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="{Binding Loc[Stats_LatestVersionLabel], Mode=OneWay}"/><Run Text=": "/><Run Text="{Binding StatsLinuxLatestDisplay, Mode=OneWay}"/></TextBlock>
                                 </StackPanel>
                             </Border>
                         </Grid>
 
-                        <!-- 14.4 Statistika ažuriranja i poređenje platformi po verzijama -->
+                        <!-- 14.5 Updates and per-version platform comparison -->
                         <Border Background="{DynamicResource CardBackgroundBrush}"
                                 BorderBrush="{DynamicResource BorderBrushColor}"
                                 BorderThickness="1"
@@ -1866,7 +1927,8 @@
                                            Margin="0,0,0,6"
                                            AutomationProperties.HeadingLevel="Level3"/>
                                 <TextBlock Text="{Binding StatsWinUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2"/>
-                                <TextBlock Text="{Binding StatsAndroidUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                                <TextBlock Text="{Binding StatsAndroidUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2"/>
+                                <TextBlock Text="{Binding StatsLinuxUpdatesDisplay}" TextWrapping="Wrap" Margin="0,2,0,8"/>
 
                                 <ListBox x:Name="StatsVersionComparisonListBox"
                                          ItemsSource="{Binding StatsVersionComparisons}"

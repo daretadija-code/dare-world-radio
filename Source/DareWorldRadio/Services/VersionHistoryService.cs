@@ -17,6 +17,7 @@ public enum VersionPlatformFilter
     All,
     Windows,
     Android,
+    Linux,
     Shared
 }
 
@@ -235,9 +236,10 @@ public sealed class VersionHistoryService
 
         return entries.Where(e => filter switch
         {
-            VersionPlatformFilter.Windows => e.Platform is "both" or "windows",
-            VersionPlatformFilter.Android => e.Platform is "both" or "android",
-            VersionPlatformFilter.Shared => e.Platform == "both",
+            VersionPlatformFilter.Windows => e.Platform is "both" or "all" or "windows",
+            VersionPlatformFilter.Android => e.Platform is "both" or "all" or "android",
+            VersionPlatformFilter.Linux => e.Platform is "all" or "linux",
+            VersionPlatformFilter.Shared => e.Platform is "both" or "all",
             _ => true
         }).ToList();
     }
@@ -247,8 +249,8 @@ public sealed class VersionHistoryService
         VersionPlatformFilter.All => true,
         VersionPlatformFilter.Windows => rel.Platforms.Contains("windows", StringComparer.OrdinalIgnoreCase),
         VersionPlatformFilter.Android => rel.Platforms.Contains("android", StringComparer.OrdinalIgnoreCase),
-        VersionPlatformFilter.Shared => rel.Platforms.Contains("windows", StringComparer.OrdinalIgnoreCase) &&
-                                        rel.Platforms.Contains("android", StringComparer.OrdinalIgnoreCase),
+        VersionPlatformFilter.Linux => rel.Platforms.Contains("linux", StringComparer.OrdinalIgnoreCase),
+        VersionPlatformFilter.Shared => rel.Platforms.Count >= 2,
         _ => true
     };
 
@@ -256,16 +258,23 @@ public sealed class VersionHistoryService
     {
         var hasWin = platforms.Contains("windows", StringComparer.OrdinalIgnoreCase);
         var hasAnd = platforms.Contains("android", StringComparer.OrdinalIgnoreCase);
+        var hasLin = platforms.Contains("linux", StringComparer.OrdinalIgnoreCase);
+        if (hasWin && hasAnd && hasLin) return loc["WhatsNew_Platform_All3"];
         if (hasWin && hasAnd) return loc["WhatsNew_Platform_Both"];
+        if (hasWin && hasLin) return "Windows + Linux";
+        if (hasAnd && hasLin) return "Android + Linux";
         if (hasWin) return loc["WhatsNew_Platform_WindowsOnly"];
         if (hasAnd) return loc["WhatsNew_Platform_AndroidOnly"];
-        return loc["WhatsNew_Platform_Both"];
+        if (hasLin) return loc["WhatsNew_Platform_LinuxOnly"];
+        return loc["WhatsNew_Platform_All3"];
     }
 
     private static string FormatItemPlatformBadge(string platform, LocalizationService loc) => platform switch
     {
         "windows" => loc["WhatsNew_Platform_WindowsOnly"],
         "android" => loc["WhatsNew_Platform_AndroidOnly"],
+        "linux" => loc["WhatsNew_Platform_LinuxOnly"],
+        "all" => loc["WhatsNew_Platform_All3"],
         _ => loc["WhatsNew_Platform_Both"]
     };
 
@@ -303,17 +312,18 @@ public sealed class VersionHistoryService
             sb.AppendLine(summary);
         }
 
-        (string PlatformKey, string HeadingKey)[] platformGroups =
+        (Func<VersionChangeItem, bool> Predicate, string HeadingKey)[] platformGroups =
         [
-            ("both", "WhatsNew_Sec_Shared"),
-            ("windows", "WhatsNew_Sec_Windows"),
-            ("android", "WhatsNew_Sec_Android")
+            (e => string.Equals(e.Platform, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(e.Platform, "both", StringComparison.OrdinalIgnoreCase), "WhatsNew_Sec_Shared"),
+            (e => string.Equals(e.Platform, "windows", StringComparison.OrdinalIgnoreCase), "WhatsNew_Sec_Windows"),
+            (e => string.Equals(e.Platform, "android", StringComparison.OrdinalIgnoreCase), "WhatsNew_Sec_Android"),
+            (e => string.Equals(e.Platform, "linux", StringComparison.OrdinalIgnoreCase), "WhatsNew_Sec_Linux")
         ];
 
-        foreach (var (platformKey, headingKey) in platformGroups)
+        foreach (var (predicate, headingKey) in platformGroups)
         {
             var groupEntries = entries
-                .Where(e => string.Equals(e.Platform, platformKey, StringComparison.OrdinalIgnoreCase))
+                .Where(predicate)
                 .ToList();
             if (groupEntries.Count == 0) continue;
 

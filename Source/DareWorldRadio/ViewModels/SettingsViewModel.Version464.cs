@@ -742,7 +742,7 @@ public sealed partial class SettingsViewModel
     public void CopyPlatformStatsBreakdown()
     {
         var text = $"Dare World Radio {LicenseContentProvider.AppVersion} — Platform Breakdown\n" +
-                   $"Windows Repo: {AppRepositoryUrl}\nAndroid Repo: {AndroidRepositoryUrl}\n" +
+                   $"Windows Repo: {AppRepositoryUrl}\nAndroid Repo: {AndroidRepositoryUrl}\nLinux Repo: {LinuxRepositoryUrl}\n" +
                    $"Releases tracked: {VersionHistoryItems.Count}";
         CopyVersionTextToClipboard(text);
         StatsQuickActionStatus = _loc["Set464_Stats_BreakdownCopied"];

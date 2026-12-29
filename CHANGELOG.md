@@ -1,3 +1,11 @@
+## [4.6.6] — 2026-12-29 (Potpuna sinhronizacija tri platforme / Full Three-Platform Sync)
+
+### Potpuno usklađivanje Windows, Android i Linux verzija (Statistika, Šta je novo i Ažuriranja)
+- **Kartica 14 — Statistika preuzimanja i ažuriranja (Izabrano 14 od 30):** Proširena postojeća kartica (bez dupliranja) objedinjenom GitHub statistikom preuzimanja za sve tri platforme — **Windows** (Setup EXE, Portable ZIP, Update ZIP), **Android** (APK) i **Linux** (`.deb`, `.AppImage`, Portable `.tar.gz`), sa brojem preuzimanja i datumom za svaku platformu, poređenjem po verzijama, kompletnom istorijom svih objavljenih izdanja, kopiranjem sažetka i CSV izvozom.
+- **Kartica 13 — Šta je novo:** Jedinstveni `version-history.json` sinhronizovan na Windowsu, Androidu i Linuxu sa kompletnom istorijom svih izdanja (v1.0.0 – v4.6.6), prikazom novina za Windows, Android, Linux i zajedničke izmene, dodatim filterom **Linux** pored postojećih filtera i kopiranjem pojedinačnih ili svih verzija.
+- **Kartica 8 — Ažuriranja:** Pored automatske provere ažuriranja, proširena sekcija direktnih linkova za ručno preuzimanje paketa za sve tri platforme (**Windows Setup EXE / Portable ZIP**, **Android APK**, **Linux `.deb` / `.AppImage` / Portable `.tar.gz`**) uz jasne instalacione postupke za svaku platformu.
+- **Pristupačnost i stabilnost:** Očuvana potpuna pristupačnost za **NVDA**, **JAWS**, **Windows Narrator**, **TalkBack** i **Orca / AT-SPI2**, bez uklanjanja postojećih opcija ili funkcionalnosti.
+
 ## [4.6.5] — 2026-12-28 (Završna ispravka zvuka za 2026. / Final 2026 Audio Fix)
 
 ### Ispravljena jačina zvuka na Windowsu (LibVLCSharp / WASAPI) i Androidu (Media3 ExoPlayer)
