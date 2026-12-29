@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private uint _taskbarCreatedMsg;
     private DateTime _lastTrayRestoreUtc = DateTime.MinValue;
     private UpdateReleaseInfo? _pendingStartupUpdateRelease;
+    private readonly System.Windows.Threading.DispatcherTimer _mediaDisplayCoalesceTimer;
+    private (string? Station, string? Artist, string? Song, PlaybackStatus Status)? _pendingMediaDisplay;
 
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string lpString);
@@ -37,6 +39,11 @@ public partial class MainWindow : Window
         _vm = vm;
         _tray = tray;
         _mediaControls = new WindowsMediaControlsService(_vm.LogService);
+        _mediaDisplayCoalesceTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, Dispatcher)
+        {
+            Interval = TimeSpan.FromMilliseconds(150)
+        };
+        _mediaDisplayCoalesceTimer.Tick += (_, _) => FlushPendingMediaDisplayUpdate();
         _mediaControls.NextTrackRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayNextStationAsync());
         _mediaControls.PreviousTrackRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPreviousStationAsync());
         _mediaControls.PlayPauseRequested += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.PlayPauseAsync());
@@ -137,11 +144,19 @@ public partial class MainWindow : Window
         };
         _vm.MediaDisplayChanged += (station, artist, song, status) =>
         {
-            _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
-            var trackDisplay = !string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(song)
-                ? $"{artist} - {song}"
-                : (!string.IsNullOrWhiteSpace(song) ? song : artist);
-            _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, station, trackDisplay);
+            // Coalesce rapid startup bursts (Connecting -> Buffering -> Playing -> NowPlaying)
+            // at Background priority so Explorer SMTC COM RPC & Shell_NotifyIconW never block
+            // the WPF UI thread during keyboard input or NVDA UIA queries.
+            _pendingMediaDisplay = (station, artist, song, status);
+            if (status is PlaybackStatus.Stopped or PlaybackStatus.Error)
+            {
+                _mediaDisplayCoalesceTimer.Stop();
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, FlushPendingMediaDisplayUpdate);
+            }
+            else if (!_mediaDisplayCoalesceTimer.IsEnabled)
+            {
+                _mediaDisplayCoalesceTimer.Start();
+            }
         };
 
         // 4.0.2 Window, Tray & Settings integrations
@@ -378,9 +393,26 @@ public partial class MainWindow : Window
         }
 
         // Safely stop voice recognition and finalize any active recording before closing the application
+        _mediaDisplayCoalesceTimer.Stop();
+        _pendingMediaDisplay = null;
         _mediaControls.Dispose();
         _vm.StopVoiceListening();
         _vm.StopRecordingSafelyForShutdown();
+    }
+
+    private void FlushPendingMediaDisplayUpdate()
+    {
+        _mediaDisplayCoalesceTimer.Stop();
+        var pending = _pendingMediaDisplay;
+        if (pending is null || _forceClose) return;
+        _pendingMediaDisplay = null;
+
+        var (station, artist, song, status) = pending.Value;
+        _mediaControls.UpdateSystemMediaDisplay(station, artist, song, status);
+        var trackDisplay = !string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(song)
+            ? $"{artist} - {song}"
+            : (!string.IsNullOrWhiteSpace(song) ? song : artist);
+        _tray.UpdatePlaybackState(_vm.IsPlaying, _vm.IsRecording, _vm.IsMuted, station, trackDisplay);
     }
 
     public void RestoreAndActivate()

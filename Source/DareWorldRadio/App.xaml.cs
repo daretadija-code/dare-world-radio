@@ -417,6 +417,7 @@ public partial class App : System.Windows.Application
         try { _voice?.StopListening(); } catch { }
         try { _recorder?.StopRecordingSafelyForShutdown(); } catch { }
         try { _mainViewModel?.Dispose(); } catch { }
+        try { _a11y?.Dispose(); } catch { }
         try { _voice?.Dispose(); } catch { }
         try { _recorder?.Dispose(); } catch { }
         try { _player?.Dispose(); } catch { }

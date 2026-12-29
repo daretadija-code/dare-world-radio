@@ -4825,7 +4825,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task PlayStationInternalAsync(RadioStation station, bool preserveQueue)
     {
-        UpdateCurrentStationDisplay(station);
+        UpdateCurrentStationDisplay(station, deferPlaybackSideEffects: true);
 
         _settings.Current.LastPlayedStationUuid = station.StationUuid;
         _settings.Current.LastPlayedStationName = station.Name;
@@ -4833,7 +4833,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.Current.LastPlayedStationCountry = station.Country ?? string.Empty;
         _settings.Current.LastPlayedStationCity = station.City ?? string.Empty;
         _settings.Current.LastPlayedWasFavoritesQueue = _isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites;
-        try { _settings.Save(_settings.Current); } catch { }
+        // Persist last-played station off the WPF UI thread so starting playback never blocks
+        // UIA/NVDA queries on disk I/O or Windows Registry access.
+        var settingsSnapshot = _settings.Current.Clone();
+        _ = Task.Run(() =>
+        {
+            try { _settings.Save(settingsSnapshot, updateStartupRegistry: false); }
+            catch { }
+        });
 
         if (_settings.Current.SaveListeningHistory)
         {
@@ -5948,7 +5955,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (e.Station is not null && (CurrentStation is null || CurrentStation.StationUuid != e.Station.StationUuid))
             {
-                UpdateCurrentStationDisplay(e.Station);
+                UpdateCurrentStationDisplay(e.Station, deferPlaybackSideEffects: true);
             }
 
             _lastUiPlaybackStatus = e.Status;
@@ -5958,9 +5965,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsPaused = e.Status == PlaybackStatus.Paused;
 
             UpdatePlaybackStatusLocalization(e.Status, e.MessageKey, e.Detail);
-            if (statusChanged || stationChanged)
+            // Avoid mutating focused ListBoxItem AutomationProperties.Name on transient Connecting -> Buffering
+            // transitions or buffering percentage ticks (reduces WPF UIA event churn for NVDA).
+            var shouldRefreshListIndicators = stationChanged ||
+                (statusChanged && e.Status != PlaybackStatus.Buffering);
+            if (shouldRefreshListIndicators)
             {
                 RefreshPlayingIndicatorsInLists();
+                NotifyPlayStopButtonStateChanged();
+            }
+            else if (statusChanged)
+            {
                 NotifyPlayStopButtonStateChanged();
             }
 
@@ -6021,7 +6036,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (statusChanged || stationChanged)
             {
-                NotifySystemMediaDisplay(e.Status);
+                // Skip transient Buffering SMTC/Tray updates when already in Connecting for the same station
+                if (!(e.Status == PlaybackStatus.Buffering && prevStatus == PlaybackStatus.Connecting && !stationChanged))
+                {
+                    NotifySystemMediaDisplay(e.Status);
+                }
             }
         });
     }
@@ -6075,13 +6094,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 NowPlayingArtist = string.Empty;
                 NowPlayingSongTitle = string.Empty;
                 NowPlayingAccessibleLabel = string.Empty;
+                NotifySystemMediaDisplay(_player.Status);
             }
             else
             {
                 NowPlayingAccessibleLabel = $"{_loc["Player_NowPlaying"]}: {nowPlaying}";
                 _a11y.AnnounceSong(NowPlayingAccessibleLabel);
+                // Structured Artist/Title SMTC update is dispatched by OnPlayerNowPlayingInfoChanged immediately after
             }
-            NotifySystemMediaDisplay(_player.Status);
             RefreshMetadataUnavailableBindings();
         });
     }
@@ -6147,7 +6167,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RunOnUi(() => IsMuted = muted);
     }
 
-    private void UpdateCurrentStationDisplay(RadioStation station)
+    private void UpdateCurrentStationDisplay(RadioStation station, bool deferPlaybackSideEffects = false)
     {
         CurrentStation = station;
         CurrentStationName = station.Name;
@@ -6166,8 +6186,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshMetadataUnavailableBindings();
         CurrentTrackDurationText = string.Empty;
         NowPlayingAccessibleLabel = string.Empty;
-        RefreshPlayingIndicatorsInLists();
-        NotifySystemMediaDisplay(_player.Status);
+        if (!deferPlaybackSideEffects)
+        {
+            RefreshPlayingIndicatorsInLists();
+            NotifySystemMediaDisplay(_player.Status);
+        }
     }
 
     private void UpdatePlaybackStatusLocalization(PlaybackStatus status, string? keyOverride = null, string? detail = null)
@@ -6200,9 +6223,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void SyncStationPlayingState(RadioStation st, string? activeUuid = null)
     {
         var targetUuid = activeUuid ?? CurrentStation?.StationUuid;
-        var active = !string.IsNullOrEmpty(targetUuid) && st.StationUuid == targetUuid && _player.Status != PlaybackStatus.Stopped;
+        var status = _player.Status;
+        var active = !string.IsNullOrEmpty(targetUuid) && st.StationUuid == targetUuid && status != PlaybackStatus.Stopped && status != PlaybackStatus.Error;
         st.IsPlaying = active;
-        st.PlaybackStatusText = active ? PlaybackStatusText : string.Empty;
+        // Expose a clean, stable playback status in ListBoxItem AccessibleLabel (never rapid buffering percentages)
+        // so NVDA does not receive repeated UIA NameProperty changes on the focused list item while starting a station.
+        st.PlaybackStatusText = active
+            ? status switch
+            {
+                PlaybackStatus.Playing => _loc["Status_Playing"],
+                PlaybackStatus.Paused => _loc["Status_Paused"],
+                PlaybackStatus.Reconnecting => _loc["Status_Reconnecting"],
+                _ => _loc["Status_Connecting"]
+            }
+            : string.Empty;
         st.IsChecked = _checkedStations.ContainsKey(st.StationUuid);
     }
 

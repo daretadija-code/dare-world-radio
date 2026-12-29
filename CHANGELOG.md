@@ -1,3 +1,14 @@
+## [4.6.8] - 2026-12-29 (Windows)
+
+### Fixed (Windows — NVDA Screen Reader Stability)
+- **Fixed NVDA screen reader freezing when starting a radio station on Windows**:
+  - **Eliminated LibVLC native callback re-entrancy (`RadioPlayerService`)**: All LibVLC native event handlers (`OnMediaOpening`, `OnMediaBuffering`, `OnMediaPlaying`, `OnMediaPaused`, `OnMediaStopped`, `OnMediaEndReached`, `OnMediaEncounteredError`, `OnMediaMetaChanged`) now return immediately from LibVLC's `libvlc_event_manager` thread and execute LibVLC native calls (`Volume`, `Mute`, `Meta`, `Tracks`, `Statistics`, `SubItems`) on a strictly FIFO-serialized worker queue. Redundant WASAPI `ISimpleAudioVolume` writes are skipped when volume/mute already match target values, eliminating contention with NVDA WASAPI audio ducking.
+  - **Eliminated WPF UIA `LiveRegionChanged` event bursts (`AccessibilityService`)**: Rapid polite startup announcements (`Connecting` → `Buffering` → `Playing`) are now thread-safely coalesced (120 ms window, 150 ms minimum UIA raise interval) and dispatched at `DispatcherPriority.Background` with re-entrancy and loaded-state guards, while assertive error announcements remain immediate and initial track-metadata reads are gently spaced after playback start.
+  - **Eliminated focused `ListBoxItem` UIA `NameProperty` churn (`MainViewModel`)**: Transient buffering percentage updates no longer mutate `RadioStation.AccessibleLabel` on the currently focused station item; last-played settings persistence is offloaded off the WPF UI thread without unnecessary Windows Registry writes (`SettingsService`).
+  - **Coalesced & deduplicated Windows Shell SMTC and System Tray IPC (`WindowsMediaControlsService`, `TrayIconService`, `MainWindow`)**: Identical SMTC/Tray snapshots are skipped and rapid startup bursts are coalesced at `Background` priority so cross-process COM RPC / `Shell_NotifyIconW` calls never stall the WPF STA thread during NVDA UIA queries.
+  - **Zero-layout decorative equalizer indicator (`AudioEqualizerIndicator`)**: Replaced 7 Hz `Height` layout mutations with GPU-only `ScaleTransform.ScaleY`, excluded the decorative control and its child bars from the WPF UIA tree (`OnCreateAutomationPeer`), and paused its background animation timer automatically when a Windows screen reader (`SPI_GETSCREENREADER`) is active.
+- **Platform Scope**: Windows-only update (`releasePlatform: "windows"`). Android and Linux versions remain completely untouched at `4.6.7`. All existing Windows features, settings, shortcuts, calibrated volume, equalizer, recording, and accessibility remain preserved.
+
 ## [4.6.7] - 2026-12-29
 
 ### Added & Improved

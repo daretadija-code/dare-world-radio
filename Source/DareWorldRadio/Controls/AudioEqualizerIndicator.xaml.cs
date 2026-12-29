@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -11,12 +13,15 @@ namespace DareWorldRadio.Controls;
 
 /// <summary>
 /// Lightweight, strictly decorative 5-bar animated audio equalizer indicator.
-/// Uses a low-CPU 140ms timer that runs ONLY while audio is actively playing,
-/// animations are enabled in user settings, and OS reduced-motion allows animations.
-/// Screen readers never announce this decorative control; playback state is always exposed via text/UIA.
+/// Uses GPU/compositor ScaleTransform.ScaleY (zero WPF layout invalidation) and is excluded
+/// from the UI Automation tree so screen readers (NVDA, JAWS, Narrator) never see or stall on it.
+/// Automatically stays in calm static mode when a Windows screen reader is active or reduced motion is enabled.
 /// </summary>
 public partial class AudioEqualizerIndicator : System.Windows.Controls.UserControl
 {
+    private const uint SPI_GETSCREENREADER = 0x0046;
+    private const double MaxBarHeight = 22.0;
+
     private static readonly double[][] Frames =
     [
         [6, 14, 20, 12, 8],
@@ -63,6 +68,31 @@ public partial class AudioEqualizerIndicator : System.Windows.Controls.UserContr
         IsVisibleChanged += (_, _) => UpdateTimerState();
     }
 
+    /// <summary>
+    /// Completely hides this purely decorative indicator and all of its child bars from the WPF
+    /// UI Automation control &amp; content views so NVDA, JAWS, and Narrator never traverse it.
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new SilentDecorativeAutomationPeer(this);
+
+    private sealed class SilentDecorativeAutomationPeer(FrameworkElement owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override bool IsControlElementCore() => false;
+        protected override bool IsContentElementCore() => false;
+        protected override System.Collections.Generic.List<AutomationPeer> GetChildrenCore() => [];
+    }
+
+    public static bool IsScreenReaderActive()
+    {
+        try
+        {
+            return SystemParametersInfo(SPI_GETSCREENREADER, 0, out var active, 0) && active;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static void OnStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is AudioEqualizerIndicator eq)
@@ -71,7 +101,7 @@ public partial class AudioEqualizerIndicator : System.Windows.Controls.UserContr
 
     private void UpdateTimerState()
     {
-        var allowMotion = AnimationsEnabled && SystemParameters.ClientAreaAnimation;
+        var allowMotion = AnimationsEnabled && SystemParameters.ClientAreaAnimation && !IsScreenReaderActive();
         if (IsActive && allowMotion && IsLoaded && IsVisible)
         {
             Opacity = 1.0;
@@ -83,7 +113,7 @@ public partial class AudioEqualizerIndicator : System.Windows.Controls.UserContr
             _timer.Stop();
             if (IsActive)
             {
-                // Static calm equalizer profile when playing with reduced motion / animations off
+                // Static calm equalizer profile when playing with screen reader / reduced motion / animations off
                 ApplyHeights(8, 14, 18, 13, 9);
                 Opacity = 0.85;
             }
@@ -105,10 +135,14 @@ public partial class AudioEqualizerIndicator : System.Windows.Controls.UserContr
 
     private void ApplyHeights(double h1, double h2, double h3, double h4, double h5)
     {
-        Bar1.Height = h1;
-        Bar2.Height = h2;
-        Bar3.Height = h3;
-        Bar4.Height = h4;
-        Bar5.Height = h5;
+        Bar1Scale.ScaleY = Math.Clamp(h1 / MaxBarHeight, 0.1, 1.0);
+        Bar2Scale.ScaleY = Math.Clamp(h2 / MaxBarHeight, 0.1, 1.0);
+        Bar3Scale.ScaleY = Math.Clamp(h3 / MaxBarHeight, 0.1, 1.0);
+        Bar4Scale.ScaleY = Math.Clamp(h4 / MaxBarHeight, 0.1, 1.0);
+        Bar5Scale.ScaleY = Math.Clamp(h5 / MaxBarHeight, 0.1, 1.0);
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, [MarshalAs(UnmanagedType.Bool)] out bool pvParam, uint fWinIni);
 }

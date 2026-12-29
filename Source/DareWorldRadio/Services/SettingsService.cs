@@ -23,6 +23,9 @@ public sealed class SettingsService
 
     private readonly AppPaths _paths;
     private readonly LogService _log;
+    private readonly object _saveLock = new();
+    private bool? _lastAppliedStartWithWindows;
+    private bool? _lastAppliedStartMinimized;
 
     public AppSettings Current { get; private set; } = new();
     public bool SettingsFileExistedOnLoad { get; private set; }
@@ -74,25 +77,35 @@ public sealed class SettingsService
         return Current;
     }
 
-    public void Save(AppSettings settings)
+    public void Save(AppSettings settings, bool updateStartupRegistry = true)
     {
         settings.EnsureValidDefaults();
 
-        try
+        lock (_saveLock)
         {
-            _paths.EnsureDirectoriesExist();
-            var json = JsonSerializer.Serialize(settings, JsonOptions);
-            var tempPath = _paths.SettingsFilePath + ".tmp";
-            File.WriteAllText(tempPath, json);
-            File.Move(tempPath, _paths.SettingsFilePath, overwrite: true);
+            try
+            {
+                _paths.EnsureDirectoriesExist();
+                var json = JsonSerializer.Serialize(settings, JsonOptions);
+                var tempPath = _paths.SettingsFilePath + ".tmp";
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _paths.SettingsFilePath, overwrite: true);
 
-            Current = settings;
-            ApplyStartWithWindows(settings.StartWithWindows);
-        }
-        catch (Exception ex)
-        {
-            _log.Error("Failed to save settings.", ex);
-            throw;
+                Current = settings;
+                if (updateStartupRegistry &&
+                    (_lastAppliedStartWithWindows != settings.StartWithWindows ||
+                     _lastAppliedStartMinimized != settings.StartMinimized))
+                {
+                    ApplyStartWithWindows(settings.StartWithWindows);
+                    _lastAppliedStartWithWindows = settings.StartWithWindows;
+                    _lastAppliedStartMinimized = settings.StartMinimized;
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Error("Failed to save settings.", ex);
+                throw;
+            }
         }
     }
 

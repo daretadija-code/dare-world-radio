@@ -1,8 +1,43 @@
 {
     "schemaVersion":  1,
-    "updatedAtUtc":  "2026-12-29T16:00:00Z",
-    "latestVersion":  "4.6.7",
+    "updatedAtUtc":  "2026-12-29T16:30:00Z",
+    "latestVersion":  "4.6.8",
     "releases":  [
+                     {
+                         "version":  "4.6.8",
+                         "releaseDate":  "2026-12-29",
+                         "platforms":  [
+                                           "windows"
+                                       ],
+                         "title":  {
+                                       "sr":  "Ispravka zamrzavanja NVDA čitača ekrana prilikom pokretanja radio stanice (isključivo Windows)",
+                                       "en":  "Fixed NVDA Screen Reader Freezing When Starting a Radio Station (Windows Only)"
+                                   },
+                         "summary":  {
+                                         "sr":  "Dare World Radio 4.6.8 (isključivo Windows izdanje) otklanja uzroke zamrzavanja NVDA čitača ekrana prilikom pokretanja radio stanice. Uklonjena je re-entrancija LibVLC nativnih audio callback-ova i suvišni WASAPI upisi jačine zvuka, objedinjene su i ublažene UIA LiveRegionChanged najave u pozadinskom prioritetu, sprečeno je nepotrebno menjanje UIA naziva fokusirane stanice tokom baferovanja, deduplikovani su SMTC i sistemski tray pozivi, a dekorativni indikator ekvilajzera je isključen iz UIA stabla bez ponovnog proračuna rasporeda. Sve postojeće Windows funkcije i pristupačnost su u potpunosti sačuvane; Android i Linux verzije ostaju neizmenjene na 4.6.7.",
+                                         "en":  "Dare World Radio 4.6.8 (Windows-only release) resolves NVDA screen reader freezing when starting a radio station. Eliminated LibVLC native callback re-entrancy and redundant WASAPI volume writes, coalesced and paced WPF UIA LiveRegionChanged announcements at Background priority, stopped focused station AccessibleLabel churn during buffering ticks, coalesced and deduplicated Windows SMTC and system tray IPC calls, and removed the decorative equalizer indicator from the UIA tree using layout-free ScaleTransform animations. All existing Windows features and accessibility remain preserved; Android and Linux remain untouched at 4.6.7."
+                                     },
+                         "entries":  [
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Rešeno zamrzavanje NVDA čitača ekrana pri pokretanju radio stanice u LibVLC audio sloju (RadioPlayerService): svi nativni LibVLC događaji (Opening, Buffering, Playing, Paused, Stopped, EndReached, EncounteredError, MetaChanged) sada se obrađuju van nativne LibVLC callback niti kroz FIFO red, bez re-entrantnih poziva i bez suvišnih WASAPI ISimpleAudioVolume upisa koji mogu doći u sukob sa NVDA utišavanjem zvuka (audio ducking).",
+                                             "en":  "Fixed NVDA screen reader freezes when starting playback in the LibVLC audio layer (RadioPlayerService): all native LibVLC callbacks (Opening, Buffering, Playing, Paused, Stopped, EndReached, EncounteredError, MetaChanged) now return immediately and execute via a strictly ordered FIFO worker queue with zero native re-entrancy and no redundant WASAPI ISimpleAudioVolume writes during NVDA audio ducking."
+                                         },
+                                         {
+                                             "category":  "fixed",
+                                             "platform":  "windows",
+                                             "sr":  "Stabilizovane UIA LiveRegionChanged najave za NVDA, JAWS i Narrator (AccessibilityService): nagli niz najava pri pokretanju stanice bezbedno se objedinjuje i šalje u Background prioritetu sa zaštitom od re-entrancije, dok hitne poruke o greškama ostaju trenutne, a početno učitavanje metapodataka pesme je blago razmaknuto nakon najave pokretanja stanice.",
+                                             "en":  "Stabilized UIA LiveRegionChanged announcements for NVDA, JAWS, and Narrator (AccessibilityService): rapid startup announcement bursts are thread-safely coalesced and dispatched at Background priority with re-entrancy protection, assertive error alerts remain immediate, and initial track metadata reads are gently spaced after the station-started announcement."
+                                         },
+                                         {
+                                             "category":  "improved",
+                                             "platform":  "windows",
+                                             "sr":  "Uklonjeno blokiranje WPF UI niti i UIA šum pri pokretanju stanice (MainViewModel, MainWindow, SettingsService, WindowsMediaControlsService, TrayIconService, AudioEqualizerIndicator): snimanje poslednje stanice prebačeno je u pozadinu bez suvišnog pisanja u Windows Registry, fokusirana stavka liste stanica više ne menja UIA naziv na svaku promenu procenta baferovanja, SMTC i tray obaveštenja su objedinjena i deduplikovana, a dekorativni ekvilajzer koristi ScaleTransform bez UIA izlaganja i miruje dok je aktivan čitač ekrana.",
+                                             "en":  "Eliminated WPF UI thread stalls and UIA noise on station startup (MainViewModel, MainWindow, SettingsService, WindowsMediaControlsService, TrayIconService, AudioEqualizerIndicator): last-played settings persistence runs off the UI thread without redundant Windows Registry writes, focused station list items no longer churn UIA Name changes on buffering percentage ticks, SMTC and tray IPC updates are coalesced and deduplicated, and the decorative equalizer uses layout-free ScaleTransform hidden from the UIA tree while staying calm when a screen reader is active."
+                                         }
+                                     ]
+                     },
                      {
                          "version":  "4.6.7",
                          "releaseDate":  "2026-12-29",

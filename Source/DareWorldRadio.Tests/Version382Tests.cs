@@ -218,7 +218,7 @@ public class Version382Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.7", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.8", vDoc.RootElement.GetProperty("version").GetString());
         Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
 
         using var mDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Catalog", "catalog-manifest.json")));

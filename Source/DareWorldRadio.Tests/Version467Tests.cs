@@ -137,22 +137,23 @@ public sealed class Version467Tests
     {
         var root = FindRepoRoot();
 
-        // 1. version.json == 4.6.7
+        // 1. version.json == 4.6.8 (Windows-only update; Android untouched at 40607)
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.6.7", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.6.7.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("4.6.8", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.6.8.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
         Assert.Equal(40607, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.6.7", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("v4.6.8", vDoc.RootElement.GetProperty("releaseTag").GetString());
 
-        // 2. Unified version-history.json has 4.6.7 across all 3 platforms
+        // 2. Unified version-history.json preserves 4.6.7 across all 3 platforms (latest is 4.6.8 Windows)
         var paths = new AppPaths(root);
         var log = new LogService(paths);
         var hist = new VersionHistoryService(log);
         Assert.NotNull(hist.LatestRelease);
-        Assert.Equal("4.6.7", hist.LatestRelease!.Version);
-        Assert.Contains("windows", hist.LatestRelease.Platforms, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("android", hist.LatestRelease.Platforms, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("linux", hist.LatestRelease.Platforms, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("4.6.8", hist.LatestRelease!.Version);
+        var rel467 = Assert.Single(hist.Releases, r => r.Version == "4.6.7");
+        Assert.Contains("windows", rel467.Platforms, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("android", rel467.Platforms, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("linux", rel467.Platforms, StringComparer.OrdinalIgnoreCase);
 
         // 3. All 27 locales have unified Copy URL labels & messages
         var locDir = Path.Combine(root, "Resources", "Localization");
@@ -162,7 +163,7 @@ public sealed class Version467Tests
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             var r = doc.RootElement;
-            Assert.Contains("4.6.7", r.GetProperty("App_Version").GetString() ?? string.Empty);
+            Assert.Contains("4.6.8", r.GetProperty("App_Version").GetString() ?? string.Empty);
             Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("Btn_CopyUrl").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("Msg_StreamUrlCopied").GetString()));
             Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("Msg_StreamUrlCopiedGeneric").GetString()));
@@ -177,7 +178,7 @@ public sealed class Version467Tests
 
         // 4. MainWindow.xaml & NowPlayingWindow.xaml expose accessible Copy URL + Ctrl+Shift+C
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"));
-        Assert.Contains("Title=\"Dare World Radio 4.6.7\"", mainXaml);
+        Assert.Contains("Title=\"Dare World Radio 4.6.8\"", mainXaml);
         Assert.Contains("Header=\"{Binding Loc[Btn_CopyUrl]}\" InputGestureText=\"Ctrl+Shift+C\"", mainXaml);
 
         var nowPlayingXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "NowPlayingWindow.xaml"));

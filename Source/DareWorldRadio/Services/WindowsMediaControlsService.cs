@@ -55,6 +55,11 @@ public sealed class WindowsMediaControlsService : IDisposable
     private IntPtr _smtcPtr;
     private bool _hotkeysRegistered;
     private bool _disposed;
+    private int _lastSmtcStatus = -1;
+    private string? _lastStationName;
+    private string? _lastArtist;
+    private string? _lastSongTitle;
+    private int _smtcUpdateCount;
 
     public event EventHandler? NextTrackRequested;
     public event EventHandler? PreviousTrackRequested;
@@ -62,6 +67,7 @@ public sealed class WindowsMediaControlsService : IDisposable
     public event EventHandler? StopRequested;
 
     public bool IsSmtcAttached => _smtcPtr != IntPtr.Zero;
+    public int SmtcUpdateCount => Volatile.Read(ref _smtcUpdateCount);
 
     public WindowsMediaControlsService(LogService? log = null)
     {
@@ -96,26 +102,50 @@ public sealed class WindowsMediaControlsService : IDisposable
     public void UpdateSystemMediaDisplay(string? stationName, string? artist, string? songTitle, PlaybackStatus status)
     {
         if (_disposed) return;
+        var normStation = stationName?.Trim() ?? string.Empty;
+        var normArtist = artist?.Trim() ?? string.Empty;
+        var normSong = songTitle?.Trim() ?? string.Empty;
+        var smtcStatus = status switch
+        {
+            PlaybackStatus.Playing => MediaPlaybackStatusPlaying,
+            PlaybackStatus.Paused => MediaPlaybackStatusPaused,
+            PlaybackStatus.Connecting or PlaybackStatus.Buffering or PlaybackStatus.Reconnecting => MediaPlaybackStatusChanging,
+            PlaybackStatus.Stopped or PlaybackStatus.Error => MediaPlaybackStatusStopped,
+            _ => MediaPlaybackStatusClosed
+        };
+
         lock (_smtcLock)
         {
+            var metadataSame =
+                string.Equals(_lastStationName, normStation, StringComparison.Ordinal) &&
+                string.Equals(_lastArtist, normArtist, StringComparison.Ordinal) &&
+                string.Equals(_lastSongTitle, normSong, StringComparison.Ordinal);
+
+            // Deduplicate identical snapshots to eliminate redundant cross-process Explorer/SMTC COM RPC calls
+            if (_lastSmtcStatus == smtcStatus && metadataSame)
+                return;
+
+            _lastSmtcStatus = smtcStatus;
+            _lastStationName = normStation;
+            _lastArtist = normArtist;
+            _lastSongTitle = normSong;
+            Interlocked.Increment(ref _smtcUpdateCount);
+
             if (_smtcPtr == IntPtr.Zero) return;
             try
             {
-                var smtcStatus = status switch
-                {
-                    PlaybackStatus.Playing => MediaPlaybackStatusPlaying,
-                    PlaybackStatus.Paused => MediaPlaybackStatusPaused,
-                    PlaybackStatus.Connecting or PlaybackStatus.Buffering or PlaybackStatus.Reconnecting => MediaPlaybackStatusChanging,
-                    PlaybackStatus.Stopped or PlaybackStatus.Error => MediaPlaybackStatusStopped,
-                    _ => MediaPlaybackStatusClosed
-                };
                 CallPutInt32(_smtcPtr, 7, smtcStatus);
+
+                // If only PlaybackStatus changed (e.g. Changing -> Playing) with identical metadata,
+                // skip redundant DisplayUpdater.Update() Shell IPC to avoid Shell/UIA bursts during NVDA speech.
+                if (metadataSame && smtcStatus != MediaPlaybackStatusClosed)
+                    return;
 
                 var hr = CallGetPtr(_smtcPtr, 8, out var updaterPtr);
                 if (hr < 0 || updaterPtr == IntPtr.Zero) return;
                 try
                 {
-                    if (string.IsNullOrWhiteSpace(stationName) && string.IsNullOrWhiteSpace(songTitle))
+                    if (string.IsNullOrWhiteSpace(normStation) && string.IsNullOrWhiteSpace(normSong))
                     {
                         CallNoArgs(updaterPtr, 16); // ClearAll
                         CallNoArgs(updaterPtr, 17); // Update
@@ -127,13 +157,13 @@ public sealed class WindowsMediaControlsService : IDisposable
                     {
                         try
                         {
-                            var hasSong = !string.IsNullOrWhiteSpace(songTitle);
-                            var hasArtist = !string.IsNullOrWhiteSpace(artist);
-                            var displayTitle = hasSong ? songTitle!.Trim() : (stationName?.Trim() ?? "Dare World Radio");
+                            var hasSong = !string.IsNullOrWhiteSpace(normSong);
+                            var hasArtist = !string.IsNullOrWhiteSpace(normArtist);
+                            var displayTitle = hasSong ? normSong : (string.IsNullOrWhiteSpace(normStation) ? "Dare World Radio" : normStation);
                             var displayArtist = hasArtist
-                                ? artist!.Trim()
-                                : (hasSong ? (stationName?.Trim() ?? "Dare World Radio") : "Dare World Radio");
-                            var displayAlbumArtist = stationName?.Trim() ?? "Dare World Radio";
+                                ? normArtist
+                                : (hasSong ? (string.IsNullOrWhiteSpace(normStation) ? "Dare World Radio" : normStation) : "Dare World Radio");
+                            var displayAlbumArtist = string.IsNullOrWhiteSpace(normStation) ? "Dare World Radio" : normStation;
 
                             PutHString(musicPropsPtr, 7, displayTitle);       // put_Title
                             PutHString(musicPropsPtr, 9, displayAlbumArtist); // put_AlbumArtist

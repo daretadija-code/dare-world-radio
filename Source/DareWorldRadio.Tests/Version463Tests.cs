@@ -289,7 +289,7 @@ public sealed class Version463Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.6.7", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.6.8", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

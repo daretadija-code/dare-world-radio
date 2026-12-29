@@ -303,6 +303,10 @@ public sealed class TrayIconService : IDisposable
     private System.Windows.Forms.ToolStripMenuItem? _exitItem;
     private System.Drawing.Icon? _icon;
     private readonly LogService _log;
+    private bool? _lastIsPlaying;
+    private bool? _lastIsRecording;
+    private bool? _lastIsMuted;
+    private string? _lastTooltipText;
 
     public bool IsAvailable => _notifyIcon is not null && _notifyIcon.Visible;
 
@@ -398,9 +402,21 @@ public sealed class TrayIconService : IDisposable
     {
         try
         {
-            if (_playPauseItem is not null) _playPauseItem.Checked = isPlaying;
-            if (_recordItem is not null) _recordItem.Checked = isRecording;
-            if (_muteItem is not null) _muteItem.Checked = isMuted;
+            if (_playPauseItem is not null && _lastIsPlaying != isPlaying)
+            {
+                _playPauseItem.Checked = isPlaying;
+                _lastIsPlaying = isPlaying;
+            }
+            if (_recordItem is not null && _lastIsRecording != isRecording)
+            {
+                _recordItem.Checked = isRecording;
+                _lastIsRecording = isRecording;
+            }
+            if (_muteItem is not null && _lastIsMuted != isMuted)
+            {
+                _muteItem.Checked = isMuted;
+                _lastIsMuted = isMuted;
+            }
         }
         catch { }
         UpdateNowPlayingTooltip(stationName, songTitle);
@@ -438,9 +454,13 @@ public sealed class TrayIconService : IDisposable
         if (_notifyIcon is null) return;
         try
         {
-            // NotifyIcon.Text has a 63-char limit in WinForms
+            // NotifyIcon.Text has a 63-char limit in WinForms; skip unchanged values
+            // to avoid redundant synchronous Shell_NotifyIconW IPC calls to explorer.exe.
             var safe = string.IsNullOrWhiteSpace(text) ? "Dare World Radio" : text;
-            _notifyIcon.Text = safe.Length > 63 ? safe[..60] + "..." : safe;
+            var truncated = safe.Length > 63 ? safe[..60] + "..." : safe;
+            if (string.Equals(_lastTooltipText, truncated, StringComparison.Ordinal)) return;
+            _notifyIcon.Text = truncated;
+            _lastTooltipText = truncated;
         }
         catch { }
     }

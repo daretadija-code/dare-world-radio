@@ -98,6 +98,9 @@ public sealed class RadioPlayerService : IDisposable
     private CancellationTokenSource? _icyPollerCts;
     private CancellationTokenSource? _activeOpCts;
     private readonly object _activeOpCtsLock = new();
+    private readonly object _vlcCallbackLock = new();
+    private readonly Queue<Action> _vlcCallbackQueue = new();
+    private bool _vlcCallbackDrainScheduled;
     private int _elapsedMetadataTickCounter;
     private bool _icyPollerDeliveredMetadata;
     private System.Threading.Timer? _elapsedTimer;
@@ -1183,61 +1186,125 @@ public sealed class RadioPlayerService : IDisposable
         _connectWatchdogCts = null;
     }
 
+    /// <summary>
+    /// Serializes work off LibVLC's native libvlc_event_manager callback thread in strict FIFO order.
+    /// Calling LibVLC native APIs (Volume, Mute, Meta, Tracks, Statistics, SubItems) or external UI/WASAPI
+    /// listeners synchronously inside LibVLC callbacks can deadlock LibVLC/WASAPI/NVDA audio sessions.
+    /// </summary>
+    private void EnqueueLibVlcCallbackWork(Action work)
+    {
+        if (_disposed) return;
+        var shouldSchedule = false;
+        lock (_vlcCallbackLock)
+        {
+            if (_disposed) return;
+            _vlcCallbackQueue.Enqueue(work);
+            if (!_vlcCallbackDrainScheduled)
+            {
+                _vlcCallbackDrainScheduled = true;
+                shouldSchedule = true;
+            }
+        }
+
+        if (shouldSchedule)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(static state => ((RadioPlayerService)state!).DrainLibVlcCallbackQueue(), this);
+        }
+    }
+
+    private void DrainLibVlcCallbackQueue()
+    {
+        while (true)
+        {
+            Action? next;
+            lock (_vlcCallbackLock)
+            {
+                if (_disposed || _vlcCallbackQueue.Count == 0)
+                {
+                    _vlcCallbackQueue.Clear();
+                    _vlcCallbackDrainScheduled = false;
+                    return;
+                }
+                next = _vlcCallbackQueue.Dequeue();
+            }
+
+            try
+            {
+                next();
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Error in deferred LibVLC playback event handler: {ex.Message}");
+            }
+        }
+    }
+
     private void OnMediaOpening(object? sender, EventArgs e)
     {
-        if (_userStopped || _userPausedLiveStream) return;
-        RaiseState(PlaybackStatus.Connecting, CurrentStation, "Status_Connecting");
+        if (_disposed || _userStopped || _userPausedLiveStream) return;
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+        EnqueueLibVlcCallbackWork(() =>
+        {
+            if (_disposed || _userStopped || _userPausedLiveStream || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+            RaiseState(PlaybackStatus.Connecting, CurrentStation, "Status_Connecting");
+        });
     }
 
     private void OnMediaBuffering(object? sender, MediaPlayerBufferingEventArgs e)
     {
-        if (_userStopped || _userPausedLiveStream) return;
+        if (_disposed || _userStopped || _userPausedLiveStream) return;
 
         var pct = (int)Math.Clamp(e.Cache, 0f, 100f);
-        if (pct >= 100)
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+        EnqueueLibVlcCallbackWork(() =>
         {
-            if (!_hasCompletedInitialBufferingInSession)
-            {
-                _hasCompletedInitialBufferingInSession = true;
-                var startupMs = _sessionRequestedUtc == DateTime.MinValue
-                    ? 0
-                    : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
-                _log.Info($"Playback buffer ready for '{CurrentStation?.Name}' ({_activeTransportMode}, {startupMs} ms).");
-            }
-            else if (_inMidStreamRebufferEpisode)
-            {
-                _inMidStreamRebufferEpisode = false;
-                _log.Info($"Playback recovered from mid-stream rebuffer for '{CurrentStation?.Name}'.");
-            }
-            return;
-        }
+            if (_disposed || _userStopped || _userPausedLiveStream || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
-        if (_hasCompletedInitialBufferingInSession)
-        {
-            // Genuine mid-stream underrun / rebuffer after playback was already established
-            if (!_inMidStreamRebufferEpisode)
+            if (pct >= 100)
             {
-                _inMidStreamRebufferEpisode = true;
-                var count = Interlocked.Increment(ref _midStreamRebufferCount);
-                var diag = GetPlaybackDiagnostics();
-                _log.Warn($"Mid-stream rebuffer #{count} on '{diag.StationName}' ({diag.TransportMode}, cache={pct}%, playedABuf={diag.PlayedAudioBuffers}, lostABuf={diag.LostAudioBuffers}, inKbps={diag.InputBitrateKbps:0.0}, demuxDisc={diag.DemuxDiscontinuity}).");
+                if (!_hasCompletedInitialBufferingInSession)
+                {
+                    _hasCompletedInitialBufferingInSession = true;
+                    var startupMs = _sessionRequestedUtc == DateTime.MinValue
+                        ? 0
+                        : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
+                    _log.Info($"Playback buffer ready for '{CurrentStation?.Name}' ({_activeTransportMode}, {startupMs} ms).");
+                }
+                else if (_inMidStreamRebufferEpisode)
+                {
+                    _inMidStreamRebufferEpisode = false;
+                    _log.Info($"Playback recovered from mid-stream rebuffer for '{CurrentStation?.Name}'.");
+                }
+                return;
             }
-            return;
-        }
 
-        // Initial buffering: throttle UI updates so LibVLC's 50-120 rapid buffering callbacks never flood the WPF UI thread or SMTC
-        if (Status != PlaybackStatus.Playing)
-        {
-            var now = DateTime.UtcNow;
-            if (_lastBufferingUiPercent < 0 ||
-                Math.Abs(pct - _lastBufferingUiPercent) >= 15 ||
-                (now - _lastBufferingUiRaiseUtc).TotalMilliseconds >= 250)
+            if (_hasCompletedInitialBufferingInSession)
             {
-                _lastBufferingUiPercent = pct;
-                _lastBufferingUiRaiseUtc = now;
-                RaiseState(PlaybackStatus.Buffering, CurrentStation, "Status_Buffering", $"{pct}%");
+                // Genuine mid-stream underrun / rebuffer after playback was already established
+                if (!_inMidStreamRebufferEpisode)
+                {
+                    _inMidStreamRebufferEpisode = true;
+                    var count = Interlocked.Increment(ref _midStreamRebufferCount);
+                    var diag = GetPlaybackDiagnostics();
+                    _log.Warn($"Mid-stream rebuffer #{count} on '{diag.StationName}' ({diag.TransportMode}, cache={pct}%, playedABuf={diag.PlayedAudioBuffers}, lostABuf={diag.LostAudioBuffers}, inKbps={diag.InputBitrateKbps:0.0}, demuxDisc={diag.DemuxDiscontinuity}).");
+                }
+                return;
             }
-        }
+
+            // Initial buffering: throttle UI updates so LibVLC's 50-120 rapid buffering callbacks never flood the WPF UI thread or SMTC
+            if (Status != PlaybackStatus.Playing)
+            {
+                var now = DateTime.UtcNow;
+                if (_lastBufferingUiPercent < 0 ||
+                    Math.Abs(pct - _lastBufferingUiPercent) >= 15 ||
+                    (now - _lastBufferingUiRaiseUtc).TotalMilliseconds >= 250)
+                {
+                    _lastBufferingUiPercent = pct;
+                    _lastBufferingUiRaiseUtc = now;
+                    RaiseState(PlaybackStatus.Buffering, CurrentStation, "Status_Buffering", $"{pct}%");
+                }
+            }
+        });
     }
 
     private void ApplyVolumeAndMuteToPlayer()
@@ -1246,101 +1313,135 @@ public sealed class RadioPlayerService : IDisposable
         if (mp is null || _disposed) return;
         try
         {
-            mp.Volume = GetEffectiveLibVlcVolume();
-            mp.Mute = IsMuted;
+            // Only write WASAPI volume/mute when LibVLC actually drifted from the target value
+            // so we avoid redundant ISimpleAudioVolume notifications during NVDA audio ducking.
+            var targetVol = GetEffectiveLibVlcVolume();
+            var currentVol = mp.Volume;
+            if (currentVol != targetVol)
+            {
+                mp.Volume = targetVol;
+            }
+            if (mp.Mute != IsMuted)
+            {
+                mp.Mute = IsMuted;
+            }
         }
         catch { }
     }
 
     private void OnMediaPlaying(object? sender, EventArgs e)
     {
-        if (_userStopped || _userPausedLiveStream) return;
-        CancelConnectWatchdog();
-        // Re-apply user volume & mute immediately once LibVLC's WASAPI/mmdevice output is active.
-        // With --aout=mmdevice + --no-volume-save, volume set prior to Play() can be reset to 100%
-        // by LibVLC when the new audio output stream opens (especially on Bluetooth endpoints).
-        ApplyVolumeAndMuteToPlayer();
-
+        if (_disposed || _userStopped || _userPausedLiveStream) return;
         var sessionId = Volatile.Read(ref _playbackSessionId);
-        var wasAlreadyPlaying = _hasReachedPlayingInSession;
-        _hasReachedPlayingInSession = true;
-        _reconnectAttempt = 0;
-        if (!wasAlreadyPlaying)
-        {
-            _playbackStartedUtc = DateTime.UtcNow;
-            var connectMs = _sessionRequestedUtc == DateTime.MinValue
-                ? 0
-                : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
-            _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms, volume={Volume}%, muted={IsMuted}.");
-        }
-        RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
-        if (_settings.Current.FadeOnPlayStopEnabled && !IsMuted && _mediaPlayer is not null)
-        {
-            var targetVol = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost);
-            var playerRef = _mediaPlayer;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    playerRef.Volume = 0;
-                    await FadeVolumeAsync(playerRef, 0, targetVol, steps: 8, stepDelayMs: 35, CancellationToken.None);
-                }
-                catch { }
-            });
-        }
-        ReadCurrentMetadata();
-        RefreshLiveAudioQualityFromMedia(sessionId);
 
-        // 4.0.5: Start lightweight live ICY metadata poller during normal playback (without requiring recording)
-        // when playing an HTTP/HTTPS direct stream with ShowSongMetadata enabled.
-        if (!wasAlreadyPlaying &&
-            !_isLocalFile &&
-            _settings.Current.ShowSongMetadata &&
-            !string.IsNullOrWhiteSpace(ActiveResolvedStreamUrl) &&
-            !_streamProxy.IsBridgeUrl(ActiveResolvedStreamUrl) &&
-            !IsHlsStreamUrl(ActiveResolvedStreamUrl))
+        // Return immediately from LibVLC's native event thread; run all LibVLC native API calls
+        // (Volume, Mute, Meta, Tracks, Statistics) and state notifications on the serialized worker queue.
+        EnqueueLibVlcCallbackWork(() =>
         {
-            StartLiveIcyMetadataPoller(sessionId, ActiveResolvedStreamUrl);
-        }
+            if (_disposed || _userStopped || _userPausedLiveStream || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
-        // Re-inspect LibVLC decoded audio tracks after 1.5s once demuxer & decoder finalize format headers
-        _ = Task.Run(async () =>
-        {
-            try
+            CancelConnectWatchdog();
+            // Re-apply user volume & mute once LibVLC's WASAPI/mmdevice output is active (off native callback thread).
+            ApplyVolumeAndMuteToPlayer();
+
+            var wasAlreadyPlaying = _hasReachedPlayingInSession;
+            _hasReachedPlayingInSession = true;
+            _reconnectAttempt = 0;
+            if (!wasAlreadyPlaying)
             {
-                await Task.Delay(1500);
-                if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                RefreshLiveAudioQualityFromMedia(sessionId);
+                _playbackStartedUtc = DateTime.UtcNow;
+                var connectMs = _sessionRequestedUtc == DateTime.MinValue
+                    ? 0
+                    : (int)(DateTime.UtcNow - _sessionRequestedUtc).TotalMilliseconds;
+                _log.Info($"Playback entered Playing state: station='{CurrentStation?.Name}', mode={_activeTransportMode}, connectMs={connectMs}ms, volume={Volume}%, muted={IsMuted}.");
             }
-            catch { }
-        });
+            RaiseState(PlaybackStatus.Playing, CurrentStation, "Status_Playing");
+            if (_settings.Current.FadeOnPlayStopEnabled && !IsMuted && _mediaPlayer is not null)
+            {
+                var targetVol = ComputeEffectiveBoostedVolume(Volume, _settings.Current.VolumeBoost);
+                var playerRef = _mediaPlayer;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        playerRef.Volume = 0;
+                        await FadeVolumeAsync(playerRef, 0, targetVol, steps: 8, stepDelayMs: 35, CancellationToken.None);
+                    }
+                    catch { }
+                });
+            }
+            // Defer initial metadata read slightly on new playback start so NVDA/JAWS cleanly announces
+            // "Station started" and WASAPI audio settles before any "Now Playing" live-region announcement fires.
+            if (!wasAlreadyPlaying)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(450);
+                        if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                        ReadCurrentMetadata();
+                    }
+                    catch { }
+                });
+            }
+            else
+            {
+                ReadCurrentMetadata();
+            }
+            RefreshLiveAudioQualityFromMedia(sessionId);
 
-        // Re-assert user volume & mute (and optional WASAPI left/right balance) after WASAPI/Bluetooth
-        // session initialization completes, so station switching never jumps volume to 100%.
-        if (!_hasAppliedPostPlayForSession)
-        {
-            _hasAppliedPostPlayForSession = true;
-            var eqSnapshot = _settings.Current.Equalizer.Clone();
+            // 4.0.5: Start lightweight live ICY metadata poller during normal playback (without requiring recording)
+            // when playing an HTTP/HTTPS direct stream with ShowSongMetadata enabled.
+            if (!wasAlreadyPlaying &&
+                !_isLocalFile &&
+                _settings.Current.ShowSongMetadata &&
+                !string.IsNullOrWhiteSpace(ActiveResolvedStreamUrl) &&
+                !_streamProxy.IsBridgeUrl(ActiveResolvedStreamUrl) &&
+                !IsHlsStreamUrl(ActiveResolvedStreamUrl))
+            {
+                StartLiveIcyMetadataPoller(sessionId, ActiveResolvedStreamUrl);
+            }
+
+            // Re-inspect LibVLC decoded audio tracks after 1.5s once demuxer & decoder finalize format headers
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await Task.Delay(250);
+                    await Task.Delay(1500);
                     if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                    ApplyVolumeAndMuteToPlayer();
-                    if (eqSnapshot.Balance != 0)
-                    {
-                        _eqEngine.SyncPostPlayWasapiBalanceOnly(_settings.Current.Equalizer);
-                    }
-
-                    // Second guard for slower Bluetooth A2DP WASAPI endpoint handshakes
-                    await Task.Delay(550);
-                    if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
-                    ApplyVolumeAndMuteToPlayer();
+                    RefreshLiveAudioQualityFromMedia(sessionId);
                 }
                 catch { }
             });
-        }
+
+            // Re-assert user volume & mute (and optional WASAPI left/right balance) after WASAPI/Bluetooth
+            // session initialization completes, so station switching never jumps volume to 100%.
+            if (!_hasAppliedPostPlayForSession)
+            {
+                _hasAppliedPostPlayForSession = true;
+                var eqSnapshot = _settings.Current.Equalizer.Clone();
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(250);
+                        if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                        ApplyVolumeAndMuteToPlayer();
+                        if (eqSnapshot.Balance != 0)
+                        {
+                            _eqEngine.SyncPostPlayWasapiBalanceOnly(_settings.Current.Equalizer);
+                        }
+
+                        // Second guard for slower Bluetooth A2DP WASAPI endpoint handshakes
+                        await Task.Delay(550);
+                        if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                        ApplyVolumeAndMuteToPlayer();
+                    }
+                    catch { }
+                });
+            }
+        });
     }
 
     public void ApplyEqualizerSettings(EqualizerSettings settings)
@@ -1515,16 +1616,23 @@ public sealed class RadioPlayerService : IDisposable
 
     private void OnMediaPaused(object? sender, EventArgs e)
     {
-        if (_userStopped) return;
-        RaiseState(PlaybackStatus.Paused, CurrentStation, "Status_Paused");
+        if (_disposed || _userStopped) return;
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+        EnqueueLibVlcCallbackWork(() =>
+        {
+            if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+            RaiseState(PlaybackStatus.Paused, CurrentStation, "Status_Paused");
+        });
     }
 
     private void OnMediaStopped(object? sender, EventArgs e)
     {
-        if (_userStopped)
+        if (_disposed || !_userStopped) return;
+        EnqueueLibVlcCallbackWork(() =>
         {
+            if (_disposed || !_userStopped) return;
             RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
-        }
+        });
     }
 
     private void OnMediaEndReached(object? sender, EventArgs e)
@@ -1532,27 +1640,32 @@ public sealed class RadioPlayerService : IDisposable
         if (_userStopped || _userPausedLiveStream || _disposed) return;
         var sessionId = Volatile.Read(ref _playbackSessionId);
 
-        if (_isLocalFile)
+        EnqueueLibVlcCallbackWork(() =>
         {
-            _userStopped = true;
-            CurrentLocalFilePath = null;
-            _isLocalFile = false;
-            RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
-            return;
-        }
+            if (_userStopped || _userPausedLiveStream || _disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
-        // If LibVLC parsed a playlist into SubItems without ever playing, automatically try the first subitem
-        if (!_hasReachedPlayingInSession && TryExtractSubItemUrl(out var subItemUrl) &&
-            !string.IsNullOrWhiteSpace(subItemUrl) && !_triedStreamUrls.Contains(subItemUrl))
-        {
-            _log.Info($"LibVLC playlist yielded subitem URL for '{CurrentStation?.Name}': {subItemUrl}");
-            _ = Task.Run(() => TryPlayDirectUrlInSessionAsync(sessionId, subItemUrl));
-            return;
-        }
+            if (_isLocalFile)
+            {
+                _userStopped = true;
+                CurrentLocalFilePath = null;
+                _isLocalFile = false;
+                RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
+                return;
+            }
 
-        LogSessionSummaryIfActive("stream_ended");
-        _log.Warn($"Stream ended unexpectedly for '{CurrentStation?.Name}'.");
-        _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+            // If LibVLC parsed a playlist into SubItems without ever playing, automatically try the first subitem
+            if (!_hasReachedPlayingInSession && TryExtractSubItemUrl(out var subItemUrl) &&
+                !string.IsNullOrWhiteSpace(subItemUrl) && !_triedStreamUrls.Contains(subItemUrl))
+            {
+                _log.Info($"LibVLC playlist yielded subitem URL for '{CurrentStation?.Name}': {subItemUrl}");
+                _ = Task.Run(() => TryPlayDirectUrlInSessionAsync(sessionId, subItemUrl));
+                return;
+            }
+
+            LogSessionSummaryIfActive("stream_ended");
+            _log.Warn($"Stream ended unexpectedly for '{CurrentStation?.Name}'.");
+            _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+        });
     }
 
     private void OnMediaEncounteredError(object? sender, EventArgs e)
@@ -1560,18 +1673,23 @@ public sealed class RadioPlayerService : IDisposable
         if (_userStopped || _userPausedLiveStream || _disposed) return;
         var sessionId = Volatile.Read(ref _playbackSessionId);
 
-        if (_isLocalFile)
+        EnqueueLibVlcCallbackWork(() =>
         {
-            _userStopped = true;
-            CurrentLocalFilePath = null;
-            _isLocalFile = false;
-            RaiseState(PlaybackStatus.Error, CurrentStation, "Rec_Err_PlaybackFailed");
-            return;
-        }
+            if (_userStopped || _userPausedLiveStream || _disposed || Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
-        LogSessionSummaryIfActive("playback_error");
-        _log.Warn($"LibVLC encountered playback error for '{CurrentStation?.Name}'.");
-        _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+            if (_isLocalFile)
+            {
+                _userStopped = true;
+                CurrentLocalFilePath = null;
+                _isLocalFile = false;
+                RaiseState(PlaybackStatus.Error, CurrentStation, "Rec_Err_PlaybackFailed");
+                return;
+            }
+
+            LogSessionSummaryIfActive("playback_error");
+            _log.Warn($"LibVLC encountered playback error for '{CurrentStation?.Name}'.");
+            _ = Task.Run(() => HandleStreamDropAsync(sessionId, timedOut: false));
+        });
     }
 
     private bool TryExtractSubItemUrl(out string? subUrl)
@@ -1633,9 +1751,15 @@ public sealed class RadioPlayerService : IDisposable
 
     private void OnMediaMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
+        if (_disposed || _userStopped) return;
         if (e.MetadataType is MetadataType.NowPlaying or MetadataType.Title or MetadataType.Artist)
         {
-            ReadCurrentMetadata();
+            var sessionId = Volatile.Read(ref _playbackSessionId);
+            EnqueueLibVlcCallbackWork(() =>
+            {
+                if (_disposed || _userStopped || Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                ReadCurrentMetadata();
+            });
         }
     }
 
@@ -2289,6 +2413,10 @@ public sealed class RadioPlayerService : IDisposable
         CancelIcyMetadataPoller();
         SetMetadataUnavailable(false);
         CancelActiveOperationCts();
+        lock (_vlcCallbackLock)
+        {
+            _vlcCallbackQueue.Clear();
+        }
         try { _elapsedTimer?.Dispose(); } catch { }
 
         // LibVLC MediaPlayer.Stop/Dispose can deadlock if invoked synchronously on the WPF UI thread

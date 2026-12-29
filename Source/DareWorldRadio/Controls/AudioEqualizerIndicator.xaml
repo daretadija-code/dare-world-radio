@@ -10,10 +10,30 @@
              IsHitTestVisible="False"
              AutomationProperties.Name="">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Height="22">
-        <Border x:Name="Bar1" Width="4" Height="6" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
-        <Border x:Name="Bar2" Width="4" Height="11" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"/>
-        <Border x:Name="Bar3" Width="4" Height="16" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
-        <Border x:Name="Bar4" Width="4" Height="10" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"/>
-        <Border x:Name="Bar5" Width="4" Height="7" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" Background="{DynamicResource StatAccentBrush}"/>
+        <Border x:Name="Bar1" Width="4" Height="22" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1" Background="{DynamicResource StatAccentBrush}">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="Bar1Scale" ScaleY="0.27"/>
+            </Border.RenderTransform>
+        </Border>
+        <Border x:Name="Bar2" Width="4" Height="22" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1" Background="{DynamicResource AccentBrush}">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="Bar2Scale" ScaleY="0.50"/>
+            </Border.RenderTransform>
+        </Border>
+        <Border x:Name="Bar3" Width="4" Height="22" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1" Background="{DynamicResource StatAccentBrush}">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="Bar3Scale" ScaleY="0.73"/>
+            </Border.RenderTransform>
+        </Border>
+        <Border x:Name="Bar4" Width="4" Height="22" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1" Background="{DynamicResource AccentBrush}">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="Bar4Scale" ScaleY="0.45"/>
+            </Border.RenderTransform>
+        </Border>
+        <Border x:Name="Bar5" Width="4" Height="22" CornerRadius="2" Margin="1.5,0" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1" Background="{DynamicResource StatAccentBrush}">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="Bar5Scale" ScaleY="0.32"/>
+            </Border.RenderTransform>
+        </Border>
     </StackPanel>
 </UserControl>
