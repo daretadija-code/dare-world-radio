@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Интернет радио-станице из Србије и целог света",
-    "App_Version":  "4.7.0",
+    "App_Version":  "4.7.1",
     "App_ReleaseDate":  "Датум издања: 2026-12-23",
     "App_Author":  "Аутор: Дарко Тадић",
     "App_Copyright":  "Ауторска права: © 2026 Дарко Тадић. Сва права задржана.",
@@ -1511,8 +1511,12 @@
     "Update_Btn_DirectLinux":  "Преузми за Linux (.deb / AppImage / tar.gz)",
     "Update_DirectLinuxUrlLabel":  "Директан линк (Linux — .deb, .AppImage и Portable .tar.gz):",
     "Update_InstallGuidesHeading":  "Инсталациони поступци (Windows, Android и Linux)",
-    "Update_InstallGuidesBody":  "Windows: Покрените Setup EXE (чува подешавања и омиљене) или распакујте Portable ZIP и покрените Dare World Radio Portable.exe.\nAndroid: Преузмите званични APK и инсталирајте га директно преко постојеће верзије без губитка података.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.0-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.7.0-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.0-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.0-Portable-linux-x64.tar.gz и покрените ./dare-world-radio-linux.",
+    "Update_InstallGuidesBody":  "Windows: Покрените Setup EXE (чува подешавања и омиљене) или распакујте Portable ZIP и покрените Dare World Radio Portable.exe.\nAndroid: Преузмите званични APK и инсталирајте га директно преко постојеће верзије без губитка података.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.1-amd64.deb | RPM: sudo dnf install ./Dare-World-Radio-Linux-4.7.1-1.x86_64.rpm | AppImage: chmod +x Dare-World-Radio-Linux-4.7.1-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.1-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.1-Portable-linux-x64.tar.gz и покрените ./dare-world-radio-linux.",
     "WhatsNew_Btn_Copy":  "Копирај",
     "WhatsNew_Btn_CopySectionRemoved":  "Копирај: Шта је уклоњено",
-    "WhatsNew_Msg_SectionCopied":  "Копирано: {0} — Dare World Radio {1}."
+    "WhatsNew_Msg_SectionCopied":  "Копирано: {0} — Dare World Radio {1}.",
+  "Msg_SingleFavoriteSwitchedToCatalog": "У омиљеним је сачувана само једна станица. Прелазак на другу станицу из каталога: {0}.",
+  "Msg_AutoSkippingBrokenStation": "Станица „{0}“ није доступна. Аутоматско прескакање на: {1}.",
+  "Msg_AutoSkipStoppedLimit": "Аутоматско прескакање је заустављено након {0} узастопних недоступних станица.",
+  "Msg_AutoSkipNoWorkingStation": "Није пронађена ниједна доступна станица током аутоматског прескакања."
 }

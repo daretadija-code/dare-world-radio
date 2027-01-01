@@ -8,6 +8,7 @@
 <Window x:Class="DareWorldRadio.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         Title="{Binding Loc[Settings_Title]}"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="960" Height="700"
@@ -105,7 +106,7 @@
 
                         <Label Content="{Binding Loc[Set_Language]}" Target="{Binding ElementName=LanguageCombo}" Margin="0,14,0,4"/>
                         <WrapPanel>
-                            <ComboBox x:Name="LanguageCombo"
+                            <controls:AccessibleComboBox x:Name="LanguageCombo"
                                       Width="280"
                                       ItemsSource="{Binding Languages}"
                                       SelectedItem="{Binding SelectedLanguage}"
@@ -171,7 +172,7 @@
                                   Margin="0,6"/>
 
                         <Label Content="{Binding Loc[Set_CloseBehavior]}" Target="{Binding ElementName=CloseBehaviorCombo}" Margin="0,14,0,4"/>
-                        <ComboBox x:Name="CloseBehaviorCombo"
+                        <controls:AccessibleComboBox x:Name="CloseBehaviorCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding CloseBehaviorOptions}"
@@ -179,7 +180,7 @@
                                   AutomationProperties.Name="{Binding Loc[Set_CloseBehavior]}"/>
 
                         <Label Content="{Binding Loc[Set_MinimizeBehavior]}" Target="{Binding ElementName=MinimizeBehaviorCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="MinimizeBehaviorCombo"
+                        <controls:AccessibleComboBox x:Name="MinimizeBehaviorCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding MinimizeBehaviorOptions}"
@@ -187,7 +188,7 @@
                                   AutomationProperties.Name="{Binding Loc[Set_MinimizeBehavior]}"/>
 
                         <Label Content="{Binding Loc[Set_AudioOutputDevice]}" Target="{Binding ElementName=AudioDeviceCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="AudioDeviceCombo"
+                        <controls:AccessibleComboBox x:Name="AudioDeviceCombo"
                                   Width="360"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding AudioOutputDeviceOptions}"
@@ -196,7 +197,7 @@
                                   AutomationProperties.Name="{Binding Loc[Set_AudioOutputDevice]}"/>
 
                         <Label Content="{Binding Loc[Set_VolumeBoost]}" Target="{Binding ElementName=VolumeBoostCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="VolumeBoostCombo"
+                        <controls:AccessibleComboBox x:Name="VolumeBoostCombo"
                                   Width="260"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding VolumeBoostOptions}"
@@ -250,7 +251,7 @@
                         </StackPanel>
 
                         <Label Content="{Binding Loc[Set_SleepEndAction]}" Target="{Binding ElementName=SleepEndActionCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="SleepEndActionCombo"
+                        <controls:AccessibleComboBox x:Name="SleepEndActionCombo"
                                   Width="340"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding EndActionOptions}"
@@ -303,7 +304,7 @@
                         <CheckBox Content="{Binding Loc[Set_OnlyWorkingStations]}" IsChecked="{Binding OnlyWorkingStations}" Margin="0,6"/>
 
                         <Label Content="{Binding Loc[Set_RefreshInterval]}" Target="{Binding ElementName=RefreshIntervalCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="RefreshIntervalCombo"
+                        <controls:AccessibleComboBox x:Name="RefreshIntervalCombo"
                                   Width="260"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding RefreshIntervalOptions}"
@@ -518,7 +519,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
                                 <Label Content="{Binding Loc[Set464_App_RowDensity]}" Target="{Binding ElementName=V464_T04_Opt1}"/>
-                                <ComboBox x:Name="V464_T04_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding RowDensityOptions}" SelectedItem="{Binding SelectedStationListRowDensity}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_App_RowDensity]}"/>
+                                <controls:AccessibleComboBox x:Name="V464_T04_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding RowDensityOptions}" SelectedItem="{Binding SelectedStationListRowDensity}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_App_RowDensity]}"/>
                                 <CheckBox x:Name="V464_T04_Opt2" Content="{Binding Loc[Set464_App_ShowBitrateBadge]}" IsChecked="{Binding ShowBitrateBadgeInPlayer}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_ShowBitrateBadge]}"/>
                                 <CheckBox x:Name="V464_T04_Opt3" Content="{Binding Loc[Set464_App_HighlightPlaying]}" IsChecked="{Binding HighlightPlayingStationRow}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_HighlightPlaying]}"/>
                                 <CheckBox x:Name="V464_T04_Opt4" Content="{Binding Loc[Set464_App_ShowLocationSub]}" IsChecked="{Binding ShowStationLocationSubtitle}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_App_ShowLocationSub]}"/>
@@ -556,7 +557,7 @@
                                    AutomationProperties.HeadingLevel="Level2"/>
 
                         <Label Content="{Binding Loc[Voice_LanguageLabel]}" Target="{Binding ElementName=SetVoiceLanguageCombo}"/>
-                        <ComboBox x:Name="SetVoiceLanguageCombo"
+                        <controls:AccessibleComboBox x:Name="SetVoiceLanguageCombo"
                                   Width="280"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding VoiceLanguages}"
@@ -604,7 +605,7 @@
                         <CheckBox Content="{Binding Loc[Set_SaveHistory]}" IsChecked="{Binding SaveListeningHistory}" Margin="0,6,0,12"/>
 
                         <Label Content="{Binding Loc[Privacy_HistoryLimitLabel]}" Target="{Binding ElementName=MaxHistoryCombo}" Margin="0,4,0,4"/>
-                        <ComboBox x:Name="MaxHistoryCombo"
+                        <controls:AccessibleComboBox x:Name="MaxHistoryCombo"
                                   Width="260" HorizontalAlignment="Left"
                                   ItemsSource="{Binding MaxHistoryOptions}"
                                   SelectedItem="{Binding SelectedMaxHistory}"
@@ -678,7 +679,7 @@
                         </WrapPanel>
 
                         <Label Content="{Binding Loc[Rec_FilenameTemplateLabel]}" Target="{Binding ElementName=RecFilenameTemplateCombo}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="RecFilenameTemplateCombo"
+                        <controls:AccessibleComboBox x:Name="RecFilenameTemplateCombo"
                                   Width="360" HorizontalAlignment="Left"
                                   ItemsSource="{Binding RecordingFilenameTemplateOptions}"
                                   SelectedItem="{Binding SelectedRecordingFilenameTemplate}"
@@ -686,7 +687,7 @@
                                   AutomationProperties.Name="{Binding Loc[Rec_FilenameTemplateLabel]}"/>
 
                         <Label Content="{Binding Loc[Rec_ModeLabel]}" Target="{Binding ElementName=SetRecordingModeCombo}" Margin="0,4,0,4"/>
-                        <ComboBox x:Name="SetRecordingModeCombo"
+                        <controls:AccessibleComboBox x:Name="SetRecordingModeCombo"
                                   Width="360"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding RecordingModeOptions}"
@@ -695,7 +696,7 @@
                                   AutomationProperties.Name="{Binding Loc[Rec_ModeLabel]}"/>
 
                         <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=SetRecordingFormatCombo}" Margin="0,4,0,4"/>
-                        <ComboBox x:Name="SetRecordingFormatCombo"
+                        <controls:AccessibleComboBox x:Name="SetRecordingFormatCombo"
                                   Width="360"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding RecordingFormatOptions}"
@@ -704,7 +705,7 @@
                                   AutomationProperties.Name="{Binding Loc[Rec_FormatLabel]}"/>
 
                         <Label Content="{Binding Loc[Rec_BitrateLabel]}" Target="{Binding ElementName=SetRecordingBitrateCombo}" Margin="0,4,0,4"/>
-                        <ComboBox x:Name="SetRecordingBitrateCombo"
+                        <controls:AccessibleComboBox x:Name="SetRecordingBitrateCombo"
                                   Width="260"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding RecordingBitrateOptions}"
@@ -713,7 +714,7 @@
                                   AutomationProperties.Name="{Binding Loc[Rec_BitrateLabel]}"/>
 
                         <Label Content="{Binding Loc[Rec_SegmentLabel]}" Target="{Binding ElementName=SetRecordingSegmentCombo}" Margin="0,4,0,4"/>
-                        <ComboBox x:Name="SetRecordingSegmentCombo"
+                        <controls:AccessibleComboBox x:Name="SetRecordingSegmentCombo"
                                   Width="260"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding RecordingSegmentOptions}"
@@ -750,7 +751,7 @@
                                  AutomationProperties.Name="{Binding Loc[Rec_ExcludeKeywords]}"/>
 
                         <Label Content="{Binding Loc[Rec_ScheduleEndAction]}" Target="{Binding ElementName=SchedEndActionCombo}" Margin="0,10,0,4"/>
-                        <ComboBox x:Name="SchedEndActionCombo" Width="340" HorizontalAlignment="Left"
+                        <controls:AccessibleComboBox x:Name="SchedEndActionCombo" Width="340" HorizontalAlignment="Left"
                                   ItemsSource="{Binding EndActionOptions}"
                                   SelectedItem="{Binding SelectedScheduledEndAction}"
                                   AutomationProperties.Name="{Binding Loc[Rec_ScheduleEndAction]}"/>
@@ -920,7 +921,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
                                 <Label Content="{Binding Loc[Set464_Upd_CheckInterval]}" Target="{Binding ElementName=V464_T08_Opt1}"/>
-                                <ComboBox x:Name="V464_T08_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding UpdateCheckIntervalOptions}" SelectedItem="{Binding SelectedUpdateCheckInterval}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Upd_CheckInterval]}"/>
+                                <controls:AccessibleComboBox x:Name="V464_T08_Opt1" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding UpdateCheckIntervalOptions}" SelectedItem="{Binding SelectedUpdateCheckInterval}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Upd_CheckInterval]}"/>
                                 <CheckBox x:Name="V464_T08_Opt2" Content="{Binding Loc[Set464_Upd_ShowBanner]}" IsChecked="{Binding ShowUpdateNotificationBanner}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_ShowBanner]}"/>
                                 <CheckBox x:Name="V464_T08_Opt3" Content="{Binding Loc[Set464_Upd_VerifySha256]}" IsChecked="{Binding VerifyUpdateSha256Strict}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_VerifySha256]}"/>
                                 <CheckBox x:Name="V464_T08_Opt4" Content="{Binding Loc[Set464_Upd_KeepBackup]}" IsChecked="{Binding KeepPreUpdateBackup}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Upd_KeepBackup]}"/>
@@ -966,7 +967,7 @@
                                        Target="{Binding ElementName=HelpDownloadFormatCombo}"
                                        VerticalAlignment="Center"
                                        Margin="0,0,6,0"/>
-                                <ComboBox x:Name="HelpDownloadFormatCombo"
+                                <controls:AccessibleComboBox x:Name="HelpDownloadFormatCombo"
                                           Width="230"
                                           ItemsSource="{Binding ManualFormatOptions}"
                                           SelectedItem="{Binding SelectedManualFormat}"
@@ -1344,7 +1345,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
                                 <Label Content="{Binding Loc[Sub_Field_EmailClient]}" Target="{Binding ElementName=V464_T11_Opt1}"/>
-                                <ComboBox x:Name="V464_T11_Opt1" Width="320" HorizontalAlignment="Left" ItemsSource="{Binding ProposalEmailClientOptions}" SelectedItem="{Binding SelectedProposalEmailClient}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Sub_Field_EmailClient]}"/>
+                                <controls:AccessibleComboBox x:Name="V464_T11_Opt1" Width="320" HorizontalAlignment="Left" ItemsSource="{Binding ProposalEmailClientOptions}" SelectedItem="{Binding SelectedProposalEmailClient}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Sub_Field_EmailClient]}"/>
                                 <CheckBox x:Name="V464_T11_Opt2" Content="{Binding Loc[Set464_Submit_AutoFillCurrent]}" IsChecked="{Binding AutoFillCurrentStationInProposal}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Submit_AutoFillCurrent]}"/>
                                 <CheckBox x:Name="V464_T11_Opt3" Content="{Binding Loc[Set464_Submit_ValidateStream]}" IsChecked="{Binding ValidateStreamBeforeSubmit}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Submit_ValidateStream]}"/>
                                 <WrapPanel Margin="0,8,0,4">
@@ -1401,19 +1402,19 @@
                                  AutomationProperties.Name="{Binding Loc[Admin_SearchStation]}"/>
 
                         <Label Content="{Binding Loc[Admin_FilterStatus]}" Target="{Binding ElementName=AdminSubStatusCombo}" VerticalAlignment="Center"/>
-                        <ComboBox x:Name="AdminSubStatusCombo" Width="145" Margin="0,0,10,4"
+                        <controls:AccessibleComboBox x:Name="AdminSubStatusCombo" Width="145" Margin="0,0,10,4"
                                   ItemsSource="{Binding SubmissionStatusFilters}"
                                   SelectedItem="{Binding SelectedSubmissionStatusFilter}"
                                   AutomationProperties.Name="{Binding Loc[Admin_FilterStatus]}"/>
 
                         <Label Content="{Binding Loc[Field_Country]}" Target="{Binding ElementName=AdminSubCountryCombo}" VerticalAlignment="Center"/>
-                        <ComboBox x:Name="AdminSubCountryCombo" Width="135" Margin="0,0,10,4"
+                        <controls:AccessibleComboBox x:Name="AdminSubCountryCombo" Width="135" Margin="0,0,10,4"
                                   ItemsSource="{Binding SubmissionCountryFilters}"
                                   SelectedItem="{Binding SelectedSubmissionCountryFilter}"
                                   AutomationProperties.Name="{Binding Loc[Field_Country]}"/>
 
                         <Label Content="{Binding Loc[Admin_SortDate]}" Target="{Binding ElementName=AdminSubSortCombo}" VerticalAlignment="Center"/>
-                        <ComboBox x:Name="AdminSubSortCombo" Width="135" Margin="0,0,0,4"
+                        <controls:AccessibleComboBox x:Name="AdminSubSortCombo" Width="135" Margin="0,0,0,4"
                                   ItemsSource="{Binding SubmissionSortOptions}"
                                   SelectedItem="{Binding SelectedSubmissionSort}"
                                   AutomationProperties.Name="{Binding Loc[Admin_SortDate]}"/>
@@ -2081,7 +2082,7 @@
                                   AutomationProperties.Name="{Binding Loc[Eq_Enable]}"/>
 
                         <Label Content="{Binding Loc[Eq_Preset]}" Target="{Binding ElementName=SettingsEqPresetCombo}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="SettingsEqPresetCombo"
+                        <controls:AccessibleComboBox x:Name="SettingsEqPresetCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding EqualizerPresetOptions}"
@@ -2295,7 +2296,7 @@
                                    Margin="0,0,0,16"/>
 
                         <Label Content="{Binding Loc[Settings_Cat_MenuLayout]}" Target="{Binding ElementName=MenuLayoutCombo}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="MenuLayoutCombo"
+                        <controls:AccessibleComboBox x:Name="MenuLayoutCombo"
                                   Width="440"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding MenuLayoutOptions}"
@@ -2397,7 +2398,7 @@
                         </StackPanel>
 
                         <Label Content="{Binding Loc[Set_SleepEndAction]}" Target="{Binding ElementName=AlarmTabSleepEndActionCombo}" Margin="0,8,0,4"/>
-                        <ComboBox x:Name="AlarmTabSleepEndActionCombo"
+                        <controls:AccessibleComboBox x:Name="AlarmTabSleepEndActionCombo"
                                   Width="340"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding EndActionOptions}"
@@ -2405,7 +2406,7 @@
                                   AutomationProperties.Name="{Binding Loc[Set_SleepEndAction]}"/>
 
                         <Label Content="{Binding Loc[Rec_ScheduledEndAction]}" Target="{Binding ElementName=AlarmTabScheduledEndActionCombo}" Margin="0,12,0,4"/>
-                        <ComboBox x:Name="AlarmTabScheduledEndActionCombo"
+                        <controls:AccessibleComboBox x:Name="AlarmTabScheduledEndActionCombo"
                                   Width="340"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding EndActionOptions}"
@@ -2671,7 +2672,7 @@
                                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
 
                         <Label Content="{Binding Loc[Fav_DefaultSortLabel]}" Target="{Binding ElementName=FavoriteSortModeCombo}"/>
-                        <ComboBox x:Name="FavoriteSortModeCombo"
+                        <controls:AccessibleComboBox x:Name="FavoriteSortModeCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding FavoriteSortOptions}"
@@ -2763,7 +2764,7 @@
 
                         <Label Content="{Binding Loc[Set_AudioOutputDevice]}" Target="{Binding ElementName=AudioTabDeviceCombo}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
-                            <ComboBox x:Name="AudioTabDeviceCombo"
+                            <controls:AccessibleComboBox x:Name="AudioTabDeviceCombo"
                                       Width="380"
                                       ItemsSource="{Binding AudioOutputDeviceOptions}"
                                       SelectedItem="{Binding SelectedAudioOutputDevice}"
@@ -2778,7 +2779,7 @@
                         </StackPanel>
 
                         <Label Content="{Binding Loc[Set_VolumeBoost]}" Target="{Binding ElementName=AudioTabVolumeBoostCombo}" Margin="0,6,0,4"/>
-                        <ComboBox x:Name="AudioTabVolumeBoostCombo"
+                        <controls:AccessibleComboBox x:Name="AudioTabVolumeBoostCombo"
                                   Width="260"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding VolumeBoostOptions}"
@@ -2853,7 +2854,7 @@
                                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
 
                         <Label Content="{Binding Loc[Pers_StartupScreenLabel]}" Target="{Binding ElementName=StartupScreenCombo}"/>
-                        <ComboBox x:Name="StartupScreenCombo"
+                        <controls:AccessibleComboBox x:Name="StartupScreenCombo"
                                   Width="320"
                                   HorizontalAlignment="Left"
                                   ItemsSource="{Binding StartupScreenOptions}"
@@ -2992,7 +2993,7 @@
 
                         <Label Content="{Binding Loc[Audio_DeviceLabel]}" Target="{Binding ElementName=OutAudioDeviceCombo}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
-                            <ComboBox x:Name="OutAudioDeviceCombo" Width="360" HorizontalAlignment="Left"
+                            <controls:AccessibleComboBox x:Name="OutAudioDeviceCombo" Width="360" HorizontalAlignment="Left"
                                       ItemsSource="{Binding AudioOutputDeviceOptions}"
                                       SelectedItem="{Binding SelectedAudioOutputDevice}"
                                       DisplayMemberPath="DisplayName"
@@ -3015,7 +3016,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[Set464_SectionHeading]}" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level3"/>
                                 <Label Content="{Binding Loc[Set464_Out_VolumeStep]}" Target="{Binding ElementName=V464_T25_Opt1}"/>
-                                <ComboBox x:Name="V464_T25_Opt1" Width="180" HorizontalAlignment="Left" ItemsSource="{Binding VolumeStepOptions}" SelectedItem="{Binding SelectedVolumeStepPercent}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Out_VolumeStep]}"/>
+                                <controls:AccessibleComboBox x:Name="V464_T25_Opt1" Width="180" HorizontalAlignment="Left" ItemsSource="{Binding VolumeStepOptions}" SelectedItem="{Binding SelectedVolumeStepPercent}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Out_VolumeStep]}"/>
                                 <CheckBox x:Name="V464_T25_Opt2" Content="{Binding Loc[Set464_Out_SafeStartupCap]}" IsChecked="{Binding SafeStartupVolumeCapEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Out_SafeStartupCap]}"/>
                                 <CheckBox x:Name="V464_T25_Opt3" Content="{Binding Loc[Set464_Out_SmoothMute]}" IsChecked="{Binding SmoothMuteFadeEnabled}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Out_SmoothMute]}"/>
                                 <WrapPanel Margin="0,8,0,4">
@@ -3122,7 +3123,7 @@
                                 <CheckBox x:Name="V464_T27_Opt1" Content="{Binding Loc[Set464_Store_AutoCleanTemp]}" IsChecked="{Binding AutoCleanTempFiles}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Store_AutoCleanTemp]}"/>
                                 <CheckBox x:Name="V464_T27_Opt2" Content="{Binding Loc[Set464_Store_CacheFavicons]}" IsChecked="{Binding CacheStationFavicons}" Margin="0,4" AutomationProperties.Name="{Binding Loc[Set464_Store_CacheFavicons]}"/>
                                 <Label Content="{Binding Loc[Set464_Store_LogRetention]}" Target="{Binding ElementName=V464_T27_Opt3}"/>
-                                <ComboBox x:Name="V464_T27_Opt3" Width="220" HorizontalAlignment="Left" ItemsSource="{Binding LogRetentionOptions}" SelectedItem="{Binding SelectedLogRetentionDays}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Store_LogRetention]}"/>
+                                <controls:AccessibleComboBox x:Name="V464_T27_Opt3" Width="220" HorizontalAlignment="Left" ItemsSource="{Binding LogRetentionOptions}" SelectedItem="{Binding SelectedLogRetentionDays}" DisplayMemberPath="DisplayName" Margin="0,2,0,8" AutomationProperties.Name="{Binding Loc[Set464_Store_LogRetention]}"/>
                                 <WrapPanel Margin="0,4,0,4">
                                     <Button x:Name="V464_T27_Opt4" Content="{Binding Loc[Set464_Store_BtnClearFavicons]}" Command="{Binding ClearFaviconCacheNowCommand}" Padding="12,5" Margin="0,0,8,6" AutomationProperties.Name="{Binding Loc[Set464_Store_BtnClearFavicons]}"/>
                                     <Button x:Name="V464_T27_Opt5" Content="{Binding Loc[Set464_Store_BtnCopyBreakdown]}" Command="{Binding CopyStorageBreakdownToClipboardCommand}" Padding="12,5" Margin="0,0,0,6" AutomationProperties.Name="{Binding Loc[Set464_Store_BtnCopyBreakdown]}"/>

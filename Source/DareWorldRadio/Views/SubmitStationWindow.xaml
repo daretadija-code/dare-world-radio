@@ -8,6 +8,7 @@
 <Window x:Class="DareWorldRadio.Views.SubmitStationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         Title="{Binding Loc[Sub_WindowTitle]}"
         Width="640" Height="730"
         MinWidth="520" MinHeight="580"
@@ -76,14 +77,14 @@
                          AutomationProperties.HelpText="{Binding Loc[Sub_Help_Quality]}"/>
 
                 <Label Content="{Binding Loc[Sub_Field_EmailClient]}" Target="{Binding ElementName=EmailClientComboBox}"/>
-                <ComboBox x:Name="EmailClientComboBox" Margin="0,0,0,12"
+                <controls:AccessibleComboBox x:Name="EmailClientComboBox" Margin="0,0,0,12"
                           SelectionChanged="EmailClientComboBox_SelectionChanged"
                           AutomationProperties.Name="{Binding Loc[Sub_Field_EmailClient]}"
                           AutomationProperties.HelpText="{Binding Loc[Sub_Help_EmailClient]}">
                     <ComboBoxItem Tag="DefaultWindows" Content="{Binding Loc[Sub_EmailClient_DefaultWindows]}"/>
                     <ComboBoxItem Tag="MicrosoftOutlook" Content="{Binding Loc[Sub_EmailClient_Outlook]}"/>
                     <ComboBoxItem Tag="MozillaThunderbird" Content="{Binding Loc[Sub_EmailClient_Thunderbird]}"/>
-                </ComboBox>
+                </controls:AccessibleComboBox>
 
                 <!-- Automatic check & live audio preview controls -->
                 <WrapPanel Margin="0,0,0,10">

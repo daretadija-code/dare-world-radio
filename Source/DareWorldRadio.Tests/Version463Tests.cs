@@ -219,7 +219,7 @@ public sealed class Version463Tests
                         win1.Show();
                         win1.UpdateLayout();
 
-                        var combo = Assert.IsType<ComboBox>(win1.FindName("EmailClientComboBox"));
+                        var combo = Assert.IsAssignableFrom<ComboBox>(win1.FindName("EmailClientComboBox"));
                         Assert.Equal(3, combo.Items.Count);
                         Assert.Equal(ProposalEmailClient.DefaultWindows, win1.SelectedEmailClient);
                         Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(combo)));
@@ -289,7 +289,7 @@ public sealed class Version463Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("4.7.0", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.7.1", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(

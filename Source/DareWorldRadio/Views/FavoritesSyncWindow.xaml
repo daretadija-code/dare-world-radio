@@ -1,6 +1,7 @@
 <Window x:Class="DareWorldRadio.Views.FavoritesSyncWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         Title="Dare World Radio — Sinhronizacija"
         Width="600" Height="560"
         MinWidth="520" MinHeight="480"
@@ -30,7 +31,7 @@
             <!-- Sync Provider Selector (Shared Windows & Android Cloud Sync) -->
             <StackPanel Grid.Row="2" Margin="0,0,0,10">
                 <Label x:Name="ProviderLabel" Target="{Binding ElementName=SyncProviderCombo}" Padding="0,0,0,4"/>
-                <ComboBox x:Name="SyncProviderCombo" Height="32" SelectionChanged="SyncProviderCombo_SelectionChanged"/>
+                <controls:AccessibleComboBox x:Name="SyncProviderCombo" Height="32" SelectionChanged="SyncProviderCombo_SelectionChanged"/>
             </StackPanel>
 
             <!-- Mode 1: Built-in GitHub Cloud Account Sync (Zero-config default for Windows & Android) -->

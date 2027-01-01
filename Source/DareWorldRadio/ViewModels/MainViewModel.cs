@@ -188,6 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Unlimited playback queue (unified across all countries & folders when playing favorites)
     private List<RadioStation> _activePlaybackQueue = new();
     private bool _isPlayingFavoritesQueue;
+    private readonly AutoSkipCoordinator _autoSkipCoordinator = new();
     public IReadOnlyList<RadioStation> ActivePlaybackQueue => _activePlaybackQueue;
     public bool IsPlayingFavoritesQueue => _isPlayingFavoritesQueue;
 
@@ -4783,7 +4784,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public async Task PlayFromFavoritesAsync(RadioStation? station)
     {
         if (station is null) return;
-        var allFavs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
+        _autoSkipCoordinator.Reset();
+        var allFavs = PlaybackQueueNavigator.DeduplicateByUuid(
+            await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode));
         if (allFavs.Count > 0)
         {
             _activePlaybackQueue = allFavs;
@@ -4796,6 +4799,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public async Task PlayStationAsync(RadioStation? station)
     {
         if (station is null) return;
+        _autoSkipCoordinator.Reset();
 
         if (ActiveSection == NavigationSection.Favorites)
         {
@@ -4817,7 +4821,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var fromHomeFavs = ActiveSection == NavigationSection.Home &&
                            HomeFavoriteStations.Any(s => IsSameStation(s, station));
         _isPlayingFavoritesQueue = fromHomeFavs;
-        _activePlaybackQueue = contextList.ToList();
+        _activePlaybackQueue = PlaybackQueueNavigator.DeduplicateByUuid(contextList);
 
         await PlayStationInternalAsync(station, preserveQueue: true);
     }
@@ -4917,6 +4921,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task StopPlaybackAsync()
     {
+        _autoSkipCoordinator.Reset();
         await _player.StopAsync();
     }
 
@@ -4967,83 +4972,107 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task PlayNextStationAsync()
     {
+        _autoSkipCoordinator.Reset();
         await PlayAdjacentStationAsync(step: +1);
     }
 
     [RelayCommand]
     public async Task PlayPreviousStationAsync()
     {
+        _autoSkipCoordinator.Reset();
         await PlayAdjacentStationAsync(step: -1);
+    }
+
+    private async Task<List<RadioStation>> LoadCatalogFallbackPoolAsync(RadioStation? referenceStation)
+    {
+        var pool = new List<RadioStation>();
+
+        // First prefer working stations from the same country when available
+        if (!string.IsNullOrWhiteSpace(referenceStation?.Country))
+        {
+            var sameCountry = await _db.QueryStationsAsync(new StationQuery
+            {
+                Country = referenceStation.Country,
+                OnlyWorking = OnlyWorkingStations,
+                Page = 1,
+                PageSize = 50
+            });
+            pool.AddRange(sameCountry.Items);
+        }
+
+        var working = await _db.QueryStationsAsync(new StationQuery
+        {
+            OnlyWorking = OnlyWorkingStations,
+            Page = 1,
+            PageSize = 100
+        });
+        pool.AddRange(working.Items);
+
+        if (PlaybackQueueNavigator.DeduplicateByUuid(pool).Count <= 1 && OnlyWorkingStations)
+        {
+            var all = await _db.QueryStationsAsync(new StationQuery
+            {
+                OnlyWorking = false,
+                Page = 1,
+                PageSize = 100
+            });
+            pool.AddRange(all.Items);
+        }
+
+        return PlaybackQueueNavigator.DeduplicateByUuid(pool);
     }
 
     private async Task PlayAdjacentStationAsync(int step)
     {
-        IReadOnlyList<RadioStation> list;
+        var allFavs = (_isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites)
+            ? await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode)
+            : (IReadOnlyList<RadioStation>)[];
 
-        if (_isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites)
+        IReadOnlyList<RadioStation> sectionList = ActiveSection switch
         {
-            // Always traverse ALL favorites across every country/folder as one unified, unlimited queue
-            var allFavs = await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode);
-            if (allFavs.Count > 0)
-            {
-                _activePlaybackQueue = allFavs;
-                _isPlayingFavoritesQueue = true;
-                list = allFavs;
-            }
-            else
-            {
-                list = _activePlaybackQueue;
-            }
-        }
-        else if (_activePlaybackQueue.Count > 1)
+            NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
+            NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
+            _ when Stations.Count > 0 => Stations,
+            _ when HomePopularStations.Count > 0 => HomePopularStations,
+            _ => []
+        };
+
+        var needsCatalog = allFavs.Count <= 1 &&
+                           PlaybackQueueNavigator.DeduplicateByUuid(_activePlaybackQueue).Count <= 1 &&
+                           PlaybackQueueNavigator.DeduplicateByUuid(sectionList).Count <= 1;
+        // Also prepare catalog fallback whenever playing a single favorite (e.g. only AVAZ Radio in Favorites)
+        if (allFavs.Count == 1 && (_isPlayingFavoritesQueue || ActiveSection == NavigationSection.Favorites))
         {
-            list = _activePlaybackQueue;
-        }
-        else
-        {
-            list = ActiveSection switch
-            {
-                NavigationSection.MyStations when CustomStations.Count > 0 => CustomStations,
-                NavigationSection.Home when HomePopularStations.Count > 0 => HomePopularStations,
-                _ when Stations.Count > 0 => Stations,
-                _ when HomePopularStations.Count > 0 => HomePopularStations,
-                _ => []
-            };
+            needsCatalog = true;
         }
 
-        if (list.Count == 0)
+        var catalogFallback = needsCatalog
+            ? await LoadCatalogFallbackPoolAsync(CurrentStation ?? SelectedStation)
+            : (IReadOnlyList<RadioStation>)[];
+
+        var nav = PlaybackQueueNavigator.ResolveAdjacentStation(
+            step: step,
+            currentStation: CurrentStation,
+            selectedStation: SelectedStation,
+            isPlayingFavoritesQueue: _isPlayingFavoritesQueue,
+            isInFavoritesSection: ActiveSection == NavigationSection.Favorites,
+            allFavorites: allFavs,
+            activePlaybackQueue: _activePlaybackQueue,
+            sectionList: sectionList,
+            catalogFallback: catalogFallback);
+
+        if (nav.TargetStation is null)
         {
-            var top = await _db.QueryStationsAsync(new StationQuery { OnlyWorking = OnlyWorkingStations, Page = 1, PageSize = 50 });
-            if (top.Items.Count == 0)
-            {
-                var err = _loc["Msg_NoStationsInDatabase"];
-                ShowNotification(err, isError: true);
-                _a11y.AnnounceError(err);
-                return;
-            }
-            list = top.Items;
-            _activePlaybackQueue = top.Items.ToList();
+            var err = _loc["Msg_NoStationsInDatabase"];
+            ShowNotification(err, isError: true);
+            _a11y.AnnounceError(err);
+            return;
         }
 
-        var currentUuid = CurrentStation?.StationUuid ?? SelectedStation?.StationUuid;
-        var currentIndex = -1;
-        if (!string.IsNullOrWhiteSpace(currentUuid))
-        {
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (string.Equals(list[i].StationUuid, currentUuid, StringComparison.OrdinalIgnoreCase))
-                {
-                    currentIndex = i;
-                    break;
-                }
-            }
-        }
+        _activePlaybackQueue = nav.UpdatedQueue.ToList();
+        _isPlayingFavoritesQueue = nav.IsFavoritesQueue;
 
-        var nextIndex = currentIndex < 0
-            ? (step >= 0 ? 0 : list.Count - 1)
-            : (currentIndex + step + list.Count) % list.Count;
-
-        var target = list[nextIndex];
+        var target = nav.TargetStation;
         RunOnUi(() =>
         {
             if (ActiveSection == NavigationSection.MyStations)
@@ -5052,7 +5081,97 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 SelectedStation = target;
         });
 
+        if (nav.SwitchedFromSingleFavoriteToCatalog)
+        {
+            var notice = _loc.Format("Msg_SingleFavoriteSwitchedToCatalog", target.Name);
+            ShowNotification(notice, isError: false);
+            _a11y.AnnouncePlayback(notice);
+        }
+
         await PlayStationInternalAsync(target, preserveQueue: true);
+    }
+
+    private async Task TryAutoSkipBrokenStationAsync(RadioStation? failedStation, string? errorMessageKey)
+    {
+        var decision = _autoSkipCoordinator.TryBeginAutoSkip(
+            autoSkipEnabled: _settings.Current.AutoSkipBrokenStation,
+            isNetworkAvailable: RadioPlayerService.IsNetworkCurrentlyAvailable(),
+            errorMessageKey: errorMessageKey,
+            failedStation: failedStation);
+
+        if (decision == AutoSkipDecision.LimitReached)
+        {
+            var limitMsg = _loc.Format("Msg_AutoSkipStoppedLimit", _autoSkipCoordinator.MaxConsecutiveSkips);
+            RunOnUi(() =>
+            {
+                ShowNotification(limitMsg, isError: true);
+                _a11y.AnnounceError(limitMsg);
+            });
+            return;
+        }
+
+        if (decision != AutoSkipDecision.Proceed)
+            return;
+
+        var skipGeneration = _autoSkipCoordinator.Generation;
+        try
+        {
+            // Small breather so error UI/screen reader state stays clean before opening the next stream
+            await Task.Delay(350);
+            if (!_autoSkipCoordinator.IsCurrentGeneration(skipGeneration)) return;
+
+            var preferredQueue = _isPlayingFavoritesQueue
+                ? (IReadOnlyList<RadioStation>)await _db.GetFavoritesAsync(null, _settings.Current.FavoriteSortMode)
+                : _activePlaybackQueue;
+
+            var catalogFallback = await LoadCatalogFallbackPoolAsync(failedStation);
+            if (!_autoSkipCoordinator.IsCurrentGeneration(skipGeneration)) return;
+
+            var pick = _autoSkipCoordinator.SelectNextCandidate(
+                failedStation: failedStation,
+                isPlayingFavoritesQueue: _isPlayingFavoritesQueue,
+                preferredQueue: preferredQueue,
+                catalogFallback: catalogFallback);
+
+            if (pick.TargetStation is null)
+            {
+                var noStationMsg = _loc["Msg_AutoSkipNoWorkingStation"];
+                RunOnUi(() =>
+                {
+                    ShowNotification(noStationMsg, isError: true);
+                    _a11y.AnnounceError(noStationMsg);
+                });
+                return;
+            }
+
+            _activePlaybackQueue = pick.UpdatedQueue.ToList();
+            _isPlayingFavoritesQueue = pick.IsFavoritesQueue;
+
+            var nextTarget = pick.TargetStation;
+            var failedName = failedStation?.Name ?? _loc["Player_NoStation"];
+            var skipMsg = _loc.Format("Msg_AutoSkippingBrokenStation", failedName, nextTarget.Name);
+            _log.Info($"Auto-skipping broken station '{failedName}' -> '{nextTarget.Name}' (attempt {_autoSkipCoordinator.ConsecutiveSkipCount}/{_autoSkipCoordinator.MaxConsecutiveSkips}, catalogFallback={pick.UsedCatalogFallback}).");
+
+            RunOnUi(() =>
+            {
+                if (ActiveSection == NavigationSection.MyStations)
+                    SelectedCustomStation = nextTarget;
+                else
+                    SelectedStation = nextTarget;
+                ShowNotification(skipMsg, isError: false);
+                _a11y.AnnouncePlayback(skipMsg);
+            });
+
+            await PlayStationInternalAsync(nextTarget, preserveQueue: true);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Auto-skip broken station failed.", ex);
+        }
+        finally
+        {
+            _autoSkipCoordinator.EndSkipAttempt();
+        }
     }
 
     [RelayCommand]
@@ -6027,6 +6146,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (e.Status == PlaybackStatus.Playing && e.Station is not null && (statusChanged || stationChanged))
             {
+                _autoSkipCoordinator.Reset();
                 if (_wasPausedBeforeResume)
                 {
                     _wasPausedBeforeResume = false;
@@ -6078,6 +6198,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 var err = string.IsNullOrWhiteSpace(e.MessageKey) ? _loc["Err_StreamUnavailable"] : _loc[e.MessageKey];
                 ShowNotification(err, isError: true);
                 _a11y.AnnounceError(err);
+
+                if (_settings.Current.AutoSkipBrokenStation &&
+                    PlaybackQueueNavigator.IsAutoSkipEligibleError(e.MessageKey))
+                {
+                    var failedStation = e.Station ?? CurrentStation;
+                    _ = TryAutoSkipBrokenStationAsync(failedStation, e.MessageKey);
+                }
             }
 
             if (statusChanged || stationChanged)

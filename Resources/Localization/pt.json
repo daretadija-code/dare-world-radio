@@ -1,7 +1,7 @@
 {
     "App_Title":  "Dare World Radio",
     "App_Subtitle":  "Estações de rádio online da Sérvia e de todo o mundo",
-    "App_Version":  "4.7.0",
+    "App_Version":  "4.7.1",
     "App_ReleaseDate":  "Data de lançamento: 2026-12-23",
     "App_Author":  "Autor: Darko Tadić",
     "App_Copyright":  "Direitos autorais: © 2026 Darko Tadić. Todos os direitos reservados.",
@@ -1511,8 +1511,12 @@
     "Update_Btn_DirectLinux":  "Download Latest for Linux (.deb / AppImage / tar.gz)",
     "Update_DirectLinuxUrlLabel":  "Direct Link (Linux — .deb, .AppImage \u0026 Portable .tar.gz):",
     "Update_InstallGuidesHeading":  "Installation Procedures (Windows, Android \u0026 Linux)",
-    "Update_InstallGuidesBody":  "Windows: Run Setup EXE (keeps your settings and favorites) or extract Portable ZIP and launch Dare World Radio Portable.exe.\nAndroid: Download the official APK and install it directly over the existing version without losing favorites or settings.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.0-amd64.deb | AppImage: chmod +x Dare-World-Radio-Linux-4.7.0-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.0-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.0-Portable-linux-x64.tar.gz and run ./dare-world-radio-linux.",
+    "Update_InstallGuidesBody":  "Windows: Run Setup EXE (keeps your settings and favorites) or extract Portable ZIP and launch Dare World Radio Portable.exe.\nAndroid: Download the official APK and install it directly over the existing version without losing favorites or settings.\nLinux: DEB: sudo apt install ./Dare-World-Radio-Linux-4.7.1-amd64.deb | RPM: sudo dnf install ./Dare-World-Radio-Linux-4.7.1-1.x86_64.rpm | AppImage: chmod +x Dare-World-Radio-Linux-4.7.1-x86_64.AppImage \u0026\u0026 ./Dare-World-Radio-Linux-4.7.1-x86_64.AppImage | Portable: tar -xzf Dare-World-Radio-Linux-4.7.1-Portable-linux-x64.tar.gz and run ./dare-world-radio-linux.",
     "WhatsNew_Btn_Copy":  "Copiar",
     "WhatsNew_Btn_CopySectionRemoved":  "Copiar: O que foi removido",
-    "WhatsNew_Msg_SectionCopied":  "Copiado: {0} — Dare World Radio {1}."
+    "WhatsNew_Msg_SectionCopied":  "Copiado: {0} — Dare World Radio {1}.",
+  "Msg_SingleFavoriteSwitchedToCatalog": "Apenas uma estação está salva nos Favoritos. Mudando para outra estação do catálogo: {0}.",
+  "Msg_AutoSkippingBrokenStation": "A estação \"{0}\" está indisponível. Pulando automaticamente para: {1}.",
+  "Msg_AutoSkipStoppedLimit": "O avanço automático parou após {0} estações indisponíveis consecutivas.",
+  "Msg_AutoSkipNoWorkingStation": "Nenhuma estação disponível foi encontrada durante o avanço automático."
 }

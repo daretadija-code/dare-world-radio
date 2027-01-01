@@ -13,7 +13,7 @@
         xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         xmlns:models="clr-namespace:DareWorldRadio.Models"
         mc:Ignorable="d"
-        Title="Dare World Radio 4.7.0"
+        Title="Dare World Radio 4.7.1"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="1300" Height="840"
         MinWidth="920" MinHeight="640"
@@ -450,7 +450,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <ComboBox x:Name="SearchFieldComboBox"
+                        <controls:AccessibleComboBox x:Name="SearchFieldComboBox"
                                   Grid.Column="0"
                                   Width="195"
                                   Margin="0,0,8,0"
@@ -508,7 +508,7 @@
                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Continent]}" Target="{Binding ElementName=ContinentFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ContinentFilterBox"
+                            <controls:AccessibleComboBox x:Name="ContinentFilterBox"
                                       Width="165"
                                       ItemsSource="{Binding ContinentFilterOptions}"
                                       SelectedItem="{Binding SelectedContinentFilter}"
@@ -517,7 +517,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Country]}" Target="{Binding ElementName=CountryFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="CountryFilterBox"
+                            <controls:AccessibleComboBox x:Name="CountryFilterBox"
                                       Width="170"
                                       ItemsSource="{Binding CountryFilterOptions}"
                                       SelectedItem="{Binding SelectedCountryFilter}"
@@ -526,7 +526,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_City]}" Target="{Binding ElementName=CityFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="CityFilterBox"
+                            <controls:AccessibleComboBox x:Name="CityFilterBox"
                                       Width="155"
                                       ItemsSource="{Binding CityFilterOptions}"
                                       SelectedItem="{Binding SelectedCityFilter}"
@@ -535,7 +535,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Genre]}" Target="{Binding ElementName=GenreFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="GenreFilterBox"
+                            <controls:AccessibleComboBox x:Name="GenreFilterBox"
                                       Width="145"
                                       ItemsSource="{Binding GenreFilterOptions}"
                                       SelectedItem="{Binding SelectedGenreFilter}"
@@ -544,7 +544,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Language]}" Target="{Binding ElementName=LanguageFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="LanguageFilterBox"
+                            <controls:AccessibleComboBox x:Name="LanguageFilterBox"
                                       Width="145"
                                       ItemsSource="{Binding LanguageFilterOptions}"
                                       SelectedItem="{Binding SelectedLanguageFilter}"
@@ -553,7 +553,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_Category]}" Target="{Binding ElementName=CategoryFilterBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="CategoryFilterBox"
+                            <controls:AccessibleComboBox x:Name="CategoryFilterBox"
                                       Width="180"
                                       ItemsSource="{Binding CategoryFilterOptions}"
                                       SelectedItem="{Binding SelectedCategoryFilter}"
@@ -569,7 +569,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,12,2">
                             <Label Content="{Binding Loc[Filter_SortBy]}" Target="{Binding ElementName=SortByBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="SortByBox"
+                            <controls:AccessibleComboBox x:Name="SortByBox"
                                       Width="150"
                                       ItemsSource="{Binding SortOptions}"
                                       SelectedItem="{Binding SelectedSortOption}"
@@ -578,7 +578,7 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
                             <Label Content="{Binding Loc[Filter_PageSize]}" Target="{Binding ElementName=PageSizeBox}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="PageSizeBox"
+                            <controls:AccessibleComboBox x:Name="PageSizeBox"
                                       Width="88"
                                       ItemsSource="{Binding PageSizeOptions}"
                                       SelectedItem="{Binding SelectedPageSize}"
@@ -634,7 +634,7 @@
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Voice_LanguageLabel]}" Target="{Binding ElementName=VoiceLanguageComboBox}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="VoiceLanguageComboBox"
+                                    <controls:AccessibleComboBox x:Name="VoiceLanguageComboBox"
                                               Width="175"
                                               ItemsSource="{Binding VoiceLanguageOptions}"
                                               SelectedItem="{Binding SelectedVoiceLanguage}"
@@ -1255,7 +1255,7 @@
                                 Visibility="{Binding IsFavoritesToolbarVisible, Converter={StaticResource BoolToVis}}">
                         <WrapPanel Orientation="Horizontal">
                             <Label Content="{Binding Loc[Col_Category]}" Target="{Binding ElementName=FavoriteCategoryComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                            <ComboBox x:Name="FavoriteCategoryComboBox"
+                            <controls:AccessibleComboBox x:Name="FavoriteCategoryComboBox"
                                       Width="165"
                                       ItemsSource="{Binding FavoriteCategories}"
                                       SelectedItem="{Binding SelectedFavoriteCategory}"
@@ -1263,7 +1263,7 @@
                                       Margin="0,2,8,2"
                                       AutomationProperties.Name="{Binding Loc[Col_Category]}"/>
                             <Label Content="{Binding Loc[Fav_SortLabel]}" Target="{Binding ElementName=FavoriteSortComboBox}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                            <ComboBox x:Name="FavoriteSortComboBox"
+                            <controls:AccessibleComboBox x:Name="FavoriteSortComboBox"
                                       Width="195"
                                       ItemsSource="{Binding FavoriteSortOptions}"
                                       SelectedItem="{Binding SelectedFavoriteSortOption}"
@@ -1274,7 +1274,7 @@
                             <Button Content="{Binding Loc[Btn_DeleteCategory]}" Command="{Binding DeleteFavoriteCategoryCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_DeleteCategory]}"/>
                             <Button Content="{Binding Loc[Btn_MoveUp]}" Command="{Binding MoveFavoriteUpCommand}" Margin="0,2,6,2" AutomationProperties.Name="{Binding Loc[Btn_MoveUp]}"/>
                             <Button Content="{Binding Loc[Btn_MoveDown]}" Command="{Binding MoveFavoriteDownCommand}" Margin="0,2,10,2" AutomationProperties.Name="{Binding Loc[Btn_MoveDown]}"/>
-                            <ComboBox Width="145"
+                            <controls:AccessibleComboBox Width="145"
                                       ItemsSource="{Binding AssignableCategories}"
                                       SelectedItem="{Binding TargetAssignCategory}"
                                       DisplayMemberPath="Name"
@@ -1906,7 +1906,7 @@
 
                                 <StackPanel Margin="0,0,0,8" Visibility="{Binding HasMultipleDiscoveredStreams, Converter={StaticResource BoolToVis}}">
                                     <Label Content="{Binding Loc[WebDiscovery_SelectStream]}" Target="{Binding ElementName=DiscoveredStreamsComboBox}"/>
-                                    <ComboBox x:Name="DiscoveredStreamsComboBox"
+                                    <controls:AccessibleComboBox x:Name="DiscoveredStreamsComboBox"
                                               ItemsSource="{Binding DiscoveredWebsiteStreams}"
                                               SelectedItem="{Binding SelectedDiscoveredStream, Mode=TwoWay}"
                                               DisplayMemberPath="DisplayLabel"
@@ -1998,7 +1998,7 @@
                             <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_FormatLabel]}" Target="{Binding ElementName=RecFormatCombo}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="RecFormatCombo"
+                                    <controls:AccessibleComboBox x:Name="RecFormatCombo"
                                               Width="240"
                                               ItemsSource="{Binding RecordingFormatOptions}"
                                               SelectedItem="{Binding SelectedRecordingFormat}"
@@ -2008,7 +2008,7 @@
 
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_BitrateLabel]}" Target="{Binding ElementName=RecBitrateCombo}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="RecBitrateCombo"
+                                    <controls:AccessibleComboBox x:Name="RecBitrateCombo"
                                               Width="175"
                                               ItemsSource="{Binding RecordingBitrateOptions}"
                                               SelectedItem="{Binding SelectedRecordingBitrate}"
@@ -2018,7 +2018,7 @@
 
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_ModeLabel]}" Target="{Binding ElementName=RecModeCombo}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="RecModeCombo"
+                                    <controls:AccessibleComboBox x:Name="RecModeCombo"
                                               Width="240"
                                               ItemsSource="{Binding RecordingModeOptions}"
                                               SelectedItem="{Binding SelectedRecordingMode}"
@@ -2028,7 +2028,7 @@
 
                                 <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
                                     <Label Content="{Binding Loc[Rec_SegmentLabel]}" Target="{Binding ElementName=RecSegmentCombo}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="RecSegmentCombo"
+                                    <controls:AccessibleComboBox x:Name="RecSegmentCombo"
                                               Width="165"
                                               ItemsSource="{Binding RecordingSegmentOptions}"
                                               SelectedItem="{Binding SelectedRecordingSegment}"

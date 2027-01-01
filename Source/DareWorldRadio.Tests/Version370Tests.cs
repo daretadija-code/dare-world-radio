@@ -422,7 +422,7 @@ public sealed class Version370Tests
 
                 var repWin = new ReportStationProblemWindow(st, svc, loc, a11y);
                 Assert.False(string.IsNullOrWhiteSpace(repWin.Title));
-                var combo = Assert.IsType<System.Windows.Controls.ComboBox>(repWin.FindName("ProblemTypeCombo"));
+                var combo = Assert.IsAssignableFrom<System.Windows.Controls.ComboBox>(repWin.FindName("ProblemTypeCombo"));
                 var submitBtn = Assert.IsType<System.Windows.Controls.Button>(repWin.FindName("SubmitButton"));
                 var statusTxt = Assert.IsType<System.Windows.Controls.TextBlock>(repWin.FindName("StatusText"));
                 Assert.Equal(8, combo.Items.Count);

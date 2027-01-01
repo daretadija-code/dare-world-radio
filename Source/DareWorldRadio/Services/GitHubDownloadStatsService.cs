@@ -19,6 +19,7 @@ public enum ReleaseAssetKind
     UpdateZip,
     AndroidApk,
     LinuxDeb,
+    LinuxRpm,
     LinuxAppImage,
     LinuxPortableTarGz,
     Auxiliary
@@ -39,6 +40,7 @@ public sealed class ReleaseAssetDownloadInfo
         ReleaseAssetKind.UpdateZip => "Update ZIP",
         ReleaseAssetKind.AndroidApk => "Android APK",
         ReleaseAssetKind.LinuxDeb => "Linux DEB (amd64)",
+        ReleaseAssetKind.LinuxRpm => "Linux RPM (x86_64)",
         ReleaseAssetKind.LinuxAppImage => "Linux AppImage (x86_64)",
         ReleaseAssetKind.LinuxPortableTarGz => "Linux Portable tar.gz",
         _ => "Ostalo"
@@ -57,6 +59,7 @@ public sealed class ReleaseDownloadInfo
     public long UpdateZipDownloads { get; set; }
     public long ApkDownloads { get; set; }
     public long LinuxDebDownloads { get; set; }
+    public long LinuxRpmDownloads { get; set; }
     public long LinuxAppImageDownloads { get; set; }
     public long LinuxPortableDownloads { get; set; }
     public long TotalPackageDownloads { get; set; }
@@ -124,6 +127,7 @@ public sealed class DownloadStatisticsSnapshot
 
     public long TotalLinuxDownloads { get; set; }
     public long LinuxDebDownloads { get; set; }
+    public long LinuxRpmDownloads { get; set; }
     public long LinuxAppImageDownloads { get; set; }
     public long LinuxPortableDownloads { get; set; }
     public long LinuxUpdateReleasesDownloads { get; set; }
@@ -381,6 +385,10 @@ public sealed class GitHubDownloadStatsService : IDisposable
                             info.LinuxDebDownloads += count;
                             info.TotalPackageDownloads += count;
                             break;
+                        case ReleaseAssetKind.LinuxRpm:
+                            info.LinuxRpmDownloads += count;
+                            info.TotalPackageDownloads += count;
+                            break;
                         case ReleaseAssetKind.LinuxAppImage:
                             info.LinuxAppImageDownloads += count;
                             info.TotalPackageDownloads += count;
@@ -422,6 +430,8 @@ public sealed class GitHubDownloadStatsService : IDisposable
         {
             if (lower.EndsWith(".deb", StringComparison.Ordinal))
                 return ReleaseAssetKind.LinuxDeb;
+            if (lower.EndsWith(".rpm", StringComparison.Ordinal))
+                return ReleaseAssetKind.LinuxRpm;
             if (lower.EndsWith(".appimage", StringComparison.Ordinal))
                 return ReleaseAssetKind.LinuxAppImage;
             if (lower.EndsWith(".tar.gz", StringComparison.Ordinal) || lower.EndsWith(".tgz", StringComparison.Ordinal))
@@ -485,6 +495,7 @@ public sealed class GitHubDownloadStatsService : IDisposable
 
         var linTotal = linSorted.Sum(r => r.TotalPackageDownloads);
         var linDeb = linSorted.Sum(r => r.LinuxDebDownloads);
+        var linRpm = linSorted.Sum(r => r.LinuxRpmDownloads);
         var linAppImage = linSorted.Sum(r => r.LinuxAppImageDownloads);
         var linPortable = linSorted.Sum(r => r.LinuxPortableDownloads);
         var linUpdateReleases = linSorted.Count > 1
@@ -556,6 +567,7 @@ public sealed class GitHubDownloadStatsService : IDisposable
             LatestAndroidDownloads = latestAnd?.TotalPackageDownloads ?? 0,
             TotalLinuxDownloads = linTotal,
             LinuxDebDownloads = linDeb,
+            LinuxRpmDownloads = linRpm,
             LinuxAppImageDownloads = linAppImage,
             LinuxPortableDownloads = linPortable,
             LinuxUpdateReleasesDownloads = linUpdateReleases,

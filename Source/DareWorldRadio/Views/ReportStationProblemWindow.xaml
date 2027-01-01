@@ -8,6 +8,7 @@
 <Window x:Class="DareWorldRadio.Views.ReportStationProblemWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DareWorldRadio.Controls"
         Title="Prijavi problem sa radio-stanicom"
         Icon="pack://application:,,,/DareWorldRadio;component/Assets/app.ico"
         Width="660" Height="640"
@@ -49,7 +50,7 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,6,8">
                 <Label x:Name="ProblemTypeLabel" Target="{Binding ElementName=ProblemTypeCombo}" Padding="0,0,0,4"/>
-                <ComboBox x:Name="ProblemTypeCombo"
+                <controls:AccessibleComboBox x:Name="ProblemTypeCombo"
                           DisplayMemberPath="Display"
                           SelectedValuePath="Type"
                           Margin="0,0,0,12"/>

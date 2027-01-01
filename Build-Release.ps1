@@ -41,8 +41,12 @@ if ($issText -notmatch "#define MyAppVersion `"$([regex]::Escape($Version))`"") 
     throw "DareWorldRadio.iss MyAppVersion does not match version.json ($Version)!"
 }
 $isWindowsOnlyRelease = $SkipAndroidParity -or ($versionMeta.PSObject.Properties['releasePlatform'] -and [string]$versionMeta.releasePlatform -eq 'windows')
-$androidVersionFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\version.json"
-if (Test-Path $androidVersionFile) {
+$parentDir = Split-Path -Parent $root
+$androidVersionFile = @(
+    (Join-Path $parentDir "dare-world-radio-android\version.json"),
+    (Join-Path $parentDir "Dare World Radio Android\version.json")
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($androidVersionFile) {
     $androidMeta = Get-Content -Path $androidVersionFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($isWindowsOnlyRelease) {
         Write-Host "Windows-only release ($Version): Android remains untouched at $($androidMeta.version) (androidVersionCode=$($androidMeta.androidVersionCode))."
@@ -53,6 +57,14 @@ if (Test-Path $androidVersionFile) {
         Write-Host "Verified unified version parity: Windows == Android == $Version (androidVersionCode=$($androidMeta.androidVersionCode))"
     }
 }
+$linuxVersionFile = Join-Path $parentDir "dare-world-radio-linux\version.json"
+if ((Test-Path $linuxVersionFile) -and (-not $isWindowsOnlyRelease)) {
+    $linuxMeta = Get-Content -Path $linuxVersionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([string]$linuxMeta.version -ne $Version) {
+        throw "VERSION MISMATCH: Windows version.json ($Version) != Linux version.json ($($linuxMeta.version))! Release aborted."
+    }
+    Write-Host "Verified unified version parity: Windows == Linux == $Version"
+}
 $historyFile = Join-Path $root "Catalog\version-history.json"
 if (-not (Test-Path $historyFile)) {
     throw "Missing central Catalog\version-history.json!"
@@ -61,16 +73,28 @@ $historyDoc = Get-Content -Path $historyFile -Raw -Encoding UTF8 | ConvertFrom-J
 if (-not ($historyDoc.releases | Where-Object { $_.version -eq $Version })) {
     throw "Catalog\version-history.json is missing release entry for version $Version! Use Catalog\Add-VersionHistoryEntry.ps1 first."
 }
-$androidHistoryFile = Join-Path (Split-Path -Parent $root) "Dare World Radio Android\app\src\main\assets\catalog\version-history.json"
-if ((Test-Path $androidHistoryFile) -and (-not $isWindowsOnlyRelease)) {
+$androidHistoryFile = @(
+    (Join-Path $parentDir "dare-world-radio-android\app\src\main\assets\catalog\version-history.json"),
+    (Join-Path $parentDir "Dare World Radio Android\app\src\main\assets\catalog\version-history.json")
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($androidHistoryFile -and (-not $isWindowsOnlyRelease)) {
     $hWin = (Get-FileHash -Path $historyFile -Algorithm SHA256).Hash
     $hAnd = (Get-FileHash -Path $androidHistoryFile -Algorithm SHA256).Hash
     if ($hWin -ne $hAnd) {
         throw "VERSION HISTORY MISMATCH: Windows Catalog\version-history.json != Android assets/catalog/version-history.json!"
     }
-    Write-Host "Verified central version-history.json parity ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion))"
+    Write-Host "Verified central version-history.json parity with Android ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion))"
 } elseif ($isWindowsOnlyRelease) {
     Write-Host "Verified Windows Catalog\version-history.json ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion); Android untouched)."
+}
+$linuxHistoryFile = Join-Path $parentDir "dare-world-radio-linux\Database\version-history.json"
+if ((Test-Path $linuxHistoryFile) -and (-not $isWindowsOnlyRelease)) {
+    $hWin = (Get-FileHash -Path $historyFile -Algorithm SHA256).Hash
+    $hLin = (Get-FileHash -Path $linuxHistoryFile -Algorithm SHA256).Hash
+    if ($hWin -ne $hLin) {
+        throw "VERSION HISTORY MISMATCH: Windows Catalog\version-history.json != Linux Database\version-history.json!"
+    }
+    Write-Host "Verified central version-history.json parity with Linux ($($historyDoc.releases.Count) releases, latest=$($historyDoc.latestVersion))"
 }
 $stagingDir = Join-Path $root "Installer\Staging"
 $portableDir = Join-Path $root "Dare World Radio Portable"

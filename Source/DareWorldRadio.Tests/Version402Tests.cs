@@ -27,11 +27,11 @@ public sealed class Version402Tests
     {
         var root = GetRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json")));
-        Assert.Equal("4.7.0", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.7.0.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal("v4.7.0", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.7.1", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.7.1.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal("v4.7.1", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Contains(vDoc.RootElement.GetProperty("releasePlatform").GetString(), new[] { "windows", "both", "all" });
-        Assert.Equal("4.7.0", LicenseContentProvider.AppVersion);
+        Assert.Equal("4.7.1", LicenseContentProvider.AppVersion);
 
         var mainXaml = File.ReadAllText(Path.Combine(root, "Source", "DareWorldRadio", "Views", "MainWindow.xaml"));
         // 4.0.4: Both ClassicMenuBar (default, from v4.0.1) AND SidebarBorder (new menu) exist side by side

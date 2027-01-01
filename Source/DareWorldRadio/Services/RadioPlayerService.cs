@@ -109,6 +109,9 @@ public sealed class RadioPlayerService : IDisposable
     private TimeSpan _accumulatedElapsed = TimeSpan.Zero;
     private int _reconnectAttempt;
     private long _playbackSessionId;
+    private long _mediaAttemptId;
+    private long _suppressUnexpectedStopForAttemptId;
+    private int _dropHandlingActive;
     private HashSet<string> _triedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _bridgedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _hlsBridgeFailedUrls = new(StringComparer.OrdinalIgnoreCase);
@@ -1077,11 +1080,14 @@ public sealed class RadioPlayerService : IDisposable
         }
     }
 
+    public static bool IsNetworkCurrentlyAvailable() => IsNetworkAvailableSafe(string.Empty);
+
     private void StopMediaPlayerSafe()
     {
         if (_mediaPlayer is null) return;
         try
         {
+            Interlocked.Exchange(ref _suppressUnexpectedStopForAttemptId, Volatile.Read(ref _mediaAttemptId));
             var state = _mediaPlayer.State;
             if (state is VLCState.Playing or VLCState.Paused or VLCState.Buffering or VLCState.Opening)
             {
@@ -1103,6 +1109,7 @@ public sealed class RadioPlayerService : IDisposable
         {
             StopMediaPlayerSafe();
             DisposeCurrentMedia();
+            Interlocked.Increment(ref _mediaAttemptId);
 
             var isHls = IsHlsStreamUrl(streamUrl);
             var isHlsBridge = _streamProxy.IsHlsBridgeUrl(streamUrl);
@@ -1637,11 +1644,38 @@ public sealed class RadioPlayerService : IDisposable
 
     private void OnMediaStopped(object? sender, EventArgs e)
     {
-        if (_disposed || !_userStopped) return;
-        EnqueueLibVlcCallbackWork(() =>
+        if (_disposed) return;
+        if (_userStopped)
         {
-            if (_disposed || !_userStopped) return;
-            RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
+            EnqueueLibVlcCallbackWork(() =>
+            {
+                if (_disposed || !_userStopped) return;
+                RaiseState(PlaybackStatus.Stopped, CurrentStation, "Status_Stopped");
+            });
+            return;
+        }
+
+        if (_userPausedLiveStream || _isLocalFile) return;
+
+        var sessionId = Volatile.Read(ref _playbackSessionId);
+        var attemptId = Volatile.Read(ref _mediaAttemptId);
+        if (Volatile.Read(ref _suppressUnexpectedStopForAttemptId) == attemptId) return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(250);
+                if (_disposed || _userStopped || _userPausedLiveStream || _isLocalFile) return;
+                if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
+                if (Volatile.Read(ref _mediaAttemptId) != attemptId) return;
+                if (Volatile.Read(ref _suppressUnexpectedStopForAttemptId) == attemptId) return;
+                if (Status is PlaybackStatus.Error or PlaybackStatus.Stopped or PlaybackStatus.Reconnecting) return;
+
+                _log.Warn($"LibVLC stopped unexpectedly for '{CurrentStation?.Name}' (status={Status}). Triggering stream drop recovery.");
+                await HandleStreamDropAsync(sessionId, timedOut: false);
+            }
+            catch { }
         });
     }
 
@@ -1820,6 +1854,22 @@ public sealed class RadioPlayerService : IDisposable
     {
         if (_userStopped || _userPausedLiveStream || _disposed || CurrentStation is null) return;
         if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
+        if (Interlocked.CompareExchange(ref _dropHandlingActive, 1, 0) != 0) return;
+
+        try
+        {
+            await HandleStreamDropCoreAsync(sessionId, timedOut);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _dropHandlingActive, 0);
+        }
+    }
+
+    private async Task HandleStreamDropCoreAsync(long sessionId, bool timedOut)
+    {
+        if (_userStopped || _userPausedLiveStream || _disposed || CurrentStation is null) return;
+        if (Volatile.Read(ref _playbackSessionId) != sessionId) return;
 
         CancelConnectWatchdog();
         var station = CurrentStation;
@@ -1944,7 +1994,15 @@ public sealed class RadioPlayerService : IDisposable
             }
         }
 
-        var maxAttempts = _settings.Current.AutoReconnect ? Math.Clamp(_settings.Current.MaxReconnectAttempts, 1, 10) : 0;
+        // When AutoSkipBrokenStation is enabled and the station has NEVER delivered audio in this session
+        // (dead server / DNS failure / HTTP 404 / connection timeout after bridge & backup URL checks),
+        // avoid burning 5 long reconnect cycles so auto-skip advances promptly to a working station.
+        // If the station WAS playing normally and experienced a mid-stream drop, honor full AutoReconnect first.
+        var maxAttempts = _settings.Current.AutoReconnect
+            ? ((!deliveredRealAudio && _settings.Current.AutoSkipBrokenStation)
+                ? 0
+                : Math.Clamp(_settings.Current.MaxReconnectAttempts, 1, 10))
+            : 0;
 
         CancelPendingReconnect();
         var cts = new CancellationTokenSource();

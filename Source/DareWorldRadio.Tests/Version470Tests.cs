@@ -45,7 +45,7 @@ public sealed class Version470Tests
             var items = svc.BuildDisplayItems(VersionPlatformFilter.All, loc);
 
             Assert.NotEmpty(items);
-            var latest = items[0];
+            var latest = Assert.Single(items, i => i.Version == "4.7.0");
             Assert.Equal("4.7.0", latest.Version);
             Assert.NotEmpty(latest.Sections);
 
@@ -116,10 +116,10 @@ public sealed class Version470Tests
     {
         var root = FindRepoRoot();
         using var vDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "version.json"), Encoding.UTF8));
-        Assert.Equal("4.7.0", vDoc.RootElement.GetProperty("version").GetString());
-        Assert.Equal("4.7.0.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
-        Assert.Equal(40700, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
-        Assert.Equal("v4.7.0", vDoc.RootElement.GetProperty("releaseTag").GetString());
+        Assert.Equal("4.7.1", vDoc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("4.7.1.0", vDoc.RootElement.GetProperty("assemblyVersion").GetString());
+        Assert.Equal(40701, vDoc.RootElement.GetProperty("androidVersionCode").GetInt32());
+        Assert.Equal("v4.7.1", vDoc.RootElement.GetProperty("releaseTag").GetString());
         Assert.Equal("all", vDoc.RootElement.GetProperty("releasePlatform").GetString());
 
         var locFiles = Directory.GetFiles(Path.Combine(root, "Resources", "Localization"), "*.json");
@@ -134,7 +134,7 @@ public sealed class Version470Tests
         foreach (var file in locFiles)
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file, Encoding.UTF8));
-            Assert.Equal("4.7.0", doc.RootElement.GetProperty("App_Version").GetString());
+            Assert.Equal("4.7.1", doc.RootElement.GetProperty("App_Version").GetString());
             foreach (var key in requiredKeys)
             {
                 Assert.True(
