@@ -102,6 +102,7 @@ jobs:
             "- **Windows malo ažuriranje (Update ZIP):** [Dare.World.Radio.$ver.Update.zip](https://github.com/daretadija-code/dare-world-radio/releases/download/$tag/Dare.World.Radio.$ver.Update.zip)",
             "- **Android APK:** [Dare-World-Radio-$ver-Android.apk](https://github.com/daretadija-code/dare-world-radio-android/releases/download/$tag/Dare-World-Radio-$ver-Android.apk)",
             "- **Linux DEB (amd64):** [Dare-World-Radio-Linux-$ver-amd64.deb](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-amd64.deb)",
+            "- **Linux RPM (x86_64):** [Dare-World-Radio-Linux-$ver-1.x86_64.rpm](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-1.x86_64.rpm)",
             "- **Linux AppImage (x86_64):** [Dare-World-Radio-Linux-$ver-x86_64.AppImage](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-x86_64.AppImage)",
             "- **Linux Portable (.tar.gz):** [Dare-World-Radio-Linux-$ver-Portable-linux-x64.tar.gz](https://github.com/daretadija-code/dare-world-radio-linux/releases/download/$tag/Dare-World-Radio-Linux-$ver-Portable-linux-x64.tar.gz)",
             "",
